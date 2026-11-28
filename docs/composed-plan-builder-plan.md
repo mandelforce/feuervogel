@@ -1,6 +1,6 @@
 # One plan builder for composed sorties (audit C1)
 
-Status: **built**: the plan builder in build 1.2.6.64, the kit's game data in 1.2.6.65 (composer v7, unchanged; no date changes). Draft 1 of this plan (2026-11-28) proposed a probe, a stored reference file and four phases; the owner asked for less, and the lean version below is what was done. Background: `docs/daily-sortie-generator-audit.md`, gap C1. The rules this sets for new kits are also in `ARCHITECTURE.md` ("The Daily Sortie's plan").
+Status: **built**: the plan builder in build 1.2.6.64, the kit's game data in 1.2.6.65 (composer v7, unchanged; no date changes), the Shadow Wing's place in 1.2.6.66 (section 6). Draft 1 of this plan (2026-11-28) proposed a probe, a stored reference file and four phases; the owner asked for less, and the lean version below is what was done. Background: `docs/daily-sortie-generator-audit.md`, gap C1. The rules this sets for new kits are also in `ARCHITECTURE.md` ("The Daily Sortie's plan").
 
 ## 1. What it replaced
 
@@ -45,7 +45,7 @@ What a new kit needs, and where:
 
    Raise `VERSION` if any date's output changes, and run the embed script.
 3. **The tests:** a probe for the kit in `tests/kit-check.mjs` (`KITS`) and a plan-time base in `tests/compose.mjs` (`BASE`). If the kit's arena is not one of `cityArena`, the winter's finales or a legacy tail, extend `wantSpan` there, and nowhere in the game.
-4. **The game:** nothing for the plan, the boss trigger, the pacing length, the pits, the nests or the loop flags. What a kit still takes from the game is its level (section 5).
+4. **The game:** nothing for the plan, the boss trigger, the pacing length, the Shadow Wing's place, the pits, the nests or the loop flags. What a kit still takes from the game is its level (section 5).
 
 ## 5. The kit's game data (build 1.2.6.65)
 
@@ -71,9 +71,9 @@ What a new kit needs, and where:
 
 A new kit on an existing level therefore needs no game code. A kit on a new level (`night`, level 3) needs the level's lines in these places.
 
-## 6. Found: the Shadow Wing's place on city and temperate days [owner]
+## 6. The Shadow Wing's place on city and temperate days (fixed in build 1.2.6.66)
 
-The composer places the Shadow Wing at a chunk (`C.wingC`) and checks it against the encounters (gate 1). The game turns it into a share of the pacing length (`wingU`, which the director multiplies by `arcLen`). It divides by the kit's pacing length only for the desert and the forest. Every other kit divides by `at + yardWait()`, which is the winter's length.
+The composer places the Shadow Wing at a chunk (`C.wingC`), after the encounter before it and its 2-chunk rest, and checks that place against the encounters (gate 1). The game turns it into a share of the pacing length (`wingU`, which the director multiplies by `arcLen`). Up to build 1.2.6.65 it divided by the kit's pacing length only for the desert and the forest. Every other kit divided by `at + yardWait()`, which is the winter's length.
 
 Measured over 30 sorties per kit (the Wing's chunk in the game against the composer's):
 
@@ -83,6 +83,20 @@ Measured over 30 sorties per kit (the Wing's chunk in the game against the compo
 | city | +0.3 to +0.5 chunks (late) | about 3 % |
 | temperate | −2.1 to −3.4 chunks (early) | about 14 % |
 
-The temperate kit's pacing length is one chunk into its last segment, several chunks short of the level's end. `yardWait()` depends on the screen's height but was 4 on both a phone-sized (H 500) and a desktop-sized (H 320) playfield, so the offset is in practice the same on every screen.
+The temperate kit's pacing length is one chunk into its last segment, several chunks short of the level's end. `yardWait()` was 4 on both a phone-sized and a desktop-sized playfield.
 
-The bug is kept, word for word, in `composedWingU` (`index.html`), so this step changes no date. **The fix** is one line: `C.wingC / composedBossAt(C, segs, at)` for every kit. It puts the Wing at the composer's chunk on city and temperate days. It changes how those days play, so it needs the flight gate on the two kits (`daily-gate.mjs --kit city`, `--kit temperate`) and the owner's go-ahead.
+Encounters never ran at the same time: the Wing is an encounter itself and starts only when none is running. But over 2,000 composed sorties per kit, on 957 temperate days (48 %) the Wing was due while the encounter before it was still running, so it followed that encounter with no rest. City and the other kits: never. No encounter after the Wing was ever dropped.
+
+**The fix** (owner: "fix it and run the flight gate"): `composedWingU` is `C.wingC / composedBossAt(C, segs, at)` for every kit. In the page the Wing's chunk now equals `C.wingC` on every kit (30 sorties each; the largest difference was 4e-15 chunks). Desert, forest and winter days are unchanged. The composer's output is unchanged (`SortieCompose.VERSION` stays 7), but city and temperate days fly differently.
+
+**Flown** (`daily-gate.mjs --sweep 40 --kit city|temperate --all 10 --det 10 --no-bots`): 120 flights (40 seeds per kit on Veteran, 10 of them also on Rookie and Ace) and 8 determinism twins, 0 FAIL: every boss killed, every encounter done, the Wing in every flight, no dead air (the longest quiet stretch 6.8 s). The same sweep on build 1.2.6.65 for comparison, Veteran medians, old → new:
+
+| Kit | Hits a minute | Worst 10 s window | Bullets before the boss | Kills a minute | Longest quiet (max) |
+|---|---|---|---|---|---|
+| temperate | 0.43 → 0.42 | 23.85 → 24.85 | 9.65 → 9.75 | 108.0 → 109.3 | 6.7 → 6.8 s |
+| city | 1.13 → 1.11 | 30.95 → 31.45 | 12.65 → 12.90 | 95.95 → 94.65 | 5.7 → 5.7 s |
+
+The differences are within the sweep's noise. The marks against `tests/daily-baseline.json` (for example the city's kills a minute, low in every flight) are the same before and after the fix; they are not caused by it.
+
+Also passing: `daily.mjs` (341), `encounter.mjs` (102), `fixed-seed.mjs` (41).
+

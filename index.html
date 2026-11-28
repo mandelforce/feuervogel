@@ -6552,7 +6552,7 @@ function rsRun(o, k, fn) { const po = rsObj, pk = rsKey; rsObj = o; rsKey = k; t
 const onStream = (on, fn) => function (...a) { const was = simOn; simOn = on; try { return fn.apply(this, a); } finally { simOn = was; } };
 // fx(): run a visual-effect block on the free stream. Used where an effect only runs when lowFX is off (a speed setting that differs between devices).
 const fx = fn => onStream(false, fn)();
-const VERSION = '1.2.6.65'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
+const VERSION = '1.2.6.66'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
 const FRAME2 = document.documentElement.classList.contains('standalone') ? 0 : 12; // the 6px frame on both sides (none in the Home Screen app)
 const W = 224, H = (() => {
   // size the playfield to the box #app really offers (minus its padding and the frame), so it fills the screen width
@@ -12821,12 +12821,11 @@ function composedBossAt(C, segs, at) {
   if (b.into !== undefined) return segs[segs.length - 1].start + b.into;
   return at + b.add;
 }
-// The Shadow Wing's place as a share of the pacing length (wingU; the director multiplies it by arcLen). KNOWN BUG, kept so that no date
-// changes: only the desert (level 2) and the forest (level 4) divide by their arcLen. Every other kit divides by at + yardWait(), the winter's
-// length: on city days the Wing comes about half a chunk late, on temperate days 2 to 3 chunks early (measured; the composer's chunk is
-// C.wingC). The fix is C.wingC / composedBossAt(C, segs, at) for every kit
-// (docs/composed-plan-builder-plan.md, section 6), after the owner's decision.
-function composedWingU(C, level, at) { return C.wingC / (level === 2 ? at + 5 : level === 4 ? at + 3 : at + yardWait()); }
+// The Shadow Wing's place as a share of the pacing length (wingU; the director multiplies it by arcLen): the composer's chunk (C.wingC) over the
+// kit's own pacing length, so the Wing comes at the chunk the composer kept free for it, after the encounter before it and its rest. (Until
+// build 1.2.6.66 every kit but the desert and the forest divided by at + yardWait(): city days had the Wing half a chunk late, temperate days
+// 2 to 3 chunks early, on top of the encounter before it in half of them; docs/composed-plan-builder-plan.md, section 6.)
+function composedWingU(C, segs, at) { return C.wingC / composedBossAt(C, segs, at); }
 // A loop's level 2 (seed above CAMP_SEED): the same journey with its stretches moved a little. The harbour and the beach town stay as they are; of the rest
 // the village and the junction may trade places, and the open desert and the airbase; the other stretches get 1 chunk (a weight of 1) longer or shorter, the pass
 // never shorter (its ravine and fort need the room). The level's length does not change (the weights are scaled to it below).
@@ -12879,7 +12878,7 @@ function buildSortie(level, seed, C) { // C: a composed sortie (SortieCompose.co
     const sg = t => segs.filter(g => g.t === t), v = sg('village')[0], d = sg('desert_open'), f = d[0], l = d[d.length - 1];
     return [{ id: 'oasisambush', c: v.start, until: v.start + v.n - 1, live: true }, { id: 'burningfield', c: f.start, until: f.start + f.n - 1, live: true }, { id: 'fuelconvoy', c: l.start + 1, until: l.start + l.n - 2, live: true }].sort((a2, b2) => a2.c - b2.c);
   })();
-  return { level, seed: seed | 0, daily: C ? { date: C.date || null, kit: C.kit, seed: C.seed, sub: C.sub, v: C.v, flavour: C.flavour || 'plain', twist: C.twist || 'none', dials: C.dials || 'on', tod: C.tod || 'day', picked: !!C.picked, ...(C.seaPick ? { sea: C.seaPick } : null) } : null, /* (sea: an archipelago day forced on or off with the picker; a day's own has none) */ compose: C || null, /* daily: what a Daily Sortie is rebuilt from (sortieRef, sortieOf); compose: the composer's output, with the generator's seed and parameters (gen) */ theme, climate: ENIGMA_CLIMATE[i], timeOfDay: C && C.tod && C.tod !== 'day' ? C.tod /* (a Daily Sortie's light of the day, drawn from the date: plan 4, phase 4) */ : fly ? 'sunset' : variant && level === 2 ? 'morning' : ENIGMA_TIME[i], moon: level === 3 && variant > 0, haze: haze6 /* level 6's first loop, seed 1945 only: dawn haze over the burning city (hazeGrade, drawHazeLight) */, len: at, segs, encPlan, wingU: C ? composedWingU(C, level, at) : autumn4 ? 0.29 : variant ? (level === 3 ? 0.15 : 0.6) : 0, // (a loop's level 2: the Shadow Wing after the ambush and the burning field, over the airbase and the pass, so the fuel convoy follows it)
+  return { level, seed: seed | 0, daily: C ? { date: C.date || null, kit: C.kit, seed: C.seed, sub: C.sub, v: C.v, flavour: C.flavour || 'plain', twist: C.twist || 'none', dials: C.dials || 'on', tod: C.tod || 'day', picked: !!C.picked, ...(C.seaPick ? { sea: C.seaPick } : null) } : null, /* (sea: an archipelago day forced on or off with the picker; a day's own has none) */ compose: C || null, /* daily: what a Daily Sortie is rebuilt from (sortieRef, sortieOf); compose: the composer's output, with the generator's seed and parameters (gen) */ theme, climate: ENIGMA_CLIMATE[i], timeOfDay: C && C.tod && C.tod !== 'day' ? C.tod /* (a Daily Sortie's light of the day, drawn from the date: plan 4, phase 4) */ : fly ? 'sunset' : variant && level === 2 ? 'morning' : ENIGMA_TIME[i], moon: level === 3 && variant > 0, haze: haze6 /* level 6's first loop, seed 1945 only: dawn haze over the burning city (hazeGrade, drawHazeLight) */, len: at, segs, encPlan, wingU: C ? composedWingU(C, segs, at) : autumn4 ? 0.29 : variant ? (level === 3 ? 0.15 : 0.6) : 0, // (a loop's level 2: the Shadow Wing after the ambush and the burning field, over the airbase and the pass, so the fuel convoy follows it)
     // (a loop's level 1 is flown at sunset and its level 2 in the golden light of a morning: the ground and the trees are graded, not the bright noon of the first pass)
     variant, autumn: autumn4, winter: winter5, /* level 5's first loop, seed 1945 only: the blizzard (drawWinterLight, snow squalls by stretch, the pass's basin) */ // (level 4's first loop, seed 1945 only: the late-autumn forest with its lakes, the generator's params.autumn and params.lakes)
     // gen: this level's ground comes from the sortie (spec 15). bossAt: the boss trigger in chunks from the level's start (directorInner adds the
