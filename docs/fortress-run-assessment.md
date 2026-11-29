@@ -408,6 +408,7 @@ A composed sortie always has `S.daily`: the composer's input that `sortieOf` reb
 | M6 development | done: Orbs buy a radar mast (reach 3), flak batteries (guns stop 2, then 3) and a hangar (+1 Nova, then weapon level 2: the loadout, the one hand-over to the action game) and repairs; the challenge counts the hangar; the hub scrolls on phones with its actions pinned (a layout bug since M2, now tested) | 1.2.6.72 |
 | M7 fog of war | done: explored ground (for good), sight where sorties flew (2 steps, owner: "for the time being"), radar contacts (2 places, 3 with the mast) and investigate sorties, hidden formations that still act; hub, map and reports show only what is known | 1.2.6.73 |
 | M8 moving | done: Graf Zeppelin moves to explored places, one a step (two with engines, 4 Orbs); a move takes a step; assault groups pursue it, and one standing where it moves strikes at once | 1.2.6.74 |
+| M9 mode difficulty | done: Rookie/Veteran/Ace set the war's pressure (formations at once, assault share, enemy growth, repairs, Orb yields, cost of a lost aircraft) in one table; same map and systems per seed; challenge unaffected; tuned to 3 % / 39 % / 72 % runs lost (fixed policy, 30 steps) | 1.2.6.75 |
 
 **Assumptions made in M2, open to change:**
 - The map runs south (the friendly coast) to north (the enemy's heart), as the shmup flies.
@@ -467,3 +468,10 @@ A composed sortie always has `S.daily`: the composer's input that `sortieOf` reb
 - **Pursuit:** assault groups always pursue Graf Zeppelin. Convoys keep to their own goals.
 - **Exposure:** Graf Zeppelin may move onto enemy ground (a forward position, design 2.1). There it is closer to the strongholds, and the assaults reach it sooner.
 - **ETA** (design 11.1) is shown as each formation's steps to its goal. Graf Zeppelin's own moves take one step, so they need no ETA yet.
+
+**Assumptions made in M9, open to playtesting** (design 5.5 leaves them open):
+- **When it is chosen:** at the start of a run, and it cannot be changed during it. The hub has no way to change it; a new run is needed.
+- **What it changes:** both resources and recovery (the open question in design 5.5) and enemy pressure, and the sorties' action difficulty.
+- **Tuning:** the numbers were tuned with a bot policy, not with players.
+  - **Targets:** "almost always survivable", "a real chance either way" and "usually lost within 30 steps", chosen because Fortress Run has no end condition yet.
+  - **What changes them:** an end of a run (victory) would move these numbers. A question for the owner.

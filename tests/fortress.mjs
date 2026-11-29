@@ -75,6 +75,8 @@ const A = await freshPage(5);
   ok(r.above, 'its row sits right above the Daily Sortie\'s');
   ok(r.open && r.fresh && r.store === null, 'it opens the hub; with no run yet it asks for a difficulty and stores nothing');
   ok(r.closed, 'Back closes the hub'); }
+{ const r = await J(A, `(() => { openFortress(); const b = [...document.querySelectorAll('#fortNew [data-fd]')]; const o = { n: b.length, said: b.map(x => x.querySelector('small') && x.querySelector('small').textContent).filter(Boolean).length, note: document.getElementById("fortNew").textContent.includes("own challenge") }; closeFortress(); return JSON.stringify(o); })()`);
+  ok(r.n === 3 && r.said === 3 && r.note, 'the new-run picker says what each difficulty does to the war, and that a sortie\'s challenge is its own'); }
 { const r = await J(A, `(() => { ${SETUP} openFortress(); document.querySelector('#fortNew [data-fd="rookie"]').click(); const q = id => document.getElementById(id);
     return JSON.stringify({ F: ${FORT}, V: Fortress.VERSION, hub: !q('fortHub').hidden, info: q('fortInfo').textContent, brief: q('fortBrief').textContent, saved: ${SAVED} }); })()`);
   ok(r.F && r.F.v === r.V && r.F.diff === 'rookie' && r.F.missions === 0 && r.F.active === null, `a new Rookie run is saved under its own key (${JSON.stringify(r.F)})`);
@@ -179,18 +181,18 @@ const A = await freshPage(5);
     const s = convoyInReach(F); o.found = !!s; if (!s || F.over) return JSON.stringify(o);
     q('fortSits').querySelector('button[data-key="' + s.key + '"]').click(); o.stakes = q('fortBrief').textContent; const orbs0 = F.orbs, conv = F.formations.find(f => f.id === s.formation);
     q('fortGo').click(); SF.run(200); if (!app.results) app.results = { lines: [], done: true }; finishResults(); app.fade.fn();
-    const G = fortressLoad(); o.gone = !G.formations.some(f => f.id === conv.id); o.orbs = G.orbs - orbs0; o.cargo = Fortress.CARGO; o.convStrength = conv.strength; o.deb = q('fortDebrief').textContent; o.info2 = q('fortInfo').textContent;
+    const G = fortressLoad(); o.gone = !G.formations.some(f => f.id === conv.id); o.orbs = G.orbs - orbs0; o.cargo = Fortress.pressure(G).cargo; o.replace = Fortress.pressure(G).replace; /* (the run's own numbers: milestone 9) */ o.convStrength = conv.strength; o.deb = q('fortDebrief').textContent; o.info2 = q('fortInfo').textContent;
     closeFortress(); openFortress(); const H = fortressLoad(); if (H.over) { o.sunkFirst = true; return JSON.stringify(o); } /* (the holds may have let an assault sink it) */
     q('fortSits').querySelector('button[data-key="patrol"]').click(); q('fortGo').click(); SF.run(200);
-    gameOver(); toTitle(); const L = fortressLoad(); o.lostCost = H.orbs - L.orbs; o.lostDeb = q('fortDebrief').textContent;
+    gameOver(); toTitle(); const L = fortressLoad(); o.lostCost = H.orbs - L.orbs; o.lostWant = Math.min(Fortress.pressure(H).replace, H.orbs); o.lostDeb = q('fortDebrief').textContent;
     return JSON.stringify(o); })()`);
   ok(/Hull \d+\/10, \d+ Orbs\. Enemy Orb stock \d+\./.test(r.info), `the hub shows the hull, the Orbs and the enemy's stock ("${r.info}")`);
   if (ok(r.found, 'within 25 steps an Orb convoy comes within reach')) {
-    ok(/Clear it to destroy it and capture its 3 Orbs\./.test(r.stakes), `its brief says what is at stake ("${r.stakes}")`);
+    ok(r.stakes.includes('Clear it to destroy it and capture its ' + r.cargo + ' Orbs.'), `its brief says what is at stake ("${r.stakes}")`);
     ok(r.convStrength <= 2 && r.gone && r.orbs === r.cargo, `cleared, the interception destroys the convoy and captures its ${r.cargo} Orbs (+${r.orbs})`);
-    ok(/destroyed: 3 Orbs captured\./.test(r.deb), `the debrief says so ("${r.deb}")`);
+    ok(r.deb.includes('destroyed: ' + r.cargo + ' Orbs captured.'), `the debrief says so ("${r.deb}")`);
     if (r.sunkFirst) console.log('note: the run sank before the lost-sortie check; it was skipped this time');
-    else ok(r.lostCost === 1 && /cost 1 Orb to replace/.test(r.lostDeb), `a lost sortie costs an Orb to replace its aircraft ("${r.lostDeb}")`); } }
+    else ok(r.lostCost === r.lostWant && (r.replace ? /cost \d+ Orbs? to replace/.test(r.lostDeb) : /The aircraft was lost\./.test(r.lostDeb)), `a lost sortie costs the difficulty's replacement (${r.replace}; paid ${r.lostCost}: "${r.lostDeb}")`); } }
 { const r = await J(A, `(() => { closeFortress(); openFortress(); const q = id => document.getElementById(id); q('fortQuit').click(); q('fortQuit').click(); document.querySelector('#fortNew [data-fd="rookie"]').click(); /* (a fresh run of its own) */
     const F = fortressLoad(); F.hull = 1; fortressSave(F); let k = 0;
     openFortress(); while (!fortressLoad().over && k++ < 40) q('fortHold').click(); const G = fortressLoad();
@@ -207,7 +209,7 @@ const A = await freshPage(5);
     const F = fortressLoad(); F.orbs = 20; F.hull = 6; fortressSave(F); openFortress(); const o = { hiddenFirst: q('fortUps').hidden }; q('fortDev').click(); o.shown = !q('fortUps').hidden;
     const up = id => q('fortUps').querySelector('[data-up="' + id + '"]'); o.labels = [...q('fortUps').children].map(b => b.textContent);
     const reach0 = Fortress.situations(fortressLoad()).filter(x => x.reach).length;
-    up('repair').click(); let G = fortressLoad(); o.repair = [G.hull, G.orbs];
+    up('repair').click(); let G = fortressLoad(); o.repair = [G.hull, G.orbs, 6 + Fortress.pressure(G).repairHull];
     up('radar').click(); G = fortressLoad(); o.radar = [G.upgrades.radar, G.orbs, Fortress.reachOf(G)]; o.reach = [reach0, Fortress.situations(G).filter(x => x.reach).length];
     up('hangar').click(); up('hangar').click(); G = fortressLoad(); o.hangar = [G.upgrades.hangar, G.orbs]; o.radarBuilt = up('radar').disabled && /built/.test(up('radar').textContent);
     o.deb = q('fortDebrief').textContent; o.unaffordable = up('guns').disabled;
@@ -221,10 +223,10 @@ const A = await freshPage(5);
   ok(r.scroll.style === 'auto', `the hub scrolls when it is taller than the screen (overflow ${r.scroll.style}, taller: ${r.scroll.tall})`);
   ok(r.barSeen && r.barSeen0, 'Launch and Hold stay in view at the top and the bottom of the scroll');
   ok(r.hiddenFirst && r.shown && r.labels.length === 5, `Develop opens the list: ${r.labels.join(' | ')}`);
-  ok(r.repair[0] === 8 && r.repair[1] === 18, `a repair spends 2 Orbs for 2 hull (hull ${r.repair[0]}, ${r.repair[1]} Orbs)`);
+  ok(r.repair[0] === r.repair[2] && r.repair[1] === 18, `a repair spends 2 Orbs for the difficulty's hull (hull ${r.repair[0]}, ${r.repair[1]} Orbs)`);
   ok(r.radar[0] === 1 && r.radar[1] === 13 && r.radar[2] === 3 && r.reach[1] >= r.reach[0] && r.radarBuilt, `the radar mast costs 5 and reaches 3 places (situations in reach ${r.reach[0]} -> ${r.reach[1]})`);
   ok(r.hangar[0] === 2 && r.hangar[1] === 4, `the hangar's two levels cost 3 and 6 (${r.hangar[1]} Orbs left)`);
-  ok(/Hull repaired to 8\./.test(r.deb) && /Radar mast built/.test(r.deb) && /Hangar 2 built/.test(r.deb), `the hub reports what was built ("${r.deb}")`);
+  ok(r.deb.includes('Hull repaired to ' + r.repair[2] + '.') && /Radar mast built/.test(r.deb) && /Hangar 2 built/.test(r.deb), `the hub reports what was built ("${r.deb}")`);
   ok(r.start.bombs === r.start.base + 1 && r.start.lvl >= 2, `the hangar arms the sortie: ${r.start.bombs} Novas (${r.start.base} + 1), weapon level ${r.start.lvl}`);
   ok(r.restart.bombs === r.start.base + 1 && r.restart.lvl >= 2, `and again after a restart (${r.restart.bombs} Novas, level ${r.restart.lvl})`); }
 

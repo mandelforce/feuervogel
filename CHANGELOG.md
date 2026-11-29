@@ -1,6 +1,21 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Fortress Run, milestone 9: the mode difficulty is the war's pressure (build 1.2.6.75; `docs/fortress-run-assessment.md`).
+  - **What differs** between Rookie, Veteran and Ace (one table, `Fortress.PRESSURE`, design 5.1):
+    - how many enemy formations are on the map at once (2, 3, 3);
+    - the share of them that are assault groups (50, 45, 55 %);
+    - how fast delivered convoys make the enemy's assaults stronger (every 3, 3, 2 convoys);
+    - what a repair gives back (3, 3, 2 hull);
+    - what a convoy and a patrol pay (4 and 2, 3 and 1, 3 and 1 Orbs);
+    - what a lost aircraft costs (0, 1, 1 Orbs).
+  - **What stays the same:**
+    - Enemy hit points.
+    - The map, the systems and the kinds of situations: the same seed gives the same war at every difficulty.
+    - The sorties' challenge, which still never reads the difficulty.
+    - The sorties' action difficulty still follows the run's difficulty, as since milestone 1.
+  - **Tuned** with one fixed playing policy and a fallible pilot (70 % cleared). Over 300 runs of 30 steps: Rookie loses 3 %, Veteran 39 %, Ace 72 %. Veteran's numbers changed a little from milestones 3 to 8 (assaults 45 %, growth every 3 convoys, repairs 3).
+  - **The new-run picker** says what each difficulty does.
 - Fortress Run, milestone 8: moving Graf Zeppelin (build 1.2.6.74; `docs/fortress-run-assessment.md`).
   - **Moving:** Move in the hub takes Graf Zeppelin to an explored place next to it (two places with the new **Engines** upgrade, 4 Orbs), never into the fog. A move takes a step: the world moves on.
   - **Its place decides** what sorties can reach, what its lookouts and radar see, and how soon assaults reach it (design 3.4).
