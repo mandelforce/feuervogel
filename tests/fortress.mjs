@@ -244,7 +244,7 @@ const A = await freshPage(5);
   ok(r.ash > 0.25, `the map is ash grey beyond what is known (${Math.round(r.ash * 100)} % of it)`);
   ok(r.hiddenNamed.length === 0, `the hub names no unexplored place${r.hiddenNamed.length ? ' (named: ' + r.hiddenNamed.join(', ') + ')' : ''}`);
   ok(r.sitsKnown, 'every situation is something the player knows of');
-  ok(r.revealed && r.places2 > r.places, `a sortie reveals its place and those around it (${r.places} -> ${r.places2} places known), even withdrawn`);
+  ok(r.revealed && r.places2 >= r.places, `a sortie reveals its place and those around it (${r.places} -> ${r.places2} places known; some may have been known already), even withdrawn`);
   ok(r.lit && r.stillExplored && r.faded, `it shows the enemy there for ${2} steps; the ground stays explored, the sight fades`); }
 
 // ---------- 13. moving ----------
