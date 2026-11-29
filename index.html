@@ -6693,7 +6693,7 @@ function neighbours(world, id) {
      convoy:  Orbs from an Orb site to a works or a stronghold (design 6.2: the enemy's supply). An opportunity: intercept it.
      assault: from a stronghold towards Graf Zeppelin's place. A threat: defend against it.
    formation: { id: 'E1'.., kind, at (its place), to (its goal), path (the places still to pass, ending at its goal), strength }
-   When it reaches its goal it leaves the map and the log says so; what that does to the war comes with the consequences (M5). */
+   When it reaches its goal it leaves the map, has its effect (arrive(), below) and the log says so. */
 const FORMATIONS = { convoy: { strength: 2, purpose: 'intercept', side: 'opportunity' }, assault: { strength: 3, purpose: 'defend', side: 'threat' } };
 const FORMATIONS_MAX = 3; // on the map at once; one more appears per step while there are fewer
 const FORMATIONS_START = ['convoy', 'assault']; // on the map when a run begins: an opportunity and a threat (design 16: the first thing the player sees)
@@ -6761,8 +6761,8 @@ const HULL_MAX = 10, GUNS = 1, CARGO = 3, FOUND = 1, REPLACE = 1, CLEARED_DAMAGE
 function strengthOf(kind, stock) { return FORMATIONS[kind].strength + (kind === 'assault' ? Math.min(ASSAULT_GROWTH, Math.floor(stock / STOCK_STEP)) : 0); }
 function arrive(s, f) {
   if (f.kind === 'convoy') { s.enemy.stock += 1; note(s, { what: 'delivered', id: f.id, kind: f.kind, at: f.at, stock: s.enemy.stock }); return; }
-  const damage = f.at === s.pos ? Math.max(0, f.strength - GUNS) : 0; /* (an assault whose goal Graf Zeppelin has left strikes nothing) */
-  s.hull = Math.max(0, s.hull - damage); note(s, { what: 'struck', id: f.id, kind: f.kind, at: f.at, strength: f.strength, damage, hull: s.hull });
+  const damage = f.at === s.pos ? Math.min(s.hull, Math.max(0, f.strength - GUNS)) : 0; /* (an assault whose goal Graf Zeppelin has left strikes nothing; the damage noted is what the hull lost) */
+  s.hull -= damage; note(s, { what: 'struck', id: f.id, kind: f.kind, at: f.at, strength: f.strength, damage, hull: s.hull });
   if (s.hull === 0) { s.over = 'sunk'; note(s, { what: 'sunk', at: s.pos }); }
 }
 // a sortie's effect on the run and the formation it was flown against (b: its brief; called by applyOutcome before the world moves on)
