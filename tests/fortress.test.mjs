@@ -22,22 +22,29 @@ const compose = (k, s, u) => SortieCompose.composeSortie(k, s, u, 'plain', 'none
 const world = (seed = 12345, diff = 'veteran') => newFortress(seed, diff);
 /* a state with its hull made whole again: the long-run tests below are about the map, and unchecked assault groups would sink the run (milestone 5) */
 const alive = s => ({ ...s, hull: HULL_MAX, over: null });
+/* the whole map explored and lit far into the future: for tests about something other than the fog (formations, briefs, consequences),
+   which would otherwise depend on what Graf Zeppelin happens to see. The fog's own tests (the end of the file) use the real thing. */
+/* what a sortie over `target` does to the fog (explore and light up the place and its neighbours), applied by hand to a state: for tests that expect applyOutcome == advance(by hand) */
+const overflown = (s, target) => { const w = worldOf(s.seed), ids = [target, ...neighbours(w, target).map(l => l.id)];
+  s.explored = [...new Set([...s.explored, ...ids])].sort((a, b) => +a.slice(1) - +b.slice(1)); for (const p of ids) s.sight[p] = s.step + Fortress.SIGHT_STEPS; return s; };
+const lit = s => { const ids = worldOf(s.seed).locations.map(l => l.id); return { ...json(s), explored: ids, sight: Object.fromEntries(ids.map(id => [id, 1e9])) }; };
 /* fly one patrol sortie: launch the patrol brief and apply an outcome (the world moves one step on) */
 const fly = (s, result = 'cleared') => { const b = brief(s, 'patrol', compose); return alive(applyOutcome(launch(s, b), b.id, { result, score: 10, frames: 20 }).state); };
 
 test('newFortress: shape for every difficulty', () => {
   for (const d of DIFFS) {
     const s = newFortress(77, d);
-    assert.deepEqual(Object.keys(s).sort(), ['active', 'diff', 'enemy', 'formations', 'history', 'hull', 'log', 'made', 'missions', 'orbs', 'over', 'pos', 'seed', 'step', 'upgrades', 'v', 'wv']);
-    const { formations, log, ...rest } = s;
+    assert.deepEqual(Object.keys(s).sort(), ['active', 'diff', 'enemy', 'explored', 'formations', 'history', 'hull', 'log', 'made', 'missions', 'orbs', 'over', 'pos', 'seed', 'sight', 'step', 'upgrades', 'v', 'wv']);
+    const { formations, log, explored, sight, ...rest } = s;
+    assert.deepEqual(sight, {}); assert.ok(explored.includes(s.pos));
     assert.deepEqual(rest, { v: VERSION, wv: WORLD_VERSION, seed: 77, diff: d, pos: worldOf(77).start, step: 0, hull: HULL_MAX, over: null, orbs: 0, enemy: { stock: 0 }, upgrades: { radar: 0, guns: 0, hangar: 0 }, missions: 0, made: FORMATIONS_START.length, active: null, history: [] });
     assert.equal(formations.length, FORMATIONS_START.length); assert.equal(log.length, FORMATIONS_START.length);
   }
 });
-test('newFortress: version 5, world version, and Graf Zeppelin at the start', () => {
+test('newFortress: version 6, world version, and Graf Zeppelin at the start', () => {
   for (const seed of [0, 1, 77, -5, 2 ** 31 + 9]) {
     const s = newFortress(seed, 'ace');
-    assert.equal(s.v, 5); assert.equal(s.v, VERSION);
+    assert.equal(s.v, 6); assert.equal(s.v, VERSION);
     assert.equal(s.wv, WORLD_VERSION);
     assert.equal(s.pos, worldOf(seed).start);
   }
@@ -200,7 +207,7 @@ test('validate: a bad v1 state is still refused', () => {
 });
 test('validate: a pos that is any location of its world is accepted', () => {
   const w = worldOf(12345);
-  for (const l of w.locations) assert.equal(validate({ ...world(12345), pos: l.id }).pos, l.id);
+  for (const l of w.locations) assert.equal(validate({ ...world(12345), pos: l.id, explored: [...new Set([...world(12345).explored, l.id])] }).pos, l.id); /* (explored must hold pos) */
 });
 test('validate: drops malformed history entries', () => {
   const s = { ...world(), history: [{ id: 'M1', result: 'cleared' }, null, { id: 5, result: 'cleared' }, { id: 'M2', result: 'won' }, 'x', { id: 'M3', result: 'lost' }] };
@@ -310,14 +317,15 @@ test('neighbours: symmetric, and never the place itself', () => {
     for (const a of w.locations) assert.ok(!neighbours(w, a.id).some(l => l.id === a.id));
   }
 });
-test('picture: carries the world and where Graf Zeppelin is', () => {
+test('picture: carries the world and where Graf Zeppelin is (all of it, once it is explored)', () => {
   for (const sd of [1, 77, 999, -4]) {
-    const s = newFortress(sd, 'rookie'), p = picture(s), w = worldOf(sd);
+    const s = lit(newFortress(sd, 'rookie')), p = picture(s), w = worldOf(sd);
+    assert.deepEqual(p.leads, []);
     assert.deepEqual(p.locations, w.locations); assert.deepEqual(p.routes, w.routes); assert.equal(p.pos, s.pos);
   }
 });
 test('picture: changing it does not change the world', () => {
-  const s = world(), before = json(worldOf(s.seed)), p = picture(s);
+  const s = lit(world()), before = json(worldOf(s.seed)), p = picture(s); /* (lit: a picture with every place to change) */
   p.locations[0].name = 'X'; p.locations.push({}); p.routes[0].kind = 'air'; p.routes.pop(); p.pos = 'L5';
   assert.deepEqual(worldOf(s.seed), before);
   assert.deepEqual(picture(s).locations, before.locations);
@@ -467,7 +475,7 @@ test('advance: one step; formations move one place along their path; arrivals le
 
 test('situations: one per formation plus a final patrol; threats first, then by eta; reach matches distance; patrol next to pos', () => {
   for (const sd of SEEDS100) {
-    let s = newFortress(sd, 'veteran');
+    let s = lit(newFortress(sd, 'veteran')); /* (lit: every formation is known; the fog has its own tests) */
     for (let i = 0; i < 10; i++, s = alive(hold(s))) {
       const w = worldOf(sd), list = situations(s), last = list[list.length - 1];
       assert.equal(list.length, s.formations.length + 1);
@@ -490,7 +498,7 @@ test('situations: one per formation plus a final patrol; threats first, then by 
 test('brief: unknown and out-of-reach keys throw; purpose, kit, sub and fits follow the rules', () => {
   let farOnes = 0, withFits = 0;
   for (const sd of SEEDS100) {
-    let s = newFortress(sd, 'veteran'); const w = worldOf(sd);
+    let s = lit(newFortress(sd, 'veteran')); const w = worldOf(sd); /* (lit: every formation is a situation) */
     for (let i = 0; i < 6; i++, s = hold(s)) {
       assert.throws(() => brief(s, 'nope', compose)); assert.throws(() => brief(s, 'E99999', compose));
       for (const q of situations(s)) {
@@ -537,12 +545,13 @@ test('launch: accepts the brief of every situation in reach; refuses tampered on
 
 test('applyOutcome moves the world exactly one step on; hold() is advance() and refuses while a sortie is active', () => {
   for (const sd of SEEDS100.slice(0, 30)) {
-    const s = holds(newFortress(sd, 'ace'), 3), b = brief(s, situations(s).find(q => q.reach).key, compose), L = launch(s, b);
+    const s = holds(lit(newFortress(sd, 'ace')), 3), b = brief(s, situations(s).find(q => q.reach).key, compose), L = launch(s, b);
     const r = applyOutcome(L, b.id, { result: 'lost', score: 12, frames: 34 });
     assert.ok(r.applied);
     const pre = json(L); pre.active = null;
     pre.history.push({ id: b.id, n: b.n, purpose: b.purpose, target: b.target, kit: b.kit, result: 'lost', score: 12, frames: 34, abandoned: false });
     pre.log.push({ step: pre.step, by: b.id, what: 'replaced', orbs: 0 }); /* (a lost sortie's effect; no Orbs to pay) */
+    overflown(pre, b.target); /* (the sortie lit up where it flew) */
     assert.deepEqual(r.state, advance(pre)); assert.equal(r.state.step, s.step + 1);
     assert.deepEqual(hold(s), advance(s)); assert.equal(hold(s).step, s.step + 1);
     assert.throws(() => hold(L), /still active/);
@@ -551,13 +560,13 @@ test('applyOutcome moves the world exactly one step on; hold() is advance() and 
   }
 });
 
-test('validate: a v2 state upgrades to v5 with the start formations; history and an active patrol brief are kept', () => {
+test('validate: a v2 state upgrades to v6 with the start formations; history and an active patrol brief are kept', () => {
   const sd = 2024, w = worldOf(sd), t = neighbours(w, w.start)[0];
   const hist = [{ id: 'M1', n: 1, purpose: 'patrol', target: t.id, kit: t.kit, result: 'cleared', score: 9, frames: 8, abandoned: false }];
   const v2 = { v: 2, wv: WORLD_VERSION, seed: sd, diff: 'veteran', pos: w.start, orbs: 0, missions: 2, active: { id: 'M2', n: 2, purpose: 'patrol', target: t.id, kit: t.kit, seed: 99 }, history: hist }, v20 = json(v2);
   const u = validate(v2);
   assert.deepEqual(v2, v20); assert.ok(u);
-  assert.equal(u.v, 5); assert.deepEqual(u.upgrades, { radar: 0, guns: 0, hangar: 0 }); assert.equal(u.step, 0); assert.equal(u.hull, HULL_MAX); assert.equal(u.over, null); assert.deepEqual(u.enemy, { stock: 0 }); assert.equal(u.made, FORMATIONS_START.length);
+  assert.equal(u.v, 6); assert.deepEqual(u.explored, newFortress(sd, 'veteran').explored); assert.deepEqual(u.sight, {}); assert.deepEqual(u.upgrades, { radar: 0, guns: 0, hangar: 0 }); assert.equal(u.step, 0); assert.equal(u.hull, HULL_MAX); assert.equal(u.over, null); assert.deepEqual(u.enemy, { stock: 0 }); assert.equal(u.made, FORMATIONS_START.length);
   assert.deepEqual(u.formations, newFortress(sd, 'veteran').formations); assert.equal(u.formations.length, FORMATIONS_START.length);
   assert.deepEqual(u.history, hist);
   assert.deepEqual(u.active, { id: 'M2', n: 2, purpose: 'patrol', target: t.id, kit: t.kit, seed: 99, key: 'patrol', sub: 0, formation: null, fits: [] });
@@ -598,7 +607,7 @@ test('validate: round-trips a state after 10 holds and a few sorties of every ki
 test('briefs for formations find a fitting encounter in the sub-seeds most of the time (intercept and defend)', () => {
   const rate = { intercept: [0, 0], defend: [0, 0] };
   for (let sd = 1; sd <= 200; sd++) {
-    let s = newFortress(sd * 7919, 'veteran');
+    let s = lit(newFortress(sd * 7919, 'veteran')); /* (lit: every formation is known) */
     for (let i = 0; i < 8; i++, s = alive(hold(s))) for (const q of situations(s)) {
       if (q.key === 'patrol' || !q.reach) continue;
       const b = brief(s, q.key, compose); rate[b.purpose][0] += b.fits.length ? 1 : 0; rate[b.purpose][1]++;
@@ -643,7 +652,7 @@ test('challenge: level and label follow the bounds; the main threat is the large
     s = alive(Fortress.hold(s)); }
 });
 test('challenge: follows the sortie, not its name: more encounters, a stronger boss, hotter ground, a stronger force all raise it', () => {
-  const s = newFortress(31337, 'veteran'), b = brief(s, 'patrol', composeC), C = composeC(b.kit, b.seed, b.sub), base = Fortress.challenge(s, b, C, FACTS).points;
+  const s = lit(newFortress(31337, 'veteran')), b = brief(s, 'patrol', composeC) /* (lit: a formation to fly against is known) */, C = composeC(b.kit, b.seed, b.sub), base = Fortress.challenge(s, b, C, FACTS).points;
   const more = json(C); more.encPlan.push({ id: 'fuelconvoy', c: 1, until: 2, live: true }); assert.ok(Fortress.challenge(s, b, more, FACTS).points > base, 'an encounter more');
   const boss = json(C); boss.bossVar = Object.assign({}, boss.bossVar, { hpK: 1.25 }); assert.ok(Fortress.challenge(s, b, boss, FACTS).points > base || (C.bossVar && C.bossVar.hpK >= 1.25), 'a stronger boss');
   const hot = json(FACTS); for (const t in hot.heat[b.kit]) hot.heat[b.kit][t] = 1; assert.ok(Fortress.challenge(s, b, C, hot).points >= base, 'hotter ground');
@@ -651,7 +660,7 @@ test('challenge: follows the sortie, not its name: more encounters, a stronger b
 });
 test('challenge: over many briefs every level occurs, patrols lean low and defences high (design 5.4: different sorties, different challenges)', () => {
   const by = { patrol: [0, 0, 0, 0], intercept: [0, 0, 0, 0], defend: [0, 0, 0, 0] };
-  for (let sd = 0; sd < 120; sd++) { let s = newFortress(sd, 'veteran');
+  for (let sd = 0; sd < 120; sd++) { let s = lit(newFortress(sd, 'veteran'));
     for (let i = 0; i < 4; i++) { for (const q of reachable(s)) { const b = brief(s, q.key, composeC); by[b.purpose][Fortress.challenge(s, b, composeC(b.kit, b.seed, b.sub), FACTS).level]++; } s = Fortress.hold(s); } }
   const all = [0, 1, 2, 3].map(l => by.patrol[l] + by.intercept[l] + by.defend[l]), mean = a => a.reduce((t, n, l) => t + n * l, 0) / a.reduce((t, n) => t + n, 0);
   if (process.argv.includes('--verbose')) console.log('challenge levels', JSON.stringify(by));
@@ -707,7 +716,7 @@ test('applyOutcome cleared over a patrol finds FOUND Orbs; withdrawn changes not
     const found = run(L, 'cleared'), e = found.log.find(e => e.what === 'found');
     assert.equal(found.orbs, s.orbs + FOUND); assert.ok(e); assert.equal(e.orbs, FOUND); assert.equal(e.at, b.target); assert.equal(e.step, s.step); assert.equal(e.by, b.id);
     /* withdrawn: the state is exactly what advance() makes of the state with the sortie booked and nothing else */
-    const w = run(L, 'withdrawn'), pre = json(L); pre.active = null; pre.history.push({ id: b.id, n: b.n, purpose: b.purpose, target: b.target, kit: b.kit, result: 'withdrawn', score: 5, frames: 9, abandoned: false });
+    const w = run(L, 'withdrawn'), pre = json(L); pre.active = null; pre.history.push({ id: b.id, n: b.n, purpose: b.purpose, target: b.target, kit: b.kit, result: 'withdrawn', score: 5, frames: 9, abandoned: false }); overflown(pre, b.target);
     assert.deepEqual(w, advance(pre)); assert.equal(w.orbs, s.orbs);
     /* lost: with no Orbs nothing is paid ('replaced' with 0); with some, REPLACE */
     const none = run(L, 'lost'), r0 = none.log.find(e => e.what === 'replaced'); assert.equal(none.orbs, 0); assert.ok(r0); assert.equal(r0.orbs, 0);
@@ -769,10 +778,10 @@ test('stakes: a patrol puts FOUND Orbs at stake; a convoy of 2 is destroyed for 
   const gone = stakes(a, { formation: 'E404' }); assert.deepEqual(gone, { orbs: FOUND, damage: 0, strike: 0 });
 });
 
-test('validate: a v3 state upgrades to v5 with a whole hull, no ending and no stock; bad hull, ending and stock values are refused', () => {
+test('validate: a v3 state upgrades to v6 with a whole hull, no ending and no stock; bad hull, ending and stock values are refused', () => {
   const v3 = json(world(555)); v3.v = 3; delete v3.hull; delete v3.over; delete v3.enemy; const v30 = json(v3);
   const u = validate(v3); assert.deepEqual(v3, v30); assert.ok(u);
-  assert.equal(u.v, 5); assert.equal(u.hull, HULL_MAX); assert.equal(u.over, null); assert.deepEqual(u.enemy, { stock: 0 });
+  assert.equal(u.v, 6); assert.equal(u.hull, HULL_MAX); assert.equal(u.over, null); assert.deepEqual(u.enemy, { stock: 0 });
   assert.deepEqual(u, world(555)); assert.deepEqual(validate(u), u);
   const s = world(555), mut = fn => { const c = json(s); fn(c); return validate(c); };
   assert.ok(mut(c => { c.hull = HULL_MAX; })); assert.ok(mut(c => { c.hull = 1; }));
@@ -873,7 +882,7 @@ test('reachOf and gunsOf: REACH + radar, GUNS + guns', () => {
 test('situations: reach follows reachOf; with the radar every formation at distance REACH+1 is reachable', () => {
   let checked = 0;
   for (let sd = 1; sd <= 40; sd++) {
-    const base = newFortress(sd, 'veteran'), w = worldOf(base.seed);
+    const base = lit(newFortress(sd, 'veteran')), w = worldOf(base.seed); /* (lit: a formation REACH+1 away is known) */
     const far = w.locations.filter(l => distance(w, base.pos, l.id) === REACH + 1);
     for (const l of far.slice(0, 3)) {
       const f = { id: 'E9', kind: 'convoy', at: l.id, to: l.id, path: [l.id], strength: 2 };
@@ -911,9 +920,9 @@ test('challenge: a hangar lowers the points by exactly CHALLENGE.support per lev
           assert.notEqual(c.main.part, 'support'); assert.equal(c.main.part, c0.main.part); } }
       s = alive(hold(s)); } }
 });
-test('validate: a v4 state upgrades to v5 with no upgrades; bad upgrade levels are refused; bought upgrades round-trip', () => {
+test('validate: a v4 state upgrades to v6 with no upgrades; bad upgrade levels are refused; bought upgrades round-trip', () => {
   const v4 = json(world(555)); v4.v = 4; delete v4.upgrades; const v40 = json(v4), u = validate(v4);
-  assert.deepEqual(v4, v40); assert.ok(u); assert.equal(u.v, 5); assert.deepEqual(u.upgrades, { radar: 0, guns: 0, hangar: 0 }); assert.deepEqual(u, world(555));
+  assert.deepEqual(v4, v40); assert.ok(u); assert.equal(u.v, 6); assert.deepEqual(u.upgrades, { radar: 0, guns: 0, hangar: 0 }); assert.deepEqual(u, world(555));
   const mut = fn => { const c = json(world(555)); fn(c); return validate(c); };
   for (const id of Object.keys(UPGRADES)) {
     assert.equal(mut(c => { c.upgrades[id] = -1; }), null, id + ' negative'); assert.equal(mut(c => { c.upgrades[id] = 0.5; }), null, id + ' fractional');
@@ -921,7 +930,7 @@ test('validate: a v4 state upgrades to v5 with no upgrades; bad upgrade levels a
     assert.equal(mut(c => { c.upgrades[id] = '1'; }), null, id + ' a string'); assert.ok(mut(c => { c.upgrades[id] = UPGRADES[id].costs.length; }), id + ' at max');
   }
   for (const bad of [null, 3, 'x', [], []]) assert.equal(mut(c => { c.upgrades = bad; }), null, 'upgrades ' + JSON.stringify(bad));
-  assert.equal(mut(c => { delete c.upgrades; }), null, 'no upgrades on a v5 state');
+  assert.equal(mut(c => { delete c.upgrades; }), null, 'no upgrades on a v6 state');
   let s = rich(555, 100); for (const id of ['radar', 'guns', 'guns', 'hangar', 'hangar']) s = buy(s, id);
   assert.deepEqual(s.upgrades, { radar: 1, guns: 2, hangar: 2 }); assert.deepEqual(validate(json(s)), s);
 });
