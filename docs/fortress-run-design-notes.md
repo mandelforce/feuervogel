@@ -10,7 +10,7 @@ The notes keep three kinds of statement apart:
 - **Built**, a fact that can be checked in the code or the tests.
 - **Proposed**, which needs the owner's view.
 
-Build 1.2.6.77, branch `claude/fortress-run-m6`. Fortress Run is reached on local builds only: Settings > Fortress Run.
+Build 1.2.6.78, branch `claude/fortress-run-m6`. Fortress Run is reached from Settings > Fortress Run at the title, on every build (owner, 2026-11-29).
 
 ---
 
@@ -174,7 +174,7 @@ The playtest can veto a rule that is clearly wrong; it cannot prove one right. P
    - **What was measured:** a purposeful run is won in about 8 steps.
    - **Options:** the sky fortress could need several cleared attacks (more on harder difficulties), or be shielded by the enemy's Orb stock. The second would make denying convoys part of the victory (design 6.2).
 2. **Playtests with people**, on a phone and a PC, with the questions of design section 16. The bot cannot judge whether the strategic layer is interesting or the hub readable.
-3. **Visibility:** whether Fortress Run should leave local builds.
+3. **Visibility:** decided (owner, 2026-11-29): Settings > Fortress Run on every build.
 4. **Content for the remaining purposes:**
    - escort and rescue (new encounters);
    - the river and the water-convoy example of design 9.6, as a strategic route (the game's valley convoy is the model);

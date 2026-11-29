@@ -403,7 +403,7 @@ The Fortress Run's rules are a pure file, `tools/fortress.js`, and `fortress.tes
 - that the copy embedded in `index.html` is current. It fails while that copy is old; refresh it with `node scripts/embed-citygen.mjs`.
 
 `fortress.mjs` checks the game's side in the browser (CI, blocking, under 20 s). It covers:
-- the hub, reached from Settings > Fortress Run at the title, on a local build;
+- the hub, reached from Settings > Fortress Run at the title;
 - a new run's difficulty;
 - a sortie that is tagged with its mission, never ranked, has no continues and flies at the run's difficulty, while the player's own difficulty stays saved, even when Settings are saved mid-sortie, and comes back at the title;
 - the three ends, each applied once: cleared, lost and withdrawn;

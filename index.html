@@ -7155,7 +7155,7 @@ function rsRun(o, k, fn) { const po = rsObj, pk = rsKey; rsObj = o; rsKey = k; t
 const onStream = (on, fn) => function (...a) { const was = simOn; simOn = on; try { return fn.apply(this, a); } finally { simOn = was; } };
 // fx(): run a visual-effect block on the free stream. Used where an effect only runs when lowFX is off (a speed setting that differs between devices).
 const fx = fn => onStream(false, fn)();
-const VERSION = '1.2.6.77'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
+const VERSION = '1.2.6.78'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
 const FRAME2 = document.documentElement.classList.contains('standalone') ? 0 : 12; // the 6px frame on both sides (none in the Home Screen app)
 const W = 224, H = (() => {
   // size the playfield to the box #app really offers (minus its padding and the frame), so it fills the screen width
@@ -13751,7 +13751,7 @@ function restartStage() { // pause menu: restart the stage in the mode being pla
 }
 function startRetro() { setRetroArt(true); startAt(1); run.retro = true; run.ranked = false; } // Retro Run: the old campaign, as it was; nothing goes to the leaderboard
 /* ================= fortress: the Fortress Run, the game's side (its rules are in tools/fortress.js) =================
-   A separate mode (docs/fortress-run-assessment.md), for now reached only on a local build: Settings > Fortress Run, at the title. Its state is
+   A separate mode (docs/fortress-run-assessment.md), reached from Settings > Fortress Run at the title (on every build since 1.2.6.78). Its state is
    its own (KEY.fortress, read through Fortress.validate) and it never reads or writes another mode's data.
    A sortie is a composed sortie, as a Daily Sortie's is: run.sortie.daily holds the composer's input, so sortieOf rebuilds it as ever, and
    run.sortie.fortress holds the brief (id, n, kit, seed) on top. Of the Daily Sortie's own nothing applies (date, rating, twist: the brief asks
@@ -13761,7 +13761,6 @@ function startRetro() { setRetroArt(true); startAt(1); run.retro = true; run.ran
    A sortie ends at the hub: cleared (finishResults), lost (gameOver; no continues: maxCont), withdrawn (Pause > Quit). Its outcome applies to
    the fortress once (Fortress.applyOutcome). A sortie left without one (the page closed, its resume declined) counts as withdrawn the next
    time the hub opens (fortressSettle). */
-function fortressAllowed() { return LB_TEST; } // (local builds only, until the mode is ready to show)
 function fortressOn() { return !!(run.sortie && run.sortie.fortress); }
 function fortressLoad() { return Fortress.validate(store.getJSON(KEY.fortress, null)); }
 function fortressSave(F) { store.setJSON(KEY.fortress, F); }
@@ -13895,7 +13894,6 @@ function fortMainThreat(c) {
 }
 const fortPips = c => '▮'.repeat(c.level + 1) + '▯'.repeat(3 - c.level);
 function openFortress(debrief) {
-  if (!fortressAllowed()) return;
   const F = fortressSettle(fortressLoad()), el = id => document.getElementById(id);
   el('fortNew').hidden = !!F; el('fortHub').hidden = !F; el('fortQuit').textContent = 'Abandon run'; delete el('fortQuit').dataset.sure;
   if (F) { el('fortDev').hidden = el('fortMoveBtn').hidden = false; fortHubFill(F, debrief); }
@@ -23290,7 +23288,7 @@ for (const b of document.querySelectorAll('#sRumble button')) b.setAttribute('ar
   const pb = document.getElementById('sPower'); pb.setAttribute('aria-pressed', String(!!settings.power)); pb.textContent = settings.power ? 'On' : 'Off';
   const ab = document.getElementById('sAsh'); ab.setAttribute('aria-pressed', String(!!settings.ash)); ab.textContent = settings.ash ? 'On' : 'Off';
   document.getElementById('sAshLook').textContent = ASH_LOOKS[settings.ashLook] || ASH_LOOKS.arcade; document.getElementById('sAshLookRow').hidden = !settings.ash;
-  document.getElementById('sFortRow').hidden = app.state !== 'title' || !fortressAllowed(); /* (the Fortress Run: at the title, on a local build only) */ const dr = document.getElementById('sDailyRow'); dr.hidden = app.state !== 'title'; if (!dr.hidden) document.getElementById('sDailyKit').textContent = '(' + dailyToday().kit.toUpperCase() + ')'; // only at the title: a Daily Sortie starts from there
+  document.getElementById('sFortRow').hidden = app.state !== 'title'; /* (the Fortress Run: at the title, as the Daily Sortie) */ const dr = document.getElementById('sDailyRow'); dr.hidden = app.state !== 'title'; if (!dr.hidden) document.getElementById('sDailyKit').textContent = '(' + dailyToday().kit.toUpperCase() + ')'; // only at the title: a Daily Sortie starts from there
 }
 function buildHelp() {
   const box = document.getElementById('helpBox'); if (!box || box.dataset.built) return; box.dataset.built = '1';

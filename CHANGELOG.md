@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Fortress Run: on every build (build 1.2.6.78; owner: "Show it everywhere"). Settings > Fortress Run, at the title above the Daily Sortie, now shows in the published game too; until now it was on local builds only. It stays unranked and reads no other mode's data.
 - Fortress Run, milestone 10: the playtest pass and the design notes (build 1.2.6.77; `docs/fortress-run-design-notes.md`).
   - **The playtest:** `tests/fortress-playtest.mjs` (by hand) flies Fortress briefs of every challenge level in the real game with the harness's fallible bot and compares the rating with the hits taken.
   - **What it found:** the rating predicted little (rank correlation 0.27, then 0.01 with a climate table borrowed from the Daily Sortie's baseline). In Fortress sorties the count of set pieces barely mattered; fortified ground and the climate did, and the city flew hardest.

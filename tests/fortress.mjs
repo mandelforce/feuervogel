@@ -5,7 +5,7 @@
 //   node tests/fortress.mjs --verbose   also every check that passes, with what it measured
 //   node tests/fortress.mjs --update-facts   rewrites tests/fortress-enc-facts.json from the game's ENC (after a change to the encounters)
 // Checks:
-//   1. the entry: Settings > Fortress Run at the title only (local builds); a new run picks its difficulty; the hub shows the fortress and the next sortie.
+//   1. the entry: Settings > Fortress Run at the title only, on every build; a new run picks its difficulty; the hub shows the fortress and the next sortie.
 //   2. a sortie: the brief's composed sortie flies, tagged with its mission, never ranked, no continues, at the run's difficulty, while the
 //      player's own difficulty stays saved (even when Settings are saved mid-sortie) and comes back at the title.
 //   3. the three ends: cleared (results -> hub), lost (game over -> hub), withdrawn (Pause > Quit -> hub); each outcome applies once.
@@ -73,7 +73,7 @@ const A = await freshPage(5);
 { const r = await J(A, `(() => { syncSettingsUI(); const title = document.getElementById('sFortRow').hidden, above = document.getElementById('sFortRow').nextElementSibling === document.getElementById('sDailyRow');
     document.getElementById('sFort').click(); const q = id => document.getElementById(id), o = { title, above, open: q('fortAsk').classList.contains('open'), fresh: !q('fortNew').hidden && q('fortHub').hidden, store: localStorage.getItem('feuervogel-fortress') };
     q('fortBack').click(); o.closed = !q('fortAsk').classList.contains('open'); return JSON.stringify(o); })()`);
-  ok(r.title === false, 'Settings > Fortress Run is shown at the title on a local build');
+  ok(r.title === false, 'Settings > Fortress Run is shown at the title');
   ok(r.above, 'its row sits right above the Daily Sortie\'s');
   ok(r.open && r.fresh && r.store === null, 'it opens the hub; with no run yet it asks for a difficulty and stores nothing');
   ok(r.closed, 'Back closes the hub'); }
