@@ -1,6 +1,17 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Fortress Run, milestone 3: situations (build 1.2.6.69; `docs/fortress-run-assessment.md`).
+  - **Formations:**
+    - Kinds: Orb convoys (Orb site to works or stronghold, in the enemy's own country) and assault groups (stronghold to Graf Zeppelin's place).
+    - Each moves one place along the shortest route per strategic step. A step passes when a sortie ends, or with the hub's new **Hold position**.
+    - Arrivals are logged and reported in the hub; what they do to the war comes with milestone 5.
+    - At most three formations are on the map; one appears per step while there are fewer.
+  - **Situations:**
+    - Each formation is a threat or an opportunity, listed with when it reaches its goal; a patrol is always offered.
+    - A place within two steps of Graf Zeppelin can be flown to; the others are shown out of reach.
+  - **Briefs** carry a purpose (intercept, defend, patrol). The sortie holds an encounter that fits it, where the climate has one, and the hub names it ("Expect: RIDGE SWEEP"). This is done without changing the composer: the brief takes the first of the composer's sub-seeds whose sortie holds a fitting encounter. That sub-seed is in the saved composer input, so resume rebuilds the same sortie. Measured: 91 % of interceptions and 100 % of defences fit; the forest has no interception encounter of its own.
+  - **Saves:** format 3; format 2 saves are upgraded.
 - Fortress Run, milestone 2: the battlefield (build 1.2.6.68; `docs/fortress-run-assessment.md`).
   - **The map:** each run has a seeded map of 8 to 11 named places in four bands, south to north.
     - The bands are the friendly coast, then three enemy bands. Each band has one climate, from an authored theatre.

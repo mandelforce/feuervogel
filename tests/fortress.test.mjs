@@ -14,19 +14,27 @@ const require = createRequire(import.meta.url);
 const Fortress = require('../tools/fortress.js');
 const SortieCompose = require('../tools/sortie-compose.js');
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const { DIFFS, ACTION, PATROL_KITS, HISTORY_MAX, VERSION, WORLD_VERSION, THEATRES, NAMES, BANDS, MAP_SIZE, worldOf, neighbours, picture, newFortress, validate, nextBrief, launch, applyOutcome } = Fortress;
+const { DIFFS, ACTION, PATROL_KITS, HISTORY_MAX, VERSION, WORLD_VERSION, THEATRES, NAMES, BANDS, MAP_SIZE, worldOf, neighbours, picture, newFortress, validate, brief, launch, applyOutcome, hold, advance, situations, routeBetween, distance, locationOf, hashInt,
+  FORMATIONS, FORMATIONS_MAX, FORMATIONS_START, REACH, LOG_MAX, PURPOSE_ENC, SUB_TRIES } = Fortress;
 const json = x => JSON.parse(JSON.stringify(x));
+const compose = (k, s, u) => SortieCompose.composeSortie(k, s, u, 'plain', 'none', 'off', 'day');
 const world = (seed = 12345, diff = 'veteran') => newFortress(seed, diff);
-/* fly one sortie: launch the next brief and apply an outcome */
-const fly = (s, result = 'cleared') => { const b = nextBrief(s); return applyOutcome(launch(s, b), b.id, { result, score: 10, frames: 20 }).state; };
+/* fly one patrol sortie: launch the patrol brief and apply an outcome (the world moves one step on) */
+const fly = (s, result = 'cleared') => { const b = brief(s, 'patrol', compose); return applyOutcome(launch(s, b), b.id, { result, score: 10, frames: 20 }).state; };
 
 test('newFortress: shape for every difficulty', () => {
-  for (const d of DIFFS) assert.deepEqual(newFortress(77, d), { v: VERSION, wv: WORLD_VERSION, seed: 77, diff: d, pos: worldOf(77).start, orbs: 0, missions: 0, active: null, history: [] });
+  for (const d of DIFFS) {
+    const s = newFortress(77, d);
+    assert.deepEqual(Object.keys(s).sort(), ['active', 'diff', 'formations', 'history', 'log', 'made', 'missions', 'orbs', 'pos', 'seed', 'step', 'v', 'wv']);
+    const { formations, log, ...rest } = s;
+    assert.deepEqual(rest, { v: VERSION, wv: WORLD_VERSION, seed: 77, diff: d, pos: worldOf(77).start, step: 0, orbs: 0, missions: 0, made: FORMATIONS_START, active: null, history: [] });
+    assert.equal(formations.length, FORMATIONS_START); assert.equal(log.length, FORMATIONS_START);
+  }
 });
-test('newFortress: version 2, world version, and Graf Zeppelin at the start', () => {
+test('newFortress: version 3, world version, and Graf Zeppelin at the start', () => {
   for (const seed of [0, 1, 77, -5, 2 ** 31 + 9]) {
     const s = newFortress(seed, 'ace');
-    assert.equal(s.v, 2); assert.equal(s.v, VERSION);
+    assert.equal(s.v, 3); assert.equal(s.v, VERSION);
     assert.equal(s.wv, WORLD_VERSION);
     assert.equal(s.pos, worldOf(seed).start);
   }
@@ -40,17 +48,17 @@ test('ACTION maps rookie/veteran/ace to 0/1/2 and has exactly the DIFFS keys', (
   assert.deepEqual(Object.keys(ACTION).sort(), [...DIFFS].sort());
 });
 
-test('nextBrief: same state, same brief', () => {
+test('brief (patrol): same state, same brief', () => {
   const s = world();
-  assert.deepEqual(nextBrief(s), nextBrief(json(s)));
+  assert.deepEqual(brief(s, 'patrol', compose), brief(json(s), 'patrol', compose));
 });
-test('nextBrief: ids and n count from 1', () => {
+test('brief (patrol): ids and n count from 1', () => {
   let s = world();
-  for (let i = 1; i <= 4; i++) { const b = nextBrief(s); assert.equal(b.id, 'M' + i); assert.equal(b.n, i); s = fly(s); }
+  for (let i = 1; i <= 4; i++) { const b = brief(s, 'patrol', compose); assert.equal(b.id, 'M' + i); assert.equal(b.n, i); s = fly(s); }
 });
-test('nextBrief: the target is a neighbour of pos, an enemy one when there is one, and the kit is its kit', () => {
+test('brief (patrol): the target is a neighbour of pos, an enemy one when there is one, and the kit is its kit', () => {
   for (let seed = 1; seed <= 200; seed++) {
-    const s = newFortress(seed, 'veteran'), w = worldOf(seed), near = neighbours(w, s.pos), b = nextBrief(s);
+    const s = newFortress(seed, 'veteran'), w = worldOf(seed), near = neighbours(w, s.pos), b = brief(s, 'patrol', compose);
     const t = near.find(l => l.id === b.target);
     assert.ok(t, 'seed ' + seed + ': target ' + b.target + ' is not next to ' + s.pos);
     if (near.some(l => l.side === 'enemy')) assert.equal(t.side, 'enemy', 'seed ' + seed);
@@ -58,57 +66,57 @@ test('nextBrief: the target is a neighbour of pos, an enemy one when there is on
     assert.equal(b.purpose, 'patrol');
   }
 });
-test('nextBrief: later briefs keep to the same rule', () => {
+test('brief (patrol): later briefs keep to the same rule', () => {
   let s = world();
   for (let i = 0; i < 12; i++) {
-    const b = nextBrief(s), t = worldOf(s.seed).locations.find(l => l.id === b.target);
+    const b = brief(s, 'patrol', compose), t = worldOf(s.seed).locations.find(l => l.id === b.target);
     assert.ok(neighbours(worldOf(s.seed), s.pos).some(l => l.id === b.target)); assert.equal(b.kit, t.kit);
     s = fly(s);
   }
 });
-test('nextBrief: different world seeds give different mission seeds', () => {
-  assert.notEqual(nextBrief(world(1)).seed, nextBrief(world(2)).seed);
+test('brief (patrol): different world seeds give different mission seeds', () => {
+  assert.notEqual(brief(world(1), 'patrol', compose).seed, brief(world(2), 'patrol', compose).seed);
 });
-test('nextBrief: different missions mostly get different seeds', () => {
+test('brief (patrol): different missions mostly get different seeds', () => {
   const seeds = new Set(); let s = world();
-  for (let i = 0; i < 20; i++) { seeds.add(nextBrief(s).seed); s = fly(s); }
+  for (let i = 0; i < 20; i++) { seeds.add(brief(s, 'patrol', compose).seed); s = fly(s); }
   assert.ok(seeds.size >= 19, 'only ' + seeds.size + ' distinct seeds in 20 briefs');
 });
-test('nextBrief: does not depend on earlier outcomes', () => {
+test('brief (patrol): does not depend on earlier outcomes', () => {
   const a = fly(world(), 'cleared'), b = fly(world(), 'lost'), c = fly(world(), 'withdrawn');
-  assert.deepEqual(nextBrief(a), nextBrief(b));
-  assert.deepEqual(nextBrief(a), nextBrief(c));
+  assert.deepEqual(brief(a, 'patrol', compose), brief(b, 'patrol', compose));
+  assert.deepEqual(brief(a, 'patrol', compose), brief(c, 'patrol', compose));
 });
 
 test('purity: launch does not mutate its input', () => {
-  const s = world(), brief = nextBrief(s), s0 = json(s), b0 = json(brief);
-  const out = launch(s, brief);
-  assert.deepEqual(s, s0); assert.deepEqual(brief, b0);
+  const s = world(), b = brief(s, 'patrol', compose), s0 = json(s), b0 = json(b);
+  const out = launch(s, b);
+  assert.deepEqual(s, s0); assert.deepEqual(b, b0);
   assert.notEqual(out, s);
-  out.active.kit = 'x'; assert.deepEqual(brief, b0);
+  out.active.kit = 'x'; assert.deepEqual(b, b0);
 });
 test('purity: applyOutcome does not mutate its input', () => {
-  const s = launch(world(), nextBrief(world())), s0 = json(s);
+  const s = launch(world(), brief(world(), 'patrol', compose)), s0 = json(s);
   const r = applyOutcome(s, 'M1', { result: 'cleared', score: 5, frames: 6 });
   assert.deepEqual(s, s0); assert.ok(r.applied); assert.notEqual(r.state, s);
 });
 
 test('launch: sets active and missions', () => {
-  const s = world(), b = nextBrief(s), out = launch(s, b);
+  const s = world(), b = brief(s, 'patrol', compose), out = launch(s, b);
   assert.deepEqual(out.active, b); assert.equal(out.missions, b.n);
 });
 test('launch: throws while a sortie is active', () => {
-  const s = launch(world(), nextBrief(world()));
-  assert.throws(() => launch(s, nextBrief(s)));
+  const s = launch(world(), brief(world(), 'patrol', compose));
+  assert.throws(() => launch(s, brief(s, 'patrol', compose)));
 });
 
 test('launch: refuses a brief that is not the next one', () => {
-  const s = world(), b = nextBrief(s);
+  const s = world(), b = brief(s, 'patrol', compose);
   assert.throws(() => launch(s, Object.assign({}, b, { n: b.n + 1 })));
   assert.throws(() => launch(s, null));
 });
 test('applyOutcome: a large score is kept whole (no 32-bit wrap)', () => {
-  const s = world(), b = nextBrief(s), r = applyOutcome(launch(s, b), b.id, { result: 'cleared', score: 5e9, frames: 12.7 });
+  const s = world(), b = brief(s, 'patrol', compose), r = applyOutcome(launch(s, b), b.id, { result: 'cleared', score: 5e9, frames: 12.7 });
   assert.equal(r.state.history[0].score, 5e9); assert.equal(r.state.history[0].frames, 12);
 });
 test('validate: cleans the numbers of history entries', () => {
@@ -117,7 +125,7 @@ test('validate: cleans the numbers of history entries', () => {
   assert.equal(h.score, 0); assert.equal(h.frames, 0); assert.equal(h.abandoned, true);
 });
 test('applyOutcome: applies once, then is idempotent', () => {
-  const s = launch(world(), nextBrief(world()));
+  const s = launch(world(), brief(world(), 'patrol', compose));
   const r1 = applyOutcome(s, 'M1', { result: 'cleared', score: 100, frames: 600 });
   assert.equal(r1.applied, true); assert.equal(r1.state.history.length, 1); assert.equal(r1.state.active, null);
   assert.equal(r1.state.history[0].id, 'M1'); assert.equal(r1.state.history[0].result, 'cleared');
@@ -125,19 +133,19 @@ test('applyOutcome: applies once, then is idempotent', () => {
   assert.equal(r2.applied, false); assert.deepEqual(r2.state, r1.state);
 });
 test('applyOutcome: a wrong id is not applied', () => {
-  const s = launch(world(), nextBrief(world()));
+  const s = launch(world(), brief(world(), 'patrol', compose));
   const r = applyOutcome(s, 'M9', { result: 'cleared' });
   assert.equal(r.applied, false); assert.deepEqual(r.state, s);
 });
 test('applyOutcome: an invalid result is not applied', () => {
-  const s = launch(world(), nextBrief(world()));
+  const s = launch(world(), brief(world(), 'patrol', compose));
   for (const o of [{ result: 'won' }, {}, null, undefined]) { const r = applyOutcome(s, 'M1', o); assert.equal(r.applied, false); assert.deepEqual(r.state, s); }
 });
 test('applyOutcome: nothing active is not applied', () => {
   assert.equal(applyOutcome(world(), 'M1', { result: 'cleared' }).applied, false);
 });
 test('applyOutcome: bad score/frames clamp to 0, abandoned stays boolean', () => {
-  const s = launch(world(), nextBrief(world()));
+  const s = launch(world(), brief(world(), 'patrol', compose));
   for (const bad of [-5, 'abc', undefined, null, NaN]) {
     const h = applyOutcome(s, 'M1', { result: 'lost', score: bad, frames: bad }).state.history[0];
     assert.equal(h.score, 0); assert.equal(h.frames, 0);
@@ -157,23 +165,23 @@ test('validate: accepts a fresh state and round-trips through JSON', () => {
   const s = world();
   assert.deepEqual(validate(s), s);
   assert.deepEqual(validate(JSON.parse(JSON.stringify(s))), s);
-  const busy = launch(fly(world()), nextBrief(fly(world())));
+  const busy = launch(fly(world()), brief(fly(world()), 'patrol', compose));
   assert.deepEqual(validate(json(busy)), busy);
 });
 test('validate: refuses what is not a Fortress state', () => {
   const s = world();
-  const bad = [null, undefined, 'x', 5, {}, { ...s, v: VERSION + 1 }, { ...s, v: 3 }, { ...s, v: 0 }, { ...s, wv: WORLD_VERSION + 1 }, { ...s, wv: undefined }, { ...s, pos: 'L99' }, { ...s, pos: undefined }, { ...s, diff: 'god' }, { ...s, seed: 1.5 }, { ...s, seed: '1' },
+  const bad = [null, undefined, 'x', 5, {}, { ...s, v: VERSION + 1 }, { ...s, v: 4 }, { ...s, v: 0 }, { ...s, step: -1 }, { ...s, made: -1 }, { ...s, formations: {} }, { ...s, log: null }, { ...s, wv: WORLD_VERSION + 1 }, { ...s, wv: undefined }, { ...s, pos: 'L99' }, { ...s, pos: undefined }, { ...s, diff: 'god' }, { ...s, seed: 1.5 }, { ...s, seed: '1' },
     { ...s, orbs: -1 }, { ...s, missions: -1 }, { ...s, history: {} }, { ...s, history: null },
     { ...s, active: { id: 'M1', n: 1, kit: 'nope', seed: 3 } }, { ...s, active: {} }];
   for (const b of bad) assert.equal(validate(b), null, JSON.stringify(b));
 });
-test('validate: upgrades a v1 state to v2 at the start, history kept', () => {
+test('validate: upgrades a v1 state to v3 at the start, history kept', () => {
   const hist = [{ id: 'M1', n: 1, purpose: 'patrol', kit: 'desert', result: 'cleared', score: 40, frames: 90, abandoned: false },
     { id: 'M2', n: 2, purpose: 'patrol', kit: 'city', result: 'lost', score: 7, frames: 30, abandoned: true }];
   const v1 = { v: 1, seed: 4242, diff: 'ace', orbs: 0, missions: 2, active: null, history: hist }, v10 = json(v1);
   const u = validate(v1);
   assert.deepEqual(v1, v10);
-  assert.equal(u.v, 2); assert.equal(u.wv, WORLD_VERSION); assert.equal(u.pos, worldOf(4242).start);
+  assert.equal(u.v, VERSION); assert.equal(u.formations.length, FORMATIONS_START); assert.equal(u.wv, WORLD_VERSION); assert.equal(u.pos, worldOf(4242).start);
   assert.equal(u.seed, 4242); assert.equal(u.diff, 'ace'); assert.equal(u.missions, 2);
   assert.deepEqual(u.history.map(h => [h.id, h.kit, h.result, h.score, h.frames, h.abandoned]), hist.map(h => [h.id, h.kit, h.result, h.score, h.frames, h.abandoned]));
   assert.deepEqual(validate(u), u);
@@ -181,7 +189,7 @@ test('validate: upgrades a v1 state to v2 at the start, history kept', () => {
 test('validate: an upgraded v1 state with a sortie in flight keeps it', () => {
   const v1 = { v: 1, seed: 9, diff: 'rookie', orbs: 0, missions: 1, active: { id: 'M1', n: 1, purpose: 'patrol', kit: 'forest', seed: 55 }, history: [] };
   const u = validate(v1);
-  assert.equal(u.v, 2); assert.equal(u.active.id, 'M1'); assert.equal(u.active.kit, 'forest');
+  assert.equal(u.v, VERSION); assert.equal(u.active.id, 'M1'); assert.equal(u.active.kit, 'forest');
 });
 test('validate: a bad v1 state is still refused', () => {
   assert.equal(validate({ v: 1, seed: 1.5, diff: 'ace', orbs: 0, missions: 0, active: null, history: [] }), null);
@@ -196,7 +204,7 @@ test('validate: drops malformed history entries', () => {
   assert.deepEqual(validate(s).history.map(h => h.id), ['M1', 'M3']);
 });
 test('validate: returns a copy', () => {
-  const s = launch(fly(world()), nextBrief(fly(world()))), s0 = json(s);
+  const s = launch(fly(world()), brief(fly(world()), 'patrol', compose)), s0 = json(s);
   const v = validate(s);
   v.active.kit = 'x'; v.history.push({}); v.orbs = 9;
   assert.deepEqual(s, s0);
@@ -209,7 +217,7 @@ test('the first 5 briefs of 30 worlds compose, and compose the same twice', () =
   for (let seed = 1; seed <= 30; seed++) {
     let s = newFortress(seed * 7919, 'veteran');
     for (let i = 0; i < 5; i++) {
-      const b = nextBrief(s);
+      const b = brief(s, 'patrol', compose);
       const a = SortieCompose.composeSortie(b.kit, b.seed, 0, 'plain', 'none', 'off', 'day');
       assert.ok(a && a.segs, 'no segs for seed ' + seed + ' ' + b.id);
       const again = SortieCompose.composeSortie(b.kit, b.seed, 0, 'plain', 'none', 'off', 'day');
@@ -314,7 +322,7 @@ test('picture: changing it does not change the world', () => {
   assert.deepEqual(worldOf(s.seed), before);
 });
 test('applyOutcome: history entries carry the target', () => {
-  const s = world(), b = nextBrief(s), r = applyOutcome(launch(s, b), b.id, { result: 'cleared', score: 1, frames: 2 });
+  const s = world(), b = brief(s, 'patrol', compose), r = applyOutcome(launch(s, b), b.id, { result: 'cleared', score: 1, frames: 2 });
   assert.equal(r.state.history[0].target, b.target); assert.ok(b.target);
   assert.equal(r.state.history[0].kit, b.kit);
   assert.deepEqual(validate(r.state), r.state);
@@ -324,6 +332,7 @@ test('the state does not move on its own: pos stays at the start after sorties',
   for (let i = 0; i < 5; i++) s = fly(s);
   assert.equal(s.pos, worldOf(s.seed).start);
 });
+
 
 test('the copy embedded in index.html is current', () => {
   const html = readFileSync(join(root, 'index.html'), 'utf8');
@@ -347,13 +356,13 @@ test('Fortress.hash equals SortieCompose.hash bit for bit', () => {
 
 // ---- hardening (milestone 2 review) ----
 test('launch: only the exact next brief (not one with another target or kit)', () => {
-  const s = newFortress(4242, 'ace'), b = nextBrief(s), w = Fortress.worldOf(s.seed), other = w.locations.find(l => l.id !== b.target);
+  const s = newFortress(4242, 'ace'), b = brief(s, 'patrol', compose), w = Fortress.worldOf(s.seed), other = w.locations.find(l => l.id !== b.target);
   assert.throws(() => launch(s, Object.assign({}, b, { target: other.id })));
   assert.throws(() => launch(s, Object.assign({}, b, { kit: b.kit === 'desert' ? 'winter' : 'desert' })));
-  assert.doesNotThrow(() => launch(s, nextBrief(s)));
+  assert.doesNotThrow(() => launch(s, brief(s, 'patrol', compose)));
 });
 test('validate: an active brief must name a place of its world, in that place\'s climate', () => {
-  const s = launch(newFortress(4242, 'ace'), nextBrief(newFortress(4242, 'ace')));
+  const s = launch(newFortress(4242, 'ace'), brief(newFortress(4242, 'ace'), 'patrol', compose));
   assert.ok(validate(json(s)));
   const gone = json(s); gone.active.target = 'L99'; assert.equal(validate(gone), null);
   const wrong = json(s); wrong.active.kit = wrong.active.kit === 'desert' ? 'winter' : 'desert'; assert.equal(validate(wrong), null);
@@ -361,4 +370,243 @@ test('validate: an active brief must name a place of its world, in that place\'s
 });
 test('validate: a seed outside 32 bits is refused', () => {
   const s = json(newFortress(5, 'rookie')); s.seed = 2 ** 32 + 5; assert.equal(validate(s), null);
+});
+
+/* ---------------- milestone 3: formations, steps, situations, briefs ---------------- */
+/* an independent breadth-first distance (not routeBetween): from the routes alone */
+function bfs(w, from) {
+  const adj = {}; for (const l of w.locations) adj[l.id] = [];
+  for (const q of w.routes) { adj[q.a].push(q.b); adj[q.b].push(q.a); }
+  const d = { [from]: 0 }, todo = [from];
+  for (let i = 0; i < todo.length; i++) for (const n of adj[todo[i]]) if (!(n in d)) { d[n] = d[todo[i]] + 1; todo.push(n); }
+  return d;
+}
+const isNear = (w, a, b) => neighbours(w, a).some(l => l.id === b);
+const holds = (s, n) => { for (let i = 0; i < n; i++) s = hold(s); return s; };
+const SEEDS100 = SEEDS.slice(0, 100);
+
+test('routeBetween: [] for the same place; a shortest path along neighbours that ends at `to`; distance is its length', () => {
+  let pairs = 0;
+  for (const sd of SEEDS100) {
+    const w = worldOf(sd), ids = w.locations.map(l => l.id);
+    assert.deepEqual(routeBetween(w, 'L0', 'L0'), []); assert.equal(distance(w, 'L3', 'L3'), 0);
+    for (let k = 0; k < 12; k++) {
+      const a = ids[Math.floor(hash01(sd, k * 2) * ids.length)], b = ids[Math.floor(hash01(sd, k * 2 + 1) * ids.length)];
+      const path = routeBetween(w, a, b), d = bfs(w, a)[b];
+      assert.ok(path, 'seed ' + sd + ' ' + a + '->' + b + ' has no path');
+      if (a === b) assert.deepEqual(path, []); else assert.equal(path[path.length - 1], b);
+      let prev = a; for (const p of path) { assert.ok(isNear(w, prev, p), 'seed ' + sd + ': ' + prev + ' and ' + p + ' are not neighbours'); prev = p; }
+      assert.equal(path.length, d, 'seed ' + sd + ' ' + a + '->' + b + ' is not a shortest path');
+      assert.equal(distance(w, a, b), path.length); pairs++;
+    }
+  }
+  assert.ok(pairs >= 1000);
+});
+function hash01(a, b) { return Fortress.hash(a, b + 777); }
+test('routeBetween: an unknown place has no route (null, distance Infinity)', () => {
+  const w = worldOf(5);
+  assert.equal(routeBetween(w, 'L0', 'L99'), null); assert.equal(distance(w, 'L0', 'L99'), Infinity);
+});
+
+test('newFortress: FORMATIONS_START valid formations E1.., convoys and assaults from the right places, and the log says they appeared', () => {
+  for (const sd of SEEDS) {
+    const s = newFortress(sd, 'veteran'), w = worldOf(sd);
+    assert.equal(s.formations.length, FORMATIONS_START); assert.equal(s.made, FORMATIONS_START); assert.equal(s.step, 0);
+    s.formations.forEach((f, i) => {
+      assert.equal(f.id, 'E' + (i + 1));
+      assert.ok(FORMATIONS[f.kind]); assert.equal(f.strength, FORMATIONS[f.kind].strength);
+      assert.ok(f.path.length > 0); assert.equal(f.path[f.path.length - 1], f.to);
+      assert.ok(isNear(w, f.at, f.path[0]), 'seed ' + sd + ' ' + f.id + ': first step is not next to ' + f.at);
+      assert.deepEqual(routeBetween(w, f.at, f.to), f.path);
+      const from = locationOf(w, f.at), to = locationOf(w, f.to);
+      if (f.kind === 'convoy') { assert.equal(from.kind, 'orbsite'); assert.ok((to.kind === 'factory' || to.kind === 'stronghold') && to.side === 'enemy'); assert.notEqual(f.at, f.to); }
+      else { assert.equal(from.kind, 'stronghold'); assert.equal(f.to, s.pos); }
+    });
+    assert.equal(s.log.length, FORMATIONS_START);
+    s.log.forEach((e, i) => { assert.equal(e.what, 'appeared'); assert.equal(e.step, 0); assert.equal(e.id, s.formations[i].id); assert.equal(e.kind, s.formations[i].kind); assert.equal(e.at, s.formations[i].at); assert.equal(e.to, s.formations[i].to); });
+  }
+});
+
+test('advance: one step; formations move one place along their path; arrivals leave with a log entry; at most one new', () => {
+  let delivered = 0, struck = 0, appeared = 0;
+  for (const sd of SEEDS100) {
+    let s = newFortress(sd, 'ace'); const ever = new Set(s.formations.map(f => f.id));
+    for (let i = 0; i < 50; i++) {
+      const before = json(s), n = advance(s);
+      assert.deepEqual(s, before, 'advance changed its input');
+      assert.equal(n.step, s.step + 1);
+      const survivors = before.formations.filter(f => f.path.length > 1), gone = before.formations.filter(f => f.path.length === 1);
+      assert.deepEqual(n.formations.slice(0, survivors.length), survivors.map(f => ({ ...f, at: f.path[0], path: f.path.slice(1) })), 'seed ' + sd + ' step ' + i);
+      const fresh = n.formations.slice(survivors.length);
+      assert.ok(fresh.length <= 1);
+      if (survivors.length >= FORMATIONS_MAX) assert.equal(fresh.length, 0);
+      assert.ok(n.formations.length <= FORMATIONS_MAX);
+      assert.equal(n.made, survivors.length < FORMATIONS_MAX ? s.made + 1 : s.made);
+      for (const f of fresh) { assert.equal(f.id, 'E' + n.made); assert.ok(!ever.has(f.id), 'id ' + f.id + ' repeats'); ever.add(f.id); assert.equal(n.log.some(e => e.what === 'appeared' && e.id === f.id && e.step === n.step), true); appeared++; }
+      for (const f of gone) {
+        const e = n.log.find(e => e.id === f.id && e.what !== 'appeared');
+        assert.ok(e || n.log.length === LOG_MAX, 'no log entry for ' + f.id);
+        if (e) { assert.equal(e.what, f.kind === 'convoy' ? 'delivered' : 'struck'); assert.equal(e.at, f.to); assert.equal(e.kind, f.kind); assert.equal(e.step, n.step); }
+        f.kind === 'convoy' ? delivered++ : struck++;
+      }
+      assert.ok(!n.formations.some(f => gone.some(g => g.id === f.id)));
+      assert.ok(n.log.length <= LOG_MAX);
+      assert.deepEqual(advance(json(s)), n, 'not deterministic');
+      s = n;
+    }
+    assert.equal(s.log.length, LOG_MAX);
+    for (let i = 1; i < s.log.length; i++) assert.ok(s.log[i].step >= s.log[i - 1].step);
+  }
+  assert.ok(delivered > 20 && struck > 20 && appeared > 100, 'too few events: ' + [delivered, struck, appeared]);
+});
+
+test('situations: one per formation plus a final patrol; threats first, then by eta; reach matches distance; patrol next to pos', () => {
+  for (const sd of SEEDS100) {
+    let s = newFortress(sd, 'veteran');
+    for (let i = 0; i < 10; i++, s = hold(s)) {
+      const w = worldOf(sd), list = situations(s), last = list[list.length - 1];
+      assert.equal(list.length, s.formations.length + 1);
+      assert.deepEqual(list.slice(0, -1).map(q => q.key).sort(), s.formations.map(f => f.id).sort());
+      assert.equal(last.key, 'patrol'); assert.equal(last.side, 'patrol'); assert.equal(last.purpose, 'patrol'); assert.equal(last.formation, null); assert.equal(last.eta, null);
+      assert.equal(last.reach, true); assert.ok(isNear(w, s.pos, last.target), 'patrol target not next to pos');
+      const rank = q => q.side === 'threat' ? 0 : 1;
+      list.slice(0, -1).forEach((q, k) => {
+        const f = s.formations.find(f => f.id === q.key);
+        assert.equal(q.formation, f.id); assert.equal(q.target, f.at); assert.equal(q.eta, f.path.length);
+        assert.equal(q.side, FORMATIONS[f.kind].side); assert.equal(q.purpose, FORMATIONS[f.kind].purpose);
+        assert.equal(q.reach, distance(w, s.pos, f.at) <= REACH);
+        if (k > 0) { const p = list[k - 1]; assert.ok(rank(p) < rank(q) || (rank(p) === rank(q) && p.eta <= q.eta), 'order of ' + p.key + ', ' + q.key); }
+      });
+      assert.deepEqual(situations(json(s)), list);
+    }
+  }
+});
+
+test('brief: unknown and out-of-reach keys throw; purpose, kit, sub and fits follow the rules', () => {
+  let farOnes = 0, withFits = 0;
+  for (const sd of SEEDS100) {
+    let s = newFortress(sd, 'veteran'); const w = worldOf(sd);
+    for (let i = 0; i < 6; i++, s = hold(s)) {
+      assert.throws(() => brief(s, 'nope', compose)); assert.throws(() => brief(s, 'E99999', compose));
+      for (const q of situations(s)) {
+        if (!q.reach) { farOnes++; assert.throws(() => brief(s, q.key, compose), /out of reach/); continue; }
+        const b = brief(s, q.key, compose), n = s.missions + 1;
+        assert.deepEqual(b, brief(json(s), q.key, compose), 'not deterministic');
+        assert.equal(b.id, 'M' + n); assert.equal(b.n, n); assert.equal(b.key, q.key); assert.equal(b.target, q.target); assert.equal(b.formation, q.formation);
+        assert.equal(b.seed, hashInt(s.seed + 1000, n));
+        assert.equal(b.kit, locationOf(w, q.target).kit);
+        assert.equal(b.purpose, q.formation ? (s.formations.find(f => f.id === q.formation).kind === 'convoy' ? 'intercept' : 'defend') : 'patrol');
+        assert.ok(Number.isInteger(b.sub) && b.sub >= 0 && b.sub < SUB_TRIES);
+        if (q.key === 'patrol') { assert.equal(b.sub, 0); assert.deepEqual(b.fits, []); continue; }
+        if (!b.fits.length) { assert.equal(b.sub, 0); continue; }
+        withFits++;
+        const want = PURPOSE_ENC[b.purpose], ids = k => compose(b.kit, b.seed, k).encPlan.map(e => e.id);
+        for (const id of b.fits) { assert.ok(ids(b.sub).includes(id)); assert.ok(want.includes(id), id + ' does not serve ' + b.purpose); }
+        assert.deepEqual(b.fits, ids(b.sub).filter(id => want.includes(id)));
+        for (let k = 0; k < b.sub; k++) assert.ok(!ids(k).some(id => want.includes(id)), 'sub ' + k + ' already fits');
+      }
+    }
+  }
+  assert.ok(farOnes > 20 && withFits > 50, 'too little covered: ' + [farOnes, withFits]);
+});
+
+test('launch: accepts the brief of every situation in reach; refuses tampered ones', () => {
+  let tried = 0;
+  for (const sd of SEEDS100.slice(0, 40)) {
+    let s = holds(newFortress(sd, 'rookie'), sd % 5); const w = worldOf(sd), sits = situations(s);
+    for (const q of sits) {
+      if (!q.reach) { assert.throws(() => launch(s, Object.assign(brief(s, 'patrol', compose), { key: q.key }))); continue; }
+      const b = brief(s, q.key, compose), out = launch(s, b);
+      assert.deepEqual(out.active, b); assert.equal(out.missions, b.n); tried++;
+      const bad = ch => assert.throws(() => launch(s, Object.assign({}, b, ch)), undefined, JSON.stringify(ch));
+      bad({ target: w.locations.find(l => l.id !== b.target).id });
+      bad({ purpose: b.purpose === 'patrol' ? 'defend' : 'patrol' });
+      bad({ sub: SUB_TRIES }); bad({ sub: -1 }); bad({ sub: 1.5 });
+      bad({ seed: b.seed + 1 }); bad({ n: b.n + 1 }); bad({ id: 'M' + (b.n + 1) }); bad({ key: 'nope' });
+      bad({ formation: b.formation ? null : 'E1' }); bad({ kit: b.kit === 'desert' ? 'winter' : 'desert' }); bad({ fits: 'x' });
+      assert.throws(() => launch(s, undefined));
+    }
+  }
+  assert.ok(tried > 60);
+});
+
+test('applyOutcome moves the world exactly one step on; hold() is advance() and refuses while a sortie is active', () => {
+  for (const sd of SEEDS100.slice(0, 30)) {
+    const s = holds(newFortress(sd, 'ace'), 3), b = brief(s, situations(s).find(q => q.reach).key, compose), L = launch(s, b);
+    const r = applyOutcome(L, b.id, { result: 'lost', score: 12, frames: 34 });
+    assert.ok(r.applied);
+    const pre = json(L); pre.active = null;
+    pre.history.push({ id: b.id, n: b.n, purpose: b.purpose, target: b.target, kit: b.kit, result: 'lost', score: 12, frames: 34, abandoned: false });
+    assert.deepEqual(r.state, advance(pre)); assert.equal(r.state.step, s.step + 1);
+    assert.deepEqual(hold(s), advance(s)); assert.equal(hold(s).step, s.step + 1);
+    assert.throws(() => hold(L), /still active/);
+    const same = applyOutcome(r.state, b.id, { result: 'lost' });
+    assert.equal(same.applied, false); assert.equal(same.state.step, r.state.step, 'a repeated outcome advanced the world again');
+  }
+});
+
+test('validate: a v2 state upgrades to v3 with the start formations; history and an active patrol brief are kept', () => {
+  const sd = 2024, w = worldOf(sd), t = neighbours(w, w.start)[0];
+  const hist = [{ id: 'M1', n: 1, purpose: 'patrol', target: t.id, kit: t.kit, result: 'cleared', score: 9, frames: 8, abandoned: false }];
+  const v2 = { v: 2, wv: WORLD_VERSION, seed: sd, diff: 'veteran', pos: w.start, orbs: 0, missions: 2, active: { id: 'M2', n: 2, purpose: 'patrol', target: t.id, kit: t.kit, seed: 99 }, history: hist }, v20 = json(v2);
+  const u = validate(v2);
+  assert.deepEqual(v2, v20); assert.ok(u);
+  assert.equal(u.v, 3); assert.equal(u.step, 0); assert.equal(u.made, FORMATIONS_START);
+  assert.deepEqual(u.formations, newFortress(sd, 'veteran').formations); assert.equal(u.formations.length, FORMATIONS_START);
+  assert.deepEqual(u.history, hist);
+  assert.deepEqual(u.active, { id: 'M2', n: 2, purpose: 'patrol', target: t.id, kit: t.kit, seed: 99, key: 'patrol', sub: 0, formation: null, fits: [] });
+  assert.deepEqual(validate(u), u);
+  assert.equal(validate({ ...v2, active: { ...v2.active, target: undefined } }), null, 'a v2 brief without a target');
+  const idle = validate({ ...v2, active: null }); assert.equal(idle.active, null);
+});
+test('validate: refuses malformed formations, places outside the world and a negative step', () => {
+  const s = newFortress(4242, 'ace'), f0 = s.formations[0];
+  const mut = fn => { const c = json(s); fn(c); return validate(c); };
+  assert.ok(validate(json(s)));
+  assert.equal(mut(c => { c.formations[0].kind = 'zeppelin'; }), null);
+  assert.equal(mut(c => { c.formations[0].path = [f0.path[0]]; if (f0.path.length === 1) c.formations[0].path = [f0.at]; c.formations[0].to = 'L0'; if (f0.to === 'L0') c.formations[0].to = 'L1'; }), null);
+  assert.equal(mut(c => { c.formations[0].path.push(f0.to === 'L1' ? 'L2' : 'L1'); }), null, 'path not ending at to');
+  assert.equal(mut(c => { c.formations[0].path = []; }), null);
+  assert.equal(mut(c => { c.formations[0].at = 'L99'; }), null);
+  assert.equal(mut(c => { c.formations[0].to = 'L99'; c.formations[0].path[c.formations[0].path.length - 1] = 'L99'; }), null);
+  assert.equal(mut(c => { c.formations[0].path.unshift('L99'); }), null);
+  assert.equal(mut(c => { c.formations.push(null); }), null);
+  assert.equal(mut(c => { c.step = -1; }), null);
+  assert.equal(mut(c => { c.step = 1.5; }), null);
+  assert.equal(mut(c => { c.made = -2; }), null);
+});
+test('validate: round-trips a state after 10 holds and a few sorties of every kind', () => {
+  for (const sd of [1, 4242, 99991, -77]) {
+    let s = holds(newFortress(sd, 'veteran'), 10);
+    assert.deepEqual(validate(json(s)), s);
+    for (let k = 0; k < 3; k++) {
+      const reach = situations(s).filter(q => q.reach), q = reach[k % reach.length], b = brief(s, q.key, compose), L = launch(s, b);
+      assert.deepEqual(validate(json(L)), L);
+      s = applyOutcome(L, b.id, { result: 'cleared', score: 3, frames: 4 }).state;
+      assert.deepEqual(validate(json(s)), s);
+      s = hold(s);
+    }
+  }
+});
+
+test('briefs for formations find a fitting encounter in the sub-seeds most of the time (intercept and defend)', () => {
+  const rate = { intercept: [0, 0], defend: [0, 0] };
+  for (let sd = 1; sd <= 200; sd++) {
+    let s = newFortress(sd * 7919, 'veteran');
+    for (let i = 0; i < 8; i++, s = hold(s)) for (const q of situations(s)) {
+      if (q.key === 'patrol' || !q.reach) continue;
+      const b = brief(s, q.key, compose); rate[b.purpose][0] += b.fits.length ? 1 : 0; rate[b.purpose][1]++;
+    }
+  }
+  for (const p of ['intercept', 'defend']) {
+    assert.ok(rate[p][1] >= 100, p + ': only ' + rate[p][1] + ' reachable briefs');
+    assert.ok(rate[p][0] / rate[p][1] >= 0.7, p + ' fits only ' + rate[p][0] + ' of ' + rate[p][1]);
+    if (process.argv.includes('--verbose')) console.log('fit rate ' + p + ': ' + (100 * rate[p][0] / rate[p][1]).toFixed(1) + '% of ' + rate[p][1]);
+  }
+});
+
+test('validate: a formation whose path is not a way along the routes is refused', () => {
+  const s = json(newFortress(9090, 'veteran')), w = Fortress.worldOf(s.seed), f = s.formations[0];
+  const far = w.locations.find(l => l.id !== f.at && !Fortress.neighbours(w, f.at).some(n => n.id === l.id) && l.id !== f.to);
+  f.path = [far.id].concat(f.path); assert.equal(validate(s), null);
 });

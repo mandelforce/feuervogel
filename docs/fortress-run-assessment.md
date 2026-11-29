@@ -402,6 +402,7 @@ A composed sortie always has `S.daily`: the composer's input that `sortieOf` reb
 | M0 safety net | done: the baseline (section 7), the composer fingerprint, the classification (section 9), CLAUDE.md | 1.2.6.67 |
 | M1 mode shell | done: the hub, the run difficulty, patrols, three ends applied once, resume, restart, the player's difficulty protected | 1.2.6.67 |
 | M2 battlefield | done: a seeded map in four climate bands (8 to 11 places, roads and railways, an Orb site, a northern stronghold); patrols over a neighbouring place in its climate; the map drawn from `picture()` | 1.2.6.68 |
+| M3 situations | done: formations (Orb convoys, assault groups) moving one place per strategic step; threats and opportunities with reach (2 steps); Hold position; briefs with a purpose whose sortie holds a fitting encounter, found among the composer's sub-seeds (no composer change); reports | 1.2.6.69 |
 
 **Assumptions made in M2, open to change:**
 - The map runs south (the friendly coast) to north (the enemy's heart), as the shmup flies.
@@ -409,3 +410,12 @@ A composed sortie always has `S.daily`: the composer's input that `sortieOf` reb
 - Theatres are authored, not generated.
 - Graf Zeppelin does not move yet (M8).
 - Nothing on the map changes yet (M5).
+
+**Assumptions made in M3, open to change:**
+- **When time passes:** one step per sortie (whatever its end) or per Hold position.
+- **Reach:** 2 steps from Graf Zeppelin.
+- **Formations:** at most 3 on the map; 2 at the start.
+- **Purpose of each formation:** a convoy is to be intercepted, an assault to be defended against.
+- **Routes:** convoys keep to enemy country.
+- **Arrivals:** have no consequence yet (M5).
+- **Encounter fit:** a purpose's fitting encounters are a fixed list of the game's encounter ids (`PURPOSE_ENC`). A purpose for which a climate has none flies an ordinary sortie and says so.

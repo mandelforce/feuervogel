@@ -247,7 +247,7 @@ function upgrade(s0) {
   let s = s0;
   if (s.v === 1) { s = copy(s); s.v = 2; s.wv = WORLD_VERSION; s.pos = worldOf(s.seed | 0).start; }
   if (s.v === 2) { s = copy(s); s.v = 3; s.step = 0; s.made = 0; s.formations = []; s.log = [];
-    if (s.active) Object.assign(s.active, { key: 'patrol', formation: null, sub: 0, fits: [] }, s.active.target === undefined ? {} : null);
+    if (s.active) Object.assign(s.active, { key: 'patrol', formation: null, sub: 0, fits: [] });
     const w = worldOf(s.seed | 0); for (let k = 0; k < FORMATIONS_START; k++) addFormation(s, w); }
   return s.v === VERSION ? s : null;
 }
@@ -261,7 +261,9 @@ function validate(s0) {
   if (!Number.isInteger(s.seed) || (s.seed | 0) !== s.seed || !int(s.missions) || !int(s.orbs) || !int(s.step) || !int(s.made)) return null;
   const w = worldOf(s.seed), at = id => !!locationOf(w, id);
   if (!Array.isArray(s.history) || !Array.isArray(s.formations) || !Array.isArray(s.log) || !at(s.pos)) return null;
-  const okF = f => f && typeof f.id === 'string' && FORMATIONS[f.kind] && at(f.at) && at(f.to) && Array.isArray(f.path) && f.path.length > 0 && f.path.every(at) && f.path[f.path.length - 1] === f.to && int(f.strength);
+  const joined = (a, b) => neighbours(w, a).some(l => l.id === b); /* (a path is a way along the routes: each place next to the one before) */
+  const okF = f => f && typeof f.id === 'string' && FORMATIONS[f.kind] && at(f.at) && at(f.to) && Array.isArray(f.path) && f.path.length > 0 && f.path.every(at) && f.path[f.path.length - 1] === f.to
+    && f.path.every((id, k) => joined(k ? f.path[k - 1] : f.at, id)) && int(f.strength);
   if (!s.formations.every(okF)) return null;
   /* an active brief: a v1 one has no target (it flew a climate, not a place); a later one's target is a place of this world, in its climate */
   const okTarget = b => b.target === undefined ? s0.v === 1 : at(b.target) && locationOf(w, b.target).kit === b.kit;
