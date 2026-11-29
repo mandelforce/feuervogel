@@ -11,6 +11,9 @@
 //   4. a sortie that never reported back counts as withdrawn when the hub opens, unless its resume record still holds it.
 //   5. resume: a sortie saved mid-flight goes on exactly in a fresh page, still tagged; the run's difficulty again, the player's kept; its end applies once.
 //   6. restart from the pause menu: the same sortie, still the active one, still tagged.
+//   8. situations (milestone 3): the hub lists every formation and a patrol, out-of-reach ones disabled; Hold position moves the world a step
+//      and reports it; a formation's situation flies with its purpose, its sortie holds the encounters the brief promised, and the sub-seed
+//      it was composed with is saved for resume.
 //   7. nothing left behind: the Campaign and a Daily Sortie started afterwards carry no Fortress tag, at the player's own difficulty,
 //      and no other mode's saved data changed.
 import { chromium } from 'playwright';
@@ -61,13 +64,13 @@ const A = await freshPage(5);
   ok(r.closed, 'Back closes the hub'); }
 { const r = await J(A, `(() => { ${SETUP} openFortress(); document.querySelector('#fortNew [data-fd="rookie"]').click(); const q = id => document.getElementById(id);
     return JSON.stringify({ F: ${FORT}, hub: !q('fortHub').hidden, info: q('fortInfo').textContent, brief: q('fortBrief').textContent, saved: ${SAVED} }); })()`);
-  ok(r.F && r.F.v === 2 && r.F.diff === 'rookie' && r.F.missions === 0 && r.F.active === null, `a new Rookie run is saved under its own key (${JSON.stringify(r.F)})`);
-  ok(r.hub && /Graf Zeppelin/.test(r.info) && /Rookie/.test(r.info) && /sortie 1/.test(r.brief), `the hub shows the fortress and the next sortie ("${r.info}" "${r.brief}")`);
+  ok(r.F && r.F.v === 3 && r.F.diff === 'rookie' && r.F.missions === 0 && r.F.active === null, `a new Rookie run is saved under its own key (${JSON.stringify(r.F)})`);
+  ok(r.hub && /Graf Zeppelin/.test(r.info) && /Rookie/.test(r.info) && /^Sortie 1: /.test(r.brief), `the hub shows the fortress and the next sortie ("${r.info}" "${r.brief}")`);
   ok(r.saved === 2, 'choosing the run\'s difficulty leaves the player\'s own saved difficulty (Ace)'); }
 
 // ---------- 2 and 3a. a sortie, cleared ----------
 { const m = await J(A, `(() => { const c = document.getElementById('fortMap'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, cols = new Set(); for (let i = 0; i < d.length; i += 4) cols.add(d[i] << 16 | d[i + 1] << 8 | d[i + 2]);
-    const F = fortressLoad(), b = Fortress.nextBrief(F), P = Fortress.picture(F), t = P.locations.find(l => l.id === b.target);
+    const F = fortressLoad(), b = Fortress.brief(F, fortSel, fortCompose), P = Fortress.picture(F), t = P.locations.find(l => l.id === b.target);
     return JSON.stringify({ cols: cols.size, yellow: cols.has(0xffd040), b, t, brief: document.getElementById('fortBrief').textContent, info: document.getElementById('fortInfo').textContent, at: P.locations.find(l => l.id === P.pos).name }); })()`);
   ok(m.cols >= 6 && m.yellow, `the hub draws the battlefield (${m.cols} colours) with the next patrol's place framed`);
   ok(m.brief.includes(m.t.name) && m.info.includes('at ' + m.at), `it names the next patrol's place and where Graf Zeppelin lies ("${m.brief}" "${m.info}")`);
@@ -117,6 +120,25 @@ const A = await freshPage(5);
     return JSON.stringify({ before, active: F.active, h, deb: document.getElementById('fortDebrief').textContent, diff: settings.diff }); })()`);
   ok(r.before && r.before.id === 'M4' && r.active === null && r.h.id === 'M4' && r.h.result === 'withdrawn' && r.h.abandoned, 'a sortie left without an end (no resume record) counts as withdrawn when the hub opens');
   ok(/never reported back/.test(r.deb) && r.diff === 2, `the hub says so ("${r.deb}")`); }
+
+// ---------- 8. situations ----------
+{ const r = await J(A, `(() => { closeFortress(); openFortress(); const F0 = fortressLoad(), sits = Fortress.situations(F0), btns = [...document.querySelectorAll('#fortSits button')];
+    const o = { n: btns.length, want: sits.length, disabledOk: btns.every((b, i) => b.disabled === !sits[i].reach), keysOk: btns.every((b, i) => b.dataset.key === sits[i].key), step0: F0.step };
+    document.getElementById('fortHold').click(); const F1 = fortressLoad(); o.step1 = F1.step; o.reports = document.getElementById('fortDebrief').textContent; o.logged = F1.log.filter(e => e.step === F1.step).length;
+    let F = F1, k = 0; while (!Fortress.situations(F).some(q => q.reach && q.side !== 'patrol') && k++ < 12) { document.getElementById('fortHold').click(); F = fortressLoad(); }
+    const q = Fortress.situations(F).find(q => q.reach && q.side !== 'patrol'); o.found = !!q; if (!q) return JSON.stringify(o);
+    document.querySelector('#fortSits button[data-key="' + q.key + '"]').click(); o.pressed = document.querySelector('#fortSits button[data-key="' + q.key + '"]').getAttribute('aria-pressed');
+    o.brief = document.getElementById('fortBrief').textContent; const b = Fortress.brief(fortressLoad(), q.key, fortCompose); o.b = b; o.stepLaunch = fortressLoad().step;
+    document.getElementById('fortGo').click(); const S = run.sortie; o.tag = S.fortress; o.encs = (S.encPlan || []).map(e => e.id); o.dailySub = S.daily.sub; o.diff = settings.diff;
+    SF.run(300); showPauseMenu(true); document.getElementById('pmQuit').click(); const F2 = fortressLoad(); o.after = { step: F2.step, last: F2.history[F2.history.length - 1] }; return JSON.stringify(o); })()`);
+  ok(r.n === r.want && r.disabledOk && r.keysOk, `the hub lists every situation (${r.n}), out-of-reach ones disabled`);
+  ok(r.step1 === r.step0 + 1 && r.logged > 0 ? r.reports.length > 0 : r.step1 === r.step0 + 1, `Hold position moves the world one step (${r.step0} -> ${r.step1}) and reports it ("${r.reports}")`);
+  if (ok(r.found, 'within 12 steps a formation comes within reach')) {
+    ok(r.pressed === 'true' && /^Sortie \d+: (Intercept|Meet)/.test(r.brief), `picking it shows its brief ("${r.brief}")`);
+    ok(r.tag.key === r.b.key && r.tag.purpose === r.b.purpose && r.tag.formation === r.b.formation && r.tag.target === r.b.target && r.tag.sub === r.b.sub, `it flies with its purpose (${r.tag.purpose}, ${r.tag.formation} over ${r.tag.target}, sub-seed ${r.tag.sub})`);
+    ok(r.b.fits.every(id => r.encs.includes(id)) && r.dailySub === r.b.sub, `its sortie holds the promised encounters (${r.b.fits.join(', ') || 'none in this climate'}; plan ${r.encs.join(', ')}) and saves its sub-seed for resume`);
+    ok(r.after.step === r.stepLaunch + 1, `its end moves the world one step on (${r.stepLaunch} -> ${r.after.step})`);
+    ok(r.after.last.purpose === r.b.purpose && r.after.last.target === r.b.target && r.after.last.result === 'withdrawn', 'and is recorded with its purpose and place'); } }
 
 // ---------- 5. resume ----------
 { const R = await J(A, `(() => { closeFortress(); document.getElementById('fortGo').click(); SF.human(8, 15); const tag = run.sortie.fortress.id; let F = 0; /* (a fresh bot, as the resumed page has: the bot keeps state of its own) */

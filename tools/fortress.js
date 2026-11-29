@@ -11,11 +11,13 @@
 
    Functions never change their input: each returns a new value.
 
-   Milestone 2 (the map): a seeded battlefield of named places joined by roads and railways; Graf Zeppelin at one of them; a patrol
-   flies over a place next to it, in that place's climate. Nothing on the map changes yet; no Orbs earned, no upgrades. */
+   Milestone 3 (situations): enemy formations (Orb convoys, assault groups) move along the routes one place per strategic step (a step
+   passes when a sortie ends or the player holds position). Each is a threat or an opportunity; with a patrol they are the situations
+   the player picks from. A brief carries its purpose, and its sortie holds an encounter that fits it where the climate has one.
+   Not yet: what a sortie does to a formation, Orbs earned, upgrades, moving Graf Zeppelin, the fog of war. */
 (function (root) {
 'use strict';
-const VERSION = 2; // the save format: raise it with any change to the shape of the state (validate() upgrades older ones it knows)
+const VERSION = 3; // the save format: raise it with any change to the shape of the state (validate() upgrades older ones it knows)
 const WORLD_VERSION = 1; // the geography's rules: raise it with any change that alters what a seed gives (a saved run of another one is refused, its map would move)
 
 // The mode difficulty (design section 5.1): the pressure of the whole run. Kept by name, never by the game's number, so it can
@@ -128,26 +130,125 @@ function neighbours(world, id) {
   return world.locations.filter(l => ids.includes(l.id));
 }
 
+/* ---------------- enemy formations (design 3.5 and 7.2) ----------------
+   An enemy formation has an objective and moves towards it along the roads and railways, one place per strategic step (design
+   section 17: the world moves between sorties, never during one). Two kinds for now:
+     convoy:  Orbs from an Orb site to a works or a stronghold (design 6.2: the enemy's supply). An opportunity: intercept it.
+     assault: from a stronghold towards Graf Zeppelin's place. A threat: defend against it.
+   formation: { id: 'E1'.., kind, at (its place), to (its goal), path (the places still to pass, ending at its goal), strength }
+   When it reaches its goal it leaves the map and the log says so; what that does to the war comes with the consequences (M5). */
+const FORMATIONS = { convoy: { strength: 2, purpose: 'intercept', side: 'opportunity' }, assault: { strength: 3, purpose: 'defend', side: 'threat' } };
+const FORMATIONS_MAX = 3; // on the map at once; one more appears per step while there are fewer
+const FORMATIONS_START = 2; // on the map when a run begins
+const REACH = 2; // places (steps along the routes) from Graf Zeppelin a sortie can fly to; farther ones are out of reach (movement and upgrades will change it)
+const LOG_MAX = 20; // events kept in the save
+const SALT_SPAWN = 4000;
+
+// The shortest way from one place to another along the routes: the places after `from`, ending at `to` ([] when they are the same, null if none).
+// Breadth first in id order, so the same world always gives the same way. pass(place): may the way go through it (default: any place).
+function routeBetween(world, from, to, pass) {
+  if (from === to) return [];
+  const prev = { [from]: null }, queue = [from];
+  while (queue.length) { const id = queue.shift(); for (const n of neighbours(world, id)) { if (n.id in prev || (pass && n.id !== to && !pass(n))) continue; prev[n.id] = id; if (n.id === to) { const out = [to]; let p = id; while (p !== from) { out.unshift(p); p = prev[p]; } return out; } queue.push(n.id); } }
+  return null;
+}
+const distance = (world, a, b) => { const r = routeBetween(world, a, b); return r ? r.length : Infinity; };
+
+// The k-th formation the run makes (k counts from 1): its kind, origin and goal come from the world seed and k only.
+function makeFormation(s, world, k) {
+  const r = stream(s.seed + SALT_SPAWN, k), of = kind => world.locations.filter(l => l.kind === kind), choose = list => list[Math.floor(r() * list.length)];
+  const sites = of('orbsite'), forts = of('stronghold'), uses = world.locations.filter(l => (l.kind === 'factory' || l.kind === 'stronghold') && l.side === 'enemy');
+  let kind = r() < 0.5 ? 'convoy' : 'assault', from, to;
+  if (kind === 'convoy') { from = choose(sites); const dest = uses.filter(l => l.id !== from.id); if (dest.length) to = choose(dest).id; else kind = 'assault'; }
+  if (kind === 'assault') { from = choose(forts); to = s.pos; }
+  const path = kind === 'convoy' ? routeBetween(world, from.id, to, l => l.side === 'enemy') || routeBetween(world, from.id, to) : routeBetween(world, from.id, to); /* (a convoy keeps to the enemy's own country when it can) */
+  return path && path.length ? { id: 'E' + k, kind, at: from.id, to, path, strength: FORMATIONS[kind].strength } : null;
+}
+// adds one formation (if the next one has a way to its goal); `made` counts every formation made, so ids never repeat
+function addFormation(s, world) {
+  const k = s.made + 1, f = makeFormation(s, world, k); s.made = k;
+  if (f) { s.formations.push(f); note(s, { what: 'appeared', id: f.id, kind: f.kind, at: f.at, to: f.to }); }
+}
+function note(s, ev) { s.log.push(Object.assign({ step: s.step }, ev)); if (s.log.length > LOG_MAX) s.log.splice(0, s.log.length - LOG_MAX); }
+
+// One strategic step: every formation moves one place on; those that reach their goal leave the map (a convoy has delivered its Orbs,
+// an assault has struck); then one formation appears if there are fewer than FORMATIONS_MAX. Returns a new state.
+function advance(s0) {
+  const s = copy(s0), world = worldOf(s.seed); s.step += 1;
+  for (const f of s.formations) f.at = f.path.shift();
+  for (const f of s.formations.filter(f => !f.path.length)) note(s, { what: f.kind === 'convoy' ? 'delivered' : 'struck', id: f.id, kind: f.kind, at: f.at });
+  s.formations = s.formations.filter(f => f.path.length);
+  if (s.formations.length < FORMATIONS_MAX) addFormation(s, world);
+  return s;
+}
+
 /* What the player is shown of the battlefield: the seam where the fog of war will go (design section 8: the actual world, what
-   was explored, what is believed, and what a device shows are four things). For now the player sees the whole map; the game draws
-   only what this returns, so hiding things later changes this function, not the drawing. */
+   was explored, what is believed, and what a device shows are four things). For now the player sees the whole map and every
+   formation; the game draws only what this returns, so hiding things later changes this function, not the drawing. */
 function picture(s) {
   const w = worldOf(s.seed);
-  return { locations: copy(w.locations), routes: copy(w.routes), pos: s.pos };
+  return { locations: copy(w.locations), routes: copy(w.routes), pos: s.pos, formations: copy(s.formations) };
+}
+
+/* ---------------- situations and briefs (design section 4) ----------------
+   A situation is something the player may fly a sortie for: each formation (a threat or an opportunity), and a patrol over a place
+   next to Graf Zeppelin. Each has a purpose; a place within REACH can be flown to, the others are shown out of reach.
+   situation: { key ('patrol' or a formation id), side: 'threat' | 'opportunity' | 'patrol', purpose, target (a place), formation, eta (steps
+   before it reaches its goal; null for a patrol), reach }
+   A brief is the sortie for one situation. Its purpose picks the encounters it wants (PURPOSE_ENC: ids of the game's encounters, the
+   composer's kits hold them); the brief takes the first of the composer's sub-seeds whose sortie holds one of them, so the action fits
+   the purpose without changing the composer (every Daily Sortie stays what it was). A climate with no such encounter flies a sortie
+   without one: brief.fits is then empty. */
+const PURPOSE_ENC = {
+  intercept: ['fuelconvoy', 'junctionrun', 'iceroad', 'stationraid', 'stationrun', 'yardbreakout', 'reefpatrol', 'dockraid', 'harbourraid'],
+  defend: ['anvil', 'formations', 'firstcontact', 'ridgesweep', 'dunesweep', 'whiteoutraid', 'iceraid', 'cityflak'],
+  patrol: [],
+};
+const SUB_TRIES = 16; // the composer's sub-seeds a brief looks through for a fitting sortie
+
+function patrolTarget(s, world) {
+  const near = neighbours(world, s.pos), enemy = near.filter(l => l.side === 'enemy'), from = enemy.length ? enemy : near.length ? near : [locationOf(world, s.pos)];
+  return from[Math.floor(hash(s.seed + SALT_TARGET, s.missions + 1) * from.length)];
+}
+function situations(s) {
+  const w = worldOf(s.seed), list = s.formations.map(f => ({ key: f.id, side: FORMATIONS[f.kind].side, purpose: FORMATIONS[f.kind].purpose, target: f.at, formation: f.id, eta: f.path.length, reach: distance(w, s.pos, f.at) <= REACH }));
+  list.sort((a, b) => (a.side === 'threat' ? 0 : 1) - (b.side === 'threat' ? 0 : 1) || a.eta - b.eta || (a.key < b.key ? -1 : 1)); /* (threats first, the most urgent first) */
+  list.push({ key: 'patrol', side: 'patrol', purpose: 'patrol', target: patrolTarget(s, w).id, formation: null, eta: null, reach: true });
+  return list;
+}
+
+// The brief for a situation. compose(kit, seed, sub) is the composer (the game passes SortieCompose's; so does the Node test): it must
+// be pure, and give a sortie with an encPlan ([{ id, .. }]).
+function brief(s, key, compose) {
+  const sit = situations(s).find(q => q.key === key);
+  if (!sit) throw new Error('fortress: no situation ' + key);
+  if (!sit.reach) throw new Error('fortress: ' + key + ' is out of reach');
+  const n = s.missions + 1, seed = hashInt(s.seed + SALT_MISSION, n), kit = locationOf(worldOf(s.seed), sit.target).kit, want = PURPOSE_ENC[sit.purpose];
+  let sub = 0, fits = [];
+  if (want.length) for (let k = 0; k < SUB_TRIES; k++) { const ids = compose(kit, seed, k).encPlan.map(e => e.id).filter(id => want.includes(id)); if (ids.length) { sub = k; fits = ids; break; } }
+  return { id: 'M' + n, n, key, purpose: sit.purpose, formation: sit.formation, target: sit.target, kit, seed, sub, fits };
 }
 
 /* ---------------- the run's state ---------------- */
 
 // A new Fortress Run. seed: a 32-bit integer (the game picks one when the run is created; other numbers are cut to 32 bits); diff: one of DIFFS.
-// Graf Zeppelin starts at the world's start, the friendly harbour.
+// Graf Zeppelin starts at the world's start, the friendly harbour; FORMATIONS_START formations are on the map.
 function newFortress(seed, diff) {
   if (!DIFFS.includes(diff)) throw new Error('fortress: no difficulty ' + diff);
-  return { v: VERSION, wv: WORLD_VERSION, seed: seed | 0, diff, pos: worldOf(seed | 0).start, orbs: 0, missions: 0, active: null, history: [] };
+  const s = { v: VERSION, wv: WORLD_VERSION, seed: seed | 0, diff, pos: worldOf(seed | 0).start, step: 0, orbs: 0, missions: 0, made: 0, formations: [], log: [], active: null, history: [] };
+  const w = worldOf(s.seed); for (let k = 0; k < FORMATIONS_START; k++) addFormation(s, w);
+  return s;
 }
 
-// An older save brought up to this format, or null when it can't be (each step is one version: 1 -> 2 adds the map's fields).
-function upgrade(s) {
-  if (s.v === 1) { const u = copy(s); u.v = 2; u.wv = WORLD_VERSION; u.pos = worldOf(s.seed | 0).start; return u; }
+// An older save brought up to this format, or null when it can't be (each step is one version).
+//   1 -> 2: the map's fields (wv, pos).  2 -> 3: formations (step, made, formations, log; the start's formations appear), and an
+//   active brief gets the fields a brief has now (a patrol: key, sub 0, no formation, fits []).
+function upgrade(s0) {
+  let s = s0;
+  if (s.v === 1) { s = copy(s); s.v = 2; s.wv = WORLD_VERSION; s.pos = worldOf(s.seed | 0).start; }
+  if (s.v === 2) { s = copy(s); s.v = 3; s.step = 0; s.made = 0; s.formations = []; s.log = [];
+    if (s.active) Object.assign(s.active, { key: 'patrol', formation: null, sub: 0, fits: [] }, s.active.target === undefined ? {} : null);
+    const w = worldOf(s.seed | 0); for (let k = 0; k < FORMATIONS_START; k++) addFormation(s, w); }
   return s.v === VERSION ? s : null;
 }
 
@@ -156,46 +257,54 @@ function validate(s0) {
   if (!s0 || typeof s0 !== 'object') return null;
   const s = upgrade(s0);
   if (!s || s.wv !== WORLD_VERSION || !DIFFS.includes(s.diff)) return null;
-  if (!Number.isInteger(s.seed) || (s.seed | 0) !== s.seed || !Number.isInteger(s.missions) || s.missions < 0 || !Number.isInteger(s.orbs) || s.orbs < 0) return null;
-  const w = worldOf(s.seed);
-  if (!Array.isArray(s.history) || !locationOf(w, s.pos)) return null;
+  const int = v => Number.isInteger(v) && v >= 0;
+  if (!Number.isInteger(s.seed) || (s.seed | 0) !== s.seed || !int(s.missions) || !int(s.orbs) || !int(s.step) || !int(s.made)) return null;
+  const w = worldOf(s.seed), at = id => !!locationOf(w, id);
+  if (!Array.isArray(s.history) || !Array.isArray(s.formations) || !Array.isArray(s.log) || !at(s.pos)) return null;
+  const okF = f => f && typeof f.id === 'string' && FORMATIONS[f.kind] && at(f.at) && at(f.to) && Array.isArray(f.path) && f.path.length > 0 && f.path.every(at) && f.path[f.path.length - 1] === f.to && int(f.strength);
+  if (!s.formations.every(okF)) return null;
   /* an active brief: a v1 one has no target (it flew a climate, not a place); a later one's target is a place of this world, in its climate */
-  const okTarget = b => b.target === undefined ? s0.v === 1 : !!locationOf(w, b.target) && locationOf(w, b.target).kit === b.kit;
-  const okBrief = b => b && typeof b.id === 'string' && PATROL_KITS.includes(b.kit) && Number.isInteger(b.seed) && Number.isInteger(b.n) && okTarget(b);
+  const okTarget = b => b.target === undefined ? s0.v === 1 : at(b.target) && locationOf(w, b.target).kit === b.kit;
+  const okBrief = b => b && typeof b.id === 'string' && typeof b.key === 'string' && PURPOSE_ENC[b.purpose] && PATROL_KITS.includes(b.kit) && Number.isInteger(b.seed) && int(b.n) && int(b.sub) && b.sub < SUB_TRIES && Array.isArray(b.fits) && okTarget(b);
   if (s.active !== null && !okBrief(s.active)) return null;
   const history = s.history.filter(h => h && typeof h.id === 'string' && RESULTS.includes(h.result)).slice(-HISTORY_MAX).map(entry);
-  return { v: VERSION, wv: WORLD_VERSION, seed: s.seed, diff: s.diff, pos: s.pos, orbs: s.orbs, missions: s.missions, active: s.active ? copy(s.active) : null, history };
+  const log = s.log.filter(e => e && typeof e.what === 'string' && int(e.step)).slice(-LOG_MAX);
+  return { v: VERSION, wv: WORLD_VERSION, seed: s.seed, diff: s.diff, pos: s.pos, step: s.step, orbs: s.orbs, missions: s.missions, made: s.made,
+    formations: copy(s.formations), log: copy(log), active: s.active ? copy(s.active) : null, history };
 }
 
-// The next sortie the fortress offers: a patrol over a place next to Graf Zeppelin (an enemy one when there is one), in that place's
-// climate. n counts from 1; the id is stable ("M1", "M2", ...); the target and the seed come from the world seed and n.
-function nextBrief(s) {
-  const n = s.missions + 1, w = worldOf(s.seed), near = neighbours(w, s.pos), enemy = near.filter(l => l.side === 'enemy');
-  const from = enemy.length ? enemy : near.length ? near : [locationOf(w, s.pos)];
-  const t = from[Math.floor(hash(s.seed + SALT_TARGET, n) * from.length)];
-  return { id: 'M' + n, n, purpose: 'patrol', target: t.id, kit: t.kit, seed: hashInt(s.seed + SALT_MISSION, n) };
-}
-
-// The player launches a brief: it becomes the active sortie until its outcome is applied.
-function launch(s, brief) {
+// The player launches a brief: it becomes the active sortie until its outcome is applied. It must be the brief for a situation the
+// player can fly now (the next mission number, the situation's purpose and place, the mission's seed, a sub-seed the brief may take).
+function launch(s, b) {
   if (s.active) throw new Error('fortress: sortie ' + s.active.id + ' is still active');
-  if (!brief || JSON.stringify(brief) !== JSON.stringify(nextBrief(s))) throw new Error('fortress: not the next brief (nextBrief gives it)');
-  const out = copy(s); out.active = copy(brief); out.missions = brief.n; return out;
+  const sit = b && situations(s).find(q => q.key === b.key), n = s.missions + 1;
+  if (!sit || !sit.reach || b.n !== n || b.id !== 'M' + n || b.purpose !== sit.purpose || b.target !== sit.target || b.formation !== sit.formation
+    || b.kit !== locationOf(worldOf(s.seed), sit.target).kit || b.seed !== hashInt(s.seed + SALT_MISSION, n) || !Number.isInteger(b.sub) || b.sub < 0 || b.sub >= SUB_TRIES || !Array.isArray(b.fits))
+    throw new Error('fortress: not a brief for a situation in reach now (brief() gives one)');
+  const out = copy(s); out.active = copy(b); out.missions = n; return out;
 }
 
 // A sortie's outcome: { result: 'cleared' | 'lost' | 'withdrawn', score, frames, abandoned }. It applies only to the active sortie
-// with that id, once: a second call (a resumed sortie that ends again, a stale page) changes nothing. Returns { state, applied }.
+// with that id, once: a second call (a resumed sortie that ends again, a stale page) changes nothing. The sortie took time: the world
+// moves one step on. Returns { state, applied }.
 function applyOutcome(s, id, outcome) {
   if (!s.active || s.active.id !== id || !outcome || !RESULTS.includes(outcome.result)) return { state: s, applied: false };
   const out = copy(s), b = out.active;
   out.history.push(entry({ id: b.id, n: b.n, purpose: b.purpose, target: b.target, kit: b.kit, result: outcome.result, score: outcome.score, frames: outcome.frames, abandoned: outcome.abandoned }));
   if (out.history.length > HISTORY_MAX) out.history.splice(0, out.history.length - HISTORY_MAX);
   out.active = null;
-  return { state: out, applied: true };
+  return { state: advance(out), applied: true };
+}
+
+// The player holds position: no sortie, the world moves one step on.
+function hold(s) {
+  if (s.active) throw new Error('fortress: sortie ' + s.active.id + ' is still active');
+  return advance(s);
 }
 
 const Fortress = { VERSION, WORLD_VERSION, DIFFS, ACTION, PATROL_KITS, RESULTS, HISTORY_MAX, MAP_SIZE, BANDS, THEATRES, SITES, NAMES,
-  hash, hashInt, worldOf, locationOf, neighbours, picture, newFortress, validate, nextBrief, launch, applyOutcome };
+  FORMATIONS, FORMATIONS_MAX, FORMATIONS_START, REACH, LOG_MAX, PURPOSE_ENC, SUB_TRIES,
+  hash, hashInt, worldOf, locationOf, neighbours, routeBetween, distance, advance, picture, situations, brief, newFortress, validate, launch, applyOutcome, hold };
 if (typeof module !== 'undefined' && module.exports) module.exports = Fortress;
 root.Fortress = Fortress;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
