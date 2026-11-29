@@ -457,3 +457,6 @@ A composed sortie always has `S.daily`: the composer's input that `sortieOf` reb
   - A road leading off an explored place shows the direction of its unexplored end.
   - The enemy's Orb stock stays known (intelligence).
 - **Hidden formations** still deliver and strike; strikes on Graf Zeppelin are always seen.
+- **Two more details, reviewed and kept:**
+  - An identified formation whose goal is still unexplored shows its eta, which hints at the distance.
+  - The log keeps full detail of unseen events. The hub filters them by `seen`, and the ARCHITECTURE rule says it must.

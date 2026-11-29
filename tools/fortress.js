@@ -19,7 +19,7 @@
    Milestone 3 (situations): enemy formations (Orb convoys, assault groups) move along the routes one place per strategic step (a step
    passes when a sortie ends or the player holds position). Each is a threat or an opportunity; with a patrol they are the situations
    the player picks from. A brief carries its purpose, and its sortie holds an encounter that fits it where the climate has one.
-   Not yet: what a sortie does to a formation, Orbs earned, upgrades, moving Graf Zeppelin, the fog of war. */
+   Not yet: moving Graf Zeppelin (M8), the mode difficulty's pressure (M9). */
 (function (root) {
 'use strict';
 const VERSION = 6; // the save format: raise it with any change to the shape of the state (validate() upgrades older ones it knows)
@@ -252,7 +252,7 @@ function knowledge(s, world, place) {
 }
 const around = (world, id) => [id].concat(neighbours(world, id).map(l => l.id));
 function explore(s, world, id) { s.explored = [...new Set(s.explored.concat(around(world, id)))].sort((a, b) => +a.slice(1) - +b.slice(1)); }
-function lightUp(s, world, id) { for (const p of around(world, id)) s.sight[p] = s.step + SIGHT_STEPS; } /* (lit through that step: the next SIGHT_STEPS steps) */
+function lightUp(s, world, id) { for (const p of around(world, id)) s.sight[p] = Math.max(s.sight[p] || 0, s.step + SIGHT_STEPS); } /* (lit through that step: the next SIGHT_STEPS steps) */
 
 /* What the player is shown of the battlefield: only what they know. The game draws this and nothing else.
    { locations: the explored places; routes: those between two of them; leads: roads from an explored place into the fog (a stub
@@ -271,7 +271,8 @@ function picture(s) {
 }
 
 /* ---------------- situations and briefs (design section 4) ----------------
-   A situation is something the player may fly a sortie for: each formation (a threat or an opportunity), and a patrol over a place
+   A situation is something the player may fly a sortie for: each formation the player knows of (a threat, an opportunity, or a radar
+   contact), and a patrol over a place
    next to Graf Zeppelin. Each has a purpose; a place within REACH can be flown to, the others are shown out of reach.
    situation: { key ('patrol' or a formation id), side: 'threat' | 'opportunity' | 'contact' | 'patrol', purpose, target (a place), formation,
    eta (steps before it reaches its goal; null for a patrol or a contact), reach }

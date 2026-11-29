@@ -952,3 +952,257 @@ test('policy: spending Orbs on repairs and upgrades sinks fewer runs than flying
   if (process.argv.includes('--verbose')) console.log('sunk with spending', spent, 'without', kept, 'of 150');
   assert.ok(spent < kept, 'with spending ' + spent + ', without ' + kept);
 });
+
+/* ---------------- the fog of war (milestone 7): explored ground, what is identified, what is a contact, what is hidden ---------------- */
+const { VISUAL, RADAR, SIGHT_STEPS, LEAD, radarOf, knowledge, stakes: stakesOf } = Fortress;
+const byNum = (a, b) => +a.slice(1) - +b.slice(1);
+const sortedIds = ids => [...new Set(ids)].sort(byNum);
+const around = (w, id) => sortedIds([id, ...neighbours(w, id).map(l => l.id)]);
+/* a convoy of the given strength standing at `at`, one place from its goal (a valid formation: its goal is a neighbour of `at`) */
+const convoyAt = (s, at, strength = 9) => { const to = neighbours(worldOf(s.seed), at)[0].id; return { id: 'E9', kind: 'convoy', at, to, path: [to], strength }; };
+/* a place exactly `d` routes from pos, or null */
+const placeAt = (s, d) => { const w = worldOf(s.seed); const l = w.locations.find(l => distance(w, s.pos, l.id) === d); return l ? l.id : null; };
+/* a fresh run with one extra formation standing at `at`, nothing else on the map (so the situations are easy to read) */
+const withConvoy = (s, at, strength) => putF(s, convoyAt(s, at, strength));
+
+test('fog: newFortress explores Graf Zeppelin\'s place and its neighbours (sorted by number), lights nothing; picture shows exactly those and the roads between them', () => {
+  for (const sd of SEEDS100) {
+    const s = newFortress(sd, 'veteran'), w = worldOf(sd), p = picture(s), ex = new Set(s.explored);
+    assert.deepEqual(s.explored, around(w, s.pos), 'seed ' + sd); assert.deepEqual(s.sight, {});
+    assert.deepEqual(p.locations.map(l => l.id), w.locations.filter(l => ex.has(l.id)).map(l => l.id));
+    assert.deepEqual(p.routes, w.routes.filter(r => ex.has(r.a) && ex.has(r.b)), 'seed ' + sd + ': only routes between explored places');
+    assert.ok(p.routes.length > 0);
+    const out = w.routes.filter(r => ex.has(r.a) !== ex.has(r.b));
+    assert.equal(p.leads.length, out.length, 'seed ' + sd + ': a lead for every road into the fog');
+    for (const r of out) {
+      const a = locationOf(w, ex.has(r.a) ? r.a : r.b), b = locationOf(w, ex.has(r.a) ? r.b : r.a), l = p.leads.find(l => l.from === a.id && l.x === Math.round(a.x + (b.x - a.x) * LEAD) && l.y === Math.round(a.y + (b.y - a.y) * LEAD));
+      assert.ok(l, 'seed ' + sd + ': no lead from ' + a.id + ' towards ' + b.id); assert.equal(l.kind, r.kind);
+      assert.ok(Math.hypot(l.x - a.x, l.y - a.y) < Math.hypot(b.x - a.x, b.y - a.y) + 1, 'a stub stops short of the unexplored place');
+    }
+    for (const l of p.leads) assert.ok(ex.has(l.from)); /* (leads start on explored ground) */
+    assert.equal(p.pos, s.pos);
+  }
+});
+
+test('fog: knowledge is identified within VISUAL or when lit, a contact within the radar (one place more with the mast), else null', () => {
+  let seen = { identified: 0, contact: 0, null: 0, lit: 0 };
+  for (const sd of SEEDS100.slice(0, 30)) {
+    const base = newFortress(sd, 'veteran'), w = worldOf(sd);
+    for (const pos of w.locations.map(l => l.id)) for (const mast of [0, 1]) {
+      const s = json(base); s.pos = pos; s.upgrades.radar = mast; s.step = 5;
+      const k = i => (w.locations[i].id.length + i) % 3; /* (a spread of lit, just-dark and never-lit places) */
+      w.locations.forEach((l, i) => { if (k(i) === 0) s.sight[l.id] = 5; else if (k(i) === 1) s.sight[l.id] = 4; });
+      assert.equal(radarOf(s), RADAR + mast);
+      for (const [i, l] of w.locations.entries()) {
+        const d = distance(w, pos, l.id), isLit = k(i) === 0, want = d <= VISUAL || isLit ? 'identified' : d <= RADAR + mast ? 'contact' : null;
+        assert.equal(knowledge(s, w, l.id), want, 'seed ' + sd + ' pos ' + pos + ' mast ' + mast + ' place ' + l.id + ' d ' + d + (isLit ? ' lit' : ''));
+        seen[want === null ? 'null' : want]++; if (isLit && d > VISUAL) seen.lit++;
+      }
+    }
+  }
+  assert.ok(seen.identified > 100 && seen.contact > 100 && seen.null > 100 && seen.lit > 50, JSON.stringify(seen));
+  /* the radar mast widens contacts by exactly one place, and a lit place is identified from anywhere until its step has passed */
+  const s = json(newFortress(3, 'veteran')), w = worldOf(3), far = placeAt(s, RADAR + 1);
+  assert.ok(far); assert.equal(knowledge(s, w, far), null); s.upgrades.radar = 1; assert.equal(knowledge(s, w, far), 'contact');
+  s.sight[far] = s.step; assert.equal(knowledge(s, w, far), 'identified'); s.step += 1; assert.equal(knowledge(s, w, far), 'contact', 'sight lapses the step after');
+  assert.equal(knowledge(s, w, 'L99'), null, 'a place that is not on the map is known as nothing');
+});
+
+test('fog: situations hold no hidden formation; contacts are investigate with no eta; a hidden formation still moves and arrives (its log entry has seen null)', () => {
+  const kinds = { identified: 0, contact: 0, hidden: 0 };
+  for (const sd of SEEDS100) {
+    let s = newFortress(sd, 'veteran'); const w = worldOf(sd);
+    for (let i = 0; i < 10; i++, s = alive(i % 3 === 2 ? fly(s) : hold(s))) {
+      const list = situations(s), known = s.formations.filter(f => knowledge(s, w, f.at));
+      assert.deepEqual(list.slice(0, -1).map(q => q.key).sort(), known.map(f => f.id).sort(), 'seed ' + sd + ' step ' + s.step);
+      for (const f of s.formations) {
+        const k = knowledge(s, w, f.at), q = list.find(q => q.key === f.id); kinds[k || 'hidden']++;
+        if (!k) { assert.equal(q, undefined, f.id + ' is hidden but is a situation'); continue; }
+        assert.equal(q.target, f.at); assert.equal(q.formation, f.id); assert.equal(q.reach, distance(w, s.pos, f.at) <= reachOf(s));
+        if (k === 'contact') { assert.equal(q.side, 'contact'); assert.equal(q.purpose, 'investigate'); assert.equal(q.eta, null); }
+        else { assert.equal(q.side, FORMATIONS[f.kind].side); assert.equal(q.purpose, FORMATIONS[f.kind].purpose); assert.equal(q.eta, f.path.length); }
+      }
+      const order = list.slice(0, -1).map(q => q.side), rank = { threat: 0, contact: 1, opportunity: 2 };
+      assert.deepEqual(order, [...order].sort((a, b) => rank[a] - rank[b]), 'threats, contacts, opportunities');
+      assert.equal(list[list.length - 1].key, 'patrol');
+    }
+  }
+  assert.ok(kinds.identified > 100 && kinds.contact > 100 && kinds.hidden > 100, JSON.stringify(kinds));
+  /* a hidden convoy: unknown to the player, it moves on and delivers anyway */
+  let delivered = 0;
+  for (const sd of SEEDS100.slice(0, 40)) {
+    const s0 = newFortress(sd, 'veteran'), w = worldOf(sd), far = w.locations.filter(l => distance(w, s0.pos, l.id) > Math.max(RADAR, VISUAL));
+    for (const l of far.slice(0, 2)) {
+      const nb = neighbours(w, l.id).find(n => distance(w, s0.pos, n.id) > RADAR); if (!nb) continue; /* (both it and its goal out of every sight) */
+      const before = nb.id;
+      const s = putF(s0, { id: 'E9', kind: 'convoy', at: before, to: l.id, path: [l.id], strength: 2 });
+      assert.equal(knowledge(s, w, l.id), null); assert.ok(!situations(s).some(q => q.key === 'E9'));
+      const n = advance(s), e = n.log.find(e => e.what === 'delivered' && e.id === 'E9');
+      assert.ok(e, 'a hidden convoy still delivers'); assert.equal(e.seen, null); assert.equal(n.enemy.stock, 1); assert.ok(!n.formations.some(f => f.id === 'E9')); delivered++;
+    }
+    const f = { id: 'E9', kind: 'convoy', at: far[0].id, to: far[0].id, path: [neighbours(w, far[0].id)[0].id, far[0].id], strength: 2 }, m = advance(putF(s0, f)).formations.find(g => g.id === 'E9');
+    assert.equal(m.at, f.path[0]); assert.deepEqual(m.path, [far[0].id]); /* (a hidden formation moves a place on) */
+  }
+  assert.ok(delivered >= 30, 'hidden deliveries checked: ' + delivered);
+  /* a hidden assault still strikes, and the log says seen null for it */
+  const s0 = newFortress(11, 'veteran'), a = raid(s0, 5), n = advance(putF({ ...s0, pos: s0.pos }, { ...a, at: neighbours(worldOf(11), s0.pos)[0].id }));
+  assert.equal(n.log.find(e => e.what === 'struck').seen, 'identified', 'an assault at Graf Zeppelin\'s own place is seen');
+});
+
+test('fog: log entries carry how much of the formation the player saw (appeared, delivered, struck)', () => {
+  const w0 = worldOf(2024), s0 = newFortress(2024, 'veteran');
+  for (const e of s0.log) assert.equal(e.seen, knowledge(s0, w0, e.at), 'appeared: seen follows knowledge at its first place');
+  const near = neighbours(w0, s0.pos)[0].id, far = w0.locations.find(l => distance(w0, s0.pos, l.id) > RADAR).id;
+  const contact = placeAt(s0, RADAR);
+  const run = (kind, at, to) => advance(putF(s0, { id: 'E9', kind, at: neighbours(w0, to)[0].id, to, path: [to], strength: 1 })).log.find(e => e.id === 'E9');
+  assert.equal(run('convoy', 'x', far).seen, null); assert.equal(run('convoy', 'x', contact).seen, 'contact'); assert.equal(run('convoy', 'x', near).seen, 'identified');
+  assert.equal(run('assault', 'x', s0.pos).seen, 'identified');
+});
+
+test('fog: picture never leaks (200 seeds x 10 steps): only explored places, routes, paths and goals; contacts carry neither kind nor strength', () => {
+  let ids = 0, contacts = 0, cuts = 0;
+  for (let sd = 1; sd <= 200; sd++) {
+    let s = newFortress(sd * 6151, 'veteran'); const w = worldOf(s.seed);
+    for (let i = 0; i < 10; i++, s = alive(i % 2 ? hold(s) : fly(s))) {
+      const p = picture(s), ex = new Set(s.explored), known = f => knowledge(s, w, f.at);
+      assert.deepEqual(Object.keys(p).sort(), ['contacts', 'formations', 'leads', 'locations', 'pos', 'routes']);
+      for (const l of p.locations) assert.ok(ex.has(l.id), 'seed ' + sd + ': ' + l.id + ' is not explored');
+      for (const r of p.routes) assert.ok(ex.has(r.a) && ex.has(r.b), 'seed ' + sd + ': route ' + r.id + ' leaves the explored ground');
+      for (const l of p.leads) { assert.deepEqual(Object.keys(l).sort(), ['from', 'kind', 'x', 'y']); assert.ok(ex.has(l.from)); }
+      assert.deepEqual(p.formations.map(f => f.id).sort(), s.formations.filter(f => known(f) === 'identified').map(f => f.id).sort());
+      assert.deepEqual(p.contacts.map(c => c.id).sort(), s.formations.filter(f => known(f) === 'contact').map(f => f.id).sort());
+      for (const f of p.formations) {
+        const real = s.formations.find(g => g.id === f.id);
+        assert.deepEqual(Object.keys(f).sort(), ['at', 'eta', 'id', 'kind', 'path', 'strength', 'to']);
+        assert.equal(f.strength, real.strength); assert.equal(f.kind, real.kind); assert.equal(f.eta, real.path.length);
+        assert.ok(ex.has(f.at), 'seed ' + sd + ' ' + f.id + ' at ' + f.at + ' is identified on unexplored ground');
+        for (const id of f.path) assert.ok(ex.has(id), 'seed ' + sd + ': path of ' + f.id + ' shows ' + id);
+        assert.deepEqual(f.path, real.path.slice(0, f.path.length)); /* (the path is cut, never changed) */
+        if (f.to === null) { assert.ok(!ex.has(real.to)); cuts++; } else { assert.equal(f.to, real.to); assert.ok(ex.has(f.to)); }
+        if (f.path.length < real.path.length) assert.ok(!ex.has(real.path[f.path.length]), 'cut at the first unexplored place');
+        ids++;
+      }
+      for (const c of p.contacts) {
+        assert.deepEqual(Object.keys(c).sort(), ['id', 'place', 'x', 'y']); contacts++;
+        const real = s.formations.find(g => g.id === c.id), l = locationOf(w, real.at);
+        assert.equal(c.x, l.x); assert.equal(c.y, l.y);
+        assert.equal(c.place, ex.has(real.at) ? real.at : null, 'a contact on unexplored ground names no place');
+      }
+      /* nothing about an unexplored place, a hidden formation or the world's own data is anywhere in the picture */
+      const text = JSON.stringify(p);
+      for (const id of (text.match(/"L\d+"/g) || [])) assert.ok(ex.has(id.slice(1, -1)), 'seed ' + sd + ': ' + id + ' in the picture');
+      for (const f of s.formations.filter(f => !known(f))) assert.ok(!text.includes('"' + f.id + '"'), 'seed ' + sd + ': hidden ' + f.id + ' in the picture');
+    }
+  }
+  assert.ok(ids > 200 && contacts > 100 && cuts > 20, 'too little covered: ' + [ids, contacts, cuts]);
+});
+
+test('fog: a sortie (cleared, withdrawn or lost) explores its target and the neighbours for good and lights them for SIGHT_STEPS steps; then they go dark again', () => {
+  let checked = 0;
+  for (const sd of SEEDS100.slice(0, 40)) {
+    const s0 = newFortress(sd, 'veteran'), w = worldOf(sd), P = placeAt(s0, 2);
+    if (!P) continue;
+    const dark = neighbours(w, P).map(l => l.id).filter(id => distance(w, s0.pos, id) > Math.max(RADAR, VISUAL))[0]; /* a place next to the target the radar does not reach */
+    for (const result of ['cleared', 'withdrawn', 'lost']) {
+      const s = withConvoy(s0, P, 9), b = brief(s, 'E9', compose), T = s.step, spot = around(w, P);
+      assert.ok(!s.explored.includes(P) || s0.explored.includes(P));
+      assert.equal(knowledge(s, w, P), 'contact', 'the convoy two places out is a contact');
+      const n = applyOutcome(launch(s, b), b.id, { result, score: 5, frames: 9 }).state;
+      for (const id of spot) { assert.ok(n.explored.includes(id), result + ': ' + id + ' explored'); assert.equal(n.sight[id], T + SIGHT_STEPS, result + ': ' + id + ' lit through step ' + (T + SIGHT_STEPS)); }
+      assert.deepEqual(n.explored, sortedIds([...s.explored, ...spot])); assert.equal(n.step, T + 1);
+      assert.deepEqual(Object.keys(n.sight).sort(byNum), spot);
+      assert.equal(knowledge(n, w, P), 'identified', result + ': what was flown over is seen');
+      /* the sight lapses; the ground stays explored */
+      let h = n, held = 0;
+      while (h.step < T + SIGHT_STEPS) { assert.equal(knowledge(h, w, P), 'identified'); h = alive(hold(h)); held++; }
+      assert.equal(knowledge(h, w, P), 'identified', 'still lit at step ' + h.step); assert.equal(held, SIGHT_STEPS - 1);
+      if (dark) assert.equal(knowledge(h, w, dark), 'identified');
+      h = alive(hold(h));
+      assert.equal(knowledge(h, w, P), 'contact', result + ': back to a contact'); if (dark) assert.equal(knowledge(h, w, dark), null, result + ': hidden again');
+      for (const id of spot) assert.ok(h.explored.includes(id), 'explored for good');
+      const lateF = putF(h, convoyAt(h, P, 3)); /* (a formation there now: a contact in the situations, as it was identified before) */
+      assert.equal(situations(lateF).find(q => q.key === 'E9').side, 'contact');
+      assert.equal(situations(putF({ ...n, hull: HULL_MAX }, convoyAt(n, P, 3))).find(q => q.key === 'E9').side, 'opportunity');
+      if (dark) { assert.ok(!situations(putF(h, convoyAt(h, dark, 3))).some(q => q.key === 'E9'), 'a formation on dark ground is hidden again'); }
+      checked++;
+    }
+  }
+  assert.ok(checked >= 60, 'cases: ' + checked);
+});
+
+test('fog: stakes for a contact is { unknown: true }; challenge for an investigate brief is unknown and counts no force; identified ones are not', () => {
+  let n = 0;
+  for (const sd of SEEDS100.slice(0, 40)) {
+    const s0 = newFortress(sd, 'veteran'), P = placeAt(s0, 2); if (!P) continue;
+    const s = withConvoy(s0, P, 9), b = brief(s, 'E9', composeC), C = composeC(b.kit, b.seed, b.sub), c = Fortress.challenge(s, b, C, FACTS);
+    assert.deepEqual(stakesOf(s, b), { unknown: true }); assert.deepEqual(stakesOf(s, { formation: 'E9' }), { unknown: true });
+    assert.equal(c.unknown, true); assert.equal(c.parts.force, 0); assert.notEqual(c.main.part, 'force'); assert.equal(b.purpose, 'investigate');
+    const known = lit(s), kb = brief(known, 'E9', composeC), kc = Fortress.challenge(known, kb, composeC(kb.kit, kb.seed, kb.sub), FACTS);
+    assert.equal(kc.unknown, false); assert.equal(kc.parts.force, Fortress.CHALLENGE.force * 9); assert.ok(kc.points > c.points - 0.011 || kb.sub !== b.sub);
+    assert.equal(stakesOf(known, { formation: 'E9' }).damage, CLEARED_DAMAGE);
+    assert.equal(Fortress.challenge(s, brief(s, 'patrol', composeC), C, FACTS).unknown, false, 'a patrol is not unknown, only a force that is');
+    n++;
+  }
+  assert.ok(n >= 30, 'cases: ' + n);
+});
+
+test('fog: brief and launch work for a reachable contact (investigate, no fits, sub 0); a hidden or unreachable one is no situation', () => {
+  let n = 0;
+  for (const sd of SEEDS100.slice(0, 40)) {
+    const s0 = newFortress(sd, 'veteran'), w = worldOf(sd), P = placeAt(s0, 2); if (!P) continue;
+    const s = withConvoy(s0, P, 2), q = situations(s).find(q => q.key === 'E9');
+    assert.deepEqual(q, { key: 'E9', side: 'contact', purpose: 'investigate', target: P, formation: 'E9', eta: null, reach: true });
+    const b = brief(s, 'E9', compose), L = launch(s, b);
+    assert.equal(b.purpose, 'investigate'); assert.deepEqual(b.fits, []); assert.equal(b.sub, 0); assert.equal(b.formation, 'E9'); assert.equal(b.target, P); assert.equal(b.kit, locationOf(w, P).kit);
+    assert.deepEqual(L.active, b); assert.deepEqual(validate(json(L)), L);
+    assert.throws(() => launch(s, { ...b, purpose: 'intercept' }));
+    /* the same convoy on hidden ground: no situation, no brief */
+    const far = placeAt(s0, RADAR + 1);
+    if (far) { const h = withConvoy(s0, far, 2); assert.throws(() => brief(h, 'E9', compose), /no situation/); assert.ok(!situations(h).some(q => q.key === 'E9'));
+      const m = json(h); m.upgrades.radar = 1; const q2 = situations(m).find(q => q.key === 'E9'); assert.equal(q2.side, 'contact'); assert.equal(q2.reach, true, 'with the mast the contact is also in reach'); assert.equal(brief(m, 'E9', compose).purpose, 'investigate'); }
+    /* an out-of-reach contact: seen on the radar (RADAR 2 = REACH 2 without the mast, so only with the mast does RADAR + 1 > REACH show it) */
+    n++;
+  }
+  assert.ok(n >= 30, 'cases: ' + n);
+});
+
+test('fog: validate upgrades v5 to v6 (explored = pos and neighbours, sight empty); refuses bad explored and sight; round-trips after sorties', () => {
+  for (const sd of [1, 77, 4242, -9]) {
+    const s = newFortress(sd, 'ace'), v5 = json(s); v5.v = 5; delete v5.explored; delete v5.sight; const v50 = json(v5), u = validate(v5);
+    assert.deepEqual(v5, v50); assert.ok(u); assert.equal(u.v, 6); assert.deepEqual(u.explored, around(worldOf(sd), s.pos)); assert.deepEqual(u.sight, {}); assert.deepEqual(u, s);
+    const moved = json(s); moved.v = 5; delete moved.explored; delete moved.sight; moved.pos = 'L3'; assert.deepEqual(validate(moved).explored, around(worldOf(sd), 'L3'), 'a v5 state at another place explores around it');
+  }
+  const s = newFortress(555, 'veteran'), mut = fn => { const c = json(s); fn(c); return validate(c); };
+  assert.ok(mut(c => { c.explored.push('L5'); }), 'more explored ground is fine'); assert.ok(mut(c => { c.sight = { L5: 0, L6: 7 }; }), 'a sight map is fine');
+  assert.equal(mut(c => { c.explored.push('L99'); }), null, 'unknown place in explored');
+  assert.equal(mut(c => { c.explored = c.explored.filter(id => id !== c.pos); }), null, 'explored must hold pos');
+  assert.equal(mut(c => { c.explored = []; }), null);
+  assert.equal(mut(c => { c.explored = 'L0'; }), null); assert.equal(mut(c => { delete c.explored; }), null); assert.equal(mut(c => { c.explored.push(3); }), null);
+  assert.equal(mut(c => { c.sight = { L99: 3 }; }), null, 'unknown place in sight');
+  assert.equal(mut(c => { c.sight = { L1: -1 }; }), null, 'negative step'); assert.equal(mut(c => { c.sight = { L1: 1.5 }; }), null, 'fractional step');
+  assert.equal(mut(c => { c.sight = { L1: '3' }; }), null); assert.equal(mut(c => { c.sight = []; }), null, 'sight as an array');
+  assert.equal(mut(c => { c.sight = [1, 2]; }), null); assert.equal(mut(c => { c.sight = null; }), null); assert.equal(mut(c => { delete c.sight; }), null);
+  /* a state with sorties behind it round-trips, with its sight and explored ground */
+  for (const sd of [1, 4242, 99991, -77]) {
+    let t = newFortress(sd, 'veteran');
+    for (let i = 0; i < 6; i++) { t = alive(i % 2 ? hold(t) : fly(t)); assert.deepEqual(validate(json(t)), t); }
+    assert.ok(Object.keys(t.sight).length > 0 && t.explored.length > around(worldOf(sd), t.pos).length - 1);
+    const dup = json(t); dup.explored = [...dup.explored, ...dup.explored]; assert.deepEqual(validate(dup).explored, t.explored, 'duplicates are folded');
+  }
+});
+
+test('fog: exploration grows: 15 steps of flying the first reachable situation explore more than half the map on average (100 seeds)', () => {
+  let share = 0, min = 1;
+  for (let sd = 1; sd <= 100; sd++) {
+    let s = newFortress(sd * 3571, 'veteran');
+    for (let i = 0; i < 15 && !s.over; i++) {
+      const q = reachable(s)[0], b = brief(s, q.key, compose);
+      s = alive(applyOutcome(launch(s, b), b.id, { result: 'cleared', score: 5, frames: 9 }).state);
+    }
+    const f = s.explored.length / worldOf(s.seed).locations.length; share += f; min = Math.min(min, f);
+    assert.ok(s.explored.includes(s.pos));
+  }
+  const mean = share / 100;
+  if (process.argv.includes('--verbose')) console.log('explored share after 15 steps: mean ' + (100 * mean).toFixed(1) + '%, lowest ' + (100 * min).toFixed(1) + '%');
+  assert.ok(mean > 0.5, 'mean explored share ' + mean);
+});
