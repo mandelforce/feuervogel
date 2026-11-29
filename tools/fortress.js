@@ -425,8 +425,8 @@ function moves(s) {
 function move(s0, to) {
   canChange(s0);
   if (!moves(s0).some(m => m.id === to)) throw new Error('fortress: Graf Zeppelin cannot move to ' + to + ' now');
-  const s = copy(s0), from = s.pos; s.pos = to; explore(s, worldOf(s.seed), to); note(s, { what: 'moved', from, to });
-  return advance(s);
+  const s = copy(s0), from = s.pos; s.pos = to; explore(s, worldOf(s.seed), to);
+  const out = advance(s); note(out, { what: 'moved', from, to }); return out; /* (noted with the step it took, so the hub reports it with that step's news) */
 }
 
 /* ---------------- the run's state ---------------- */

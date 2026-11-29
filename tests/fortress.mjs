@@ -172,7 +172,7 @@ const A = await freshPage(5);
 
 // ---------- 10. consequences ----------
 { const r = await J(A, `(() => { closeFortress(); openFortress(); const q = id => document.getElementById(id); q('fortQuit').click(); q('fortQuit').click(); document.querySelector('#fortNew [data-fd="rookie"]').click(); /* (a fresh run: the earlier sections left this one battered) */
-    { const F0 = fortressLoad(), all = Fortress.worldOf(F0.seed).locations.map(l => l.id); F0.explored = all; F0.sight = Object.fromEntries(all.map(id => [id, 9999])); F0.upgrades = { radar: 1, guns: 2, hangar: 0 }; fortressSave(F0); openFortress(); } /* (this section tests consequences, not the fog or the pressure: the whole map is lit, the radar mast reaches far and the guns stop most strikes) */
+    { const F0 = fortressLoad(), all = Fortress.worldOf(F0.seed).locations.map(l => l.id); F0.explored = all; F0.sight = Object.fromEntries(all.map(id => [id, 9999])); Object.assign(F0.upgrades, { radar: 1, guns: 2 }); /* (only these two: the run's other upgrades stay as they are) */ fortressSave(F0); openFortress(); } /* (this section tests consequences, not the fog or the pressure: the whole map is lit, the radar mast reaches far and the guns stop most strikes) */
     const o = { info: q('fortInfo').textContent, brief: q('fortBrief').textContent };
     let F = fortressLoad(), k = 0; const convoyInReach = F => Fortress.situations(F).find(s => s.reach && s.side === 'opportunity');
     while (!convoyInReach(F) && k++ < 25) { q('fortHold').click(); F = fortressLoad(); }
@@ -220,7 +220,7 @@ const A = await freshPage(5);
     return JSON.stringify(o); })()`);
   ok(r.scroll.style === 'auto', `the hub scrolls when it is taller than the screen (overflow ${r.scroll.style}, taller: ${r.scroll.tall})`);
   ok(r.barSeen && r.barSeen0, 'Launch and Hold stay in view at the top and the bottom of the scroll');
-  ok(r.hiddenFirst && r.shown && r.labels.length === 4, `Develop opens the list: ${r.labels.join(' | ')}`);
+  ok(r.hiddenFirst && r.shown && r.labels.length === 5, `Develop opens the list: ${r.labels.join(' | ')}`);
   ok(r.repair[0] === 8 && r.repair[1] === 18, `a repair spends 2 Orbs for 2 hull (hull ${r.repair[0]}, ${r.repair[1]} Orbs)`);
   ok(r.radar[0] === 1 && r.radar[1] === 13 && r.radar[2] === 3 && r.reach[1] >= r.reach[0] && r.radarBuilt, `the radar mast costs 5 and reaches 3 places (situations in reach ${r.reach[0]} -> ${r.reach[1]})`);
   ok(r.hangar[0] === 2 && r.hangar[1] === 4, `the hangar's two levels cost 3 and 6 (${r.hangar[1]} Orbs left)`);

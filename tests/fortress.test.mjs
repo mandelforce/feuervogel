@@ -1219,8 +1219,9 @@ test('fog: a later sortie never shortens a longer sight', () => {
 /* ---------------- moving Graf Zeppelin (milestone 8): moves, move, pursuit, engines ---------------- */
 const { moves, move, speedOf, buy: buyUp } = Fortress;
 /* the state a move to `to` must give before the world moves on, built by hand: new place, explored around it, the 'moved' entry */
-const movedByHand = (s, to) => { const c = json(s), w = worldOf(c.seed); c.pos = to; c.explored = sortedIds([...c.explored, ...around(w, to)]);
-  c.log.push({ step: c.step, what: 'moved', from: s.pos, to }); if (c.log.length > LOG_MAX) c.log.splice(0, c.log.length - LOG_MAX); return c; };
+const movedByHand = (s, to) => { const c = json(s), w = worldOf(c.seed); c.pos = to; c.explored = sortedIds([...c.explored, ...around(w, to)]); return c; };
+/* a move's note, added after the world's step it took (with that step), as move() does */
+const notedMove = (n, from, to) => { const c = json(n); c.log.push({ step: c.step, what: 'moved', from, to }); if (c.log.length > LOG_MAX) c.log.splice(0, c.log.length - LOG_MAX); return c; };
 const withEngines = s => { const c = json(s); c.upgrades.engines = 1; return c; };
 
 test('move: moves() is empty while a sortie is active or the run is over', () => {
@@ -1265,7 +1266,7 @@ test('move: refuses an unexplored place, pos, a place beyond speed, an unknown p
   const over = { ...json(s), hull: 0, over: 'sunk' }; assert.throws(() => move(over, moves(s)[0].id), /over/);
   assert.throws(() => move(s), /cannot move/);
 });
-test('move: sets the place, explores around it, logs moved before the world moves, passes exactly one step and leaves its input unchanged', () => {
+test('move: sets the place, explores around it, passes exactly one step, logs moved with that step and leaves its input unchanged', () => {
   for (const sd of [1, 77, 4242, 99991, -9, 555]) for (const e of [0, 1]) {
     const s = e ? withEngines(lit(newFortress(sd, 'veteran'))) : newFortress(sd, 'veteran');
     for (const m of moves(s)) {
@@ -1273,15 +1274,15 @@ test('move: sets the place, explores around it, logs moved before the world move
       assert.deepEqual(s, before, 'input untouched');
       assert.equal(n.pos, m.id); assert.equal(n.step, s.step + 1);
       for (const id of around(worldOf(sd), m.id)) assert.ok(n.explored.includes(id));
-      assert.deepEqual(n, advance(movedByHand(s, m.id)), 'a move is the moved state advanced once');
-      if (n.log.length < LOG_MAX) assert.deepEqual(n.log.find(x => x.what === 'moved'), { step: s.step, what: 'moved', from: s.pos, to: m.id });
+      assert.deepEqual(n, notedMove(advance(movedByHand(s, m.id)), s.pos, m.id), 'a move is the moved state advanced once, then noted');
+      assert.deepEqual(n.log.at(-1), { step: s.step + 1, what: 'moved', from: s.pos, to: m.id });
       assert.deepEqual(validate(json(n)), n);
     }
   }
-  /* the 'moved' entry carries the step before the world moved, even late in a run (the log is trimmed) */
+  /* the 'moved' entry carries the step the move took, even late in a run (the log is trimmed) */
   let s = world(7); for (let i = 0; i < 6; i++) s = alive(i % 2 ? hold(s) : move(s, moves(s)[0].id));
-  const to = moves(s)[0].id, n = move(s, to), e = movedByHand(s, to).log.at(-1);
-  assert.deepEqual(e, { step: s.step, what: 'moved', from: s.pos, to }); assert.deepEqual(n, advance(movedByHand(s, to)));
+  const to = moves(s)[0].id, n = move(s, to);
+  assert.deepEqual(n.log.at(-1), { step: s.step + 1, what: 'moved', from: s.pos, to }); assert.deepEqual(n, notedMove(advance(movedByHand(s, to)), s.pos, to));
 });
 test('move: pursuit: after a move every assault has the new place as its goal and a shortest route to it; a convoy keeps its goal', () => {
   let assaults = 0, convoys = 0;

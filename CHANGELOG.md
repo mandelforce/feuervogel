@@ -1,6 +1,12 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Fortress Run, milestone 8: moving Graf Zeppelin (build 1.2.6.74; `docs/fortress-run-assessment.md`).
+  - **Moving:** Move in the hub takes Graf Zeppelin to an explored place next to it (two places with the new **Engines** upgrade, 4 Orbs), never into the fog. A move takes a step: the world moves on.
+  - **Its place decides** what sorties can reach, what its lookouts and radar see, and how soon assaults reach it (design 3.4).
+  - **Assault groups pursue it:** each step they re-route to where it lies. One standing where it moves strikes at once.
+  - **Measured over 200 runs:** moving to engage, instead of flying from where it lies, loses slightly more runs (21 against 16). A move costs a step without a sortie, so moving is a trade-off, not a free win.
+  - **Saves:** format 7; older saves are upgraded.
 - Fortress Run, milestone 7: the fog of war (build 1.2.6.73; owner: "where players fly the fog also evades for the time being"; `docs/fortress-run-assessment.md`).
   - **What the player knows** (design 8: the simulation knows everything, the player only what they found out):
     - **Ground:** explored around Graf Zeppelin. A sortie, whatever its end, explores its place and those around it for good.
