@@ -406,6 +406,7 @@ A composed sortie always has `S.daily`: the composer's input that `sortieOf` reb
 | M4 challenge | done: each brief rated Low/Moderate/High/Extreme with a main threat, from its composed sortie (encounters at Veteran's budget column, boss form, ground heat, length, opposing force); independent of mode difficulty (tested); runs start with one convoy and one assault; no duplicate formations | 1.2.6.70 |
 | M5 consequences | done: cleared sorties weaken or destroy their formation (a convoy's 3 Orbs captured; a patrol finds 1); a lost one costs an Orb; delivered convoys raise the enemy's stock and the strength of later assaults; strikes damage the hull (10) less the guns (1); hull 0 ends the run; stakes in each brief; debrief of effects | 1.2.6.71 |
 | M6 development | done: Orbs buy a radar mast (reach 3), flak batteries (guns stop 2, then 3) and a hangar (+1 Nova, then weapon level 2: the loadout, the one hand-over to the action game) and repairs; the challenge counts the hangar; the hub scrolls on phones with its actions pinned (a layout bug since M2, now tested) | 1.2.6.72 |
+| M7 fog of war | done: explored ground (for good), sight where sorties flew (2 steps, owner: "for the time being"), radar contacts (2 places, 3 with the mast) and investigate sorties, hidden formations that still act; hub, map and reports show only what is known | 1.2.6.73 |
 
 **Assumptions made in M2, open to change:**
 - The map runs south (the friendly coast) to north (the enemy's heart), as the shmup flies.
@@ -447,3 +448,12 @@ A composed sortie always has `S.daily`: the composer's input that `sortieOf` reb
 - **Spending:** buying and repairing take no time.
 - **The hangar in the challenge:** it lowers a sortie's challenge by 0.5 per level. No other upgrade touches the challenge, because only the hangar changes the flight itself.
 - **Measured:** the same naive flying loses 77 of 150 runs without spending and 12 with it. Development matters, as design 16 asks ("does fortress development change available possibilities?").
+
+**Assumptions made in M7, open to change:**
+- **"The fog evades for the time being"** is read as: the ground a sortie flew over stays explored, and the enemy there stays visible for 2 steps. If the owner meant that the ground fogs over again too, `explore` in `applyOutcome` is the one line to change.
+- **Visual range** is 1 place; **radar** is 2, 3 with the mast. The radar mast now widens both reach and radar.
+- **Radar contacts** show position only. That is what radar gives, though it means a contact over unexplored ground shows where something is.
+- **Two leaks, accepted on purpose:**
+  - A road leading off an explored place shows the direction of its unexplored end.
+  - The enemy's Orb stock stays known (intelligence).
+- **Hidden formations** still deliver and strike; strikes on Graf Zeppelin are always seen.

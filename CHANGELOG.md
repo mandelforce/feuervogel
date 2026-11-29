@@ -1,6 +1,18 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Fortress Run, milestone 7: the fog of war (build 1.2.6.73; owner: "where players fly the fog also evades for the time being"; `docs/fortress-run-assessment.md`).
+  - **What the player knows** (design 8: the simulation knows everything, the player only what they found out):
+    - **Ground:** explored around Graf Zeppelin. A sortie, whatever its end, explores its place and those around it for good.
+    - **Enemy formations:**
+      - Identified (kind, strength, goal) next to Graf Zeppelin, and where a sortie flew, for 2 steps after it: the fog lifts there for the time being.
+      - Within the radar's range (2 places, 3 with the radar mast) they are unknown contacts, which can be investigated.
+      - Beyond that they are hidden. They still move, deliver and strike.
+  - **The hub:**
+    - Only what is known: unexplored ground is ash grey, with roads fading into it; contacts are hollow squares.
+    - Reports say only what was seen ("Radar: a new contact", "an Orb convoy got through unseen").
+    - A contact's challenge does not count its unknown force, and says so.
+  - **Saves:** format 6; older saves are upgraded.
 - Fortress Run, milestone 6: developing Graf Zeppelin (build 1.2.6.72; `docs/fortress-run-assessment.md`).
   - **Upgrades:** Orbs buy upgrades that change what the player can do (Develop in the hub):
     - the **radar mast** (5): sorties reach 3 places instead of 2;

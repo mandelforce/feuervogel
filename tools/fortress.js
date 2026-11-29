@@ -11,6 +11,8 @@
 
    Functions never change their input: each returns a new value.
 
+   Milestone 7 (the fog of war): the player sees only explored ground, formations next to Graf Zeppelin or where a sortie flew lately,
+   and radar contacts; picture() and situations() show only that.
    Milestone 6 (development): Orbs buy upgrades (a radar mast for reach, flak batteries, a hangar that arms each sortie better) and repairs.
    Milestone 5 (consequences): a sortie's end changes the formation it was flown against and pays Orbs; arrivals change the war (the
    enemy's Orb stock, Graf Zeppelin's hull; a hull at 0 ends the run).
@@ -20,7 +22,7 @@
    Not yet: what a sortie does to a formation, Orbs earned, upgrades, moving Graf Zeppelin, the fog of war. */
 (function (root) {
 'use strict';
-const VERSION = 5; // the save format: raise it with any change to the shape of the state (validate() upgrades older ones it knows)
+const VERSION = 6; // the save format: raise it with any change to the shape of the state (validate() upgrades older ones it knows)
 const WORLD_VERSION = 1; // the geography's rules: raise it with any change that alters what a seed gives (a saved run of another one is refused, its map would move)
 
 // The mode difficulty (design section 5.1): the pressure of the whole run. Kept by name, never by the game's number, so it can
@@ -178,7 +180,7 @@ function drawFormation(world, s, r, k, kind0) {
 // adds one formation (if the next one has a way to its goal); `made` counts every formation made, so ids never repeat
 function addFormation(s, world, kind) {
   const k = s.made + 1, f = makeFormation(s, world, k, kind); s.made = k;
-  if (f) { s.formations.push(f); note(s, { what: 'appeared', id: f.id, kind: f.kind, at: f.at, to: f.to }); }
+  if (f) { s.formations.push(f); note(s, { what: 'appeared', id: f.id, kind: f.kind, at: f.at, to: f.to, seen: knowledge(s, world, f.at) }); }
 }
 function note(s, ev) { noteLog(s, ev); }
 function noteLog(s, ev) { s.log.push(Object.assign({ step: s.step }, ev)); if (s.log.length > LOG_MAX) s.log.splice(0, s.log.length - LOG_MAX); }
@@ -206,9 +208,10 @@ function advance(s0) {
 const HULL_MAX = 10, GUNS = 1, CARGO = 3, FOUND = 1, REPLACE = 1, CLEARED_DAMAGE = 2, STOCK_STEP = 2, ASSAULT_GROWTH = 2;
 function strengthOf(kind, stock) { return FORMATIONS[kind].strength + (kind === 'assault' ? Math.min(ASSAULT_GROWTH, Math.floor(stock / STOCK_STEP)) : 0); }
 function arrive(s, f) {
-  if (f.kind === 'convoy') { s.enemy.stock += 1; note(s, { what: 'delivered', id: f.id, kind: f.kind, at: f.at, stock: s.enemy.stock }); return; }
+  const seen = knowledge(s, worldOf(s.seed), f.at);
+  if (f.kind === 'convoy') { s.enemy.stock += 1; note(s, { what: 'delivered', id: f.id, kind: f.kind, at: f.at, stock: s.enemy.stock, seen }); return; }
   const damage = f.at === s.pos ? Math.min(s.hull, Math.max(0, f.strength - gunsOf(s))) : 0; /* (an assault whose goal Graf Zeppelin has left strikes nothing; the damage noted is what the hull lost) */
-  s.hull -= damage; note(s, { what: 'struck', id: f.id, kind: f.kind, at: f.at, strength: f.strength, damage, hull: s.hull });
+  s.hull -= damage; note(s, { what: 'struck', id: f.id, kind: f.kind, at: f.at, strength: f.strength, damage, hull: s.hull, seen });
   if (s.hull === 0) { s.over = 'sunk'; note(s, { what: 'sunk', at: s.pos }); }
 }
 // a sortie's effect on the run and the formation it was flown against (b: its brief; called by applyOutcome before the world moves on)
@@ -227,23 +230,52 @@ function sortieEffects(s, b, result) {
 function stakes(s, b) {
   const f = b.formation && s.formations.find(e => e.id === b.formation);
   if (!f) return { orbs: FOUND, damage: 0, strike: 0 };
+  if (knowledge(s, worldOf(s.seed), f.at) !== 'identified') return { unknown: true }; /* (a radar contact: what is at stake is not known) */
   const destroys = f.strength <= CLEARED_DAMAGE;
   return { orbs: f.kind === 'convoy' && destroys ? CARGO : 0, damage: Math.min(CLEARED_DAMAGE, f.strength), destroys, strike: f.kind === 'assault' && f.to === s.pos ? Math.max(0, f.strength - gunsOf(s)) : 0 };
 }
 
-/* What the player is shown of the battlefield: the seam where the fog of war will go (design section 8: the actual world, what
-   was explored, what is believed, and what a device shows are four things). For now the player sees the whole map and every
-   formation; the game draws only what this returns, so hiding things later changes this function, not the drawing. */
+/* ---------------- the fog of war (design section 8) ----------------
+   The simulation knows everything; the player knows what was explored, seen or picked up by radar (design 14.4).
+   Ground: a place is explored once Graf Zeppelin lies next to it or a sortie has flown over it or next to it (`explored`: for good).
+   Enemy activity, per formation, from where it is now:
+     identified (its kind, strength and goal known): next to Graf Zeppelin (VISUAL), or in the area a sortie flew over, for SIGHT_STEPS
+       steps after it (`sight`: owner, 2026-11-29: "where players fly the fog also evades for the time being");
+     contact (something is there, nothing more): within the radar's range (RADAR places, one more with the radar mast);
+     hidden: anywhere else. A hidden formation still moves, delivers and strikes.
+   The log notes, with each event about a formation, how much of it the player saw then (`seen`), so the hub reports only that. */
+const VISUAL = 1, RADAR = 2, SIGHT_STEPS = 2;
+const radarOf = s => RADAR + (s.upgrades ? s.upgrades.radar : 0);
+function knowledge(s, world, place) {
+  const d = distance(world, s.pos, place), lit = s.sight && s.sight[place] !== undefined && s.sight[place] >= s.step;
+  return d <= VISUAL || lit ? 'identified' : d <= radarOf(s) ? 'contact' : null;
+}
+const around = (world, id) => [id].concat(neighbours(world, id).map(l => l.id));
+function explore(s, world, id) { s.explored = [...new Set(s.explored.concat(around(world, id)))].sort((a, b) => +a.slice(1) - +b.slice(1)); }
+function lightUp(s, world, id) { for (const p of around(world, id)) s.sight[p] = s.step + SIGHT_STEPS; } /* (lit through that step: the next SIGHT_STEPS steps) */
+
+/* What the player is shown of the battlefield: only what they know. The game draws this and nothing else.
+   { locations: the explored places; routes: those between two of them; leads: roads from an explored place into the fog (a stub
+     towards the unexplored end, cut at LEAD of its length); pos; formations: the identified ones, their way and goal cut where the
+     fog begins (to: null when the goal is unexplored); contacts: [{ id, x, y, place (null on unexplored ground) }] } */
+const LEAD = 0.4;
 function picture(s) {
-  const w = worldOf(s.seed);
-  return { locations: copy(w.locations), routes: copy(w.routes), pos: s.pos, formations: copy(s.formations) };
+  const w = worldOf(s.seed), ex = new Set(s.explored), at = id => locationOf(w, id);
+  const leads = w.routes.filter(r => ex.has(r.a) !== ex.has(r.b)).map(r => { const a = at(ex.has(r.a) ? r.a : r.b), b = at(ex.has(r.a) ? r.b : r.a);
+    return { from: a.id, kind: r.kind, x: Math.round(a.x + (b.x - a.x) * LEAD), y: Math.round(a.y + (b.y - a.y) * LEAD) }; });
+  const formations = [], contacts = [];
+  for (const f of s.formations) { const k = knowledge(s, w, f.at);
+    if (k === 'identified') { const cut = f.path.findIndex(id => !ex.has(id)); formations.push({ id: f.id, kind: f.kind, at: f.at, strength: f.strength, to: ex.has(f.to) ? f.to : null, path: cut < 0 ? f.path.slice() : f.path.slice(0, cut), eta: f.path.length }); }
+    else if (k === 'contact') { const l = at(f.at); contacts.push({ id: f.id, x: l.x, y: l.y, place: ex.has(f.at) ? f.at : null }); } }
+  return { locations: copy(w.locations.filter(l => ex.has(l.id))), routes: copy(w.routes.filter(r => ex.has(r.a) && ex.has(r.b))), leads, pos: s.pos, formations, contacts };
 }
 
 /* ---------------- situations and briefs (design section 4) ----------------
    A situation is something the player may fly a sortie for: each formation (a threat or an opportunity), and a patrol over a place
    next to Graf Zeppelin. Each has a purpose; a place within REACH can be flown to, the others are shown out of reach.
-   situation: { key ('patrol' or a formation id), side: 'threat' | 'opportunity' | 'patrol', purpose, target (a place), formation, eta (steps
-   before it reaches its goal; null for a patrol), reach }
+   situation: { key ('patrol' or a formation id), side: 'threat' | 'opportunity' | 'contact' | 'patrol', purpose, target (a place), formation,
+   eta (steps before it reaches its goal; null for a patrol or a contact), reach }
+   Only formations the player knows of are situations: an identified one as what it is, a radar contact as something to investigate.
    A brief is the sortie for one situation. Its purpose picks the encounters it wants (PURPOSE_ENC: ids of the game's encounters, the
    composer's kits hold them); the brief takes the first of the composer's sub-seeds whose sortie holds one of them, so the action fits
    the purpose without changing the composer (every Daily Sortie stays what it was). A climate with no such encounter flies a sortie
@@ -252,6 +284,7 @@ const PURPOSE_ENC = {
   intercept: ['fuelconvoy', 'junctionrun', 'iceroad', 'stationraid', 'stationrun', 'yardbreakout', 'reefpatrol', 'dockraid', 'harbourraid'],
   defend: ['anvil', 'formations', 'firstcontact', 'ridgesweep', 'dunesweep', 'whiteoutraid', 'iceraid', 'cityflak'],
   patrol: [],
+  investigate: [],
 };
 const SUB_TRIES = 16; // the composer's sub-seeds a brief looks through for a fitting sortie
 
@@ -259,9 +292,13 @@ function patrolTarget(s, world) {
   const near = neighbours(world, s.pos), enemy = near.filter(l => l.side === 'enemy'), from = enemy.length ? enemy : near.length ? near : [locationOf(world, s.pos)];
   return from[Math.floor(hash(s.seed + SALT_TARGET, s.missions + 1) * from.length)];
 }
+const SIDE_ORDER = { threat: 0, contact: 1, opportunity: 2 };
 function situations(s) {
-  const w = worldOf(s.seed), list = s.formations.map(f => ({ key: f.id, side: FORMATIONS[f.kind].side, purpose: FORMATIONS[f.kind].purpose, target: f.at, formation: f.id, eta: f.path.length, reach: distance(w, s.pos, f.at) <= reachOf(s) }));
-  list.sort((a, b) => (a.side === 'threat' ? 0 : 1) - (b.side === 'threat' ? 0 : 1) || a.eta - b.eta || (a.key < b.key ? -1 : 1)); /* (threats first, the most urgent first) */
+  const w = worldOf(s.seed), list = [];
+  for (const f of s.formations) { const k = knowledge(s, w, f.at), reach = distance(w, s.pos, f.at) <= reachOf(s);
+    if (k === 'identified') list.push({ key: f.id, side: FORMATIONS[f.kind].side, purpose: FORMATIONS[f.kind].purpose, target: f.at, formation: f.id, eta: f.path.length, reach });
+    else if (k === 'contact') list.push({ key: f.id, side: 'contact', purpose: 'investigate', target: f.at, formation: f.id, eta: null, reach }); }
+  list.sort((a, b) => SIDE_ORDER[a.side] - SIDE_ORDER[b.side] || (a.eta === null ? 99 : a.eta) - (b.eta === null ? 99 : b.eta) || (a.key < b.key ? -1 : 1)); /* (threats first, the most urgent first; then contacts, then opportunities) */
   list.push({ key: 'patrol', side: 'patrol', purpose: 'patrol', target: patrolTarget(s, w).id, formation: null, eta: null, reach: true });
   return list;
 }
@@ -314,7 +351,7 @@ function challenge(s, b, sortie, facts) {
   const K = CHALLENGE, encs = sortie.encPlan.map(e => e.id).filter(id => facts.encounters[id] && facts.encounters[id].budget);
   const weigh = id => facts.encounters[id].budget[REF_COLUMN] * K.encounter, heat = facts.heat[b.kit] || {};
   const mid = sortie.segs.filter(g => heat[g.t] !== undefined), chunks = mid.reduce((a, g) => a + g.n, 0);
-  const f = b.formation && s.formations.find(e => e.id === b.formation), hpK = sortie.bossVar && sortie.bossVar.hpK ? sortie.bossVar.hpK : 1;
+  const f0 = b.formation && s.formations.find(e => e.id === b.formation), unknown = !!f0 && knowledge(s, worldOf(s.seed), f0.at) !== 'identified', f = unknown ? null : f0, hpK = sortie.bossVar && sortie.bossVar.hpK ? sortie.bossVar.hpK : 1;
   const parts = {
     encounters: encs.reduce((a, id) => a + weigh(id), 0),
     boss: K.boss * hpK,
@@ -329,7 +366,7 @@ function challenge(s, b, sortie, facts) {
   if (top === 'encounters') { const hardest = encs.reduce((a, id) => weigh(id) > weigh(a) ? id : a, encs[0]); Object.assign(main, { encounter: hardest, more: encs.length - 1 }); }
   if (top === 'boss') Object.assign(main, { boss: sortie.bossVar ? sortie.bossVar.kind : null, hpK });
   if (top === 'force') Object.assign(main, { kind: f.kind, strength: f.strength });
-  return { level, label: K.labels[level], points: Math.round(points * 100) / 100, parts, main };
+  return { level, label: K.labels[level], points: Math.round(points * 100) / 100, parts, main, unknown }; /* (unknown: flown against a radar contact, whose force is not counted) */
 }
 
 /* ---------------- developing Graf Zeppelin (design 3.4, 6.3) ----------------
@@ -370,14 +407,14 @@ function repair(s0) {
 // Graf Zeppelin starts at the world's start, the friendly harbour; FORMATIONS_START formations are on the map.
 function newFortress(seed, diff) {
   if (!DIFFS.includes(diff)) throw new Error('fortress: no difficulty ' + diff);
-  const s = { v: VERSION, wv: WORLD_VERSION, seed: seed | 0, diff, pos: worldOf(seed | 0).start, step: 0, hull: HULL_MAX, over: null, orbs: 0, enemy: { stock: 0 }, upgrades: { radar: 0, guns: 0, hangar: 0 }, missions: 0, made: 0, formations: [], log: [], active: null, history: [] };
-  const w = worldOf(s.seed); for (const kind of FORMATIONS_START) addFormation(s, w, kind);
+  const s = { v: VERSION, wv: WORLD_VERSION, seed: seed | 0, diff, pos: worldOf(seed | 0).start, step: 0, hull: HULL_MAX, over: null, orbs: 0, enemy: { stock: 0 }, upgrades: { radar: 0, guns: 0, hangar: 0 }, explored: [], sight: {}, missions: 0, made: 0, formations: [], log: [], active: null, history: [] };
+  const w = worldOf(s.seed); explore(s, w, s.pos); for (const kind of FORMATIONS_START) addFormation(s, w, kind);
   return s;
 }
 
 // An older save brought up to this format, or null when it can't be (each step is one version).
 //   1 -> 2: the map's fields (wv, pos).  2 -> 3: formations (step, made, formations, log; the start's formations appear), and an
-//   active brief gets the fields a brief has now (a patrol: key, sub 0, no formation, fits []).  3 -> 4: consequences (hull, over, enemy stock).  4 -> 5: upgrades.
+//   active brief gets the fields a brief has now (a patrol: key, sub 0, no formation, fits []).  3 -> 4: consequences (hull, over, enemy stock).  4 -> 5: upgrades.  5 -> 6: the fog of war (explored: Graf Zeppelin's surroundings; sight: none).
 function upgrade(s0) {
   let s = s0;
   if (s.v === 1) { s = copy(s); s.v = 2; s.wv = WORLD_VERSION; s.pos = worldOf(s.seed | 0).start; }
@@ -386,6 +423,7 @@ function upgrade(s0) {
     s.enemy = { stock: 0 }; const w = worldOf(s.seed | 0); for (const kind of FORMATIONS_START) addFormation(s, w, kind); delete s.enemy; }
   if (s.v === 3) { s = copy(s); s.v = 4; s.hull = HULL_MAX; s.over = null; s.enemy = { stock: 0 }; }
   if (s.v === 4) { s = copy(s); s.v = 5; s.upgrades = { radar: 0, guns: 0, hangar: 0 }; }
+  if (s.v === 5) { s = copy(s); s.v = 6; s.explored = []; s.sight = {}; explore(s, worldOf(s.seed | 0), s.pos); }
   return s.v === VERSION ? s : null;
 }
 
@@ -396,10 +434,11 @@ function validate(s0) {
   if (!s || s.wv !== WORLD_VERSION || !DIFFS.includes(s.diff)) return null;
   const int = v => Number.isInteger(v) && v >= 0;
   if (!Number.isInteger(s.seed) || (s.seed | 0) !== s.seed || !int(s.missions) || !int(s.orbs) || !int(s.step) || !int(s.made)) return null;
+  if (!Array.isArray(s.explored) || !s.explored.every(id => typeof id === 'string') || !s.sight || typeof s.sight !== 'object' || Array.isArray(s.sight) || !Object.values(s.sight).every(v => Number.isInteger(v) && v >= 0)) return null;
   if (!s.upgrades || Object.keys(UPGRADES).some(id => !int(s.upgrades[id]) || s.upgrades[id] > UPGRADES[id].costs.length)) return null;
   if (!int(s.hull) || s.hull > HULL_MAX || (s.over !== null && s.over !== 'sunk') || (s.over === 'sunk') !== (s.hull === 0) || !s.enemy || !int(s.enemy.stock)) return null;
   const w = worldOf(s.seed), at = id => !!locationOf(w, id);
-  if (!Array.isArray(s.history) || !Array.isArray(s.formations) || !Array.isArray(s.log) || !at(s.pos)) return null;
+  if (!Array.isArray(s.history) || !Array.isArray(s.formations) || !Array.isArray(s.log) || !at(s.pos) || !s.explored.every(at) || !Object.keys(s.sight).every(at) || !s.explored.includes(s.pos)) return null;
   const joined = (a, b) => neighbours(w, a).some(l => l.id === b); /* (a path is a way along the routes: each place next to the one before) */
   const okF = f => f && typeof f.id === 'string' && FORMATIONS[f.kind] && at(f.at) && at(f.to) && Array.isArray(f.path) && f.path.length > 0 && f.path.every(at) && f.path[f.path.length - 1] === f.to
     && f.path.every((id, k) => joined(k ? f.path[k - 1] : f.at, id)) && int(f.strength);
@@ -410,7 +449,7 @@ function validate(s0) {
   if (s.active !== null && !okBrief(s.active)) return null;
   const history = s.history.filter(h => h && typeof h.id === 'string' && RESULTS.includes(h.result)).slice(-HISTORY_MAX).map(entry);
   const log = s.log.filter(e => e && typeof e.what === 'string' && int(e.step)).slice(-LOG_MAX);
-  return { v: VERSION, wv: WORLD_VERSION, seed: s.seed, diff: s.diff, pos: s.pos, step: s.step, hull: s.hull, over: s.over, orbs: s.orbs, enemy: { stock: s.enemy.stock }, upgrades: { radar: s.upgrades.radar, guns: s.upgrades.guns, hangar: s.upgrades.hangar }, missions: s.missions, made: s.made,
+  return { v: VERSION, wv: WORLD_VERSION, seed: s.seed, diff: s.diff, pos: s.pos, step: s.step, hull: s.hull, over: s.over, orbs: s.orbs, enemy: { stock: s.enemy.stock }, upgrades: { radar: s.upgrades.radar, guns: s.upgrades.guns, hangar: s.upgrades.hangar }, explored: [...new Set(s.explored)], sight: Object.assign({}, s.sight), missions: s.missions, made: s.made,
     formations: copy(s.formations), log: copy(log), active: s.active ? copy(s.active) : null, history };
 }
 
@@ -435,6 +474,7 @@ function applyOutcome(s, id, outcome) {
   out.history.push(entry({ id: b.id, n: b.n, purpose: b.purpose, target: b.target, kit: b.kit, result: outcome.result, score: outcome.score, frames: outcome.frames, abandoned: outcome.abandoned }));
   if (out.history.length > HISTORY_MAX) out.history.splice(0, out.history.length - HISTORY_MAX);
   out.active = null; sortieEffects(out, b, outcome.result);
+  const w = worldOf(out.seed); explore(out, w, b.target); lightUp(out, w, b.target); /* (wherever it ended: it flew there) */
   return { state: advance(out), applied: true };
 }
 
@@ -449,6 +489,7 @@ const Fortress = { VERSION, WORLD_VERSION, DIFFS, ACTION, PATROL_KITS, RESULTS, 
   FORMATIONS, FORMATIONS_MAX, FORMATIONS_START, REACH, LOG_MAX, PURPOSE_ENC, SUB_TRIES, REF_COLUMN, CHALLENGE, encounterFacts, heatFacts,
   HULL_MAX, GUNS, CARGO, FOUND, REPLACE, CLEARED_DAMAGE, STOCK_STEP, ASSAULT_GROWTH, strengthOf, stakes,
   UPGRADES, REPAIR_COST, REPAIR_HULL, reachOf, gunsOf, loadout, nextUpgrade, buy, repair,
+  VISUAL, RADAR, SIGHT_STEPS, LEAD, radarOf, knowledge,
   hash, hashInt, worldOf, locationOf, neighbours, routeBetween, distance, advance, picture, situations, brief, challenge, newFortress, validate, launch, applyOutcome, hold };
 if (typeof module !== 'undefined' && module.exports) module.exports = Fortress;
 root.Fortress = Fortress;
