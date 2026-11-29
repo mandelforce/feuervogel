@@ -261,6 +261,16 @@ function sortieEffects(s, b, result) {
   s.formations = s.formations.filter(e => e !== f);
   const orbs = f.kind === 'convoy' ? P.cargo : 0; s.orbs += orbs; note(s, { what: 'destroyed', id: f.id, kind: f.kind, at: f.at, orbs });
 }
+/* The visible clock (owner, 2026-11-29: urgency from a visible clock): the assault groups the player has identified, how many steps each
+   needs to reach Graf Zeppelin where it lies now (they pursue it, so it is their distance to it), and the hull each would take if it
+   arrived as it is, after the guns. Nearest first. Hidden and unidentified ones are not counted: what the fog hides stays hidden. */
+function threatsDue(s) {
+  if (s.over) return [];
+  const w = worldOf(s.seed), out = [];
+  for (const f of s.formations) { if (f.kind !== 'assault' || knowledge(s, w, f.at) !== 'identified') continue;
+    out.push({ id: f.id, at: f.at, eta: distance(w, f.at, s.pos), strength: f.strength, damage: Math.min(s.hull, Math.max(0, f.strength - gunsOf(s))) }); }
+  return out.sort((a, b) => a.eta - b.eta || (a.id < b.id ? -1 : 1));
+}
 // what a brief puts at stake, for the hub to say before launch: { orbs: captured if cleared, damage: to its formation, strike: what its
 // formation would do to the hull if it arrived as it is now, after the guns }
 function stakes(s, b) {
@@ -565,7 +575,7 @@ function hold(s) {
 
 const Fortress = { VERSION, WORLD_VERSION, DIFFS, ACTION, PRESSURE, pressure, PATROL_KITS, RESULTS, HISTORY_MAX, MAP_SIZE, BANDS, THEATRES, SITES, NAMES,
   FORMATIONS, FORMATIONS_MAX, FORMATIONS_START, REACH, LOG_MAX, PURPOSE_ENC, SUB_TRIES, REF_COLUMN, CLIMATE_HITS, CHALLENGE, encounterFacts, heatFacts,
-  HULL_MAX, GUNS, CARGO, FOUND, REPLACE, CLEARED_DAMAGE, STOCK_STEP, ASSAULT_GROWTH, strengthOf, stakes,
+  HULL_MAX, GUNS, CARGO, FOUND, REPLACE, CLEARED_DAMAGE, STOCK_STEP, ASSAULT_GROWTH, strengthOf, stakes, threatsDue,
   UPGRADES, REPAIR_COST, REPAIR_HULL, reachOf, gunsOf, loadout, nextUpgrade, buy, repair,
   VISUAL, RADAR, SIGHT_STEPS, LEAD, radarOf, knowledge, SPEED, speedOf, moves, move, SKYFORT_KIND, SKYFORT_STRENGTH, skyfortOf,
   hash, hashInt, worldOf, locationOf, neighbours, routeBetween, distance, advance, picture, situations, brief, challenge, newFortress, validate, launch, applyOutcome, hold };
