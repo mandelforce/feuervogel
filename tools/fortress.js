@@ -191,8 +191,11 @@ function noteLog(s, ev) { s.log.push(Object.assign({ step: s.step }, ev)); if (s
 function advance(s0) {
   const s = copy(s0), world = worldOf(s.seed); if (s.over) return s;
   s.step += 1;
-  for (const f of s.formations) if (f.kind === 'assault' && f.to !== s.pos) { const way = routeBetween(world, f.at, s.pos); if (way && way.length) { f.to = s.pos; f.path = way; } } /* (an assault group pursues Graf Zeppelin: design 7.2) */
-  for (const f of s.formations) f.at = f.path.shift();
+  for (const f of s.formations) { /* (an assault group pursues Graf Zeppelin, design 7.2; one already where it now lies has arrived) */
+    if (f.kind !== 'assault') continue;
+    if (f.at === s.pos) { f.to = s.pos; f.path = []; continue; }
+    if (f.to !== s.pos) { const way = routeBetween(world, f.at, s.pos); if (way && way.length) { f.to = s.pos; f.path = way; } } }
+  for (const f of s.formations) if (f.path.length) f.at = f.path.shift();
   for (const f of s.formations.filter(f => !f.path.length)) arrive(s, f);
   s.formations = s.formations.filter(f => f.path.length);
   if (!s.over && s.formations.length < FORMATIONS_MAX) addFormation(s, world);
@@ -389,6 +392,7 @@ const UPGRADES = {
 };
 const REPAIR_COST = 2, REPAIR_HULL = 2;
 const reachOf = s => REACH + s.upgrades.radar;
+const SPEED = 1; // places Graf Zeppelin moves in a step (engines add to it)
 const speedOf = s => SPEED + (s.upgrades.engines || 0);
 const gunsOf = s => GUNS + s.upgrades.guns;
 // what a sortie starts with, for the game to apply at its start: { novas: extra Nova bombs, weaponLevel: the lowest weapon level }
@@ -411,7 +415,6 @@ function repair(s0) {
    Its place decides what it can reach, what its radar and lookouts see, and how soon the enemy's assaults reach it. It moves to an
    explored place (never into the fog) at most speedOf(s) places away along the routes, and the move takes a step: the world moves on,
    and assault groups re-route after it (they pursue it). Not while a sortie flies, nor after the run is over. */
-const SPEED = 1;
 // where Graf Zeppelin can move now: explored places within its speed, nearest first, then by id: [{ id, steps }] (steps along the routes)
 function moves(s) {
   if (s.active || s.over) return [];
