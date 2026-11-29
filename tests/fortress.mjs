@@ -27,6 +27,8 @@
 //      place; a sortie (whatever its end) reveals its place and those around it for good, and shows the enemy there for SIGHT_STEPS steps.
 //  13. moving (milestone 8): Move lists the explored places Graf Zeppelin can reach; a move takes a step, explores around the new place and
 //      is reported; assault groups then head for the new place; engines let it move two places.
+//  14. the goal (owner: destroy the enemy's sky fortress): unexplored, the hub says it lies in the north; explored and in reach it is the
+//      objective, its brief flies the sky fortress itself as the boss, and a cleared attack wins the run: the hub says so and offers no sortie.
 //   7. nothing left behind: the Campaign and a Daily Sortie started afterwards carry no Fortress tag, at the player's own difficulty,
 //      and no other mode's saved data changed.
 import { chromium } from 'playwright';
@@ -206,7 +208,7 @@ const A = await freshPage(5);
 
 // ---------- 11. development ----------
 { const r = await J(A, `(() => { closeFortress(); openFortress(); const q = id => document.getElementById(id); q('fortQuit').click(); q('fortQuit').click(); document.querySelector('#fortNew [data-fd="rookie"]').click();
-    const F = fortressLoad(); F.orbs = 20; F.hull = 6; fortressSave(F); openFortress(); const o = { hiddenFirst: q('fortUps').hidden }; q('fortDev').click(); o.shown = !q('fortUps').hidden;
+    const F = fortressLoad(); F.orbs = 20; F.hull = 6; fortressSave(F); openFortress(); const seen = el => el.getClientRects().length > 0; /* (really shown, not only marked) */ const o = { hiddenFirst: !seen(q('fortUps')) }; q('fortDev').click(); o.shown = seen(q('fortUps'));
     const up = id => q('fortUps').querySelector('[data-up="' + id + '"]'); o.labels = [...q('fortUps').children].map(b => b.textContent);
     const reach0 = Fortress.situations(fortressLoad()).filter(x => x.reach).length;
     up('repair').click(); let G = fortressLoad(); o.repair = [G.hull, G.orbs, 6 + Fortress.pressure(G).repairHull];
@@ -251,17 +253,36 @@ const A = await freshPage(5);
 
 // ---------- 13. moving ----------
 { const r = await J(A, `(() => { closeFortress(); openFortress(); const q = id => document.getElementById(id), F = fortressLoad(), list = Fortress.moves(F);
-    const o = { hidden: q('fortMoves').hidden }; q('fortMoveBtn').click(); const btns = [...q('fortMoves').querySelectorAll('button')]; o.n = btns.length; o.want = list.length; o.ids = btns.map(b => b.dataset.move).join() === list.map(m => m.id).join();
+    const seen = el => el.getClientRects().length > 0; const o = { hidden: !seen(q('fortMoves')) }; q('fortMoveBtn').click(); o.shownMoves = seen(q('fortMoves')); const btns = [...q('fortMoves').querySelectorAll('button')]; o.n = btns.length; o.want = list.length; o.ids = btns.map(b => b.dataset.move).join() === list.map(m => m.id).join();
     const to = list[0].id; btns[0].click(); const G = fortressLoad(); o.pos = G.pos === to; o.step = G.step - F.step; o.explored = G.explored.length - F.explored.length; o.deb = q('fortDebrief').textContent; o.name = (Fortress.picture(G).locations.find(l => l.id === to) || {}).name;
     o.pursue = G.formations.filter(f => f.kind === 'assault').every(f => f.to === G.pos); o.closed = q('fortMoves').hidden;
     const H = fortressLoad(); H.orbs += 4; fortressSave(H); openFortress(); q('fortDev').click(); q('fortUps').querySelector('[data-up="engines"]').click(); const E = fortressLoad(); o.engines = E.upgrades.engines;
     o.far = Fortress.moves(E).some(m => m.steps === 2) || Fortress.moves(E).length === E.explored.length - 1; q('fortDev').click();
     return JSON.stringify(o); })()`);
-  ok(r.hidden && r.n === r.want && r.n > 0 && r.ids, `Move lists the places Graf Zeppelin can reach (${r.n})`);
+  ok(r.hidden && r.shownMoves && r.n === r.want && r.n > 0 && r.ids, `Move opens a list of the places Graf Zeppelin can reach (${r.n}), hidden until asked for`);
   ok(r.pos && r.step === 1 && r.explored >= 0 && r.closed, 'a move takes Graf Zeppelin there in one step');
   ok(r.deb.includes('Graf Zeppelin moved to ' + r.name), `and is reported ("${r.deb}")`);
   ok(r.pursue, 'assault groups head for its new place');
   ok(r.engines === 1 && r.far, 'engines let it move two places in a step'); }
+
+// ---------- 14. the goal ----------
+{ const r = await J(A, `(() => { closeFortress(); openFortress(); const q = id => document.getElementById(id); q('fortQuit').click(); q('fortQuit').click(); document.querySelector('#fortNew [data-fd="rookie"]').click();
+    const o = { hint: q('fortInfo').textContent.includes('sky fortress lies somewhere in the north') }; const F = fortressLoad(), W = Fortress.worldOf(F.seed), sky = Fortress.skyfortOf(W);
+    o.hidden = !Fortress.situations(F).some(s => s.key === 'skyfort');
+    const G = JSON.parse(JSON.stringify(F)); G.pos = Fortress.neighbours(W, sky)[0].id; G.explored = W.locations.map(l => l.id); fortressSave(G); openFortress(); /* (set up: Graf Zeppelin next to it, the map explored) */
+    const btn = q('fortSits').querySelector('button[data-key="skyfort"]'); o.listed = !!btn && q('fortSits').firstElementChild === btn && !btn.disabled; btn.click();
+    o.brief = q('fortBrief').textContent; o.chal = q('fortChal').textContent; q('fortGo').click(); o.tag = run.sortie.fortress.purpose; o.boss = run.sortie.bossVar && run.sortie.bossVar.kind;
+    SF.run(120); if (!app.results) app.results = { lines: [], done: true }; finishResults(); app.fade.fn(); const H = fortressLoad();
+    o.over = H.over; o.info = q('fortInfo').textContent; o.deb = q('fortDebrief').textContent; o.go = q('fortGo').disabled && q('fortHold').disabled; o.end = q('fortQuit').textContent;
+    const seen = el => el.getClientRects().length > 0; o.noDev = !seen(q('fortDev')) && !seen(q('fortUps')) && !seen(q('fortMoveBtn')) && !seen(q('fortMoves'));
+    q('fortQuit').click(); q('fortQuit').click(); document.querySelector('#fortNew [data-fd="rookie"]').click(); closeFortress(); /* (a fresh Rookie run for the sections below) */
+    return JSON.stringify(o); })()`);
+  ok(r.hint && r.hidden, 'unexplored, the sky fortress is only a hint: it lies somewhere in the north');
+  ok(r.listed, 'explored and in reach, it is the first situation, the objective');
+  ok(/Attack the enemy's sky fortress/.test(r.brief) && /the war is won/.test(r.brief), `its brief says what is at stake ("${r.brief}")`);
+  ok(r.tag === 'attack' && r.boss === 'skyfort', `the sortie flies the sky fortress itself as its boss (${r.boss})`);
+  ok(r.over === 'won' && /Victory/.test(r.info) && /The war is won/.test(r.deb) && !/found/.test(r.deb) && /1 sortie\./.test(r.info), `cleared, it wins the run, and pays no patrol's find ("${r.info}" "${r.deb}")`);
+  ok(r.go && r.end === 'End run' && r.noDev, 'then the hub offers no sortie, hold, development or move, only End run'); }
 
 // ---------- 5. resume ----------
 { const R = await J(A, `(() => { closeFortress(); document.getElementById('fortGo').click(); SF.human(8, 15); const tag = run.sortie.fortress.id; let F = 0; /* (a fresh bot, as the resumed page has: the bot keeps state of its own) */

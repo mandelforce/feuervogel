@@ -409,6 +409,7 @@ A composed sortie always has `S.daily`: the composer's input that `sortieOf` reb
 | M7 fog of war | done: explored ground (for good), sight where sorties flew (2 steps, owner: "for the time being"), radar contacts (2 places, 3 with the mast) and investigate sorties, hidden formations that still act; hub, map and reports show only what is known | 1.2.6.73 |
 | M8 moving | done: Graf Zeppelin moves to explored places, one a step (two with engines, 4 Orbs); a move takes a step; assault groups pursue it, and one standing where it moves strikes at once | 1.2.6.74 |
 | M9 mode difficulty | done: Rookie/Veteran/Ace set the war's pressure (formations at once, assault share, enemy growth, repairs, Orb yields, cost of a lost aircraft) in one table; same map and systems per seed; challenge unaffected; tuned to 1 % / 39 % / 72 % runs lost (fixed policy, 30 steps) | 1.2.6.75 |
+| Goal | done (owner): destroying the enemy's sky fortress (at the northernmost stronghold, flown as the sky fortress boss) wins the run; with a purposeful bot 94 / 75 / 62 % won in 40 steps (Rookie, Veteran, Ace), in about 8 steps | 1.2.6.76 |
 
 **Assumptions made in M2, open to change:**
 - The map runs south (the friendly coast) to north (the enemy's heart), as the shmup flies.

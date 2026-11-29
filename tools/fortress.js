@@ -11,6 +11,8 @@
 
    Functions never change their input: each returns a new value.
 
+   The goal (owner, 2026-11-29): destroy the enemy's sky fortress, at the northernmost stronghold. Its place has to be explored and
+   reached first; a cleared sortie against it wins the run (over: 'won'). Graf Zeppelin's hull at 0 loses it (over: 'sunk').
    Milestone 9 (mode difficulty): Rookie, Veteran and Ace set the world's pressure (PRESSURE): how many formations, how fast, how
    aggressive, how fast the enemy grows, how forgiving repairs and resources are. The map and the systems stay the same.
    Milestone 8 (moving): Graf Zeppelin moves to explored places (one a step, two with engines); assault groups pursue it.
@@ -151,6 +153,10 @@ function worldOf(seed) {
   return { v: WORLD_VERSION, seed: seed | 0, theatre, locations, routes: joinLocations(locations), start: 'L0' };
 }
 const locationOf = (world, id) => world.locations.find(l => l.id === id) || null;
+/* The enemy's sky fortress (owner, 2026-11-29: destroying it wins the run): it lies at the northernmost stronghold, from the map alone,
+   so it needs nothing saved. The game's sky fortress boss (the composer's 'skyfort') is the one a brief against it flies. */
+const SKYFORT_KIND = 'skyfort', SKYFORT_STRENGTH = 6;
+function skyfortOf(world) { return world.locations.filter(l => l.kind === 'stronghold').reduce((a, l) => l.y > a.y || (l.y === a.y && +l.id.slice(1) < +a.id.slice(1)) ? l : a).id; }
 // the places a route joins to this one, in id order
 function neighbours(world, id) {
   const ids = world.routes.filter(q => q.a === id || q.b === id).map(q => q.a === id ? q.b : q.a);
@@ -248,6 +254,7 @@ function sortieEffects(s, b, result) {
   const P = pressure(s);
   if (result === 'lost') { const paid = Math.min(P.replace, s.orbs); s.orbs -= paid; note(s, { what: 'replaced', orbs: paid }); return; }
   if (result !== 'cleared') return;
+  if (b.purpose === 'attack') return; /* (the attack on the sky fortress: its effect is the win, in applyOutcome) */
   if (!f) { s.orbs += P.found; note(s, { what: 'found', at: b.target, orbs: P.found }); return; }
   f.strength = Math.max(0, f.strength - CLEARED_DAMAGE);
   if (f.strength > 0) { note(s, { what: 'weakened', id: f.id, kind: f.kind, at: f.at, strength: f.strength }); return; }
@@ -257,6 +264,7 @@ function sortieEffects(s, b, result) {
 // what a brief puts at stake, for the hub to say before launch: { orbs: captured if cleared, damage: to its formation, strike: what its
 // formation would do to the hull if it arrived as it is now, after the guns }
 function stakes(s, b) {
+  if (b.purpose === 'attack') return { objective: true }; /* (clear it and the war is won) */
   const f = b.formation && s.formations.find(e => e.id === b.formation);
   if (!f) return { orbs: pressure(s).found, damage: 0, strike: 0 };
   if (knowledge(s, worldOf(s.seed), f.at) !== 'identified') return { unknown: true }; /* (a radar contact: what is at stake is not known) */
@@ -296,7 +304,8 @@ function picture(s) {
   for (const f of s.formations) { const k = knowledge(s, w, f.at);
     if (k === 'identified') { const cut = f.path.findIndex(id => !ex.has(id)); formations.push({ id: f.id, kind: f.kind, at: f.at, strength: f.strength, to: ex.has(f.to) ? f.to : null, path: cut < 0 ? f.path.slice() : f.path.slice(0, cut), eta: f.path.length }); }
     else if (k === 'contact') { const l = at(f.at); contacts.push({ id: f.id, x: l.x, y: l.y, place: ex.has(f.at) ? f.at : null }); } }
-  return { locations: copy(w.locations.filter(l => ex.has(l.id))), routes: copy(w.routes.filter(r => ex.has(r.a) && ex.has(r.b))), leads, pos: s.pos, formations, contacts };
+  const sky = skyfortOf(w);
+  return { skyfort: ex.has(sky) ? sky : null, locations: copy(w.locations.filter(l => ex.has(l.id))), routes: copy(w.routes.filter(r => ex.has(r.a) && ex.has(r.b))), leads, pos: s.pos, formations, contacts };
 }
 
 /* ---------------- situations and briefs (design section 4) ----------------
@@ -315,20 +324,23 @@ const PURPOSE_ENC = {
   defend: ['anvil', 'formations', 'firstcontact', 'ridgesweep', 'dunesweep', 'whiteoutraid', 'iceraid', 'cityflak'],
   patrol: [],
   investigate: [],
+  attack: [], /* (the sky fortress: the brief looks for its boss, not for an encounter) */
 };
-const SUB_TRIES = 16; // the composer's sub-seeds a brief looks through for a fitting sortie
+const SUB_TRIES = 64; // the composer's sub-seeds a brief looks through for a fitting sortie (most find one in the first few)
 
 function patrolTarget(s, world) {
   const near = neighbours(world, s.pos), enemy = near.filter(l => l.side === 'enemy'), from = enemy.length ? enemy : near.length ? near : [locationOf(world, s.pos)];
   return from[Math.floor(hash(s.seed + SALT_TARGET, s.missions + 1) * from.length)];
 }
-const SIDE_ORDER = { threat: 0, contact: 1, opportunity: 2 };
+const SIDE_ORDER = { objective: -1, threat: 0, contact: 1, opportunity: 2 };
 function situations(s) {
   const w = worldOf(s.seed), list = [];
   for (const f of s.formations) { const k = knowledge(s, w, f.at), reach = distance(w, s.pos, f.at) <= reachOf(s);
     if (k === 'identified') list.push({ key: f.id, side: FORMATIONS[f.kind].side, purpose: FORMATIONS[f.kind].purpose, target: f.at, formation: f.id, eta: f.path.length, reach });
     else if (k === 'contact') list.push({ key: f.id, side: 'contact', purpose: 'investigate', target: f.at, formation: f.id, eta: null, reach }); }
   list.sort((a, b) => SIDE_ORDER[a.side] - SIDE_ORDER[b.side] || (a.eta === null ? 99 : a.eta) - (b.eta === null ? 99 : b.eta) || (a.key < b.key ? -1 : 1)); /* (threats first, the most urgent first; then contacts, then opportunities) */
+  const sky = skyfortOf(w); /* (the objective, once its place is explored: listed out of reach until Graf Zeppelin is near enough) */
+  if (s.explored.includes(sky)) list.unshift({ key: 'skyfort', side: 'objective', purpose: 'attack', target: sky, formation: null, eta: null, reach: distance(w, s.pos, sky) <= reachOf(s) });
   list.push({ key: 'patrol', side: 'patrol', purpose: 'patrol', target: patrolTarget(s, w).id, formation: null, eta: null, reach: true });
   return list;
 }
@@ -340,9 +352,10 @@ function brief(s, key, compose) {
   if (!sit) throw new Error('fortress: no situation ' + key);
   if (!sit.reach) throw new Error('fortress: ' + key + ' is out of reach');
   const n = s.missions + 1, seed = hashInt(s.seed + SALT_MISSION, n), kit = locationOf(worldOf(s.seed), sit.target).kit, want = PURPOSE_ENC[sit.purpose];
-  let sub = 0, fits = [];
-  if (want.length) for (let k = 0; k < SUB_TRIES; k++) { const ids = compose(kit, seed, k).encPlan.map(e => e.id).filter(id => want.includes(id)); if (ids.length) { sub = k; fits = ids; break; } }
-  return { id: 'M' + n, n, key, purpose: sit.purpose, formation: sit.formation, target: sit.target, kit, seed, sub, fits };
+  let sub = 0, fits = [], boss = null;
+  if (sit.purpose === 'attack') { for (let k = 0; k < SUB_TRIES; k++) { const C = compose(kit, seed, k); if (C.bossVar && C.bossVar.kind === SKYFORT_KIND) { sub = k; boss = SKYFORT_KIND; break; } } } /* (its boss is the sky fortress; if no sub-seed gives it, the boss is the climate's and boss stays null) */
+  else if (want.length) for (let k = 0; k < SUB_TRIES; k++) { const ids = compose(kit, seed, k).encPlan.map(e => e.id).filter(id => want.includes(id)); if (ids.length) { sub = k; fits = ids; break; } }
+  return { id: 'M' + n, n, key, purpose: sit.purpose, formation: sit.formation, target: sit.target, kit, seed, sub, fits, boss };
 }
 
 /* ---------------- a sortie's challenge (design 5.2 to 5.4) ----------------
@@ -387,7 +400,7 @@ function challenge(s, b, sortie, facts) {
     boss: K.boss * hpK,
     ground: K.ground * (chunks ? mid.reduce((a, g) => a + heat[g.t] * g.n, 0) / chunks : 0),
     length: K.length * Math.min(1, Math.max(0, (sortie.len - 40) / 48)),
-    force: K.force * (f ? f.strength : 0),
+    force: K.force * (b.purpose === 'attack' ? SKYFORT_STRENGTH : f ? f.strength : 0),
     support: s.upgrades && s.upgrades.hangar ? K.support * s.upgrades.hangar : 0, /* (0, not -0, without a hangar) */
   };
   const points = Object.values(parts).reduce((a, v) => a + v, 0), level = K.bounds.filter(x => points >= x).length;
@@ -395,7 +408,7 @@ function challenge(s, b, sortie, facts) {
   const main = { part: top };
   if (top === 'encounters') { const hardest = encs.reduce((a, id) => weigh(id) > weigh(a) ? id : a, encs[0]); Object.assign(main, { encounter: hardest, more: encs.length - 1 }); }
   if (top === 'boss') Object.assign(main, { boss: sortie.bossVar ? sortie.bossVar.kind : null, hpK });
-  if (top === 'force') Object.assign(main, { kind: f.kind, strength: f.strength });
+  if (top === 'force') Object.assign(main, b.purpose === 'attack' ? { kind: SKYFORT_KIND, strength: SKYFORT_STRENGTH } : { kind: f.kind, strength: f.strength });
   return { level, label: K.labels[level], points: Math.round(points * 100) / 100, parts, main, unknown }; /* (unknown: flown against a radar contact, whose force is not counted) */
 }
 
@@ -489,7 +502,7 @@ function validate(s0) {
   if (!Number.isInteger(s.seed) || (s.seed | 0) !== s.seed || !int(s.missions) || !int(s.orbs) || !int(s.step) || !int(s.made)) return null;
   if (!Array.isArray(s.explored) || !s.explored.every(id => typeof id === 'string') || !s.sight || typeof s.sight !== 'object' || Array.isArray(s.sight) || !Object.values(s.sight).every(v => Number.isInteger(v) && v >= 0)) return null;
   if (!s.upgrades || Object.keys(UPGRADES).some(id => !int(s.upgrades[id]) || s.upgrades[id] > UPGRADES[id].costs.length)) return null;
-  if (!int(s.hull) || s.hull > HULL_MAX || (s.over !== null && s.over !== 'sunk') || (s.over === 'sunk') !== (s.hull === 0) || !s.enemy || !int(s.enemy.stock)) return null;
+  if (!int(s.hull) || s.hull > HULL_MAX || (s.over !== null && s.over !== 'sunk' && s.over !== 'won') || (s.over === 'sunk') !== (s.hull === 0) || !s.enemy || !int(s.enemy.stock)) return null;
   const w = worldOf(s.seed), at = id => !!locationOf(w, id);
   if (!Array.isArray(s.history) || !Array.isArray(s.formations) || !Array.isArray(s.log) || !at(s.pos) || !s.explored.every(at) || !Object.keys(s.sight).every(at) || !s.explored.includes(s.pos)) return null;
   const joined = (a, b) => neighbours(w, a).some(l => l.id === b); /* (a path is a way along the routes: each place next to the one before) */
@@ -527,6 +540,7 @@ function applyOutcome(s, id, outcome) {
   out.history.push(entry({ id: b.id, n: b.n, purpose: b.purpose, target: b.target, kit: b.kit, result: outcome.result, score: outcome.score, frames: outcome.frames, abandoned: outcome.abandoned }));
   if (out.history.length > HISTORY_MAX) out.history.splice(0, out.history.length - HISTORY_MAX);
   out.active = null; sortieEffects(out, b, outcome.result);
+  if (b.purpose === 'attack' && outcome.result === 'cleared') { out.over = 'won'; noteLog(out, { what: 'won', at: b.target, by: b.id }); } /* (the sky fortress is destroyed: the war is won) */
   const w = worldOf(out.seed); explore(out, w, b.target); lightUp(out, w, b.target); /* (wherever it ended: it flew there) */
   return { state: advance(out), applied: true };
 }
@@ -542,7 +556,7 @@ const Fortress = { VERSION, WORLD_VERSION, DIFFS, ACTION, PRESSURE, pressure, PA
   FORMATIONS, FORMATIONS_MAX, FORMATIONS_START, REACH, LOG_MAX, PURPOSE_ENC, SUB_TRIES, REF_COLUMN, CHALLENGE, encounterFacts, heatFacts,
   HULL_MAX, GUNS, CARGO, FOUND, REPLACE, CLEARED_DAMAGE, STOCK_STEP, ASSAULT_GROWTH, strengthOf, stakes,
   UPGRADES, REPAIR_COST, REPAIR_HULL, reachOf, gunsOf, loadout, nextUpgrade, buy, repair,
-  VISUAL, RADAR, SIGHT_STEPS, LEAD, radarOf, knowledge, SPEED, speedOf, moves, move,
+  VISUAL, RADAR, SIGHT_STEPS, LEAD, radarOf, knowledge, SPEED, speedOf, moves, move, SKYFORT_KIND, SKYFORT_STRENGTH, skyfortOf,
   hash, hashInt, worldOf, locationOf, neighbours, routeBetween, distance, advance, picture, situations, brief, challenge, newFortress, validate, launch, applyOutcome, hold };
 if (typeof module !== 'undefined' && module.exports) module.exports = Fortress;
 root.Fortress = Fortress;

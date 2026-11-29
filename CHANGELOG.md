@@ -1,6 +1,16 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Fortress Run: the goal (build 1.2.6.76; owner: "win condition would be to destroy the enemy's sky fortress").
+  - **Where it is:** the enemy's sky fortress lies at the northernmost stronghold. Until its place is explored, the hub only says it lies somewhere in the north. Explored, it shows on the map (a magenta hull) and heads the situations as the objective, out of reach until Graf Zeppelin is near enough.
+  - **The attack:** its brief takes the composer's first sub-seed whose boss is the sky fortress (an Orb-hearted R-6 in every climate; 95 to 100 % of seeds find one). Clearing that sortie wins the run.
+  - **The hub after a win:** it says so, with the steps and sorties it took, and offers only End run.
+  - **Measured** with a purposeful fixed policy (70 % cleared), over 200 runs of 40 steps:
+    - Rookie wins 94 % and loses none.
+    - Veteran wins 75 % and loses 15 %.
+    - Ace wins 62 % and loses 32 %.
+    - A won run takes about 8 steps, which is short. Making it longer is a decision for the owner (`docs/fortress-run-assessment.md`).
+  - **Fixed: the Develop and Move lists could not be closed.** Their class's `display` overrode `hidden`, so on every screen they stayed open; the browser test now checks that they are really shown or hidden.
 - Fortress Run, milestone 9: the mode difficulty is the war's pressure (build 1.2.6.75; `docs/fortress-run-assessment.md`).
   - **What differs** between Rookie, Veteran and Ace (one table, `Fortress.PRESSURE`, design 5.1):
     - how many enemy formations are on the map at once (2, 3, 3);
