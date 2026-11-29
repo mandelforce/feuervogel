@@ -373,7 +373,10 @@ const REF_COLUMN = 1; // the encounters' bullet budgets are read at Veteran's co
 /* How hard each climate is to fly in a Fortress Run sortie, measured: the mean hits per minute the harness's fallible bot took in milestone
    10's playtest (tests/fortress-playtest.mjs --per=6, 24 flights on Veteran; winter had no flight and takes the Daily Sortie baseline's
    0.74). The Daily Sortie's own baseline (tests/daily-baseline.json: forest 2.97, city 2.14 ...) did not carry over: its levels are
-   hand-made, and in Fortress sorties the forest flew easy and the city hard. Refresh from a new playtest's --json. */
+   hand-made, and in Fortress sorties the forest flew easy and the city hard. Refresh from a new playtest's --json.
+   The weights below were fitted on those 24 flights and checked on 24 others the fit never saw (--seed0=5001): the rating's points
+   then ranked the bot's hits per minute with a correlation of 0.45 (it was 0.01 before), rising level by level (Low 0.60, Moderate
+   0.76, High 0.95, Extreme 1.07 hits a minute). A bot is not a person: playtests with people should check it again. */
 const CLIMATE_HITS = { city: 1.46, desert: 0.76, forest: 0.70, temperate: 0.47, winter: 0.74 };
 const CHALLENGE = {
   encounter: 0.25 / 26, // per encounter: its budget at REF_COLUMN over a typical one's (26), a quarter (milestone 10: the set pieces' count barely moved the bot's hits)

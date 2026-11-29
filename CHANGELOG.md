@@ -1,6 +1,12 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Fortress Run, milestone 10: the playtest pass and the design notes (build 1.2.6.77; `docs/fortress-run-design-notes.md`).
+  - **The playtest:** `tests/fortress-playtest.mjs` (by hand) flies Fortress briefs of every challenge level in the real game with the harness's fallible bot and compares the rating with the hits taken.
+  - **What it found:** the rating predicted little (rank correlation 0.27, then 0.01 with a climate table borrowed from the Daily Sortie's baseline). In Fortress sorties the count of set pieces barely mattered; fortified ground and the climate did, and the city flew hardest.
+  - **The rule now:** encounters a quarter, ground heat double, a climate part from Fortress's own flights, bounds re-set. Checked on 24 sorties it was not fitted on: correlation 0.45, hits per minute rising from Low to Extreme (0.60, 0.76, 0.95, 1.07). A bot is not a person; playtests with people should check it again.
+  - **The hub** names a climate as a main threat as "the city's own ground and defences".
+  - **`docs/fortress-run-design-notes.md`** holds the design document against the build: the loop of design 16 step by step, what was built as asked, narrower or deferred, answers to design 17's open questions with measurements, the findings, and proposed next steps.
 - Fortress Run: the goal (build 1.2.6.76; owner: "win condition would be to destroy the enemy's sky fortress").
   - **Where it is:** the enemy's sky fortress lies at the northernmost stronghold. Until its place is explored, the hub only says it lies somewhere in the north. Explored, it shows on the map (a magenta hull) and heads the situations as the objective, out of reach until Graf Zeppelin is near enough.
   - **The attack:** its brief takes the composer's first sub-seed whose boss is the sky fortress (an Orb-hearted R-6 in every climate; 95 to 100 % of seeds find one). Clearing that sortie wins the run.

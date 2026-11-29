@@ -10,7 +10,7 @@ The notes keep three kinds of statement apart:
 - **Built**, a fact that can be checked in the code or the tests.
 - **Proposed**, which needs the owner's view.
 
-Build 1.2.6.76, branch `claude/fortress-run-m6`. Fortress Run is reached on local builds only: Settings > Fortress Run.
+Build 1.2.6.77, branch `claude/fortress-run-m6`. Fortress Run is reached on local builds only: Settings > Fortress Run.
 
 ---
 
@@ -100,7 +100,7 @@ The figures come from bot playtests: a fixed playing policy and a fallible pilot
 
 - **When is it chosen?** At the start of a run, and it is fixed for the run.
 - **What does it change?** The war's pressure: threats at once, aggression, how fast the enemy grows, repairs and resources. It also sets the sorties' action difficulty.
-- **The challenge indicator:** a word, pips and one main threat. Its rule is separate from its presentation and never reads the mode difficulty. Section 4 measures whether it predicts the flight.
+- **The challenge indicator:** a word, pips and one main threat. Its rule is separate from its presentation and never reads the mode difficulty. Section 4 shows it now predicts a bot's flights moderately: a rank correlation of 0.45 on fresh sorties, rising level by level.
 - **The measured spread:**
   - Over 30 steps without a goal: Rookie loses 1 % of runs, Veteran 39 %, Ace 72 %.
   - With the goal, over 40 steps: Rookie wins 94 %, Veteran 75 %, Ace 62 %.
@@ -115,7 +115,42 @@ The figures come from bot playtests: a fixed playing policy and a fallible pilot
 
 ## 4. Playtest: does the challenge rating predict the flight?
 
-(Filled in from `tests/fortress-playtest.mjs`.)
+Design 16 asks whether players can understand the sortie challenge indicator and make decisions on it. That needs the indicator to say something true about the flight.
+
+**How it was tested.** `tests/fortress-playtest.mjs` flies Fortress briefs of every challenge level in the real game:
+
+- **The pilot:** the harness's fallible "human" bot, which holds its decisions for 8 frames and reacts late, on Veteran. It is immortal, so every flight ends, and it counts the hits a mortal ship would take.
+- **What is compared:** the rating's points against the hits per minute, by rank correlation.
+
+**What was found, in order:**
+
+| Rule | Flights | Rank correlation | Hits per minute, Low → Extreme |
+|---|---|---|---|
+| Milestone 4's rule: encounters, boss form, ground heat, length, force | 12 (some repeated) | 0.27 | 0.43, 0.64, 1.36, 0.40 |
+| Plus a climate part taken from the Daily Sortie's own bot baseline | 24 distinct | 0.01 | 0.65, 1.22, 1.27, 0.73 |
+| Re-weighted, fitted on those 24 flights | the same 24 (inflated) | 0.48 | |
+| **The same rule on 24 fresh sorties it was not fitted on** | 24 distinct | **0.45** | **0.60, 0.76, 0.95, 1.07** |
+
+**What it showed about the flights:**
+
+- **The count of set pieces barely moved the bot's hits.** Desert sorties full of them were easy for it.
+- **Fortified ground and the climate did move them.** City sorties were the hardest (1.15 to 1.46 hits a minute), forest and desert 0.7, temperate 0.5.
+- **The Daily Sortie baseline's climate figures did not carry over.** It rates the forest hardest (2.97), but those are hand-made levels; in Fortress sorties the forest flew easy.
+
+**The rule now:**
+
+- Encounters count a quarter of what they did.
+- Ground heat counts double.
+- A climate part comes from Fortress's own flights.
+- The bounds are re-set to the same shares (about 30 / 30 / 28 / 12 %).
+- It still never reads the mode difficulty.
+
+**Limits:**
+
+- A bot is not a person. Set pieces may stress people far more than an algorithmic dodger, and readability and stress are invisible to it.
+- 48 flights is a small sample.
+
+The playtest can veto a rule that is clearly wrong; it cannot prove one right. Playtests with people (section 6) should check it again, and the playtest tool's `--json` output lets the weights be fitted again from new flights.
 
 ---
 
@@ -129,6 +164,7 @@ The figures come from bot playtests: a fixed playing policy and a fallible pilot
   - With audio on, a composed sortie's sound code can draw from the simulation's random stream, so resuming exactly depends on whether audio is on.
   - A Daily Sortie saved near frame 1500 does not resume exactly.
 - **The browser test's run seeds vary between executions** (start-up timing). Checks must hold for any seed; one check that did not was corrected.
+- **The challenge rating was a hypothesis until it was flown.** Its first rule predicted the bot's flights only weakly, and a climate table borrowed from another mode's measurements made it worse. Measuring, and then checking on sorties the fit had not seen, gave a rule that holds (section 4).
 
 ---
 

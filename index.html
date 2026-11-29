@@ -6934,7 +6934,10 @@ const REF_COLUMN = 1; // the encounters' bullet budgets are read at Veteran's co
 /* How hard each climate is to fly in a Fortress Run sortie, measured: the mean hits per minute the harness's fallible bot took in milestone
    10's playtest (tests/fortress-playtest.mjs --per=6, 24 flights on Veteran; winter had no flight and takes the Daily Sortie baseline's
    0.74). The Daily Sortie's own baseline (tests/daily-baseline.json: forest 2.97, city 2.14 ...) did not carry over: its levels are
-   hand-made, and in Fortress sorties the forest flew easy and the city hard. Refresh from a new playtest's --json. */
+   hand-made, and in Fortress sorties the forest flew easy and the city hard. Refresh from a new playtest's --json.
+   The weights below were fitted on those 24 flights and checked on 24 others the fit never saw (--seed0=5001): the rating's points
+   then ranked the bot's hits per minute with a correlation of 0.45 (it was 0.01 before), rising level by level (Low 0.60, Moderate
+   0.76, High 0.95, Extreme 1.07 hits a minute). A bot is not a person: playtests with people should check it again. */
 const CLIMATE_HITS = { city: 1.46, desert: 0.76, forest: 0.70, temperate: 0.47, winter: 0.74 };
 const CHALLENGE = {
   encounter: 0.25 / 26, // per encounter: its budget at REF_COLUMN over a typical one's (26), a quarter (milestone 10: the set pieces' count barely moved the bot's hits)
@@ -7152,7 +7155,7 @@ function rsRun(o, k, fn) { const po = rsObj, pk = rsKey; rsObj = o; rsKey = k; t
 const onStream = (on, fn) => function (...a) { const was = simOn; simOn = on; try { return fn.apply(this, a); } finally { simOn = was; } };
 // fx(): run a visual-effect block on the free stream. Used where an effect only runs when lowFX is off (a speed setting that differs between devices).
 const fx = fn => onStream(false, fn)();
-const VERSION = '1.2.6.76'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
+const VERSION = '1.2.6.77'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
 const FRAME2 = document.documentElement.classList.contains('standalone') ? 0 : 12; // the 6px frame on both sides (none in the Home Screen app)
 const W = 224, H = (() => {
   // size the playfield to the box #app really offers (minus its padding and the frame), so it fills the screen width
@@ -13885,7 +13888,7 @@ function fortMainThreat(c) {
   if (m.part === 'encounters') return m.encounter ? ENC[m.encounter].name + (m.more ? ' and ' + plural(m.more) : '') : 'the flight itself';
   if (m.part === 'boss') return m.hpK > 1 ? 'a reinforced boss' : 'the boss';
   if (m.part === 'ground') return 'heavily defended ground';
-  if (m.part === 'climate') return 'flying over ' + FORT_KIT_NAME[m.kit] + ', among the hardest ground to fly';
+  if (m.part === 'climate') return FORT_KIT_NAME[m.kit] + '\'s own ground and defences';
   if (m.part === 'force' && m.kind === 'skyfort') return 'the enemy\'s sky fortress';
   if (m.part === 'force') return m.kind === 'assault' ? 'the assault group itself (strength ' + m.strength + ')' : 'the convoy and its escort (strength ' + m.strength + ')';
   return 'a long flight';

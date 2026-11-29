@@ -410,6 +410,7 @@ A composed sortie always has `S.daily`: the composer's input that `sortieOf` reb
 | M8 moving | done: Graf Zeppelin moves to explored places, one a step (two with engines, 4 Orbs); a move takes a step; assault groups pursue it, and one standing where it moves strikes at once | 1.2.6.74 |
 | M9 mode difficulty | done: Rookie/Veteran/Ace set the war's pressure (formations at once, assault share, enemy growth, repairs, Orb yields, cost of a lost aircraft) in one table; same map and systems per seed; challenge unaffected; tuned to 1 % / 39 % / 72 % runs lost (fixed policy, 30 steps) | 1.2.6.75 |
 | Goal | done (owner): destroying the enemy's sky fortress (at the northernmost stronghold, flown as the sky fortress boss) wins the run; with a purposeful bot 94 / 75 / 62 % won in 40 steps (Rookie, Veteran, Ace), in about 8 steps | 1.2.6.76 |
+| M10 playtest and notes | done: the challenge flown for real by a bot (48 flights), re-weighted from what it showed and checked on fresh sorties (rank correlation 0.01 → 0.45); `docs/fortress-run-design-notes.md` holds the design against the build | 1.2.6.77 |
 
 **Assumptions made in M2, open to change:**
 - The map runs south (the friendly coast) to north (the enemy's heart), as the shmup flies.
