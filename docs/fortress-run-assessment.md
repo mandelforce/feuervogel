@@ -394,3 +394,18 @@ A composed sortie always has `S.daily`: the composer's input that `sortieOf` reb
 5. **A lost sortie:** ends the sortie only, with a consequence (recommended). Continues inside a sortie: yes or no?
 6. **A pure `tools/fortress.js`** with an embedded copy. This extends `scripts/embed-citygen.mjs`, which is shared tooling. Recommended.
 7. **Visibility:** behind a local test link at first (as the Daily was), or visible in production builds from M1?
+
+## 11. Progress
+
+| Milestone | State | Build |
+|---|---|---|
+| M0 safety net | done: the baseline (section 7), the composer fingerprint, the classification (section 9), CLAUDE.md | 1.2.6.67 |
+| M1 mode shell | done: the hub, the run difficulty, patrols, three ends applied once, resume, restart, the player's difficulty protected | 1.2.6.67 |
+| M2 battlefield | done: a seeded map in four climate bands (8 to 11 places, roads and railways, an Orb site, a northern stronghold); patrols over a neighbouring place in its climate; the map drawn from `picture()` | 1.2.6.68 |
+
+**Assumptions made in M2, open to change:**
+- The map runs south (the friendly coast) to north (the enemy's heart), as the shmup flies.
+- A band has one climate.
+- Theatres are authored, not generated.
+- Graf Zeppelin does not move yet (M8).
+- Nothing on the map changes yet (M5).

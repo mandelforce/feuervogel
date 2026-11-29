@@ -1,6 +1,15 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Fortress Run, milestone 2: the battlefield (build 1.2.6.68; `docs/fortress-run-assessment.md`).
+  - **The map:** each run has a seeded map of 8 to 11 named places in four bands, south to north.
+    - The bands are the friendly coast, then three enemy bands. Each band has one climate, from an authored theatre.
+    - The places are harbours, towns, airbases, stations, works, an Orb site and a northern stronghold, joined by roads and railways.
+    - It is made from the run's seed (`Fortress.worldOf`, geography version 1), never saved.
+    - The hub draws it once when it opens, from `Fortress.picture`. That is the seam where the fog of war will go.
+  - **Patrols:** each patrol now flies over a place next to Graf Zeppelin (an enemy one when there is one), in that place's climate. The brief, the banner and the debrief name the place.
+  - **Saves:** the save format goes to version 2, adding the fortress's place. Version 1 saves are upgraded.
+  - **Briefs:** `launch` takes only the exact next brief. An active brief's place must exist in its world, in its climate.
 - Fortress Run, milestone 1: the mode shell (build 1.2.6.67; owner: "Follow your suggestions"; `docs/fortress-run-assessment.md`). This is a new mode on local builds only, reached from Settings > Fortress Run at the title.
   - **What it has:**
     - a hub for Graf Zeppelin;

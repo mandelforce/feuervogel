@@ -61,15 +61,21 @@ const A = await freshPage(5);
   ok(r.closed, 'Back closes the hub'); }
 { const r = await J(A, `(() => { ${SETUP} openFortress(); document.querySelector('#fortNew [data-fd="rookie"]').click(); const q = id => document.getElementById(id);
     return JSON.stringify({ F: ${FORT}, hub: !q('fortHub').hidden, info: q('fortInfo').textContent, brief: q('fortBrief').textContent, saved: ${SAVED} }); })()`);
-  ok(r.F && r.F.v === 1 && r.F.diff === 'rookie' && r.F.missions === 0 && r.F.active === null, `a new Rookie run is saved under its own key (${JSON.stringify(r.F)})`);
+  ok(r.F && r.F.v === 2 && r.F.diff === 'rookie' && r.F.missions === 0 && r.F.active === null, `a new Rookie run is saved under its own key (${JSON.stringify(r.F)})`);
   ok(r.hub && /Graf Zeppelin/.test(r.info) && /Rookie/.test(r.info) && /sortie 1/.test(r.brief), `the hub shows the fortress and the next sortie ("${r.info}" "${r.brief}")`);
   ok(r.saved === 2, 'choosing the run\'s difficulty leaves the player\'s own saved difficulty (Ace)'); }
 
 // ---------- 2 and 3a. a sortie, cleared ----------
+{ const m = await J(A, `(() => { const c = document.getElementById('fortMap'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, cols = new Set(); for (let i = 0; i < d.length; i += 4) cols.add(d[i] << 16 | d[i + 1] << 8 | d[i + 2]);
+    const F = fortressLoad(), b = Fortress.nextBrief(F), P = Fortress.picture(F), t = P.locations.find(l => l.id === b.target);
+    return JSON.stringify({ cols: cols.size, yellow: cols.has(0xffd040), b, t, brief: document.getElementById('fortBrief').textContent, info: document.getElementById('fortInfo').textContent, at: P.locations.find(l => l.id === P.pos).name }); })()`);
+  ok(m.cols >= 6 && m.yellow, `the hub draws the battlefield (${m.cols} colours) with the next patrol's place framed`);
+  ok(m.brief.includes(m.t.name) && m.info.includes('at ' + m.at), `it names the next patrol's place and where Graf Zeppelin lies ("${m.brief}" "${m.info}")`);
+  globalThis.M1T = m.t; }
 { const r = await J(A, `(() => { document.getElementById('fortGo').click(); const S = run.sortie;
     const o = { state: app.state, tag: S && S.fortress, kit: S && S.daily && S.daily.kit, ranked: run.ranked, lb: lbEligible(), conts: maxCont(), diff: settings.diff, runDiff: run.diff, saved: ${SAVED}, msg: app.msg && app.msg.a, active: ${FORT}.active, hub: document.getElementById('fortAsk').classList.contains('open') };
     o.run = SF.run(900); saveSettings(); o.savedMid = ${SAVED}; o.hi = hi; return JSON.stringify(o); })()`);
-  ok(r.state === 'play' && r.tag && r.tag.id === 'M1' && r.tag.n === 1 && r.kit === 'temperate', `Launch flies sortie M1 over its kit (${JSON.stringify(r.tag)})`);
+  ok(r.state === 'play' && r.tag && r.tag.id === 'M1' && r.tag.n === 1 && r.tag.target === globalThis.M1T.id && r.kit === globalThis.M1T.kit, `Launch flies sortie M1 over its place, in that place's climate (${JSON.stringify(r.tag)}, ${r.kit})`);
   ok(r.active && r.active.id === 'M1' && !r.hub, 'the sortie is the run\'s active one; the hub is closed');
   ok(r.ranked === false && r.lb === false && r.conts === 0, 'never ranked, not eligible for the board, no continues');
   ok(r.diff === 0 && r.runDiff === 0 && r.saved === 2 && r.savedMid === 2, `it flies at the run's difficulty (${r.diff}) and the player's stays saved (${r.saved}, ${r.savedMid} after saving Settings mid-sortie)`);
@@ -79,7 +85,7 @@ const A = await freshPage(5);
     const o = { fn, state: app.state, diff: settings.diff, saved: ${SAVED}, hub: q('fortAsk').classList.contains('open'), deb: q('fortDebrief').textContent, F: ${FORT}, sortie: run.sortie };
     fortressEnd('cleared'); o.again = ${FORT}.history.length; o.loops = localStorage.getItem('starfall-loops'); return JSON.stringify(o); })()`);
   ok(r.fn, 'after the results a Fortress Run sortie goes to the fortress, not the Campaign\'s next level');
-  ok(r.state === 'title' && r.hub && /cleared/.test(r.deb), `the title comes back with the hub and its debrief ("${r.deb}")`);
+  ok(r.state === 'title' && r.hub && /cleared/.test(r.deb) && r.deb.includes(globalThis.M1T.name), `the title comes back with the hub and its debrief, naming the place ("${r.deb}")`);
   ok(r.diff === 2 && r.saved === 2, 'the player\'s own difficulty is back');
   ok(r.F.active === null && r.F.history.length === 1 && r.F.history[0].result === 'cleared' && r.F.history[0].id === 'M1', 'the outcome is in the run\'s history');
   ok(r.again === 1, 'a second end of the same sortie changes nothing');
