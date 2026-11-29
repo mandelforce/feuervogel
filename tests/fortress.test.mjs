@@ -761,11 +761,11 @@ test('arrival: the hull reaching 0 sinks the run; afterwards nothing moves and h
   assert.equal(n.made, s.made); assert.equal(n.formations.length, 0);
 });
 
-test('assaults made after the stock has grown are stronger (base + 2 at stock 4); convoys stay as they were', () => {
-  let s = world(77), seen = { assault: 0, convoy: 0 }; const ever = new Set(s.formations.map(f => f.id));
-  s.enemy.stock = 4;
+test('assaults made after the stock has grown are stronger (+2 at stock 6 and Veteran stockStep 3); convoys stay as they were', () => {
+  let s = world(77), seen = { assault: 0, convoy: 0 }; const ever = new Set(s.formations.map(f => f.id)), step = Fortress.pressure(s).stockStep;
+  s.enemy.stock = 6; assert.equal(Math.min(Fortress.ASSAULT_GROWTH, Math.floor(6 / step)), 2, 'Veteran: stock 6 gives the full growth');
   for (let i = 0; i < 60 && (seen.assault < 3 || seen.convoy < 1); i++) {
-    s = advance(s); s.hull = HULL_MAX; s.over = null; s.enemy.stock = 4;
+    s = advance(s); s.hull = HULL_MAX; s.over = null; s.enemy.stock = 6;
     for (const f of s.formations) if (!ever.has(f.id)) { ever.add(f.id); seen[f.kind]++;
       assert.equal(f.strength, f.kind === 'assault' ? FORMATIONS.assault.strength + 2 : FORMATIONS.convoy.strength, f.id + ' ' + f.kind); }
   }
@@ -1381,4 +1381,87 @@ test('move: onto the place an assault group holds: it strikes at once', () => {
     assert.equal(out.hull, Fortress.HULL_MAX - (4 - Fortress.gunsOf(s))); assert.ok(!out.formations.some(f => f.id === a.id));
   }
   assert.ok(made >= 3, 'cases built: ' + made);
+});
+
+// ---- the mode difficulty's pressure (milestone 9) ----
+const PFIELDS = ['assaultShare', 'cargo', 'formationsMax', 'found', 'repairHull', 'replace', 'spawnEvery', 'stockStep'];
+test('pressure: PRESSURE has exactly the DIFFS and the same fields; the rows are ordered Rookie, Veteran, Ace; Veteran is the named constants', () => {
+  const P = Fortress.PRESSURE; assert.deepEqual(Object.keys(P).sort(), [...DIFFS].sort());
+  for (const d of DIFFS) { assert.deepEqual(Object.keys(P[d]).sort(), PFIELDS, d); for (const k of PFIELDS) assert.ok(Number.isFinite(P[d][k]) && P[d][k] >= 0, d + ' ' + k); assert.ok(P[d].spawnEvery >= 1 && P[d].stockStep >= 1); }
+  const [r, v, a] = DIFFS.map(d => P[d]);
+  for (const k of ['formationsMax', 'replace']) assert.ok(r[k] <= v[k] && v[k] <= a[k], k + ' rises with the difficulty');
+  assert.ok(r.assaultShare <= v.assaultShare && v.assaultShare <= a.assaultShare && r.assaultShare > 0 && a.assaultShare < 1, 'assaultShare: Rookie <= Veteran <= Ace');
+  for (const k of ['stockStep', 'repairHull', 'cargo', 'found']) assert.ok(r[k] >= v[k] && v[k] >= a[k], k + ' falls with the difficulty');
+  assert.deepEqual({ cargo: CARGO, found: FOUND, replace: REPLACE, stockStep: STOCK_STEP, repairHull: Fortress.REPAIR_HULL, formationsMax: FORMATIONS_MAX },
+    { cargo: v.cargo, found: v.found, replace: v.replace, stockStep: v.stockStep, repairHull: v.repairHull, formationsMax: v.formationsMax });
+  assert.equal(Fortress.pressure({ diff: 'ace' }), P.ace); assert.equal(Fortress.pressure(newFortress(1, 'rookie')), P.rookie);
+});
+
+test('pressure: the same seed gives the same world, start place and explored ground at every difficulty', () => {
+  for (let seed = 1; seed <= 40; seed++) { const [r, v, a] = DIFFS.map(d => newFortress(seed * 7919, d));
+    for (const o of [v, a]) { assert.equal(o.pos, r.pos); assert.deepEqual(o.explored, r.explored); }
+    assert.deepEqual(worldOf(seed * 7919), worldOf(seed * 7919)); }
+});
+
+test('pressure: formations on the map never exceed formationsMax; at spawnEvery 1 one is made at every step that has room', () => {
+  for (const d of DIFFS) { const P = Fortress.PRESSURE[d]; assert.equal(P.spawnEvery, 1, d + ' spawns every step');
+    for (let seed = 1; seed <= 100; seed++) { let s = newFortress(seed * 131, d);
+      for (let i = 0; i < 30; i++) { const before = s.made; s = advance(s); const sunk = !!s.over; s.hull = HULL_MAX; s.over = null;
+        assert.ok(s.formations.length <= P.formationsMax, d + ' ' + seed + ' step ' + s.step);
+        /* (made counts every formation made, placed or not; a step that sank the run makes none) */
+        assert.ok(s.made - before === 0 || (s.made - before === 1 && !sunk));
+        if (!sunk && s.formations.length < P.formationsMax) assert.equal(s.made - before, 1, d + ' ' + seed + ' step ' + s.step + ': room, so one was made'); } } }
+});
+
+test('pressure: the share of assault groups among the formations made after the start matches assaultShare', () => {
+  for (const d of DIFFS) { let n = 0, assaults = 0;
+    for (let seed = 1; seed <= 300; seed++) { let s = newFortress(seed * 37 + 5, d);
+      for (let i = 0; i < 30; i++) { s = advance(s); s.hull = HULL_MAX; s.over = null;
+        for (const e of s.log) if (e.what === 'appeared' && e.step === s.step) { n++; if (e.kind === 'assault') assaults++; } } } /* (the log keeps only LOG_MAX events: read each step's) */
+    assert.ok(n > 500, d + ' formations made: ' + n);
+    assert.ok(Math.abs(assaults / n - Fortress.PRESSURE[d].assaultShare) <= 0.07, d + ' share ' + (assaults / n).toFixed(3) + ' of ' + n); }
+});
+
+test('pressure: assault strength, cargo, found, the cost of a lost sortie and a repair follow the run\'s own difficulty', () => {
+  const nothing = () => ({ encPlan: [] }), done = { result: 'cleared', score: 1, frames: 1 };
+  for (const d of DIFFS) { const P = Fortress.PRESSURE[d], s0 = newFortress(4242, d), step = Fortress.pressure(s0).stockStep;
+    for (const stock of [0, 1, 2, 3, 4, 5, 6, 9]) { assert.equal(strengthOf('assault', stock, step), FORMATIONS.assault.strength + Math.min(Fortress.ASSAULT_GROWTH, Math.floor(stock / P.stockStep)), d + ' stock ' + stock);
+      assert.equal(strengthOf('convoy', stock, step), FORMATIONS.convoy.strength); }
+    /* an assault made while the stock is 5 carries that strength */
+    let s = json(s0), got = null, stock = 0; s.enemy.stock = 5;
+    for (let i = 0; i < 80 && !got; i++) { s = advance(s); s.hull = HULL_MAX; s.over = null; stock = s.enemy.stock; /* (a convoy delivered in the step raises it before the spawn) */
+      got = s.formations.find(f => f.kind === 'assault' && s.log.some(e => e.what === 'appeared' && e.id === f.id && e.step === s.step)); s.enemy.stock = 5; }
+    assert.ok(got, d + ' an assault was made'); assert.equal(got.strength, strengthOf('assault', stock, P.stockStep), d);
+    /* a convoy cleared pays cargo; a patrol pays found */
+    const c = putF(s0, conv(s0, 2)), bc = { id: 'M1', n: 1, key: 'E9', purpose: 'intercept', formation: 'E9', target: c.formations[0].at, kit: 'temperate', seed: 1, sub: 0, fits: [] };
+    assert.equal(stakes(c, bc).orbs, P.cargo, d);
+    const cl = json(c); cl.active = bc; cl.missions = 1; const after = applyOutcome(cl, 'M1', done).state;
+    assert.equal(after.log.find(e => e.what === 'destroyed').orbs, P.cargo, d); assert.equal(after.orbs, P.cargo, d);
+    const pb = brief(s0, 'patrol', nothing); assert.equal(stakes(s0, pb).orbs, P.found, d);
+    assert.equal(applyOutcome(launch(s0, pb), pb.id, done).state.orbs, P.found, d);
+    /* a lost sortie costs min(replace, orbs) */
+    for (const orbs of [0, 1, 5]) { const l = json(s0); l.orbs = orbs; const lb = brief(l, 'patrol', nothing), lost = applyOutcome(launch(l, lb), lb.id, { result: 'lost', score: 0, frames: 1 }).state;
+      assert.equal(lost.orbs, orbs - Math.min(P.replace, orbs), d + ' orbs ' + orbs); }
+    /* a repair gives min(HULL_MAX - hull, repairHull) */
+    for (const hull of [1, 5, 8, 9]) { const r = json(s0); r.hull = hull; r.orbs = 4; const fixed = Fortress.repair(r); assert.equal(fixed.hull, hull + Math.min(HULL_MAX - hull, P.repairHull), d + ' hull ' + hull); assert.equal(fixed.orbs, 2); } }
+});
+
+test('pressure: the challenge never reads the difficulty, with upgrades, damage and a formation to fly against too', () => {
+  for (const sd of [3, 99, 2024]) { const s = lit(newFortress(sd, 'rookie')); s.upgrades = { radar: 1, guns: 1, hangar: 2, engines: 0 }; s.hull = 4; s.enemy.stock = 5;
+    for (const q of reachable(s)) { const b = brief(s, q.key, composeC), C = composeC(b.kit, b.seed, b.sub), c0 = Fortress.challenge(s, b, C, FACTS);
+      for (const d of DIFFS) assert.deepEqual(Fortress.challenge(Object.assign(json(s), { diff: d }), b, C, FACTS), c0, d + ' ' + q.key); } }
+});
+
+test('pressure: one fixed policy loses strictly more runs at every step up in difficulty (Rookie < Veteran < Ace)', () => {
+  const nothing = () => ({ encPlan: [] }), lost = {};
+  for (const d of DIFFS) { lost[d] = 0;
+    for (let seed = 1; seed <= 150; seed++) { let s = newFortress(seed * 104729 + 3, d);
+      for (let i = 0; i < 30 && !s.over; i++) {
+        if (s.hull <= 6 && s.orbs >= Fortress.REPAIR_COST) s = Fortress.repair(s);
+        for (const id of ['guns', 'radar', 'hangar']) { const up = Fortress.nextUpgrade(s, id); if (up && s.orbs >= up.cost + 2) s = Fortress.buy(s, id); }
+        const open = reachable(s), q = open.find(q => q.formation) || open[0], b = brief(s, q.key, nothing), r = Fortress.hash(s.seed, s.step * 31 + 7);
+        s = applyOutcome(launch(s, b), b.id, { result: r < 0.7 ? 'cleared' : r < 0.85 ? 'withdrawn' : 'lost', score: 10, frames: 20 }).state; }
+      if (s.over) lost[d]++; } }
+  if (process.argv.includes('--verbose')) console.log('pressure: runs lost of 150 (rookie, veteran, ace)', lost.rookie, lost.veteran, lost.ace);
+  assert.ok(lost.rookie < lost.veteran && lost.veteran < lost.ace, JSON.stringify(lost));
 });

@@ -37,8 +37,8 @@ const ACTION = { rookie: 0, veteran: 1, ace: 2 };
    systems and kinds of situations at every difficulty (design 5.1, "playing together"); only these numbers differ. The sorties'
    challenge never reads them (design 5.4, 18.8). The named constants below (FORMATIONS_MAX, STOCK_STEP, CARGO, ...) are Veteran's.
    Tuned (milestone 9) with one fixed playing policy, the same at every difficulty (repair at hull 6, build when affordable, fly the most
-   urgent formation in reach; a fallible pilot: 70 % cleared, 15 % withdrawn, 15 % lost): over 300 runs of 30 steps Rookie lost 3 %,
-   Veteran 39 %, Ace 72 % (mean hull at the end 7.3, 4.0, 1.4).
+   urgent formation in reach; a fallible pilot: 70 % cleared, 15 % withdrawn, 15 % lost): over 300 runs of 30 steps Rookie lost 1 %,
+   Veteran 39 %, Ace 72 % (mean hull at the end 7.6, 4.0, 1.4). Every lever is ordered from Rookie to Ace.
      formationsMax: enemy formations on the map at once (how many threats at a time)
      spawnEvery:    a new formation may appear every n-th step (the pace of the enemy's operations)
      assaultShare:  the share of new formations that are assault groups (aggression)
@@ -47,7 +47,7 @@ const ACTION = { rookie: 0, veteran: 1, ace: 2 };
      cargo, found:  Orbs from a destroyed convoy and from a patrol (resources)
      replace:       Orbs a lost aircraft costs (the cost of a setback) */
 const PRESSURE = {
-  rookie: { formationsMax: 2, spawnEvery: 1, assaultShare: 0.5, stockStep: 3, repairHull: 3, cargo: 4, found: 2, replace: 0 },
+  rookie: { formationsMax: 2, spawnEvery: 1, assaultShare: 0.45, stockStep: 3, repairHull: 3, cargo: 4, found: 2, replace: 0 },
   veteran: { formationsMax: 3, spawnEvery: 1, assaultShare: 0.45, stockStep: 3, repairHull: 3, cargo: 3, found: 1, replace: 1 },
   ace: { formationsMax: 3, spawnEvery: 1, assaultShare: 0.55, stockStep: 2, repairHull: 2, cargo: 3, found: 1, replace: 1 },
 };
