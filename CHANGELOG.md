@@ -1,6 +1,63 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Fortress Run, milestone 7: the fog of war (build 1.2.6.73; owner: "where players fly the fog also evades for the time being"; `docs/fortress-run-assessment.md`).
+  - **What the player knows** (design 8: the simulation knows everything, the player only what they found out):
+    - **Ground:** explored around Graf Zeppelin. A sortie, whatever its end, explores its place and those around it for good.
+    - **Enemy formations:**
+      - Identified (kind, strength, goal) next to Graf Zeppelin, and where a sortie flew, for 2 steps after it: the fog lifts there for the time being.
+      - Within the radar's range (2 places, 3 with the radar mast) they are unknown contacts, which can be investigated.
+      - Beyond that they are hidden. They still move, deliver and strike.
+  - **The hub:**
+    - Only what is known: unexplored ground is ash grey, with roads fading into it; contacts are hollow squares.
+    - Reports say only what was seen ("Radar: a new contact", "an Orb convoy got through unseen").
+    - A contact's challenge does not count its unknown force, and says so.
+  - **Saves:** format 6; older saves are upgraded.
+- Fortress Run, milestone 6: developing Graf Zeppelin (build 1.2.6.72; `docs/fortress-run-assessment.md`).
+  - **Upgrades:** Orbs buy upgrades that change what the player can do (Develop in the hub):
+    - the **radar mast** (5): sorties reach 3 places instead of 2;
+    - the **flak batteries** (4, then 8): the guns stop 2, then 3, of every strike;
+    - the **hangar** (3, then 6): every sortie starts with one more Nova, then also with the weapon at level 2. That is the only thing the Fortress Run hands to the action game besides the sortie (`Fortress.loadout`, applied at launch and restart).
+  - **Repair:** 2 Orbs give back 2 hull.
+  - Buying and repairing take no time; the Orbs are the cost.
+  - **The challenge:** it now counts the player's equipment. A hangar lowers it (design 5.2); the mode difficulty still never does.
+  - **Measured over 150 runs × 30 sorties of the same naive flying:** 77 runs lost without spending, 12 with sensible repairs and upgrades.
+  - **The hub:**
+    - Launch and Hold sit in a bar that stays in view.
+    - The hub now scrolls. Since milestone 2 its lower part (Develop, Abandon, Back) was cut off on phones, and no test had noticed; the browser test now checks it.
+  - **Saves:** format 5; older saves are upgraded.
+- Fortress Run, milestone 5: consequences and Orbs (build 1.2.6.71; `docs/fortress-run-assessment.md`).
+  - **What a sortie does:**
+    - **Cleared:** costs the formation flown against 2 strength. A convoy is destroyed and its 3 Orbs captured; an assault group (strength 3) is weakened to 1. A patrol finds 1 Orb.
+    - **Withdrawn:** changes nothing (a legitimate choice).
+    - **Lost:** costs 1 Orb for a new aircraft.
+  - **What the enemy does:**
+    - A convoy that gets through raises the enemy's Orb stock. Every 2 stock makes new assault groups one stronger (at most +2).
+    - An assault group that reaches Graf Zeppelin strikes its hull (10) for its strength less the guns' 1, so a weakened one is driven off.
+    - At hull 0 Graf Zeppelin is lost and the run is over.
+  - **The hub:**
+    - It shows the hull, the Orbs and the enemy's stock.
+    - Each brief says what is at stake ("Clear it to destroy it and capture its 3 Orbs. If it gets through, the enemy's assaults grow stronger.").
+    - The debrief lists the sortie's own effects and what the world did since.
+    - Each formation's strength shows as pips on the map.
+    - A lost run offers only Abandon.
+  - **Saves:** format 4; older saves are upgraded.
+  - **Measured over 300 runs:**
+    - Holding position only sinks every run, after about 10 steps.
+    - Clearing the first formation in reach every step still loses 46 % of runs within 30 sorties, earning about 17 Orbs. Upgrades (M6) and the mode difficulty (M9) will tune this.
+- Fortress Run, milestone 4: the challenge of each sortie (build 1.2.6.70; `docs/fortress-run-assessment.md`).
+  - **What it shows:** every situation in reach shows its brief's challenge. It is a category (Low, Moderate, High, Extreme) with pips, and a main threat, such as "YARD BREAKOUT and 1 more set piece", "a reinforced boss" or "the assault group itself".
+  - **How it is worked out** (`Fortress.challenge`, pure; only the words and colours are in the game): from the sortie the brief actually flies.
+    - Its encounters, weighed by their bullet budgets.
+    - Its boss's form.
+    - The mean heat of its ground.
+    - Its length.
+    - The force it is flown against.
+  - **Never the mode difficulty:** budgets are read at Veteran's column whatever the run's difficulty, so Rookie, Veteran and Ace see the same rating for the same sortie (tested).
+  - **Measured over 120 runs:** patrols are mostly Low and Moderate, defences mostly High, interceptions spread from Low to Extreme.
+  - **Formations:** a run now starts with one Orb convoy and one assault group (an opportunity and a threat). A new formation never repeats one already on the map.
+  - **The hub:** a shorter map and a tighter layout for phones.
+  - **Tests:** the Node test's encounter facts are a fixture (`tests/fortress-enc-facts.json`); the browser test fails when it differs from the game's `ENC`.
 - Fortress Run, milestone 3: situations (build 1.2.6.69; `docs/fortress-run-assessment.md`).
   - **Formations:**
     - Kinds: Orb convoys (Orb site to works or stronghold, in the enemy's own country) and assault groups (stronghold to Graf Zeppelin's place).

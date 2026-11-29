@@ -3,6 +3,7 @@
 // Needs Node and Playwright; serve the folder first (python3 -m http.server 8000).
 //   node tests/fortress.mjs             prints only failures and the number of checks that passed
 //   node tests/fortress.mjs --verbose   also every check that passes, with what it measured
+//   node tests/fortress.mjs --update-facts   rewrites tests/fortress-enc-facts.json from the game's ENC (after a change to the encounters)
 // Checks:
 //   1. the entry: Settings > Fortress Run at the title only (local builds); a new run picks its difficulty; the hub shows the fortress and the next sortie.
 //   2. a sortie: the brief's composed sortie flies, tagged with its mission, never ranked, no continues, at the run's difficulty, while the
@@ -14,10 +15,20 @@
 //   8. situations (milestone 3): the hub lists every formation and a patrol, out-of-reach ones disabled; Hold position moves the world a step
 //      and reports it; a formation's situation flies with its purpose, its sortie holds the encounters the brief promised, and the sub-seed
 //      it was composed with is saved for resume.
+//   9. the challenge (milestone 4): each situation in reach shows its brief's challenge, as the core works it out from the sortie the brief
+//      flies; the brief shows the category, pips and main threat; the run's mode difficulty changes none of them.
+//  10. consequences (milestone 5): the hub shows the hull, the Orbs and the enemy's stock, and each brief's stakes; a cleared interception
+//      destroys its convoy and pays its Orbs, and the debrief says so; a lost sortie costs an Orb; a hull at 0 ends the run: the hub says so,
+//      offers no sortie and no hold, and Abandon begins a new run.
+//  11. development (milestone 6): Develop lists the upgrades and a repair with their costs; buying through the buttons spends the Orbs,
+//      repairs the hull, widens the reach with the radar mast and is reported; the hangar's loadout reaches the action game: one more Nova
+//      and the weapon at level 2 at the sortie's start, and again after a restart.
+//  12. the fog of war (milestone 7): a new run sees only Graf Zeppelin's surroundings; the map is ash grey beyond; the hub names no hidden
+//      place; a sortie (whatever its end) reveals its place and those around it for good, and shows the enemy there for SIGHT_STEPS steps.
 //   7. nothing left behind: the Campaign and a Daily Sortie started afterwards carry no Fortress tag, at the player's own difficulty,
 //      and no other mode's saved data changed.
 import { chromium } from 'playwright';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 
 const PAGE = process.env.STARFALL_URL || 'http://localhost:8000/';
 const harness = readFileSync(new URL('./harness.js', import.meta.url), 'utf8');
@@ -63,14 +74,14 @@ const A = await freshPage(5);
   ok(r.open && r.fresh && r.store === null, 'it opens the hub; with no run yet it asks for a difficulty and stores nothing');
   ok(r.closed, 'Back closes the hub'); }
 { const r = await J(A, `(() => { ${SETUP} openFortress(); document.querySelector('#fortNew [data-fd="rookie"]').click(); const q = id => document.getElementById(id);
-    return JSON.stringify({ F: ${FORT}, hub: !q('fortHub').hidden, info: q('fortInfo').textContent, brief: q('fortBrief').textContent, saved: ${SAVED} }); })()`);
-  ok(r.F && r.F.v === 3 && r.F.diff === 'rookie' && r.F.missions === 0 && r.F.active === null, `a new Rookie run is saved under its own key (${JSON.stringify(r.F)})`);
+    return JSON.stringify({ F: ${FORT}, V: Fortress.VERSION, hub: !q('fortHub').hidden, info: q('fortInfo').textContent, brief: q('fortBrief').textContent, saved: ${SAVED} }); })()`);
+  ok(r.F && r.F.v === r.V && r.F.diff === 'rookie' && r.F.missions === 0 && r.F.active === null, `a new Rookie run is saved under its own key (${JSON.stringify(r.F)})`);
   ok(r.hub && /Graf Zeppelin/.test(r.info) && /Rookie/.test(r.info) && /^Sortie 1: /.test(r.brief), `the hub shows the fortress and the next sortie ("${r.info}" "${r.brief}")`);
   ok(r.saved === 2, 'choosing the run\'s difficulty leaves the player\'s own saved difficulty (Ace)'); }
 
 // ---------- 2 and 3a. a sortie, cleared ----------
 { const m = await J(A, `(() => { const c = document.getElementById('fortMap'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, cols = new Set(); for (let i = 0; i < d.length; i += 4) cols.add(d[i] << 16 | d[i + 1] << 8 | d[i + 2]);
-    const F = fortressLoad(), b = Fortress.brief(F, fortSel, fortCompose), P = Fortress.picture(F), t = P.locations.find(l => l.id === b.target);
+    const F = fortressLoad(), b = Fortress.brief(F, fortSel, fortCompose), P = Fortress.picture(F), t = P.locations.find(l => l.id === b.target) || { id: b.target, name: 'unexplored ground', kit: b.kit }; /* (the picked situation may be a radar contact over unexplored ground) */
     return JSON.stringify({ cols: cols.size, yellow: cols.has(0xffd040), b, t, brief: document.getElementById('fortBrief').textContent, info: document.getElementById('fortInfo').textContent, at: P.locations.find(l => l.id === P.pos).name }); })()`);
   ok(m.cols >= 6 && m.yellow, `the hub draws the battlefield (${m.cols} colours) with the next patrol's place framed`);
   ok(m.brief.includes(m.t.name) && m.info.includes('at ' + m.at), `it names the next patrol's place and where Graf Zeppelin lies ("${m.brief}" "${m.info}")`);
@@ -88,7 +99,7 @@ const A = await freshPage(5);
     const o = { fn, state: app.state, diff: settings.diff, saved: ${SAVED}, hub: q('fortAsk').classList.contains('open'), deb: q('fortDebrief').textContent, F: ${FORT}, sortie: run.sortie };
     fortressEnd('cleared'); o.again = ${FORT}.history.length; o.loops = localStorage.getItem('starfall-loops'); return JSON.stringify(o); })()`);
   ok(r.fn, 'after the results a Fortress Run sortie goes to the fortress, not the Campaign\'s next level');
-  ok(r.state === 'title' && r.hub && /cleared/.test(r.deb) && r.deb.includes(globalThis.M1T.name), `the title comes back with the hub and its debrief, naming the place ("${r.deb}")`);
+  ok(r.state === 'title' && r.hub && /cleared/.test(r.deb) && (r.deb.includes(globalThis.M1T.name) || globalThis.M1T.name === 'unexplored ground'), `the title comes back with the hub and its debrief, naming the place ("${r.deb}")`);
   ok(r.diff === 2 && r.saved === 2, 'the player\'s own difficulty is back');
   ok(r.F.active === null && r.F.history.length === 1 && r.F.history[0].result === 'cleared' && r.F.history[0].id === 'M1', 'the outcome is in the run\'s history');
   ok(r.again === 1, 'a second end of the same sortie changes nothing');
@@ -134,11 +145,105 @@ const A = await freshPage(5);
   ok(r.n === r.want && r.disabledOk && r.keysOk, `the hub lists every situation (${r.n}), out-of-reach ones disabled`);
   ok(r.step1 === r.step0 + 1 && r.logged > 0 ? r.reports.length > 0 : r.step1 === r.step0 + 1, `Hold position moves the world one step (${r.step0} -> ${r.step1}) and reports it ("${r.reports}")`);
   if (ok(r.found, 'within 12 steps a formation comes within reach')) {
-    ok(r.pressed === 'true' && /^Sortie \d+: (Intercept|Meet)/.test(r.brief), `picking it shows its brief ("${r.brief}")`);
+    ok(r.pressed === 'true' && /^Sortie \d+: (Intercept|Meet|Investigate)/.test(r.brief), `picking it shows its brief ("${r.brief}")`);
     ok(r.tag.key === r.b.key && r.tag.purpose === r.b.purpose && r.tag.formation === r.b.formation && r.tag.target === r.b.target && r.tag.sub === r.b.sub, `it flies with its purpose (${r.tag.purpose}, ${r.tag.formation} over ${r.tag.target}, sub-seed ${r.tag.sub})`);
     ok(r.b.fits.every(id => r.encs.includes(id)) && r.dailySub === r.b.sub, `its sortie holds the promised encounters (${r.b.fits.join(', ') || 'none in this climate'}; plan ${r.encs.join(', ')}) and saves its sub-seed for resume`);
     ok(r.after.step === r.stepLaunch + 1, `its end moves the world one step on (${r.stepLaunch} -> ${r.after.step})`);
     ok(r.after.last.purpose === r.b.purpose && r.after.last.target === r.b.target && r.after.last.result === 'withdrawn', 'and is recorded with its purpose and place'); } }
+
+// ---------- 9. the challenge ----------
+{ const FACTS_FILE = new URL('./fortress-enc-facts.json', import.meta.url), live = await peek(A, 'JSON.stringify(Fortress.encounterFacts(ENC), null, 1)');
+  if (process.argv.includes('--update-facts')) writeFileSync(FACTS_FILE, live + '\n');
+  let kept = ''; try { kept = readFileSync(FACTS_FILE, 'utf8').trim(); } catch (e) {}
+  ok(kept === live.trim(), 'tests/fortress-enc-facts.json (the Node test\'s encounter facts) is the game\'s ENC (if not: node tests/fortress.mjs --update-facts)'); }
+{ const r = await J(A, `(() => { closeFortress(); openFortress(); const F = fortressLoad(), shown = {}, want = {};
+    for (const btn of document.querySelectorAll('#fortSits button')) { const t = btn.querySelector('.chal'); if (t) shown[btn.dataset.key] = t.textContent.replace(/^ \u00b7 /, ''); }
+    for (const q of Fortress.situations(F).filter(q => q.reach)) want[q.key] = fortChallengeOf(F, Fortress.brief(F, q.key, fortCompose)).label;
+    const chal = document.getElementById('fortChal').textContent;
+    const G = JSON.parse(JSON.stringify(F)); G.diff = G.diff === 'ace' ? 'rookie' : 'ace'; fortressSave(G); openFortress(); const shown2 = {};
+    for (const btn of document.querySelectorAll('#fortSits button')) { const t = btn.querySelector('.chal'); if (t) shown2[btn.dataset.key] = t.textContent.replace(/^ \u00b7 /, ''); }
+    const chal2 = document.getElementById('fortChal').textContent; fortressSave(F); openFortress();
+    return JSON.stringify({ shown, want, chal, shown2, chal2 }); })()`);
+  ok(Object.keys(r.want).length > 0 && JSON.stringify(r.shown) === JSON.stringify(r.want), `every situation in reach shows its challenge, as the core works it out (${JSON.stringify(r.shown)})`);
+  ok(/^Challenge: (LOW|MODERATE|HIGH|EXTREME) [\u25AE\u25AF]{4} Main threat: .+\.$/.test(r.chal), `the brief shows the category, pips and main threat ("${r.chal}")`);
+  ok(JSON.stringify(r.shown2) === JSON.stringify(r.shown) && r.chal2 === r.chal, 'another mode difficulty changes no challenge'); }
+
+// ---------- 10. consequences ----------
+{ const r = await J(A, `(() => { closeFortress(); openFortress(); const q = id => document.getElementById(id); q('fortQuit').click(); q('fortQuit').click(); document.querySelector('#fortNew [data-fd="rookie"]').click(); /* (a fresh run: the earlier sections left this one battered) */
+    { const F0 = fortressLoad(), all = Fortress.worldOf(F0.seed).locations.map(l => l.id); F0.explored = all; F0.sight = Object.fromEntries(all.map(id => [id, 9999])); F0.upgrades = { radar: 1, guns: 2, hangar: 0 }; fortressSave(F0); openFortress(); } /* (this section tests consequences, not the fog or the pressure: the whole map is lit, the radar mast reaches far and the guns stop most strikes) */
+    const o = { info: q('fortInfo').textContent, brief: q('fortBrief').textContent };
+    let F = fortressLoad(), k = 0; const convoyInReach = F => Fortress.situations(F).find(s => s.reach && s.side === 'opportunity');
+    while (!convoyInReach(F) && k++ < 25) { q('fortHold').click(); F = fortressLoad(); }
+    const s = convoyInReach(F); o.found = !!s; if (!s || F.over) return JSON.stringify(o);
+    q('fortSits').querySelector('button[data-key="' + s.key + '"]').click(); o.stakes = q('fortBrief').textContent; const orbs0 = F.orbs, conv = F.formations.find(f => f.id === s.formation);
+    q('fortGo').click(); SF.run(200); if (!app.results) app.results = { lines: [], done: true }; finishResults(); app.fade.fn();
+    const G = fortressLoad(); o.gone = !G.formations.some(f => f.id === conv.id); o.orbs = G.orbs - orbs0; o.cargo = Fortress.CARGO; o.convStrength = conv.strength; o.deb = q('fortDebrief').textContent; o.info2 = q('fortInfo').textContent;
+    closeFortress(); openFortress(); const H = fortressLoad(); if (H.over) { o.sunkFirst = true; return JSON.stringify(o); } /* (the holds may have let an assault sink it) */
+    q('fortSits').querySelector('button[data-key="patrol"]').click(); q('fortGo').click(); SF.run(200);
+    gameOver(); toTitle(); const L = fortressLoad(); o.lostCost = H.orbs - L.orbs; o.lostDeb = q('fortDebrief').textContent;
+    return JSON.stringify(o); })()`);
+  ok(/Hull \d+\/10, \d+ Orbs\. Enemy Orb stock \d+\./.test(r.info), `the hub shows the hull, the Orbs and the enemy's stock ("${r.info}")`);
+  if (ok(r.found, 'within 25 steps an Orb convoy comes within reach')) {
+    ok(/Clear it to destroy it and capture its 3 Orbs\./.test(r.stakes), `its brief says what is at stake ("${r.stakes}")`);
+    ok(r.convStrength <= 2 && r.gone && r.orbs === r.cargo, `cleared, the interception destroys the convoy and captures its ${r.cargo} Orbs (+${r.orbs})`);
+    ok(/destroyed: 3 Orbs captured\./.test(r.deb), `the debrief says so ("${r.deb}")`);
+    if (r.sunkFirst) console.log('note: the run sank before the lost-sortie check; it was skipped this time');
+    else ok(r.lostCost === 1 && /cost 1 Orb to replace/.test(r.lostDeb), `a lost sortie costs an Orb to replace its aircraft ("${r.lostDeb}")`); } }
+{ const r = await J(A, `(() => { closeFortress(); openFortress(); const q = id => document.getElementById(id); q('fortQuit').click(); q('fortQuit').click(); document.querySelector('#fortNew [data-fd="rookie"]').click(); /* (a fresh run of its own) */
+    const F = fortressLoad(); F.hull = 1; fortressSave(F); let k = 0;
+    openFortress(); while (!fortressLoad().over && k++ < 40) q('fortHold').click(); const G = fortressLoad();
+    const o = { over: G.over, hull: G.hull, info: q('fortInfo').textContent, brief: q('fortBrief').textContent, sits: q('fortSits').children.length, go: q('fortGo').disabled, hold: q('fortHold').disabled, quit: q('fortQuit').disabled, deb: q('fortDebrief').textContent };
+    q('fortQuit').click(); q('fortQuit').click(); o.fresh = !q('fortNew').hidden && localStorage.getItem('feuervogel-fortress') === null; q('fortBack').click(); return JSON.stringify(o); })()`);
+  ok(r.over === 'sunk' && r.hull === 0, 'a hull struck to 0 ends the run');
+  ok(/is lost/.test(r.info) && /Graf Zeppelin is lost\./.test(r.deb) && /run is over/.test(r.brief), `the hub says so ("${r.info}" "${r.brief}")`);
+  ok(r.sits === 0 && r.go && r.hold && !r.quit, 'it offers no sortie and no hold; Abandon stays');
+  ok(r.fresh, 'Abandon begins a new run');
+  await peek(A, "document.getElementById('sFort').click(), document.querySelector('#fortNew [data-fd=\"rookie\"]').click(), closeFortress(), 0"); }
+
+// ---------- 11. development ----------
+{ const r = await J(A, `(() => { closeFortress(); openFortress(); const q = id => document.getElementById(id); q('fortQuit').click(); q('fortQuit').click(); document.querySelector('#fortNew [data-fd="rookie"]').click();
+    const F = fortressLoad(); F.orbs = 20; F.hull = 6; fortressSave(F); openFortress(); const o = { hiddenFirst: q('fortUps').hidden }; q('fortDev').click(); o.shown = !q('fortUps').hidden;
+    const up = id => q('fortUps').querySelector('[data-up="' + id + '"]'); o.labels = [...q('fortUps').children].map(b => b.textContent);
+    const reach0 = Fortress.situations(fortressLoad()).filter(x => x.reach).length;
+    up('repair').click(); let G = fortressLoad(); o.repair = [G.hull, G.orbs];
+    up('radar').click(); G = fortressLoad(); o.radar = [G.upgrades.radar, G.orbs, Fortress.reachOf(G)]; o.reach = [reach0, Fortress.situations(G).filter(x => x.reach).length];
+    up('hangar').click(); up('hangar').click(); G = fortressLoad(); o.hangar = [G.upgrades.hangar, G.orbs]; o.radarBuilt = up('radar').disabled && /built/.test(up('radar').textContent);
+    o.deb = q('fortDebrief').textContent; o.unaffordable = up('guns').disabled;
+    q('fortSits').querySelector('button[data-key="patrol"]').click(); const base = DIFF.bombs[Fortress.ACTION[G.diff]]; q('fortGo').click();
+    o.start = { bombs: run.bombs, base, lvl: player.lvl }; SF.run(120); restartStage(); o.restart = { bombs: run.bombs, lvl: player.lvl };
+    showPauseMenu(true); q('pmQuit').click();
+    const pn = document.querySelector('#fortAsk .panel'); o.scroll = { style: getComputedStyle(pn).overflowY, tall: pn.scrollHeight > pn.clientHeight }; pn.scrollTop = pn.scrollHeight;
+    const go = q('fortGo').getBoundingClientRect(), box = pn.getBoundingClientRect(); o.barSeen = go.top >= box.top && go.bottom <= box.bottom + 1; pn.scrollTop = 0; go.top;
+    const go0 = q('fortGo').getBoundingClientRect(); o.barSeen0 = go0.bottom <= pn.getBoundingClientRect().bottom + 1;
+    return JSON.stringify(o); })()`);
+  ok(r.scroll.style === 'auto', `the hub scrolls when it is taller than the screen (overflow ${r.scroll.style}, taller: ${r.scroll.tall})`);
+  ok(r.barSeen && r.barSeen0, 'Launch and Hold stay in view at the top and the bottom of the scroll');
+  ok(r.hiddenFirst && r.shown && r.labels.length === 4, `Develop opens the list: ${r.labels.join(' | ')}`);
+  ok(r.repair[0] === 8 && r.repair[1] === 18, `a repair spends 2 Orbs for 2 hull (hull ${r.repair[0]}, ${r.repair[1]} Orbs)`);
+  ok(r.radar[0] === 1 && r.radar[1] === 13 && r.radar[2] === 3 && r.reach[1] >= r.reach[0] && r.radarBuilt, `the radar mast costs 5 and reaches 3 places (situations in reach ${r.reach[0]} -> ${r.reach[1]})`);
+  ok(r.hangar[0] === 2 && r.hangar[1] === 4, `the hangar's two levels cost 3 and 6 (${r.hangar[1]} Orbs left)`);
+  ok(/Hull repaired to 8\./.test(r.deb) && /Radar mast built/.test(r.deb) && /Hangar 2 built/.test(r.deb), `the hub reports what was built ("${r.deb}")`);
+  ok(r.start.bombs === r.start.base + 1 && r.start.lvl >= 2, `the hangar arms the sortie: ${r.start.bombs} Novas (${r.start.base} + 1), weapon level ${r.start.lvl}`);
+  ok(r.restart.bombs === r.start.base + 1 && r.restart.lvl >= 2, `and again after a restart (${r.restart.bombs} Novas, level ${r.restart.lvl})`); }
+
+// ---------- 12. the fog of war ----------
+{ const r = await J(A, `(() => { closeFortress(); openFortress(); const q = id => document.getElementById(id); q('fortQuit').click(); q('fortQuit').click(); document.querySelector('#fortNew [data-fd="rookie"]').click(); /* (Rookie: the resume section below flies this run) */
+    const F = fortressLoad(), W = Fortress.worldOf(F.seed), P = Fortress.picture(F), hidden = W.locations.filter(l => !F.explored.includes(l.id));
+    const text = q('fortAsk').textContent, c = q('fortMap'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let ash = 0;
+    for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - d[i + 1]) < 6 && Math.abs(d[i + 1] - d[i + 2]) < 10 && d[i] > 60 && d[i] < 110) ash++;
+    const o = { places: P.locations.length, all: W.locations.length, hiddenNamed: hidden.filter(l => text.includes(l.name)).map(l => l.name), ash: ash / (d.length / 4) };
+    const sits = Fortress.situations(F); o.sitsKnown = sits.every(s => s.side === 'patrol' || Fortress.knowledge(F, W, s.target)); const tgt = sits.find(s => s.reach && s.side === 'patrol').target;
+    q('fortSits').querySelector('button[data-key="patrol"]').click(); q('fortGo').click(); SF.run(200); showPauseMenu(true); q('pmQuit').click();
+    const G = fortressLoad(), around = [tgt].concat(Fortress.neighbours(W, tgt).map(l => l.id)); o.revealed = around.every(id => G.explored.includes(id)); o.lit = around.every(id => G.sight[id] === G.step - 1 + Fortress.SIGHT_STEPS);
+    o.places2 = Fortress.picture(G).locations.length; let H = G; for (let k = 0; k < Fortress.SIGHT_STEPS + 1; k++) H = Fortress.hold(H);
+    o.stillExplored = around.every(id => H.explored.includes(id)); o.faded = around.every(id => !(H.sight[id] >= H.step));
+    fortressSave(G); openFortress(); return JSON.stringify(o); })()`);
+  ok(r.places < r.all, `a new run knows ${r.places} of ${r.all} places`);
+  ok(r.ash > 0.25, `the map is ash grey beyond what is known (${Math.round(r.ash * 100)} % of it)`);
+  ok(r.hiddenNamed.length === 0, `the hub names no unexplored place${r.hiddenNamed.length ? ' (named: ' + r.hiddenNamed.join(', ') + ')' : ''}`);
+  ok(r.sitsKnown, 'every situation is something the player knows of');
+  ok(r.revealed && r.places2 > r.places, `a sortie reveals its place and those around it (${r.places} -> ${r.places2} places known), even withdrawn`);
+  ok(r.lit && r.stillExplored && r.faded, `it shows the enemy there for ${2} steps; the ground stays explored, the sight fades`); }
 
 // ---------- 5. resume ----------
 { const R = await J(A, `(() => { closeFortress(); document.getElementById('fortGo').click(); SF.human(8, 15); const tag = run.sortie.fortress.id; let F = 0; /* (a fresh bot, as the resumed page has: the bot keeps state of its own) */
