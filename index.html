@@ -152,6 +152,7 @@ canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;box-s
 #diffAsk .dback{display:block;width:auto;margin:10px auto 0;padding:4px 8px;background:none;border:0;box-shadow:none;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#8a84b4}#diffAsk .dback::before{content:'< '}#diffAsk .dback:hover{color:#fff0a0}
 @media (max-height:600px){#diffAsk .panel{padding:6px 10px 4px}#diffAsk h2{font-size:18px;margin-bottom:6px}#diffAsk .dmenu [data-d]{padding:4px 8px 4px 26px}#diffAsk .dmenu [data-d]::before{top:7px}#diffAsk .dextra{margin-top:8px}#diffAsk .dback{margin-top:4px;padding:2px 8px}}
 @media (prefers-reduced-motion: reduce){#diffAsk .dmenu [data-d]::before,#diffAsk .dsel button{animation:none!important}}
+#fortAsk{position:absolute;inset:0;display:none;place-items:center;background:rgba(18,14,26,.6);z-index:8}#fortAsk.open{display:grid}#fortAsk .panel{width:min(90%,340px)}#fortAsk .note{font-size:14px;color:#f2ecd8;margin:6px 0}#fortAsk .fortcol{display:grid;gap:6px;margin:10px 0}#fortAsk button:disabled{opacity:.45;cursor:default}#fortSits button{text-align:left;font-size:13px;line-height:1.25}#fortSits button[aria-pressed="true"]{border-color:#ffd040;box-shadow:inset 0 0 0 1px #ffd040}#fortSits button.threat b{color:#ff8a70}#fortSits button.opportunity b{color:#ffd070}#fortAsk .lbrow{display:flex;justify-content:center}#fortMap{display:block;width:100%;height:auto;image-rendering:pixelated;margin:6px 0 2px;border:2px solid #120e1a}
 #rateAsk{position:absolute;inset:0;display:none;place-items:center;background:rgba(18,14,26,.6);z-index:8}#rateAsk.open{display:grid}#rateAsk .panel{width:min(90%,340px)}#rateAsk .note{text-align:center;font-size:14px;color:#f2ecd8}#rateStars{display:flex;gap:6px;margin:12px 0 4px}#rateStars button{flex:1;font:28px/1 'StarFall Text',monospace;padding:6px 0 4px;background:#241f3c;color:#f4d050;border:2px solid #120e1a;box-shadow:inset 0 0 0 2px #6e62a8,0 3px 0 #120e1a;cursor:pointer}#rateStars button small{display:block;font-size:12px;color:#c8c0ec;margin-top:2px}#rateStars button:hover,#rateStars button:focus-visible{background:#352e58;outline:none;box-shadow:inset 0 0 0 2px #d0a020,0 3px 0 #120e1a}#rateAsk .lbrow{display:flex;gap:8px;margin-top:10px}#rateAsk .lbrow button{flex:1;padding:10px}
 #resumeAsk,#installAsk{position:absolute;inset:0;display:none;place-items:center;background:rgba(18,14,26,.6);z-index:8}#resumeAsk.open,#installAsk.open{display:grid}#resumeAsk .panel,#installAsk .panel{width:min(90%,340px)}#resumeAsk .note,#installAsk .note{font-size:14px;color:#f2ecd8}#resumeAsk .lbrow,#installAsk .lbrow{display:flex;gap:8px;margin-top:10px}#resumeAsk .lbrow button,#installAsk .lbrow button{flex:1;padding:10px}
 #howto{position:absolute;inset:0;display:none;place-items:center;background:rgba(18,14,26,.6);line-height:1.25;z-index:7}
@@ -438,6 +439,24 @@ body[data-results="1"] #bombBtn{display:none !important}
         <div class="lbrow"><button type="button" id="rateSkip">Skip</button></div>
       </div>
     </div>
+    <div id="fortAsk" role="dialog" aria-modal="true" aria-labelledby="fortTitle">
+      <div class="panel">
+        <h2 id="fortTitle">Fortress Run</h2>
+        <div id="fortNew" hidden>
+          <p class="note">A new run from Graf Zeppelin. Its difficulty:</p>
+          <div class="fortcol"><button type="button" data-fd="rookie">Rookie</button><button type="button" data-fd="veteran" id="fortNewV">Veteran</button><button type="button" data-fd="ace">Ace</button></div>
+        </div>
+        <div id="fortHub" hidden>
+          <canvas id="fortMap" width="224" height="168" role="img" aria-label="The battlefield"></canvas>
+          <p class="note" id="fortInfo"></p>
+          <p class="note" id="fortDebrief"></p>
+          <div class="fortcol" id="fortSits" role="group" aria-label="Situations"></div>
+          <p class="note" id="fortBrief"></p>
+          <div class="fortcol"><button type="button" id="fortGo">Launch sortie</button><button type="button" id="fortHold">Hold position</button><button type="button" id="fortQuit" class="danger">Abandon run</button></div>
+        </div>
+        <div class="lbrow"><button type="button" id="fortBack">Back</button></div>
+      </div>
+    </div>
     <div id="installAsk" role="dialog" aria-modal="true" aria-labelledby="insTitle">
       <div class="panel">
         <h2 id="insTitle">Play full screen</h2>
@@ -496,6 +515,7 @@ body[data-results="1"] #bombBtn{display:none !important}
         <div class="row"><span>Power saver (30 FPS)</span><span class="seg"><button type="button" id="sPower" aria-pressed="false">Off</button></span></div>
         <div class="row"><span>Ash mode</span><span class="seg"><button type="button" id="sAsh" aria-pressed="false">Off</button></span></div>
         <div class="row" id="sAshLookRow"><span>Ash look</span><span class="seg"><button type="button" id="sAshLook">Shard 1989</button></span></div>
+        <div class="row" id="sFortRow" hidden><span>Fortress Run</span><span class="seg"><button type="button" id="sFort">Open</button></span></div>
         <div class="row" id="sDailyRow"><span>Daily Sortie <i id="sDailyKit" style="font-style:normal;color:#fff0a0"></i></span><span class="seg"><button type="button" id="sDaily">Play</button></span></div>
         <details id="sSensRow"><summary>Sensitivity</summary>
           <div class="row"><label for="sSensMouse">Mouse</label><input type="range" id="sSensMouse" min="25" max="175" step="5"><output id="sSensMouseV"></output></div>
@@ -6531,6 +6551,320 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SortieComp
 root.SortieCompose = SortieCompose;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
+<script type="text/plain" id="fortressSrc">
+/* FEUERVOGEL 89 Fortress Run core (docs/fortress-run-assessment.md): the rules of the Fortress Run, apart from the game.
+   Pure and deterministic: plain data in, plain data out. No DOM, no game globals, no Math.random, no clock. The same state and
+   the same input always give the same result, so the Node test (tests/fortress.test.mjs) and the game run this same file.
+   The game carries a copy in index.html (the block with id fortressSrc, refreshed by node scripts/embed-citygen.mjs;
+   tests/fortress.test.mjs fails while it is old).
+
+   What it owns: the Fortress Run's save state (its own format and version, never mixed with other modes' data), the mode
+   difficulty, the battlefield's geography, the next sortie's brief, and what a sortie's outcome does to the state.
+   What it does not own: flying and drawing. A brief names a composer kit and a seed; the game composes and flies it (index.html,
+   the fortress section) and hands back an outcome. The game draws the map from picture(), never from the world itself.
+
+   Functions never change their input: each returns a new value.
+
+   Milestone 3 (situations): enemy formations (Orb convoys, assault groups) move along the routes one place per strategic step (a step
+   passes when a sortie ends or the player holds position). Each is a threat or an opportunity; with a patrol they are the situations
+   the player picks from. A brief carries its purpose, and its sortie holds an encounter that fits it where the climate has one.
+   Not yet: what a sortie does to a formation, Orbs earned, upgrades, moving Graf Zeppelin, the fog of war. */
+(function (root) {
+'use strict';
+const VERSION = 3; // the save format: raise it with any change to the shape of the state (validate() upgrades older ones it knows)
+const WORLD_VERSION = 1; // the geography's rules: raise it with any change that alters what a seed gives (a saved run of another one is refused, its map would move)
+
+// The mode difficulty (design section 5.1): the pressure of the whole run. Kept by name, never by the game's number, so it can
+// grow its own rules without being confused with the action difficulty. ACTION maps it to the game's difficulty column for the
+// sorties (owner, 2026-11-29: the mode difficulty also picks the sorties' action difficulty).
+const DIFFS = ['rookie', 'veteran', 'ace'];
+const ACTION = { rookie: 0, veteran: 1, ace: 2 };
+
+// The composer's kits (climates) a place may have. Every id must be a kit of tools/sortie-compose.js (the Node test checks it).
+const PATROL_KITS = ['temperate', 'desert', 'forest', 'winter', 'city'];
+const RESULTS = ['cleared', 'lost', 'withdrawn'];
+const HISTORY_MAX = 50; // the sorties kept in the save (the oldest go first)
+
+// The game's sortieHash, bit for bit: a pure hash of two integers, 0 <= result < 1.
+function hash(a, b) { let h = Math.imul(a | 0, 0x9E3779B1) ^ Math.imul(b | 0, 0x85EBCA6B); h = Math.imul(h ^ (h >>> 15), 0x2C1B3C6D); h = Math.imul(h ^ (h >>> 12), 0x297A2D39); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; }
+const hashInt = (a, b) => (hash(a, b) * 4294967296) | 0;
+// A stream of numbers 0 <= x < 1 from a seed and a salt: the n-th draw is hash(base, n), so nothing outside it can shift it.
+function stream(seed, salt) { const base = hashInt(seed, salt); let n = 0; return () => hash(base, n++); }
+
+// Sub-seeds: each thing derived from the world seed has its own salt, so making one never changes another.
+const SALT_MISSION = 1000, SALT_TARGET = 2000, SALT_WORLD = 3000;
+
+function copy(s) { return JSON.parse(JSON.stringify(s)); }
+const count = v => Number.isFinite(+v) ? Math.max(0, Math.floor(+v)) : 0; // a score or a frame count: a whole number, never negative (no 32-bit wrap)
+const entry = h => ({ id: h.id, n: count(h.n), purpose: String(h.purpose || 'patrol'), target: String(h.target || ''), kit: String(h.kit || ''), result: h.result, score: count(h.score), frames: count(h.frames), abandoned: !!h.abandoned });
+
+/* ---------------- the battlefield (design sections 7 and 9) ----------------
+   A world is plain data made from the run's seed alone, so it is never saved: { v, seed, theatre, locations, routes, start }.
+   The map is 100 x 100 units, y growing north. It is cut into four bands, south to north: the friendly coast where Graf Zeppelin
+   lies, then three bands held by the enemy. Each band has one climate, from a theatre (a short authored list, so the map stays
+   coherent: design 9.5, a few good patterns rather than a generator of incoherent maps).
+   location: { id: 'L0'.., name, kind, kit (its climate: a composer kit), band, x, y, side: 'allied' | 'enemy' }
+   route:    { id: 'R0'.., a, b (location ids), kind: 'road' | 'rail' }
+   The units mean nothing on screen: the game scales them to its map (and a future client may read them its own way). */
+const MAP_SIZE = 100, BANDS = 4, BAND_H = MAP_SIZE / BANDS;
+const THEATRES = [
+  ['temperate', 'temperate', 'forest', 'winter'],
+  ['temperate', 'city', 'desert', 'desert'],
+  ['temperate', 'forest', 'city', 'winter'],
+  ['temperate', 'city', 'forest', 'forest'],
+];
+// What a place of each climate may be (the composer has ground for each: towns, airbases, stations, works, harbours, forts).
+const SITES = {
+  temperate: ['town', 'airbase', 'station', 'factory'], city: ['factory', 'station', 'town', 'harbour'],
+  forest: ['town', 'airbase', 'stronghold', 'station'], desert: ['town', 'airbase', 'station', 'orbsite'], winter: ['station', 'airbase', 'town', 'stronghold'],
+};
+const RAIL_KINDS = ['harbour', 'station', 'factory', 'orbsite']; // two of these joined: a railway, else a road
+const NAMES = { // invented places; at least six per climate (a climate fills at most two bands of at most three places)
+  temperate: ['Kestrel Bay', 'Marlow Sands', 'Ashby Cross', 'Wendmoor', 'Halden', 'Saltmarsh', 'Corrie Point', 'Fenwick'],
+  city: ['Eisenstadt', 'Kohlhafen', 'Brandheim', 'Neuwerk', 'Stahlberg', 'Altmarkt', 'Funkenau', 'Rauchfeld'],
+  forest: ['Rabenwald', 'Dunkelau', 'Tannrode', 'Moosbach', 'Fichtenhof', 'Hirschgrund', 'Wolfsrain', 'Eulenbruch'],
+  desert: ['Qasr Hamra', 'Bir Sahel', 'Wadi Naar', 'Ain Dhahab', 'Ras Ghibli', 'Tell Ramla', 'Sidi Barra', 'Jebel Safra'],
+  winter: ['Frostheim', 'Eisgrat', 'Schneekamm', 'Weissfurt', 'Gletscherau', 'Nordwacht', 'Kaltenstein', 'Reifholm'],
+};
+
+// picks from a list with a stream; avoid: values to pass over while others are left
+function pick(list, r, avoid) { const free = list.filter(v => !avoid.includes(v)), from = free.length ? free : list; return from[Math.floor(r() * from.length)]; }
+
+function placeLocations(kits, r) {
+  const locations = [], names = [];
+  for (let b = 0; b < BANDS; b++) {
+    const n = b === 0 ? 2 : 2 + (r() < 0.5 ? 1 : 0), kit = kits[b], kinds = [];
+    for (let k = 0; k < n; k++) {
+      const x = Math.round((k + 0.5) / n * MAP_SIZE + (r() - 0.5) * (MAP_SIZE * 0.6 / n)); // spread across the band, jittered within its share
+      const y = Math.round(b * BAND_H + BAND_H * 0.2 + r() * BAND_H * 0.6);
+      const kind = b === 0 ? (k === 0 ? 'harbour' : 'town') : pick(SITES[kit], r, kinds);
+      const name = pick(NAMES[kit], r, names);
+      kinds.push(kind); names.push(name);
+      locations.push({ id: 'L' + locations.length, name, kind, kit, band: b, x, y, side: b === 0 ? 'allied' : 'enemy' });
+    }
+  }
+  return locations;
+}
+
+// The enemy's war needs a heart and a source (design 6.2): a stronghold in the north band, an Orb site in one of the two north bands.
+// They are placed in whatever climate is there, past SITES (which lists what a climate offers on its own): every theatre has both.
+function ensureEnemyHeart(locations) {
+  const north = locations.filter(l => l.band === BANDS - 1);
+  if (!north.some(l => l.kind === 'stronghold')) north[0].kind = 'stronghold';
+  const far = locations.filter(l => l.band >= BANDS - 2);
+  if (!far.some(l => l.kind === 'orbsite')) far.find(l => l.kind !== 'stronghold').kind = 'orbsite';
+}
+
+// Roads and railways: each band's places joined west to east, and each place to the nearest place of the band south of it,
+// so every place can be reached from the coast.
+function joinLocations(locations) {
+  const routes = [], has = (a, b) => routes.some(q => (q.a === a.id && q.b === b.id) || (q.a === b.id && q.b === a.id));
+  const add = (a, b) => { if (!has(a, b)) routes.push({ id: 'R' + routes.length, a: a.id, b: b.id, kind: RAIL_KINDS.includes(a.kind) && RAIL_KINDS.includes(b.kind) ? 'rail' : 'road' }); };
+  const d2 = (a, b) => (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y);
+  for (let b = 0; b < BANDS; b++) {
+    const band = locations.filter(l => l.band === b).sort((p, q) => p.x - q.x);
+    for (let k = 1; k < band.length; k++) add(band[k - 1], band[k]);
+    if (b === 0) continue;
+    const south = locations.filter(l => l.band === b - 1);
+    for (const l of band) add(l, south.reduce((m, s) => d2(l, s) < d2(l, m) ? s : m));
+  }
+  return routes;
+}
+
+function worldOf(seed) {
+  const r = stream(seed, SALT_WORLD), theatre = Math.floor(r() * THEATRES.length);
+  const locations = placeLocations(THEATRES[theatre], r);
+  ensureEnemyHeart(locations);
+  return { v: WORLD_VERSION, seed: seed | 0, theatre, locations, routes: joinLocations(locations), start: 'L0' };
+}
+const locationOf = (world, id) => world.locations.find(l => l.id === id) || null;
+// the places a route joins to this one, in id order
+function neighbours(world, id) {
+  const ids = world.routes.filter(q => q.a === id || q.b === id).map(q => q.a === id ? q.b : q.a);
+  return world.locations.filter(l => ids.includes(l.id));
+}
+
+/* ---------------- enemy formations (design 3.5 and 7.2) ----------------
+   An enemy formation has an objective and moves towards it along the roads and railways, one place per strategic step (design
+   section 17: the world moves between sorties, never during one). Two kinds for now:
+     convoy:  Orbs from an Orb site to a works or a stronghold (design 6.2: the enemy's supply). An opportunity: intercept it.
+     assault: from a stronghold towards Graf Zeppelin's place. A threat: defend against it.
+   formation: { id: 'E1'.., kind, at (its place), to (its goal), path (the places still to pass, ending at its goal), strength }
+   When it reaches its goal it leaves the map and the log says so; what that does to the war comes with the consequences (M5). */
+const FORMATIONS = { convoy: { strength: 2, purpose: 'intercept', side: 'opportunity' }, assault: { strength: 3, purpose: 'defend', side: 'threat' } };
+const FORMATIONS_MAX = 3; // on the map at once; one more appears per step while there are fewer
+const FORMATIONS_START = 2; // on the map when a run begins
+const REACH = 2; // places (steps along the routes) from Graf Zeppelin a sortie can fly to; farther ones are out of reach (movement and upgrades will change it)
+const LOG_MAX = 20; // events kept in the save
+const SALT_SPAWN = 4000;
+
+// The shortest way from one place to another along the routes: the places after `from`, ending at `to` ([] when they are the same, null if none).
+// Breadth first in id order, so the same world always gives the same way. pass(place): may the way go through it (default: any place).
+function routeBetween(world, from, to, pass) {
+  if (from === to) return [];
+  const prev = { [from]: null }, queue = [from];
+  while (queue.length) { const id = queue.shift(); for (const n of neighbours(world, id)) { if (n.id in prev || (pass && n.id !== to && !pass(n))) continue; prev[n.id] = id; if (n.id === to) { const out = [to]; let p = id; while (p !== from) { out.unshift(p); p = prev[p]; } return out; } queue.push(n.id); } }
+  return null;
+}
+const distance = (world, a, b) => { const r = routeBetween(world, a, b); return r ? r.length : Infinity; };
+
+// The k-th formation the run makes (k counts from 1): its kind, origin and goal come from the world seed and k only.
+function makeFormation(s, world, k) {
+  const r = stream(s.seed + SALT_SPAWN, k), of = kind => world.locations.filter(l => l.kind === kind), choose = list => list[Math.floor(r() * list.length)];
+  const sites = of('orbsite'), forts = of('stronghold'), uses = world.locations.filter(l => (l.kind === 'factory' || l.kind === 'stronghold') && l.side === 'enemy');
+  let kind = r() < 0.5 ? 'convoy' : 'assault', from, to;
+  if (kind === 'convoy') { from = choose(sites); const dest = uses.filter(l => l.id !== from.id); if (dest.length) to = choose(dest).id; else kind = 'assault'; }
+  if (kind === 'assault') { from = choose(forts); to = s.pos; }
+  const path = kind === 'convoy' ? routeBetween(world, from.id, to, l => l.side === 'enemy') || routeBetween(world, from.id, to) : routeBetween(world, from.id, to); /* (a convoy keeps to the enemy's own country when it can) */
+  return path && path.length ? { id: 'E' + k, kind, at: from.id, to, path, strength: FORMATIONS[kind].strength } : null;
+}
+// adds one formation (if the next one has a way to its goal); `made` counts every formation made, so ids never repeat
+function addFormation(s, world) {
+  const k = s.made + 1, f = makeFormation(s, world, k); s.made = k;
+  if (f) { s.formations.push(f); note(s, { what: 'appeared', id: f.id, kind: f.kind, at: f.at, to: f.to }); }
+}
+function note(s, ev) { s.log.push(Object.assign({ step: s.step }, ev)); if (s.log.length > LOG_MAX) s.log.splice(0, s.log.length - LOG_MAX); }
+
+// One strategic step: every formation moves one place on; those that reach their goal leave the map (a convoy has delivered its Orbs,
+// an assault has struck); then one formation appears if there are fewer than FORMATIONS_MAX. Returns a new state.
+function advance(s0) {
+  const s = copy(s0), world = worldOf(s.seed); s.step += 1;
+  for (const f of s.formations) f.at = f.path.shift();
+  for (const f of s.formations.filter(f => !f.path.length)) note(s, { what: f.kind === 'convoy' ? 'delivered' : 'struck', id: f.id, kind: f.kind, at: f.at });
+  s.formations = s.formations.filter(f => f.path.length);
+  if (s.formations.length < FORMATIONS_MAX) addFormation(s, world);
+  return s;
+}
+
+/* What the player is shown of the battlefield: the seam where the fog of war will go (design section 8: the actual world, what
+   was explored, what is believed, and what a device shows are four things). For now the player sees the whole map and every
+   formation; the game draws only what this returns, so hiding things later changes this function, not the drawing. */
+function picture(s) {
+  const w = worldOf(s.seed);
+  return { locations: copy(w.locations), routes: copy(w.routes), pos: s.pos, formations: copy(s.formations) };
+}
+
+/* ---------------- situations and briefs (design section 4) ----------------
+   A situation is something the player may fly a sortie for: each formation (a threat or an opportunity), and a patrol over a place
+   next to Graf Zeppelin. Each has a purpose; a place within REACH can be flown to, the others are shown out of reach.
+   situation: { key ('patrol' or a formation id), side: 'threat' | 'opportunity' | 'patrol', purpose, target (a place), formation, eta (steps
+   before it reaches its goal; null for a patrol), reach }
+   A brief is the sortie for one situation. Its purpose picks the encounters it wants (PURPOSE_ENC: ids of the game's encounters, the
+   composer's kits hold them); the brief takes the first of the composer's sub-seeds whose sortie holds one of them, so the action fits
+   the purpose without changing the composer (every Daily Sortie stays what it was). A climate with no such encounter flies a sortie
+   without one: brief.fits is then empty. */
+const PURPOSE_ENC = {
+  intercept: ['fuelconvoy', 'junctionrun', 'iceroad', 'stationraid', 'stationrun', 'yardbreakout', 'reefpatrol', 'dockraid', 'harbourraid'],
+  defend: ['anvil', 'formations', 'firstcontact', 'ridgesweep', 'dunesweep', 'whiteoutraid', 'iceraid', 'cityflak'],
+  patrol: [],
+};
+const SUB_TRIES = 16; // the composer's sub-seeds a brief looks through for a fitting sortie
+
+function patrolTarget(s, world) {
+  const near = neighbours(world, s.pos), enemy = near.filter(l => l.side === 'enemy'), from = enemy.length ? enemy : near.length ? near : [locationOf(world, s.pos)];
+  return from[Math.floor(hash(s.seed + SALT_TARGET, s.missions + 1) * from.length)];
+}
+function situations(s) {
+  const w = worldOf(s.seed), list = s.formations.map(f => ({ key: f.id, side: FORMATIONS[f.kind].side, purpose: FORMATIONS[f.kind].purpose, target: f.at, formation: f.id, eta: f.path.length, reach: distance(w, s.pos, f.at) <= REACH }));
+  list.sort((a, b) => (a.side === 'threat' ? 0 : 1) - (b.side === 'threat' ? 0 : 1) || a.eta - b.eta || (a.key < b.key ? -1 : 1)); /* (threats first, the most urgent first) */
+  list.push({ key: 'patrol', side: 'patrol', purpose: 'patrol', target: patrolTarget(s, w).id, formation: null, eta: null, reach: true });
+  return list;
+}
+
+// The brief for a situation. compose(kit, seed, sub) is the composer (the game passes SortieCompose's; so does the Node test): it must
+// be pure, and give a sortie with an encPlan ([{ id, .. }]).
+function brief(s, key, compose) {
+  const sit = situations(s).find(q => q.key === key);
+  if (!sit) throw new Error('fortress: no situation ' + key);
+  if (!sit.reach) throw new Error('fortress: ' + key + ' is out of reach');
+  const n = s.missions + 1, seed = hashInt(s.seed + SALT_MISSION, n), kit = locationOf(worldOf(s.seed), sit.target).kit, want = PURPOSE_ENC[sit.purpose];
+  let sub = 0, fits = [];
+  if (want.length) for (let k = 0; k < SUB_TRIES; k++) { const ids = compose(kit, seed, k).encPlan.map(e => e.id).filter(id => want.includes(id)); if (ids.length) { sub = k; fits = ids; break; } }
+  return { id: 'M' + n, n, key, purpose: sit.purpose, formation: sit.formation, target: sit.target, kit, seed, sub, fits };
+}
+
+/* ---------------- the run's state ---------------- */
+
+// A new Fortress Run. seed: a 32-bit integer (the game picks one when the run is created; other numbers are cut to 32 bits); diff: one of DIFFS.
+// Graf Zeppelin starts at the world's start, the friendly harbour; FORMATIONS_START formations are on the map.
+function newFortress(seed, diff) {
+  if (!DIFFS.includes(diff)) throw new Error('fortress: no difficulty ' + diff);
+  const s = { v: VERSION, wv: WORLD_VERSION, seed: seed | 0, diff, pos: worldOf(seed | 0).start, step: 0, orbs: 0, missions: 0, made: 0, formations: [], log: [], active: null, history: [] };
+  const w = worldOf(s.seed); for (let k = 0; k < FORMATIONS_START; k++) addFormation(s, w);
+  return s;
+}
+
+// An older save brought up to this format, or null when it can't be (each step is one version).
+//   1 -> 2: the map's fields (wv, pos).  2 -> 3: formations (step, made, formations, log; the start's formations appear), and an
+//   active brief gets the fields a brief has now (a patrol: key, sub 0, no formation, fits []).
+function upgrade(s0) {
+  let s = s0;
+  if (s.v === 1) { s = copy(s); s.v = 2; s.wv = WORLD_VERSION; s.pos = worldOf(s.seed | 0).start; }
+  if (s.v === 2) { s = copy(s); s.v = 3; s.step = 0; s.made = 0; s.formations = []; s.log = [];
+    if (s.active) Object.assign(s.active, { key: 'patrol', formation: null, sub: 0, fits: [] });
+    const w = worldOf(s.seed | 0); for (let k = 0; k < FORMATIONS_START; k++) addFormation(s, w); }
+  return s.v === VERSION ? s : null;
+}
+
+// A saved state checked before use: returns a clean copy of this version, or null if it is not a Fortress Run state this file can read.
+function validate(s0) {
+  if (!s0 || typeof s0 !== 'object') return null;
+  const s = upgrade(s0);
+  if (!s || s.wv !== WORLD_VERSION || !DIFFS.includes(s.diff)) return null;
+  const int = v => Number.isInteger(v) && v >= 0;
+  if (!Number.isInteger(s.seed) || (s.seed | 0) !== s.seed || !int(s.missions) || !int(s.orbs) || !int(s.step) || !int(s.made)) return null;
+  const w = worldOf(s.seed), at = id => !!locationOf(w, id);
+  if (!Array.isArray(s.history) || !Array.isArray(s.formations) || !Array.isArray(s.log) || !at(s.pos)) return null;
+  const joined = (a, b) => neighbours(w, a).some(l => l.id === b); /* (a path is a way along the routes: each place next to the one before) */
+  const okF = f => f && typeof f.id === 'string' && FORMATIONS[f.kind] && at(f.at) && at(f.to) && Array.isArray(f.path) && f.path.length > 0 && f.path.every(at) && f.path[f.path.length - 1] === f.to
+    && f.path.every((id, k) => joined(k ? f.path[k - 1] : f.at, id)) && int(f.strength);
+  if (!s.formations.every(okF)) return null;
+  /* an active brief: a v1 one has no target (it flew a climate, not a place); a later one's target is a place of this world, in its climate */
+  const okTarget = b => b.target === undefined ? s0.v === 1 : at(b.target) && locationOf(w, b.target).kit === b.kit;
+  const okBrief = b => b && typeof b.id === 'string' && typeof b.key === 'string' && PURPOSE_ENC[b.purpose] && PATROL_KITS.includes(b.kit) && Number.isInteger(b.seed) && int(b.n) && int(b.sub) && b.sub < SUB_TRIES && Array.isArray(b.fits) && okTarget(b);
+  if (s.active !== null && !okBrief(s.active)) return null;
+  const history = s.history.filter(h => h && typeof h.id === 'string' && RESULTS.includes(h.result)).slice(-HISTORY_MAX).map(entry);
+  const log = s.log.filter(e => e && typeof e.what === 'string' && int(e.step)).slice(-LOG_MAX);
+  return { v: VERSION, wv: WORLD_VERSION, seed: s.seed, diff: s.diff, pos: s.pos, step: s.step, orbs: s.orbs, missions: s.missions, made: s.made,
+    formations: copy(s.formations), log: copy(log), active: s.active ? copy(s.active) : null, history };
+}
+
+// The player launches a brief: it becomes the active sortie until its outcome is applied. It must be the brief for a situation the
+// player can fly now (the next mission number, the situation's purpose and place, the mission's seed, a sub-seed the brief may take).
+function launch(s, b) {
+  if (s.active) throw new Error('fortress: sortie ' + s.active.id + ' is still active');
+  const sit = b && situations(s).find(q => q.key === b.key), n = s.missions + 1;
+  if (!sit || !sit.reach || b.n !== n || b.id !== 'M' + n || b.purpose !== sit.purpose || b.target !== sit.target || b.formation !== sit.formation
+    || b.kit !== locationOf(worldOf(s.seed), sit.target).kit || b.seed !== hashInt(s.seed + SALT_MISSION, n) || !Number.isInteger(b.sub) || b.sub < 0 || b.sub >= SUB_TRIES || !Array.isArray(b.fits))
+    throw new Error('fortress: not a brief for a situation in reach now (brief() gives one)');
+  const out = copy(s); out.active = copy(b); out.missions = n; return out;
+}
+
+// A sortie's outcome: { result: 'cleared' | 'lost' | 'withdrawn', score, frames, abandoned }. It applies only to the active sortie
+// with that id, once: a second call (a resumed sortie that ends again, a stale page) changes nothing. The sortie took time: the world
+// moves one step on. Returns { state, applied }.
+function applyOutcome(s, id, outcome) {
+  if (!s.active || s.active.id !== id || !outcome || !RESULTS.includes(outcome.result)) return { state: s, applied: false };
+  const out = copy(s), b = out.active;
+  out.history.push(entry({ id: b.id, n: b.n, purpose: b.purpose, target: b.target, kit: b.kit, result: outcome.result, score: outcome.score, frames: outcome.frames, abandoned: outcome.abandoned }));
+  if (out.history.length > HISTORY_MAX) out.history.splice(0, out.history.length - HISTORY_MAX);
+  out.active = null;
+  return { state: advance(out), applied: true };
+}
+
+// The player holds position: no sortie, the world moves one step on.
+function hold(s) {
+  if (s.active) throw new Error('fortress: sortie ' + s.active.id + ' is still active');
+  return advance(s);
+}
+
+const Fortress = { VERSION, WORLD_VERSION, DIFFS, ACTION, PATROL_KITS, RESULTS, HISTORY_MAX, MAP_SIZE, BANDS, THEATRES, SITES, NAMES,
+  FORMATIONS, FORMATIONS_MAX, FORMATIONS_START, REACH, LOG_MAX, PURPOSE_ENC, SUB_TRIES,
+  hash, hashInt, worldOf, locationOf, neighbours, routeBetween, distance, advance, picture, situations, brief, newFortress, validate, launch, applyOutcome, hold };
+if (typeof module !== 'undefined' && module.exports) module.exports = Fortress;
+root.Fortress = Fortress;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script type="text/plain" id="gameSrc">
 (() => {
 'use strict';
@@ -6552,7 +6886,7 @@ function rsRun(o, k, fn) { const po = rsObj, pk = rsKey; rsObj = o; rsKey = k; t
 const onStream = (on, fn) => function (...a) { const was = simOn; simOn = on; try { return fn.apply(this, a); } finally { simOn = was; } };
 // fx(): run a visual-effect block on the free stream. Used where an effect only runs when lowFX is off (a speed setting that differs between devices).
 const fx = fn => onStream(false, fn)();
-const VERSION = '1.2.6.66'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
+const VERSION = '1.2.6.69'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
 const FRAME2 = document.documentElement.classList.contains('standalone') ? 0 : 12; // the 6px frame on both sides (none in the Home Screen app)
 const W = 224, H = (() => {
   // size the playfield to the box #app really offers (minus its padding and the frame), so it fills the screen width
@@ -6587,7 +6921,7 @@ const KEY = {
   settings: 'starfall-settings', muted: 'starfall44-muted', hi: 'starfall44-hi', loops: 'starfall-loops', endless: 'starfall-endless',
   arts: 'starfall-arts', tut: 'starfall-tut', player: 'starfall-player', local: 'starfall-local', seen: 'starfall-seen',
   status: 'starfall-status', name: 'starfall-name', resume: 'starfall-resume', lastError: 'starfall-lasterror',
-  report: 'starfall-report', rated: 'starfall-rated', lbCache: 'starfall-lbcache', lbQueue: 'starfall-lbqueue', runs: 'starfall-runs', lastRun: 'starfall-lastrun', overs: 'starfall-overs', lastBeat: 'starfall-lastbeat', nacht: 'feuervogel-nachtvogel', phoenix: 'feuervogel-phoenix', robin: 'feuervogel-rotkehlchen', raptor: 'feuervogel-raptor', install: 'feuervogel-install', achv: 'feuervogel-achv', chainBest: 'feuervogel-chainbest'
+  report: 'starfall-report', rated: 'starfall-rated', lbCache: 'starfall-lbcache', lbQueue: 'starfall-lbqueue', runs: 'starfall-runs', lastRun: 'starfall-lastrun', overs: 'starfall-overs', lastBeat: 'starfall-lastbeat', nacht: 'feuervogel-nachtvogel', phoenix: 'feuervogel-phoenix', robin: 'feuervogel-rotkehlchen', raptor: 'feuervogel-raptor', install: 'feuervogel-install', achv: 'feuervogel-achv', chainBest: 'feuervogel-chainbest', fortress: 'feuervogel-fortress' /* (the Fortress Run's own state: tools/fortress.js) */
 };
 // localStorage can throw (private windows, blocked site data) or hold junk: every read falls back, every write is best effort.
 const store = {
@@ -6604,7 +6938,8 @@ settings.mode = 'camp'; settings.hap = false;
 const SENS_BASE = { sensMouse: 1, sensKey: 1.2, sensPad: 1.2 }; // what 100% on the slider means for the ship: the keyboard and the controller were too slow at the original speed, 120 % of it is the new 100 %
 const sensPct = k => { const v = +settings[k]; return v >= 25 && v <= 175 ? v : 100; }; // the slider's value
 const sensOf = k => sensPct(k) / 100 * (SENS_BASE[k] || 1); // Settings > Sensitivity
-function saveSettings() { store.setJSON(KEY.settings, settings); }
+let fortDiff0 = null; /* the player's own difficulty while a Fortress Run sortie flies at the run's (fortressAction); null otherwise */
+function saveSettings() { store.setJSON(KEY.settings, fortDiff0 === null ? settings : Object.assign({}, settings, { diff: fortDiff0 })); } /* (the player's saved choice is kept while a Fortress Run sortie flies) */
 const ASH_LOOKS = { arcade: 'Arcade 1989', shard89: 'Shard 1989', shard: 'Alien shard', ember: 'Ember' }; // Settings > Ash look (settings.ashLook, the looks in ASH): each press goes to the next
 // Easy thins the fire instead of just slowing it: skip drops every 3rd bullet, ring scales every ring, bombs (4 / 3 / 3), heat is the laser heat per shot (30 = three shots before overheating, 45 = two), conts is the number of continues.
 const DIFF = { bs: [0.88, 1, 1.12], hp: [1, 1, 1.15], boss: [1.25, 1, 0.85], lives: [2, 2, 2], skip: [3, 0, 0], ring: [0.65, 1, 1], wingN: [1, 0.6, 1], wingFan: [3, 2, 3], revenge: [0, 0.5, 1], revengeP: [0, 0.5, 1], turRevengeP: [0, 0.1, 0.15], revengeTo: [0, 3, 99], fighterFire: [0.3, 0.4, 0.3], heat: [30, 45, 45], conts: [3, 2, 2], bombs: [4, 3, 3], ext: [[100000, 150000], [100000, 150000], [100000, 150000]], rank: [0.6, 1.25, 1.25], plane: [70000, 90000, 120000], fs: [1.7, 1.15, 1.3] };
@@ -7280,7 +7615,7 @@ const FLAME = () => useRaptor() || curSkinId() === 1 ? ['#18c4b0', '#5ff0dc', '#
 function setSkin(g) { settings.gold = g === 1 && arts.size >= 6; settings.nacht = g === 2 && nachtOwned(); settings.phoenix = g === 3 && phoenixOwned(); settings.robin = g === 4 && robinOwned(); settings.raptor = g === 5 && raptorOwned(); settings.rooster = g === 6 && roosterOwned(); settings.falke = g === 7 && falkeOwned(); saveSettings(); }
 // the ship picker on the title screen: tap the ship to see the ships you own
 // The app: what screen the game is on and how it got there, outside any one run or stage. Boot, title, play, pause and game over (state), messages, the continue prompt and credits, stage results, the tutorial, the game over scene and its escalation, the leaderboard panel and run reports, resume after a reload, and the title menu focus.
-const app = { toasts: [], snap: null, snapN: 0, shipPick: false, booting: true, bootT: 0, preboot: null, state: 'title', paused: false, overT: 0, msg: null, cont: 0, credits: 0, congrats: null, congratsShown: 0, fade: null, results: null, tut: null, tutShown: '', diffNext: null, titlePress: null, flyby: null, gameOvers: null, escLevel: 0, newBestT: 0, newBestDone: false, localBest: -1, lbOpen: false, lbRun: null, lbView: null, rr: null, rrIn: 'key', rrLast: null, lastLocalT: 0, lbAlert: null, lbAlertBoard: null, stageMark: null, resumeOffer: null, titleFocus: 0, padSeen: -9999, gfxLost: false, lastBodyState: '', resumeT: 0, panelPaused: false };
+const app = { toasts: [], snap: null, snapN: 0, shipPick: false, booting: true, bootT: 0, preboot: null, state: 'title', paused: false, overT: 0, msg: null, cont: 0, credits: 0, congrats: null, congratsShown: 0, fade: null, results: null, tut: null, tutShown: '', diffNext: null, titlePress: null, flyby: null, gameOvers: null, escLevel: 0, newBestT: 0, newBestDone: false, localBest: -1, lbOpen: false, lbRun: null, lbView: null, rr: null, rrIn: 'key', rrLast: null, lastLocalT: 0, lbAlert: null, lbAlertBoard: null, stageMark: null, resumeOffer: null, titleFocus: 0, padSeen: -9999, gfxLost: false, lastBodyState: '', resumeT: 0, panelPaused: false, fortReturn: null }; /* fortReturn: the debrief the Fortress Run's hub shows when the title comes back */
 
 const shipList = () => [[0, SPR.playerSet]].concat(arts.size >= 6 ? [[1, SPR.schnee]] : [], nachtOwned() ? [[2, nachtSet()]] : [], phoenixOwned() ? [[3, phoenixSet()]] : [], robinOwned() ? [[4, robinSet()]] : [], raptorOwned() ? [[5, raptorSet()]] : [], roosterOwned() ? [[6, goldSet()]] : [], falkeOwned() ? [[7, falkeSet()]] : []);
 const PICK_CARD = { w: 52, h: 64, gap: 8, y: 132 };
@@ -12587,7 +12922,7 @@ let player = null;
 const feel = { shake: 0, flashFx: 0, bombFx: 0, bombX: 0, bombY: 0, hitStop: 0, slowT: 0 };
 
 
-const maxCont = () => DIFF.conts[run.diff]; // Easy gets a third continue; scores are submitted with at most 2 (the Worker rejects more, and only 0 earns the star)
+const maxCont = () => fortressOn() ? 0 : DIFF.conts[run.diff]; // Easy gets a third continue; scores are submitted with at most 2 (the Worker rejects more, and only 0 earns the star)
 hi = +store.get(KEY.hi) || 0;
 const SCROLL0 = 0.4; let SCROLL = SCROLL0; /* (the ground's speed; the Daily Sortie's twist Fast scroll runs it 20 % faster: scrollFor, set at every start and resume) */
 const scrollFor = d => d && d.twist === 'fast' ? SCROLL0 * 1.2 : SCROLL0;
@@ -13060,9 +13395,9 @@ function resetTerrainState() {
 }
 // What a sortie is saved as and rebuilt from: {level, seed} for a Campaign level, as ever; a Daily Sortie adds {daily} (the composer's kit, seed, sub-seed and version).
 // sortieOf gives null when the composer's version is no longer the saved one (the sortie can't be made again, so that run can't be resumed).
-function sortieRef(S) { return S.daily ? { level: S.level, seed: S.seed, daily: Object.assign({}, S.daily) } : { level: S.level, seed: S.seed }; }
+function sortieRef(S) { return S.daily ? Object.assign({ level: S.level, seed: S.seed, daily: Object.assign({}, S.daily) }, S.fortress ? { fortress: Object.assign({}, S.fortress) } : null) : { level: S.level, seed: S.seed }; } /* (fortress: a Fortress Run sortie's mission, fortressSortie) */
 function dailyCompose(d) { if (!d || d.v !== SortieCompose.VERSION) return null; const C = SortieCompose.composeSortie(d.kit, d.seed, d.sub, d.flavour, d.twist, d.dials, d.tod, d.sea); C.date = d.date || null; if (d.picked) C.picked = true; return C; }
-function sortieOf(ref) { if (!ref.daily) return buildSortie(ref.level, ref.seed); const C = dailyCompose(ref.daily); return C ? buildSortie(C.level, 0, C) : null; }
+function sortieOf(ref) { if (!ref.daily) return buildSortie(ref.level, ref.seed); const C = dailyCompose(ref.daily); const S = C ? buildSortie(C.level, 0, C) : null; if (S && ref.fortress) S.fortress = Object.assign({}, ref.fortress); return S; }
 /* The Daily Sortie (docs/daily-sortie-plan.md): one composed level, the same for every player on a UTC day. It borrows a Campaign level's boss, theme, art and
    timetable (run.sortie.level) and flies its own segments (run.sortie.daily, run.sortie.compose). It never counts (not ranked: no board, no best, no loop, no
    play data) and ends at the title after its results. For now it is reached only by the test link on a local build: ?daily=2026-11-15 (START then flies that
@@ -13143,9 +13478,144 @@ function bossJump() {
 }
 function restartStage() { // pause menu: restart the stage in the mode being played (startAt alone would drop the Enigma sortie and fly the Retro Run)
   const lv = run.sortie ? run.sortie.level : 0, ranked = run.ranked, retro = run.retro, endless = run.endless, st = run.stage;
-  if (run.sortie && run.sortie.daily) { const C = dailyCompose(run.sortie.daily); if (C) startComposed(C); } else if (lv) startEnigma(lv, ranked, run.loops || 0); else if (endless) startAt(st, true); else { startAt(st); run.retro = retro; run.ranked = ranked; }
+  if (fortressOn()) fortressFly(run.sortie.fortress); else if (run.sortie && run.sortie.daily) { const C = dailyCompose(run.sortie.daily); if (C) startComposed(C); } else if (lv) startEnigma(lv, ranked, run.loops || 0); else if (endless) startAt(st, true); else { startAt(st); run.retro = retro; run.ranked = ranked; }
 }
 function startRetro() { setRetroArt(true); startAt(1); run.retro = true; run.ranked = false; } // Retro Run: the old campaign, as it was; nothing goes to the leaderboard
+/* ================= fortress: the Fortress Run, the game's side (its rules are in tools/fortress.js) =================
+   A separate mode (docs/fortress-run-assessment.md), for now reached only on a local build: Settings > Fortress Run, at the title. Its state is
+   its own (KEY.fortress, read through Fortress.validate) and it never reads or writes another mode's data.
+   A sortie is a composed sortie, as a Daily Sortie's is: run.sortie.daily holds the composer's input, so sortieOf rebuilds it as ever, and
+   run.sortie.fortress holds the brief (id, n, kit, seed) on top. Of the Daily Sortie's own nothing applies (date, rating, twist: the brief asks
+   for none), and the code that differs asks fortressOn() first. It is never ranked (startComposed).
+   Difficulty: the run's mode difficulty (F.diff) picks the sorties' action difficulty (Fortress.ACTION); the player's own stays saved
+   (fortDiff0, saveSettings) and comes back at the title (fortressAtTitle).
+   A sortie ends at the hub: cleared (finishResults), lost (gameOver; no continues: maxCont), withdrawn (Pause > Quit). Its outcome applies to
+   the fortress once (Fortress.applyOutcome). A sortie left without one (the page closed, its resume declined) counts as withdrawn the next
+   time the hub opens (fortressSettle). */
+function fortressAllowed() { return LB_TEST; } // (local builds only, until the mode is ready to show)
+function fortressOn() { return !!(run.sortie && run.sortie.fortress); }
+function fortressLoad() { return Fortress.validate(store.getJSON(KEY.fortress, null)); }
+function fortressSave(F) { store.setJSON(KEY.fortress, F); }
+// the sortie's action difficulty is the run's; the player's own is kept in fortDiff0 until the title
+function fortressAction(F) { if (fortDiff0 === null) fortDiff0 = settings.diff; settings.diff = Fortress.ACTION[F.diff]; }
+// flies a brief: the composer's sortie for its kit and seed (plain, no twist, no ground dials, daylight), tagged with the brief
+// the composer as the Fortress Run uses it (Fortress.brief looks through its sub-seeds): plain, no twist, no ground dials, daylight
+const fortCompose = (kit, seed, sub) => SortieCompose.composeSortie(kit, seed, sub, 'plain', 'none', 'off', 'day');
+function fortressFly(brief) {
+  const F = fortressLoad(); if (!F) return;
+  fortressAction(F);
+  startComposed(fortCompose(brief.kit, brief.seed, brief.sub | 0));
+  run.sortie.fortress = { id: brief.id, n: brief.n, key: brief.key, purpose: brief.purpose, formation: brief.formation, target: brief.target, kit: brief.kit, seed: brief.seed, sub: brief.sub | 0 };
+  const t = Fortress.locationOf(Fortress.worldOf(F.seed), brief.target);
+  showMsg('FORTRESS RUN', 'SORTIE ' + brief.n + '  ' + (t ? t.name.toUpperCase() : brief.kit.toUpperCase()), 170);
+}
+function fortressLaunch(key) {
+  const F = fortressLoad(); if (!F || F.active) return;
+  const sit = Fortress.situations(F).find(q => q.key === key); if (!sit || !sit.reach) return;
+  const b = Fortress.brief(F, key, fortCompose); fortressSave(Fortress.launch(F, b)); closeFortress(); audio(); fortressFly(b);
+}
+// the sortie is over: its outcome goes to the fortress (once), and the hub shows it when the title comes back
+function fortressEnd(result) {
+  const S = run.sortie, F = fortressLoad(); if (!S || !S.fortress || !F) return;
+  const r = Fortress.applyOutcome(F, S.fortress.id, { result, score: run.score, frames: run.frames }); if (r.applied) fortressSave(r.state);
+  app.fortReturn = { n: S.fortress.n, purpose: S.fortress.purpose, target: S.fortress.target, kit: S.fortress.kit, result, score: run.score };
+}
+function fortressCleared() { fortressEnd('cleared'); stopMusic(); toTitle(); }
+// a resumed sortie flies at the run's difficulty (resumeRun put it in settings.diff); the player's own is the saved one
+function fortressResumed() { const own = store.getJSON(KEY.settings, {}); fortDiff0 = own && own.diff >= 0 && own.diff <= 2 ? own.diff : 1; }
+function fortressAtTitle() {
+  if (fortDiff0 !== null) { settings.diff = fortDiff0; fortDiff0 = null; }
+  if (app.fortReturn) { const d = app.fortReturn; app.fortReturn = null; openFortress(d); }
+}
+// a sortie that never reported back counts as withdrawn, unless the resume record still holds it (it can be resumed from the title)
+function fortressSettle(F) {
+  if (!F || !F.active) return F;
+  const r = loadResume(); if (r && r.sortie && r.sortie.fortress && r.sortie.fortress.id === F.active.id) return F;
+  const res = Fortress.applyOutcome(F, F.active.id, { result: 'withdrawn', abandoned: true }); fortressSave(res.state); return res.state;
+}
+// The hub (#fortAsk): a new run's difficulty, or the fortress, its last debrief and the next sortie
+const FORT_DIFF_NAME = { rookie: 'Rookie', veteran: 'Veteran', ace: 'Ace' }, FORT_RESULT = { cleared: 'cleared', lost: 'lost', withdrawn: 'withdrawn' };
+const FORT_KIT_NAME = { temperate: 'the coast', desert: 'the desert', forest: 'the forest', winter: 'the winter front', city: 'the city' };
+const FORT_KIND_NAME = { harbour: 'harbour', town: 'town', airbase: 'airbase', station: 'railway station', factory: 'works', orbsite: 'Orb site', stronghold: 'stronghold' };
+// a place as the hub names it: "Rabenwald (stronghold, the forest)"; an old record without a target by its climate
+function fortPlace(P, id, kit) { const l = P.locations.find(q => q.id === id); return l ? l.name + ' (' + FORT_KIND_NAME[l.kind] + ', ' + FORT_KIT_NAME[l.kit] + ')' : FORT_KIT_NAME[kit]; }
+const FORT_FORM_NAME = { convoy: 'Orb convoy', assault: 'assault group' }, FORT_SIDE = { threat: 'Threat', opportunity: 'Opportunity', patrol: 'Patrol' };
+const FORT_PURPOSE = { intercept: 'Intercept', defend: 'Defend', patrol: 'Patrol' };
+const fortName = (P, id) => { const l = P.locations.find(q => q.id === id); return l ? l.name : '?'; };
+// one situation as a line of the hub's list
+function fortSitText(P, q) {
+  if (q.side === 'patrol') return 'Patrol over ' + fortName(P, q.target);
+  const f = P.formations.find(e => e.id === q.formation), steps = q.eta === 1 ? '1 step' : q.eta + ' steps';
+  const goal = f.kind === 'convoy' ? 'delivers to ' + fortName(P, f.to) : 'reaches Graf Zeppelin';
+  return (f.kind === 'convoy' ? 'Orb convoy' : 'Assault group') + ' at ' + fortName(P, f.at) + ', ' + goal + ' in ' + steps + (q.reach ? '' : ' (out of reach)');
+}
+// what the world did in the last step, from the run's log
+function fortReports(F, P) {
+  const W = { appeared: e => 'A new ' + FORT_FORM_NAME[e.kind] + ' at ' + fortName(P, e.at) + '.', delivered: e => 'An Orb convoy reached ' + fortName(P, e.at) + '.', struck: e => 'An assault group struck at ' + fortName(P, e.at) + '.' };
+  return F.log.filter(e => e.step === F.step && W[e.what]).map(e => W[e.what](e)).join(' ');
+}
+// the brief's words: its purpose, its place, and what to expect (the game's names of the encounters it holds)
+function fortBriefText(P, b) {
+  const place = fortPlace(P, b.target, b.kit);
+  const head = b.purpose === 'intercept' ? 'Intercept the Orb convoy over ' + place + '.' : b.purpose === 'defend' ? 'Meet the assault group over ' + place + ' before it reaches Graf Zeppelin.' : 'Patrol over ' + place + '.';
+  const names = b.fits.map(id => ENC[id] && ENC[id].name).filter(Boolean);
+  return 'Sortie ' + b.n + ': ' + head + (names.length ? ' Expect: ' + names.join(', ') + '.' : b.purpose !== 'patrol' ? ' No fitting encounter in this climate: an ordinary sortie.' : '');
+}
+let fortSel = null; // the situation picked in the hub (hub state only, not saved)
+function openFortress(debrief) {
+  if (!fortressAllowed()) return;
+  const F = fortressSettle(fortressLoad()), el = id => document.getElementById(id);
+  el('fortNew').hidden = !!F; el('fortHub').hidden = !F; el('fortQuit').textContent = 'Abandon run'; delete el('fortQuit').dataset.sure;
+  if (F) fortHubFill(F, debrief);
+  el('fortAsk').classList.add('open'); const f = el(F ? (F.active ? 'fortBack' : 'fortGo') : 'fortNewV'); if (f) f.focus();
+}
+function fortHubFill(F, debrief) {
+  const el = id => document.getElementById(id), P = Fortress.picture(F), at = P.locations.find(l => l.id === P.pos), last = F.history[F.history.length - 1];
+  const sits = Fortress.situations(F), pickable = sits.filter(q => q.reach);
+  if (!pickable.some(q => q.key === fortSel)) fortSel = pickable[0].key; /* (the most urgent one in reach first: situations() sorts threats first) */
+  el('fortInfo').textContent = 'Graf Zeppelin at ' + at.name + '. ' + FORT_DIFF_NAME[F.diff] + ', ' + F.orbs + ' Orbs, step ' + F.step + ', ' + F.history.length + ' sorties flown.';
+  const head = debrief ? 'Sortie ' + debrief.n + ' over ' + fortPlace(P, debrief.target, debrief.kit) + ': ' + FORT_RESULT[debrief.result] + ', score ' + debrief.score + '.'
+    : last ? 'Last: sortie ' + last.n + ', ' + FORT_RESULT[last.result] + (last.abandoned ? ' (never reported back)' : '') + '.' : 'No sorties flown yet.';
+  el('fortDebrief').textContent = head + (F.step ? ' ' + fortReports(F, P) : '');
+  const box = el('fortSits'); box.textContent = '';
+  for (const q of sits) { const b = document.createElement('button'); b.type = 'button'; b.className = q.side; b.dataset.key = q.key; b.disabled = !q.reach || !!F.active;
+    b.setAttribute('aria-pressed', String(q.key === fortSel && !F.active)); const t = document.createElement('b'); t.textContent = FORT_SIDE[q.side] + ': '; b.append(t, fortSitText(P, q));
+    b.addEventListener('click', () => { fortSel = q.key; sfx('tick'); fortHubFill(fortressLoad()); }); box.append(b); }
+  const sel = sits.find(q => q.key === fortSel), b = F.active || Fortress.brief(F, fortSel, fortCompose);
+  el('fortBrief').textContent = F.active ? 'Sortie ' + F.active.n + ' is still in the air: resume it from the title.' : fortBriefText(P, b);
+  drawFortMap(P, F.active ? null : sel.target);
+  el('fortGo').disabled = el('fortHold').disabled = el('fortQuit').disabled = !!F.active; /* (a sortie waiting to be resumed keeps its run) */
+}
+/* The battlefield in the hub: drawn once when the hub opens (never per frame), from Fortress.picture only, on a 224 x 168 canvas
+   scaled up by CSS. North is up. Each band is tinted by its climate; roads are tan, railways pale with sleepers; places are squares,
+   friendly blue, enemy red, an Orb site violet, a stronghold larger; Graf Zeppelin is the grey hull by its place; the picked situation's
+   place has a yellow frame. A formation is a small flag by its place (amber: an Orb convoy, orange: an assault group), with a dotted
+   trail along the way it will take to its goal. */
+const FORT_LAND = { temperate: '#33502f', forest: '#26401f', city: '#3e3e48', desert: '#7a6640', winter: '#6f7c8c' };
+function drawFortMap(P, target) {
+  const c = document.getElementById('fortMap'), x = c.getContext('2d'), M = Fortress.MAP_SIZE, B = Fortress.BANDS;
+  const px = v => Math.round(10 + v / M * (c.width - 20)), py = v => Math.round(c.height - 10 - v / M * (c.height - 20)), at = id => P.locations.find(l => l.id === id);
+  x.imageSmoothingEnabled = false; x.fillStyle = '#1b3550'; x.fillRect(0, 0, c.width, c.height); /* (the sea south of the coast) */
+  for (let b = 0; b < B; b++) { const l = P.locations.find(q => q.band === b); if (!l) continue; const y0 = b === B - 1 ? 0 : py((b + 1) * M / B), y1 = b ? py(b * M / B) : c.height - 14; /* (the north band runs on to the top edge; the coast's sea is at the bottom) */
+    x.fillStyle = FORT_LAND[l.kit]; x.fillRect(0, y0, c.width, y1 - y0); }
+  for (const r of P.routes) { const a = at(r.a), b = at(r.b); if (!a || !b) continue; const ax = px(a.x), ay = py(a.y), bx = px(b.x), by = py(b.y);
+    x.strokeStyle = r.kind === 'rail' ? '#d8d8e0' : '#b89a62'; x.lineWidth = r.kind === 'rail' ? 1 : 2; x.beginPath(); x.moveTo(ax + 0.5, ay + 0.5); x.lineTo(bx + 0.5, by + 0.5); x.stroke();
+    if (r.kind === 'rail') { const n = Math.max(2, Math.round(Math.hypot(bx - ax, by - ay) / 5)); x.fillStyle = '#d8d8e0'; for (let k = 1; k < n; k++) x.fillRect(Math.round(ax + (bx - ax) * k / n) - 1, Math.round(ay + (by - ay) * k / n), 3, 1); } }
+  for (const l of P.locations) { const s = l.kind === 'stronghold' ? 7 : 5, lx = px(l.x) - (s >> 1), ly = py(l.y) - (s >> 1);
+    x.fillStyle = '#120e1a'; x.fillRect(lx - 1, ly - 1, s + 2, s + 2); x.fillStyle = l.side === 'allied' ? '#6ab0ff' : l.kind === 'orbsite' ? '#b070ff' : '#e04a3a'; x.fillRect(lx, ly, s, s);
+    if (l.id === target) { x.strokeStyle = '#ffd040'; x.lineWidth = 1; x.strokeRect(lx - 3.5, ly - 3.5, s + 7, s + 7); } }
+  for (const f of P.formations) { const way = [f.at].concat(f.path).map(at); x.fillStyle = f.kind === 'convoy' ? '#f0b030' : '#ff6a40';
+    for (let k = 1; k < way.length; k++) { const a = way[k - 1], b = way[k], n = Math.max(2, Math.round(Math.hypot(px(b.x) - px(a.x), py(b.y) - py(a.y)) / 4)); for (let j = 1; j < n; j += 2) x.fillRect(Math.round(px(a.x) + (px(b.x) - px(a.x)) * j / n), Math.round(py(a.y) + (py(b.y) - py(a.y)) * j / n), 1, 1); }
+    const h = at(f.at), fx0 = px(h.x) - 8, fy0 = py(h.y) - 9; x.fillStyle = '#120e1a'; x.fillRect(fx0 - 1, fy0 - 1, 7, 6); x.fillStyle = f.kind === 'convoy' ? '#f0b030' : '#ff6a40'; x.fillRect(fx0, fy0, 5, 4); x.fillStyle = '#120e1a'; x.fillRect(fx0 + 2, fy0 + 1, 1, 2); }
+  const z = at(P.pos); if (z) { const zx = px(z.x) + 6, zy = py(z.y) + 5; x.fillStyle = '#120e1a'; x.fillRect(zx - 1, zy - 1, 16, 6); x.fillStyle = '#a8acb8'; x.fillRect(zx, zy, 14, 4); x.fillStyle = '#e8ecf4'; x.fillRect(zx + 2, zy, 9, 1); x.fillStyle = '#d0a020'; x.fillRect(zx + 13, zy + 1, 2, 2); }
+}
+function closeFortress() { document.getElementById('fortAsk').classList.remove('open'); }
+for (const b of document.querySelectorAll('#fortNew [data-fd]')) b.addEventListener('click', () => { sfx('tick'); fortressSave(Fortress.newFortress((realRandom() * 4294967296) | 0, b.dataset.fd)); openFortress(); });
+document.getElementById('fortGo').addEventListener('click', () => { if (app.state === 'title' && fortSel) fortressLaunch(fortSel); });
+document.getElementById('fortHold').addEventListener('click', () => { const F = fortressLoad(); if (!F || F.active) return; sfx('tick'); fortressSave(Fortress.hold(F)); fortHubFill(fortressLoad()); });
+document.getElementById('fortQuit').addEventListener('click', e => { const q = e.currentTarget; if (!q.dataset.sure) { q.dataset.sure = '1'; q.textContent = 'Abandon: sure?'; sfx('tick'); return; } store.remove(KEY.fortress); sfx('tick'); openFortress(); });
+document.getElementById('fortBack').addEventListener('click', closeFortress);
+document.getElementById('fortAsk').addEventListener('pointerdown', e => e.stopPropagation());
 // The level is over (results shown): Enigma Run flies on like the Campaign (owner). The next level starts with the run's score, lives, Novas,
 // continues, weapon and drones carried over; after the last level (6) came the congratulations (finishResults), then the title.
 const ENIGMA_NEXT = [2, 3, 4, 5, 6, 0];
@@ -13181,7 +13651,7 @@ function startTutorial() {
   run.start = 99; store.set(KEY.tut, '1');
   showMsg('TUTORIAL', 'LEARN TO FLY THE FEUERVOGEL', 150);
 }
-function closeAllPanels() { for (const id of ['howto', 'settings', 'lbPanel', 'diffAsk', 'resumeAsk', 'rateAsk', 'installAsk', 'credits']) { const el = document.getElementById(id); if (el) el.classList.remove('open'); } if (typeof app.panelPaused !== 'undefined' && app.panelPaused) { app.panelPaused = false; app.paused = false; } }
+function closeAllPanels() { for (const id of ['howto', 'settings', 'lbPanel', 'diffAsk', 'resumeAsk', 'rateAsk', 'installAsk', 'credits', 'fortAsk']) { const el = document.getElementById(id); if (el) el.classList.remove('open'); } if (typeof app.panelPaused !== 'undefined' && app.panelPaused) { app.panelPaused = false; app.paused = false; } }
 function tutSpawn(o) { world.enemies.push(o); app.tut.ids.push(o); return o; }
 function tutAlive() { return app.tut.ids.filter(e => !e.dead && !e.dying && e.y < H + 20).length; }
 function tutFeed(T, p) { /* one pod of the ship's own colour at a time, until it is taken */
@@ -13672,7 +14142,7 @@ function drawFlyby() {
     ctx.drawImage(s.c, Math.round(x - s.w * k / 2), Math.round(y - s.h * k / 2), Math.round(s.w * k), Math.round(s.h * k));
   }
 }
-function gameOver() { clearResume(); rrSend('over'); saveEndless(); app.state = 'over'; app.overT = 0; saveHi(); stopMusic(); cutSfx(); startFlyby(); jingle([[64, 4], [63, 4], [59, 4], [56, 4], [57, 16]], 0.12); if (actx && musicBus) { const tj = actx.currentTime + 0.05; mBass(33, tj, 2.4); for (const c of CHORD.m) mLead(57 + c, tj + 1.92, 1.9, 'brass'); mKick(tj + 1.92); } if (lbEligible()) setTimeout(() => { if (app.state === 'over') openLB('submit'); }, 1300); }
+function gameOver() { if (fortressOn()) fortressEnd('lost'); clearResume(); rrSend('over'); saveEndless(); app.state = 'over'; app.overT = 0; saveHi(); stopMusic(); cutSfx(); startFlyby(); jingle([[64, 4], [63, 4], [59, 4], [56, 4], [57, 16]], 0.12); if (actx && musicBus) { const tj = actx.currentTime + 0.05; mBass(33, tj, 2.4); for (const c of CHORD.m) mLead(57 + c, tj + 1.92, 1.9, 'brass'); mKick(tj + 1.92); } if (lbEligible()) setTimeout(() => { if (app.state === 'over') openLB('submit'); }, 1300); }
 // ---------------- leaderboard ----------------
 const LB_URL = String(window.STARFALL_LEADERBOARD || '').trim().replace(/\/+$/, '');
 // Local/test builds never post scores to the live board (reading it is fine).
@@ -13872,7 +14342,7 @@ lbEl('lbPanel').addEventListener('pointerdown', e => { app.lbDown = true; e.stop
 lbEl('lbPanel').addEventListener('click', e => { if (e.detail > 0 && !app.lbDown) { e.stopPropagation(); e.preventDefault(); } }, true); // same ghost-click guard as #diffAsk
 
 function toTitle() { abortEnding(); run.enigma = 0; setLook(0); app.shipPick = false; clearResume(); if (app.state === 'play') rrSend('quit'); app.rr = null; if (app.tut) { app.tut = null; world.quiet = false; } SCROLL = SCROLL0; world.scrollTarget = SCROLL; app.results = null; props.length = 0; towerRows.clear(); towerCells.clear(); app.state = 'title'; world.enemies = []; world.ebul = []; world.shots = []; world.items = []; world.parts = []; world.decals = []; world.later = []; world.collect = null; app.msg = null; app.cont = 0; player = null;
-  if (run.sortie) { run.sortie = null; world.chunks = new Map(); world.chunkInfo = new Map(); world.chunkJobs = []; world.genP = -Math.floor((-Math.floor(world.scroll) + H) / CH) - 2; } setEnigmaArt(false); if (app.retroNext) { app.retroNext = false; openDiff('retro', 1); } } // the title keeps scrolling: rebuild it without the sortie (app.retroNext: the ending's Retro Run button asked for its picker)
+  if (run.sortie) { run.sortie = null; world.chunks = new Map(); world.chunkInfo = new Map(); world.chunkJobs = []; world.genP = -Math.floor((-Math.floor(world.scroll) + H) / CH) - 2; } setEnigmaArt(false); if (app.retroNext) { app.retroNext = false; openDiff('retro', 1); } fortressAtTitle(); } // (fortressAtTitle: the player's own difficulty back, and the hub after a Fortress Run sortie) the title keeps scrolling: rebuild it without the sortie (app.retroNext: the ending's Retro Run button asked for its picker)
 function doContinue() {
   if (app.cont <= 0 || !player) return;
   app.cont = 0; app.credits++; run.conts++; run.gameOverPending = false;
@@ -14045,6 +14515,7 @@ function resumeRun(r) {
   newGame(lp); run.loops = lp; run.enigma = r.enigma || 0; setLook(run.enigma); // a resumed run keeps its look
   if (r.sortie && r.sortie.level >= 1 && r.sortie.level <= ENIGMA_N) { run.sortie = sortieOf(r.sortie); campSeed(r.sortie.level, lp, run.sortie.daily ? run.sortie.seed : undefined); } // an Enigma Run level is rebuilt from {level, seed}; its stream starts as the level's does (a snapshot below puts the saved one back)
   setEnigmaArt(!!run.sortie); run.ranked = !!r.ranked; run.retro = !!r.retro;
+  if (fortressOn()) fortressResumed();
   run.stage = r.stage; run.loop = rankFor(run.stage); world.curTheme = world.prevTheme = world.blendFrom = world.blendTo = r.theme; world.prevLand = false;
   setTimeout(() => prewarmBoss(world.curTheme), 400);
   world.chunkJobs = []; world.chunks = new Map(); world.chunkInfo = new Map(); world.genP = -7; chunkHouses.clear(); bridgeDown.clear(); bridgeSpawned.clear();
@@ -14066,7 +14537,7 @@ function resumeRun(r) {
 
 function offerResume() {
   const r = app.resumeOffer = loadResume(); if (!r) return;
-  document.getElementById('resInfo').textContent = (r.sortie && r.sortie.daily ? 'Daily Sortie ' + (r.sortie.daily.date || '') : r.sortie ? (r.ranked ? 'Campaign' : 'Practice') + ', level ' + r.sortie.level : r.retro ? 'Retro Run' : r.endless ? 'Endless' : 'Campaign') + ', ' + ['Rookie', 'Veteran', 'Ace'][r.diff] + ': stage ' + stageLabel(r.stage) + ', ' + Number(r.snap ? r.snapScore : r.score).toLocaleString('en-US') + ' points. ' + (r.snap ?'You carry on where you stopped.' : 'You restart that stage with the lives, bombs and weapon you had.');
+  document.getElementById('resInfo').textContent = (r.sortie && r.sortie.fortress ? 'Fortress Run, sortie ' + r.sortie.fortress.n : r.sortie && r.sortie.daily ? 'Daily Sortie ' + (r.sortie.daily.date || '') : r.sortie ? (r.ranked ? 'Campaign' : 'Practice') + ', level ' + r.sortie.level : r.retro ? 'Retro Run' : r.endless ? 'Endless' : 'Campaign') + ', ' + ['Rookie', 'Veteran', 'Ace'][r.diff] + ': stage ' + stageLabel(r.stage) + ', ' + Number(r.snap ? r.snapScore : r.score).toLocaleString('en-US') + ' points. ' + (r.snap ?'You carry on where you stopped.' : 'You restart that stage with the lives, bombs and weapon you had.');
   document.getElementById('resumeAsk').classList.add('open'); document.getElementById('resYes').focus();
 }
 
@@ -16055,6 +16526,7 @@ function skipResults() {
 }
 function finishResults() {
   if (app.fade) return;
+  if (fortressOn()) { app.fade = { t: 0, phase: 'out', fn: fortressCleared }; return; } // a Fortress Run sortie: results, then the fortress
   if (run.sortie) { // Enigma Run: results, then the next level; after the last one the congratulations first (no loop counted)
     if (!ENIGMA_NEXT[run.sortie.level - 1] && !app.congrats) { app.results = null; app.congrats = { t: 0 }; if (run.ranked) { loopsWon++; store.set(KEY.loops, loopsWon); campaignWon(); } jingle([[72, 2], [76, 2], [79, 2], [84, 4], [79, 2], [84, 2], [88, 2], [91, 8], [88, 2], [91, 2], [96, 10]], 0.1); sfx('reward'); haptic('boss'); return; }
     app.congrats = null; app.fade = { t: 0, phase: 'out', fn: endEnigmaLevel }; return; }
@@ -16269,8 +16741,8 @@ function drawResultsBody() {
   const r = app.results;
   ctx.fillStyle = 'rgba(14,10,24,0.72)'; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = '#f2ecd8'; ctx.fillRect(12, 58, W - 24, 1); ctx.fillRect(12, 218, W - 24, 1);
-  if (run.sortie && run.sortie.daily) textO('DAILY CLEAR', W / 2, 34, '#fff0a0', 2, 'center', '#f8a83a'); else textO('STAGE ' + stageLabel(run.stage) + ' CLEAR', W / 2, 34, '#fff0a0', 2, 'center', '#f8a83a');
-  if (run.sortie && run.sortie.daily) textS((run.sortie.daily.date || '') + '  ' + run.sortie.daily.kit.toUpperCase(), W / 2, p2 ? 62 : 49, '#a8f6dc', 1, 'center', '#4ccfae');
+  if (run.sortie && run.sortie.daily) textO(fortressOn() ? 'SORTIE CLEAR' : 'DAILY CLEAR', W / 2, 34, '#fff0a0', 2, 'center', '#f8a83a'); else textO('STAGE ' + stageLabel(run.stage) + ' CLEAR', W / 2, 34, '#fff0a0', 2, 'center', '#f8a83a');
+  if (run.sortie && run.sortie.daily) textS((fortressOn() ? 'FORTRESS RUN  SORTIE ' + run.sortie.fortress.n : run.sortie.daily.date || '') + '  ' + run.sortie.daily.kit.toUpperCase(), W / 2, p2 ? 62 : 49, '#a8f6dc', 1, 'center', '#4ccfae');
   if (p2) scoreStrip(47, 16, run.score - run.score2, run.score2);
   r.lines.forEach((l, i) => {
     if (i >= r.shown) return;
@@ -19495,7 +19967,7 @@ function targetPos(e) {
 }
 
 // menus: the D-pad moves between buttons, A presses, B goes back; on the name entry, the D-pad picks letters arcade-style
-function openDialog() { for (const id of ['credits', 'lbPanel', 'howto', 'settings', 'pauseMenu', 'diffAsk', 'resumeAsk', 'rateAsk', 'installAsk']) { const el = document.getElementById(id); if (el && el.classList.contains('open')) return el; } const tb = document.getElementById('tutBtns'); return tb && tb.classList.contains('on') && app.tut ? tb : null; } // (the tutorial's own difficulty buttons count as a dialog)
+function openDialog() { for (const id of ['credits', 'lbPanel', 'howto', 'settings', 'pauseMenu', 'diffAsk', 'resumeAsk', 'rateAsk', 'installAsk', 'fortAsk']) { const el = document.getElementById(id); if (el && el.classList.contains('open')) return el; } const tb = document.getElementById('tutBtns'); return tb && tb.classList.contains('on') && app.tut ? tb : null; } // (the tutorial's own difficulty buttons count as a dialog)
 // Menus by keyboard and controller: the highlight (the focus) starts on the saved difficulty / Resume, the arrows and the D-pad move it to the nearest button in that direction, Enter / Space / A press it
 const menuItems = dlg => [...dlg.querySelectorAll('button, input')].filter(el => el.offsetParent !== null && !el.disabled);
 function menuDefault(dlg) {
@@ -19548,7 +20020,7 @@ function padMenus(nav) {
   if (!items.length) return true;
   if (nav.up) menuMove(dlg, 'up'); else if (nav.down) menuMove(dlg, 'down'); else if (nav.left) menuMove(dlg, 'left'); else if (nav.right) menuMove(dlg, 'right');
   if (nav.a && document.activeElement && items.includes(document.activeElement)) document.activeElement.click();
-  if (nav.b || nav.start) { if (dlg.id === 'tutBtns') { /* the tutorial's last step has no way back */ } else if (dlg.id === 'credits') closeCredits(); else if (dlg.id === 'lbPanel') closeLB(); else if (dlg.id === 'howto') document.getElementById('howClose').click(); else if (dlg.id === 'settings') closeSettings(); else if (dlg.id === 'diffAsk') closeDiff(); else if (dlg.id === 'resumeAsk') document.getElementById('resNo').click(); else if (dlg.id === 'installAsk') document.getElementById('insNo').click(); else closeMenu(); }
+  if (nav.b || nav.start) { if (dlg.id === 'tutBtns') { /* the tutorial's last step has no way back */ } else if (dlg.id === 'credits') closeCredits(); else if (dlg.id === 'lbPanel') closeLB(); else if (dlg.id === 'howto') document.getElementById('howClose').click(); else if (dlg.id === 'settings') closeSettings(); else if (dlg.id === 'diffAsk') closeDiff(); else if (dlg.id === 'fortAsk') closeFortress(); else if (dlg.id === 'resumeAsk') document.getElementById('resNo').click(); else if (dlg.id === 'installAsk') document.getElementById('insNo').click(); else closeMenu(); }
   return true;
 }
 // title: START (the stage is picked in the difficulty panel), Endless and Scores
@@ -22444,7 +22916,7 @@ function drawToasts() {
   textS('ACHIEVEMENT', x + 26, y + 5, '#f4d050', 1, 'left'); textS(a.name.toUpperCase(), x + 26, y + 15, '#ffffff', 1, 'left');
   ctx.restore();
 }
-document.getElementById('pmQuit').addEventListener('click', () => { showPauseMenu(false); app.paused = false; setPauseIcon(); stopMusic(); if (app.state === 'play' && lbEligible()) { rrSend('quit'); saveEndless(); saveHi(); app.state = 'over'; app.overT = 0; openLB('submit'); } else toTitle(); });
+document.getElementById('pmQuit').addEventListener('click', () => { showPauseMenu(false); app.paused = false; setPauseIcon(); stopMusic(); if (app.state === 'play' && fortressOn()) fortressEnd('withdrawn'); if (app.state === 'play' && lbEligible()) { rrSend('quit'); saveEndless(); saveHi(); app.state = 'over'; app.overT = 0; openLB('submit'); } else toTitle(); });
 setPauseIcon();
 
 function useGold() { return arts.size >= 6 && settings.gold; }
@@ -22460,7 +22932,7 @@ for (const b of document.querySelectorAll('#sRumble button')) b.setAttribute('ar
   const pb = document.getElementById('sPower'); pb.setAttribute('aria-pressed', String(!!settings.power)); pb.textContent = settings.power ? 'On' : 'Off';
   const ab = document.getElementById('sAsh'); ab.setAttribute('aria-pressed', String(!!settings.ash)); ab.textContent = settings.ash ? 'On' : 'Off';
   document.getElementById('sAshLook').textContent = ASH_LOOKS[settings.ashLook] || ASH_LOOKS.arcade; document.getElementById('sAshLookRow').hidden = !settings.ash;
-  const dr = document.getElementById('sDailyRow'); dr.hidden = app.state !== 'title'; if (!dr.hidden) document.getElementById('sDailyKit').textContent = '(' + dailyToday().kit.toUpperCase() + ')'; // only at the title: a Daily Sortie starts from there
+  document.getElementById('sFortRow').hidden = app.state !== 'title' || !fortressAllowed(); /* (the Fortress Run: at the title, on a local build only) */ const dr = document.getElementById('sDailyRow'); dr.hidden = app.state !== 'title'; if (!dr.hidden) document.getElementById('sDailyKit').textContent = '(' + dailyToday().kit.toUpperCase() + ')'; // only at the title: a Daily Sortie starts from there
 }
 function buildHelp() {
   const box = document.getElementById('helpBox'); if (!box || box.dataset.built) return; box.dataset.built = '1';
@@ -22661,6 +23133,7 @@ document.getElementById('sPower').addEventListener('click', () => { settings.pow
 document.getElementById('sAsh').addEventListener('click', () => { settings.ash = !settings.ash; syncSettingsUI(); saveSettings(); });
 document.getElementById('sAshLook').addEventListener('click', () => { const k = Object.keys(ASH_LOOKS); settings.ashLook = k[(k.indexOf(settings.ashLook) + 1) % k.length]; syncSettingsUI(); saveSettings(); });
 document.getElementById('sDaily').addEventListener('click', () => { if (app.state !== 'title') return; setPanel.classList.remove('open'); saveSettings(); showPauseMenu(false); openDaily(); });
+document.getElementById('sFort').addEventListener('click', () => { if (app.state !== 'title') return; setPanel.classList.remove('open'); saveSettings(); showPauseMenu(false); openFortress(); });
 function rangeFill(r) { r.style.setProperty('--v', (r.min ? (r.value - r.min) / (r.max - r.min) * 100 : r.value) + '%'); } // the pixel bar fills up to the handle
 for (const [id, k] of SENS_UI) document.getElementById(id).addEventListener('input', e => { settings[k] = +e.target.value; rangeFill(e.target); document.getElementById(id + 'V').textContent = e.target.value + '%'; });
 document.getElementById('sMusic').addEventListener('input', e => { settings.music = +e.target.value; rangeFill(e.target); applyVolumes(); });
@@ -22698,6 +23171,7 @@ addEventListener('keydown', e => {
   if (setPanel.classList.contains('open')) { if (k === 'escape') closeSettings(); return; }
   if (pauseMenu.classList.contains('open')) { if (k === 'escape' || k === 'p') closeMenu(); return; }
   if (document.getElementById('installAsk').classList.contains('open')) { if (k === 'escape') document.getElementById('insNo').click(); return; }
+  if (document.getElementById('fortAsk').classList.contains('open')) { if (k === 'escape') closeFortress(); return; }
   if (document.getElementById('rateAsk').classList.contains('open')) { if (k === 'escape') document.getElementById('rateSkip').click(); else if (k >= '1' && k <= '5' && k.length === 1) document.querySelector('#rateStars [data-n="' + k + '"]').click(); if (k === 'escape' || (k >= '1' && k <= '5' && k.length === 1)) return; }
   if (document.querySelector('#diffAsk.open, #howto.open, #resumeAsk.open, #ach.open')) { if (k === 'escape') { if (document.getElementById('ach').classList.contains('open')) document.getElementById('achClose').click(); else if (document.getElementById('howto').classList.contains('open')) document.getElementById('howClose').click(); else closeDiff(); } return; }
   keys[k] = true; audio(); app.rrIn = 'key';
@@ -22905,7 +23379,7 @@ if (LB_TEST) window.__sf = c => eval(c);
   function go() {
     if (started) return; started = true;
     // SF_BOOT (in <head>) waits for the iOS safe-area insets in the Home Screen app before the game sizes its playfield
-    window.SF_BOOT(function () { for (var id of ['cityGenSrc', 'sortieComposeSrc', 'gameSrc']) { var s = document.createElement('script'); s.textContent = document.getElementById(id).textContent; document.body.appendChild(s); } });
+    window.SF_BOOT(function () { for (var id of ['cityGenSrc', 'sortieComposeSrc', 'fortressSrc', 'gameSrc']) { var s = document.createElement('script'); s.textContent = document.getElementById(id).textContent; document.body.appendChild(s); } });
   }
   requestAnimationFrame(function () { setTimeout(go, 0); });
   setTimeout(go, 150);

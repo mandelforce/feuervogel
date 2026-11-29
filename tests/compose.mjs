@@ -29,9 +29,10 @@ const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), sr
   if (m) { const game = new Function(m[0] + '; return sortieHash;')(); let same = 0; for (let i = 0; i < 2000; i++) if (game(i * 7919 - 5000, i * 31 + 3) === SC.hash(i * 7919 - 5000, i * 31 + 3)) same++; ok(same === 2000, `the composer's hash equals the game's sortieHash (${same}/2000)`); } }
 
 // 2. the embedded copy is current
-{ const open = '<script type="text/plain" id="sortieComposeSrc">\n', a = html.indexOf(open), b = html.indexOf('</script>\n<script type="text/plain" id="gameSrc">', a);
+{ const open = '<script type="text/plain" id="sortieComposeSrc">\n', a = html.indexOf(open), b = html.indexOf('</script>', a); /* (the copy ends at its own closing tag: other blocks, such as the Fortress Run's, may follow it) */
   ok(a >= 0 && b > a && html.slice(a + open.length, b) === src, "the game's copy of the composer is current (node scripts/embed-citygen.mjs)");
-  ok(/\['cityGenSrc', 'sortieComposeSrc', 'gameSrc'\]/.test(html), 'the loader runs the composer between the generator and the game'); }
+  const L = (/for \(var id of (\[[^\]]*\])\)/.exec(html) || [])[1] || '', at = id => L.indexOf("'" + id + "'");
+  ok(at('cityGenSrc') >= 0 && at('cityGenSrc') < at('sortieComposeSrc') && at('sortieComposeSrc') < at('gameSrc'), 'the loader runs the composer between the generator and the game (' + L + ')'); }
 
 // 3. determinism
 for (const k of kits) { let same = 0, subDiff = 0, seedDiff = 0; const N = 200;

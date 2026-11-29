@@ -75,6 +75,9 @@ jobs:
           # The Daily Sortie behind its test link (docs/daily-sortie-plan.md): the composed level starts, flies to its end the same in two pages, resumes exactly, never counts, and leaves nothing behind.
           - name: Daily Sortie test
             run: node tests/daily.mjs
+          # The Fortress Run's game side (docs/fortress-run-assessment.md): its hub, a sortie at the run's difficulty with the player's kept, the three ends applied once, resume and restart, nothing left behind.
+          - name: Fortress Run test
+            run: node tests/fortress.mjs
           # Road vehicles move smoothly: every Campaign stage and Enigma Run level, no tank or truck may flick its heading, shake or jump.
           - name: Vehicle jitter test
             run: node tests/jitter.mjs
