@@ -316,7 +316,17 @@ M1 to M5 already cover steps 1 to 11 of design §16 in a thin form: Orbs exist f
 
 ## 7. Baseline of the protected modes (before any change)
 
-Run on this machine on 2026-11-29, before any Fortress code. Results are in the session report.
+Run on this machine on 2026-11-29 at commit `cb56967`, before any Fortress code. Server: `python3 -m http.server 8000`. Playwright is linked into `node_modules/`.
+
+| Suite | Result | Time |
+|---|---|---|
+| `tests/smoke.mjs` | passed (desktop + phone) | 19 s |
+| `tests/enigma.mjs` | 213 checks pass | 186 s |
+| `tests/retro.mjs` | 18 checks pass | 22 s |
+| `tests/daily.mjs` | 341 checks pass | 505 s |
+| `node --test tests/*.test.mjs` | 23 of 23 pass | <1 s |
+
+Not run yet: `fixed-seed.mjs`, `compose.mjs`, `citygen.mjs`, `layout.mjs`, `menunav.mjs`, `jitter.mjs`, `resume-exact.mjs`. M0 completes the baseline with them.
 
 ---
 
