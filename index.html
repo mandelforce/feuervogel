@@ -153,7 +153,15 @@ canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;box-s
 @media (max-height:600px){#diffAsk .panel{padding:6px 10px 4px}#diffAsk h2{font-size:18px;margin-bottom:6px}#diffAsk .dmenu [data-d]{padding:4px 8px 4px 26px}#diffAsk .dmenu [data-d]::before{top:7px}#diffAsk .dextra{margin-top:8px}#diffAsk .dback{margin-top:4px;padding:2px 8px}}
 @media (prefers-reduced-motion: reduce){#diffAsk .dmenu [data-d]::before,#diffAsk .dsel button{animation:none!important}}
 #fortAsk{position:absolute;inset:0;display:none;place-items:center;background:rgba(18,14,26,.6);z-index:8}#fortAsk.open{display:grid}#fortAsk .panel{width:min(90%,340px);max-height:96%;overflow-y:auto;box-sizing:border-box} /* (it scrolls: on a phone the hub is taller than the screen) */#fortAsk .note{font-size:13px;line-height:1.3;color:#f2ecd8;margin:4px 0}#fortAsk .fortcol{display:grid;gap:5px;margin:8px 0}
-.fortpair{display:grid;grid-template-columns:1fr 1fr;gap:5px}#fortAsk .fortrow{display:grid;grid-template-columns:1fr 1fr;gap:5px}#fortAsk .fortbar{position:sticky;bottom:-8px;display:grid;grid-template-columns:2fr 1fr;gap:5px;padding:6px 0 8px;margin-top:6px;background:#1b1830;box-shadow:0 -6px 8px -4px #120e1a;z-index:1} /* (the hub's actions stay in view while the panel scrolls: on a phone the list and the brief are taller than the screen) */#fortSits .chal,#fortChal b{font-weight:600}#fortAsk [hidden]{display:none!important} /* (a class that sets display, such as .fortcol, would otherwise show a hidden list) */#fortDiffs button{display:grid;text-align:left;gap:2px}#fortDiffs small{font-size:12px;color:#c8c0ec}#fortUps,#fortMoves{margin:0}#fortUps button,#fortMoves button{text-align:left;font-size:13px}#fortUps button i,#fortMoves button i{font-style:normal;color:#ffd070;float:right}#fortAsk button:disabled{opacity:.45;cursor:default}#fortSits button{text-align:left;font-size:13px;line-height:1.25}#fortSits button[aria-pressed="true"]{border-color:#ffd040;box-shadow:inset 0 0 0 1px #ffd040}#fortSits button.threat b{color:#ff8a70}#fortSits button.contact b{color:#c8d0e0}#fortSits button.objective b{color:#ff60c0}#fortSits button.opportunity b{color:#ffd070}#fortAsk .lbrow{display:flex;justify-content:center}#fortMap{display:block;width:100%;height:auto;image-rendering:pixelated;margin:4px 0;border:2px solid #120e1a;touch-action:manipulation;cursor:pointer}#fortAsk .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}#fortStrip{display:flex;gap:10px;align-items:center;font-size:13px;color:#f2ecd8;margin:2px 0}#fortStrip .forthull{display:flex;gap:2px}#fortStrip .forthull i{display:block;width:7px;height:10px;box-shadow:0 0 0 1px #120e1a}#fortStrip .forthull i.lose{animation:fortblink .5s steps(1) infinite}@keyframes fortblink{50%{background:#3a3448!important}}#fortStrip .fortorbs::before{content:'\25C6 ';color:#b070ff}#fortStrip .fortstock::before{content:'\25C6 ';color:#e04a3a}#fortStrip .fortstep::before{content:'\23F1 ';color:#c8c0ec}#fortAlert{margin:2px 0;padding:3px 6px;background:#5a1410;color:#ffd0c0;font-size:13px;border:1px solid #ff3020;animation:fortblink2 .5s steps(1) infinite}@keyframes fortblink2{50%{border-color:#120e1a}}#fortSits{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}#fortSits .fortchip{display:flex;align-items:center;gap:4px;padding:3px 6px;font-size:12px}#fortSits .fortchip canvas{width:18px;height:18px;image-rendering:pixelated}#fortSits .fortchip small{color:#fff;background:#c03020;border:1px solid #ff6040;font-size:11px;line-height:1;padding:1px 3px;min-width:8px;text-align:center}#fortCard{margin:4px 0}#fortCardHead{display:block;font-size:14px;color:#fff0a0}#fortCardHead.threat{color:#ff8a70}#fortCardHead.objective{color:#ff60c0}#fortCardHead.won{color:#9af08a}#fortCardHead.lost{color:#ff6050}#fortDebrief{font-size:12px;color:#b8b0d8}
+.fortpair{display:grid;grid-template-columns:1fr 1fr;gap:5px}#fortAsk .fortrow{display:grid;grid-template-columns:1fr 1fr;gap:5px}#fortAsk .fortbar{position:sticky;bottom:-8px;display:grid;grid-template-columns:2fr 1fr;gap:5px;padding:6px 0 8px;margin-top:6px;background:#1b1830;box-shadow:0 -6px 8px -4px #120e1a;z-index:1} /* (the hub's actions stay in view while the panel scrolls: on a phone the list and the brief are taller than the screen) */#fortSits .chal,#fortChal b{font-weight:600}#fortAsk [hidden]{display:none!important} /* (a class that sets display, such as .fortcol, would otherwise show a hidden list) */#fortDiffs button{display:grid;text-align:left;gap:2px}#fortDiffs small{font-size:12px;color:#c8c0ec}#fortUps,#fortMoves{margin:0}
+#fortUps:not([hidden]),#fortMoves:not([hidden]){display:flex;flex-wrap:wrap;gap:5px}
+#fortHub .forttile{display:flex;align-items:center;gap:4px;padding:4px 6px;font-size:13px;font-weight:600}
+#fortHub .forttile i{font-style:normal;color:#c890ff}
+#fortHub .forttile:disabled i{color:#8a84a8}
+#fortHub .forttile canvas,#fortHub .forticon canvas{display:inline-block;width:auto;height:20px;image-rendering:pixelated;box-shadow:none;cursor:inherit}
+#fortHub .forticon{display:grid;place-items:center}
+#fortTip{position:absolute;z-index:9;max-width:220px;padding:4px 6px;background:#120e1a;color:#f2ecd8;border:1px solid #ffd040;font-size:12px;line-height:1.3;pointer-events:none}
+#fortAsk button:disabled{opacity:.45;cursor:default}#fortSits button{text-align:left;font-size:13px;line-height:1.25}#fortSits button[aria-pressed="true"]{border-color:#ffd040;box-shadow:inset 0 0 0 1px #ffd040}#fortSits button.threat b{color:#ff8a70}#fortSits button.contact b{color:#c8d0e0}#fortSits button.objective b{color:#ff60c0}#fortSits button.opportunity b{color:#ffd070}#fortAsk .lbrow{display:flex;justify-content:center}#fortMap{display:block;width:100%;height:auto;image-rendering:pixelated;margin:4px 0;border:2px solid #120e1a;touch-action:manipulation;cursor:pointer}#fortAsk .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}#fortStrip{display:flex;gap:10px;align-items:center;font-size:13px;color:#f2ecd8;margin:2px 0}#fortStrip .forthull{display:flex;gap:2px}#fortStrip .forthull i{display:block;width:7px;height:10px;box-shadow:0 0 0 1px #120e1a}#fortStrip .forthull i.lose{animation:fortblink .5s steps(1) infinite}@keyframes fortblink{50%{background:#3a3448!important}}#fortStrip .fortorbs::before{content:'\25C6 ';color:#b070ff}#fortStrip .fortstock::before{content:'\25C6 ';color:#e04a3a}#fortStrip .fortstep::before{content:'\23F1 ';color:#c8c0ec}#fortAlert{margin:2px 0;padding:3px 6px;background:#5a1410;color:#ffd0c0;font-size:13px;border:1px solid #ff3020;animation:fortblink2 .5s steps(1) infinite}@keyframes fortblink2{50%{border-color:#120e1a}}#fortSits{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}#fortSits .fortchip{display:flex;align-items:center;gap:4px;padding:3px 6px;font-size:12px}#fortSits .fortchip canvas{width:18px;height:18px;image-rendering:pixelated}#fortSits .fortchip small{color:#fff;background:#c03020;border:1px solid #ff6040;font-size:11px;line-height:1;padding:1px 3px;min-width:8px;text-align:center}#fortCard{margin:4px 0}#fortCardHead{display:block;font-size:14px;color:#fff0a0}#fortCardHead.threat{color:#ff8a70}#fortCardHead.objective{color:#ff60c0}#fortCardHead.won{color:#9af08a}#fortCardHead.lost{color:#ff6050}#fortDebrief{font-size:12px;color:#b8b0d8}
 #fortHub .fortrow:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:14px;font-weight:600}
 #fortHub .fortrow canvas{display:inline-block;width:auto;height:18px;image-rendering:pixelated;box-shadow:none;cursor:default}
 #fortCardHead{float:left;margin-right:10px}
@@ -464,11 +472,12 @@ body[data-results="1"] #bombBtn{display:none !important}
           <div id="fortResult" aria-hidden="true"></div>
           <p class="sr" id="fortDebrief"></p>
           <p class="sr" id="fortInfo"></p>
-          <div class="fortcol"><div class="fortpair"><button type="button" id="fortDev" aria-expanded="false">Develop</button><button type="button" id="fortMoveBtn" aria-expanded="false">Move</button></div>
+          <div id="fortTip" role="tooltip" hidden></div>
+          <div class="fortcol"><div class="fortpair"><button type="button" id="fortDev" class="forticon" aria-expanded="false" aria-label="Develop Graf Zeppelin" data-tip="Develop Graf Zeppelin: upgrades and repairs, paid in Orbs" data-icon="develop"></button><button type="button" id="fortMoveBtn" class="forticon" aria-expanded="false" aria-label="Move Graf Zeppelin" data-tip="Move Graf Zeppelin: the places it can reach (a move takes a step)" data-icon="move"></button></div>
             <div class="fortcol" id="fortUps" role="group" aria-label="Upgrades" hidden></div>
             <div class="fortcol" id="fortMoves" role="group" aria-label="Where Graf Zeppelin can move" hidden></div>
             <button type="button" id="fortQuit" class="danger">Abandon run</button></div>
-          <div class="fortbar"><button type="button" id="fortGo">Launch</button><button type="button" id="fortHold" title="Hold position: let a step pass">Hold</button></div>
+          <div class="fortbar"><button type="button" id="fortGo">Launch</button><button type="button" id="fortHold" class="forticon" aria-label="Hold position" data-tip="Hold position: let a step pass" data-icon="hold"></button></div>
         </div>
         <div class="lbrow"><button type="button" id="fortBack">Back</button></div>
       </div>
@@ -13864,19 +13873,22 @@ let fortMoveOpen = false; // the Move list shown (hub state only)
 function fortMovesFill(F) {
   const box = document.getElementById('fortMoves'), P = Fortress.picture(F); box.textContent = ''; box.hidden = !fortMoveOpen; document.getElementById('fortMoveBtn').setAttribute('aria-expanded', String(fortMoveOpen));
   const list = Fortress.moves(F); if (!list.length) { const n = document.createElement('p'); n.className = 'note'; n.textContent = F.over || F.active ? 'Graf Zeppelin cannot move now.' : 'No explored place within reach of its engines.'; box.append(n); return; }
-  for (const m of list) { const b = document.createElement('button'); b.type = 'button'; b.dataset.move = m.id; const c = document.createElement('i'); c.textContent = '1 step';
-    b.append('To ' + fortPlace(P, m.id) + (m.steps > 1 ? ', ' + m.steps + ' places' : ''), c);
+  for (const m of list) { const b = document.createElement('button'); b.type = 'button'; b.className = 'forttile fortconfirm'; b.dataset.move = m.id; const l = P.locations.find(q => q.id === m.id);
+    b.append(fortIcon(l.kind, FORT_COL.friend)); if (m.steps > 1) b.append(fortBit(m.steps, 'fortbadge')); b.setAttribute('aria-label', 'To ' + fortPlace(P, m.id) + (m.steps > 1 ? ', ' + m.steps + ' places' : '') + ', a step'); b.dataset.tip = b.getAttribute('aria-label');
     b.addEventListener('click', () => { const G = fortressLoad(); if (!G) return; sfx('tick'); fortressSave(Fortress.move(G, m.id)); fortMoveOpen = false; fortHubFill(fortressLoad()); }); box.append(b); }
 }
 let fortDevOpen = false; // the Develop list shown (hub state only)
+/* Develop: a tile per upgrade (its symbol, its levels as pips, its cost in Orbs or a tick when built) and one for a repair; the words are
+   each tile's tooltip and its label for screen readers. On a touch screen the first tap shows the tooltip and the second buys (.fortconfirm). */
 function fortUpgradesFill(F) {
-  const box = document.getElementById('fortUps'), busy = !!(F.active || F.over), add = (text, cost, ok, fn) => { const b = document.createElement('button'); b.type = 'button'; b.disabled = busy || !ok;
-    const c = document.createElement('i'); c.textContent = cost; b.append(text, c); b.addEventListener('click', () => { const G = fortressLoad(); if (!G) return; sfx('tick'); fortressSave(fn(G)); fortHubFill(fortressLoad()); }); box.append(b); return b; };
+  const box = document.getElementById('fortUps'), busy = !!(F.active || F.over), add = (id, words, pips, cost, ok, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'forttile fortconfirm'; b.disabled = busy || !ok; b.dataset.up = id;
+    const c = document.createElement('i'); c.textContent = cost; b.append(fortIcon(id, id === 'repair' ? '#8ad070' : FORT_COL.friend), fortBit(pips), c); b.setAttribute('aria-label', words + ', ' + (cost === '\u2713' ? 'built' : cost.slice(1) + ' Orbs')); b.dataset.tip = b.getAttribute('aria-label');
+    b.addEventListener('click', () => { const G = fortressLoad(); if (!G) return; sfx('tick'); fortressSave(fn(G)); fortHubFill(fortressLoad()); }); box.append(b); return b; };
   box.textContent = ''; box.hidden = !fortDevOpen; document.getElementById('fortDev').setAttribute('aria-expanded', String(fortDevOpen));
-  for (const id in Fortress.UPGRADES) { const up = Fortress.nextUpgrade(F, id), U = FORT_UP[id];
-    if (!up) add(U.name + ': ' + U.does.join(', '), 'built', false, null).dataset.up = id;
-    else add(U.name + (up.level > 1 ? ' ' + up.level : '') + ': ' + U.does[up.level - 1], up.cost + ' Orbs', F.orbs >= up.cost, G => Fortress.buy(G, id)).dataset.up = id; }
-  add('Repair the hull by ' + Fortress.REPAIR_HULL + ' (' + F.hull + '/' + Fortress.HULL_MAX + ')', Fortress.REPAIR_COST + ' Orbs', F.orbs >= Fortress.REPAIR_COST && F.hull < Fortress.HULL_MAX, G => Fortress.repair(G)).dataset.up = 'repair';
+  for (const id in Fortress.UPGRADES) { const up = Fortress.nextUpgrade(F, id), U = FORT_UP[id], max = Fortress.UPGRADES[id].costs.length, have = F.upgrades[id] || 0, pips = '\u25ae'.repeat(have) + '\u25af'.repeat(max - have);
+    if (!up) add(id, U.name + ': ' + U.does.join(', '), pips, '\u2713', false, null);
+    else add(id, U.name + (up.level > 1 ? ' ' + up.level : '') + ': ' + U.does[up.level - 1], pips, '\u25c6' + up.cost, F.orbs >= up.cost, G => Fortress.buy(G, id)); }
+  add('repair', 'Repair the hull by ' + Fortress.REPAIR_HULL + ' (' + F.hull + '/' + Fortress.HULL_MAX + ')', '+' + Fortress.REPAIR_HULL, '\u25c6' + Fortress.REPAIR_COST, F.orbs >= Fortress.REPAIR_COST && F.hull < Fortress.HULL_MAX, G => Fortress.repair(G));
 }
 // a symbol as a small canvas (the map's glyphs), and a row of symbols and short figures
 function fortIcon(glyph, col) { const cv = document.createElement('canvas'), x = cv.getContext('2d'), g = FORT_GLYPH[glyph]; cv.width = g[0].length + 2; cv.height = 9; x.imageSmoothingEnabled = false; fortGlyph(x, glyph, 1, 1, col); return cv; }
@@ -13977,6 +13989,14 @@ const FORT_GLYPH = {
   assault: ['...#...', '..###..', '.#####.', '###.###', '##...##', '#.....#', '.......'],
   contact: ['.#####.', '#.....#', '....##.', '...#...', '...#...', '.......', '...#...'],
   zeppelin: ['....##########....#', '..##############.##', '.################.#', '###################', '.################.#', '..##############.##', '.......###........#'],
+  radar: ['.#####.', '#.....#', '..###..', '.#...#.', '...#...', '...#...', '..###..'],
+  guns: ['......#', '.....#.', '....#..', '.###...', '#####..', '#####..', '.#.#...'],
+  hangar: ['..###..', '.#####.', '#######', '#.....#', '#.###.#', '#.###.#', '#.###.#'],
+  engines: ['...#...', '..###..', '#.###.#', '###.###', '#.###.#', '..###..', '...#...'],
+  repair: ['..###..', '..###..', '#######', '#######', '#######', '..###..', '..###..'],
+  develop: ['##.....', '#.#....', '.###...', '...#...', '....#..', '.....#.', '......#'],
+  move: ['...#...', '..###..', '.#.#.#.', '...#...', '.#.#.#.', '..###..', '...#...'],
+  hold: ['#######', '.#...#.', '..#.#..', '...#...', '..#.#..', '.#...#.', '#######'],
   skyfort: ['........#........', '......#####......', '....#########....', '..#############..', '#################', '..##.##...##.##..', '.................'],
 };
 // 3 x 5 digits for the countdown badges
@@ -14051,10 +14071,10 @@ function fortSelection(F, sits) {
 }
 // the status strip: Graf Zeppelin's hull as a bar, the Orbs, the enemy's Orb stock and the step, as symbols with numbers
 function fortStripFill(F) {
-  const el = document.getElementById('fortStrip'); el.textContent = ''; const bar = document.createElement('span'); bar.className = 'forthull'; bar.title = 'Hull ' + F.hull + '/' + Fortress.HULL_MAX;
+  const el = document.getElementById('fortStrip'); el.textContent = ''; const bar = document.createElement('span'); bar.className = 'forthull'; bar.dataset.tip = 'Hull ' + F.hull + '/' + Fortress.HULL_MAX;
   const col = fortHullCol(F.hull, Fortress.HULL_MAX), due = Fortress.threatsDue(F), lose = due.filter(t => t.eta <= 1).reduce((a, t) => a + t.damage, 0);
   for (let k = 0; k < Fortress.HULL_MAX; k++) { const s = document.createElement('i'); s.style.background = k < F.hull ? col : '#3a3448'; if (k < F.hull && k >= F.hull - lose) s.className = 'lose'; bar.append(s); }
-  const item = (cls, n, title) => { const s = document.createElement('span'); s.className = cls; s.textContent = n; s.title = title; return s; };
+  const item = (cls, n, title) => { const s = document.createElement('span'); s.className = cls; s.textContent = n; s.dataset.tip = title; return s; };
   el.append(bar, item('fortorbs', F.orbs, F.orbs + ' Orbs'), item('fortstock', F.enemy.stock, 'Enemy Orb stock ' + F.enemy.stock), item('fortstep', F.step, 'Step ' + F.step));
   el.setAttribute('aria-label', 'Hull ' + F.hull + ' of ' + Fortress.HULL_MAX + ', ' + F.orbs + ' Orbs, enemy Orb stock ' + F.enemy.stock + ', step ' + F.step);
 }
@@ -14065,7 +14085,7 @@ function fortAlertFill(F) {
   const t = soon[0], hit = soon.filter(q => q.eta === t.eta).reduce((a, q) => a + q.damage, 0);
   const say = (t.eta <= 1 ? 'Assault next step' : 'Assault in ' + t.eta + ' steps') + (hit ? ': hull \u2212' + hit : ': the guns hold it');
   el.textContent = ''; el.className = 'fortrow'; el.append(fortBit('\u26a0'), fortIcon('assault', FORT_COL.assault), fortBit(t.eta, 'fortbadge'), fortBit('\u2192'), fortIcon('zeppelin', FORT_COL.zeppelin), fortBit(hit ? '\u2212' + hit : '\u2713', hit ? '' : 'good'));
-  el.setAttribute('aria-label', say); el.title = say;
+  el.setAttribute('aria-label', say); el.dataset.tip = say;
 }
 // a chip: a situation as a symbol, with its steps (a threat) and its challenge as coloured pips; the words are its label for screen readers
 function fortChip(F, P, q) {
@@ -14075,19 +14095,20 @@ function fortChip(F, P, q) {
   if (q.eta !== null && q.eta !== undefined) { const e = document.createElement('small'); e.textContent = q.eta; b.append(e); }
   let label = fortSitText(P, q);
   if (q.reach && !F.active) { const c = fortChallengeOf(F, Fortress.brief(F, q.key, fortCompose)), k = document.createElement('span'); k.className = 'chal'; k.dataset.label = c.label; k.style.color = FORT_CHAL_COL[c.level]; k.textContent = fortPips(c); b.append(k); label += ', challenge ' + c.label; }
-  b.setAttribute('aria-label', FORT_SIDE[q.side] + ': ' + label); b.title = label; b.setAttribute('aria-pressed', String(q.key === fortSel && !F.active));
+  b.setAttribute('aria-label', FORT_SIDE[q.side] + ': ' + label); b.dataset.tip = label; b.setAttribute('aria-pressed', String(q.key === fortSel && !F.active));
   b.addEventListener('click', () => { fortSel = q.key; sfx('tick'); fortHubFill(fortressLoad()); }); return b;
 }
 // the card's line, and the full sentences behind it (its tooltip and its words for screen readers)
-function fortCardSay(line, full) { const c = document.getElementById('fortCard'), r = document.getElementById('fortBrief'); r.textContent = ''; if (Array.isArray(line)) r.append(...line); else r.textContent = line; c.title = full || ''; c.setAttribute('aria-label', full || r.textContent); }
+function fortCardSay(line, full) { const c = document.getElementById('fortCard'), r = document.getElementById('fortBrief'); r.textContent = ''; if (Array.isArray(line)) r.append(...line); else r.textContent = line; if (full) c.dataset.tip = full; else delete c.dataset.tip; c.setAttribute('aria-label', full || r.textContent); }
 function fortHubFill(F, debrief) {
+  fortTipShow(null);
   const el = id => document.getElementById(id), P = Fortress.picture(F), at = P.locations.find(l => l.id === P.pos), last = F.history[F.history.length - 1];
   fortStripFill(F);
   if (F.over) { fortPulse(false); el('fortAlert').hidden = true; drawFortMapBase(F, P, null);
     el('fortInfo').textContent = F.over === 'won' ? 'Victory: the sky fortress is destroyed, after ' + F.step + (F.step === 1 ? ' step and ' : ' steps and ') + F.history.length + (F.history.length === 1 ? ' sortie' : ' sorties') + '. Graf Zeppelin\'s hull ' + F.hull + '/' + Fortress.HULL_MAX + '.' : 'Graf Zeppelin is lost at ' + at.name + ' after ' + F.step + ' steps and ' + F.history.length + ' sorties.';
     el('fortCardHead').textContent = F.over === 'won' ? 'Victory' : 'Graf Zeppelin is lost'; el('fortCardHead').className = F.over === 'won' ? 'won' : 'lost';
     el('fortResult').textContent = ''; el('fortDebrief').textContent = fortReports(F, P, null); el('fortSits').textContent = ''; fortCardSay('', F.over === 'won' ? 'End the run to begin a new one.' : 'The run is over. Abandon it to begin a new one.'); el('fortQuit').textContent = F.over === 'won' ? 'End run' : 'Abandon run';
-    el('fortDev').hidden = el('fortMoveBtn').hidden = true; fortDevOpen = fortMoveOpen = false; el('fortChal').textContent = el('fortChal').title = '';
+    el('fortDev').hidden = el('fortMoveBtn').hidden = true; fortDevOpen = fortMoveOpen = false; el('fortChal').textContent = ''; delete el('fortChal').dataset.tip;
     el('fortGo').disabled = el('fortHold').disabled = true; el('fortGo').textContent = 'Launch'; el('fortQuit').disabled = false; fortUpgradesFill(F); fortMovesFill(F); return; }
   const sits = Fortress.situations(F), pickable = sits.filter(q => q.reach);
   if (!fortSel || (!pickable.some(q => q.key === fortSel) && !(fortSel.startsWith('place:') && P.locations.some(l => fortPlaceSel(l.id) === fortSel)))) fortSel = pickable[0].key; /* (the most urgent in reach first) */
@@ -14099,12 +14120,12 @@ function fortHubFill(F, debrief) {
   const res = el('fortResult'); res.textContent = ''; res.className = 'fortrow'; /* (right after a sortie: its end as one mark and its score; the words are for screen readers) */
   if (debrief) res.append(fortBit(debrief.result === 'cleared' ? '\u2713' : debrief.result === 'lost' ? '\u2715' : '\u21a9', debrief.result === 'cleared' ? 'good' : 'hurt'), fortBit(String(debrief.score)));
   const box = el('fortSits'); box.textContent = ''; for (const q of sits) box.append(fortChip(F, P, q));
-  const S = fortSelection(F, sits), ch = el('fortChal'), go = el('fortGo'), head2 = el('fortCardHead'); ch.textContent = ch.title = ''; head2.className = '';
+  const S = fortSelection(F, sits), ch = el('fortChal'), go = el('fortGo'), head2 = el('fortCardHead'); ch.textContent = ''; delete ch.dataset.tip; head2.className = '';
   if (F.active) { head2.textContent = 'Sortie ' + F.active.n + ' in the air'; fortCardSay('', 'Resume it from the title.'); go.textContent = 'Launch'; go.disabled = true; }
   else if (S.sit) { const b = Fortress.brief(F, S.sit.key, fortCompose), c = fortChallengeOf(F, b), k = document.createElement('b');
     head2.textContent = fortName(P, b.target); head2.className = S.sit.side;
     fortCardSay(fortStakeRow(F, b), fortBriefText(P, b) + ' ' + fortStakesText(F, b));
-    k.style.color = FORT_CHAL_COL[c.level]; k.textContent = fortPips(c); ch.append(k); ch.title = 'Challenge: ' + c.label + '. Main threat: ' + fortMainThreat(c) + '.' + (c.unknown ? ' The contact\'s own force is unknown.' : '');
+    k.style.color = FORT_CHAL_COL[c.level]; k.textContent = fortPips(c); ch.append(k); ch.dataset.tip = 'Challenge: ' + c.label + '. Main threat: ' + fortMainThreat(c) + '.' + (c.unknown ? ' The contact\'s own force is unknown.' : '');
     go.textContent = 'Launch'; go.disabled = !S.sit.reach; }
   else { const l = P.locations.find(q => fortPlaceSel(q.id) === fortSel); head2.textContent = l.id === P.pos ? 'Graf Zeppelin at ' + l.name : l.name;
     fortCardSay('', fortPlace(P, l.id) + (S.move ? ': Graf Zeppelin can move here (a step).' : l.id === P.pos ? '' : ': out of Graf Zeppelin\'s range.'));
@@ -14122,6 +14143,25 @@ function fortMapTap(e) {
   const bySit = best.key ? sits.find(q => q.key === best.key) : sits.find(q => q.target === best.place && (q.formation === null || q.side === 'objective') && q.reach && !best.zeppelin);
   fortSel = bySit ? bySit.key : best.place ? fortPlaceSel(best.place) : fortSel; sfx('tick'); fortHubFill(F);
 }
+/* Tooltips: every symbol in the hub carries its words in data-tip. They show on a mouse's hover, on keyboard or gamepad focus, and on a
+   tap. A tile that acts (an upgrade, a move: .fortconfirm) needs two taps on a touch screen: the first shows its tooltip, the second acts. */
+let fortTipEl = null, fortTouch = false, fortArmed = false;
+function fortTipShow(t) {
+  const tip = document.getElementById('fortTip'); if (!t || !t.dataset.tip || !t.isConnected) { tip.hidden = true; fortTipEl = null; return; }
+  const host = document.getElementById('fortAsk'), hr = host.getBoundingClientRect(), k = hr.width / (host.offsetWidth || hr.width), r = t.getBoundingClientRect();
+  tip.textContent = t.dataset.tip; tip.hidden = false; fortTipEl = t;
+  const w = tip.offsetWidth, h = tip.offsetHeight, x = Math.max(4, Math.min(host.offsetWidth - w - 4, (r.left + r.width / 2 - hr.left) / k - w / 2)), above = (r.top - hr.top) / k - h - 4;
+  tip.style.left = x + 'px'; tip.style.top = (above >= 4 ? above : (r.bottom - hr.top) / k + 4) + 'px';
+}
+{ const hub = document.getElementById('fortHub');
+  hub.addEventListener('pointerover', e => { if (e.pointerType === 'mouse') fortTipShow(e.target.closest('[data-tip]')); });
+  hub.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') fortTipShow(null); });
+  hub.addEventListener('focusin', e => { if (!fortTouch) fortTipShow(e.target.closest('[data-tip]')); });
+  hub.addEventListener('pointerdown', e => { fortTouch = e.pointerType !== 'mouse'; const t = e.target.closest('[data-tip]'); fortArmed = !!t && t === fortTipEl; }, true);
+  hub.addEventListener('click', e => { const t = e.target.closest('[data-tip]');
+    if (fortTouch && t && t.classList.contains('fortconfirm') && !fortArmed) { e.preventDefault(); e.stopImmediatePropagation(); fortTipShow(t); return; } /* (the first tap: what it is) */
+    fortTouch = false; fortTipShow(t && !t.matches('button') ? t : null); }, true);
+  for (const b of hub.querySelectorAll('.forticon[data-icon]')) b.append(fortIcon(b.dataset.icon, '#f2ecd8')); }
 function closeFortress() { document.getElementById('fortAsk').classList.remove('open'); fortPulse(false); }
 for (const b of document.querySelectorAll('#fortNew [data-fd]')) b.addEventListener('click', () => { sfx('tick'); fortressSave(Fortress.newFortress((realRandom() * 4294967296) | 0, b.dataset.fd)); openFortress(); });
 document.getElementById('fortGo').addEventListener('click', () => { if (app.state !== 'title' || !fortSel) return; const F = fortressLoad(); if (!F) return;

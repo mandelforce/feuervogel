@@ -18,8 +18,14 @@
     - The card is the place's name, then the challenge pips and the stakes as symbols. For example, "assault 3→1 ⚠−2" means a cleared sortie leaves the group at strength 1, and if it is left alone Graf Zeppelin loses 2 hull. "◆+1" means an Orb.
     - The alert is symbols too: ⚠, the assault group, its steps, → Graf Zeppelin, and the hull it would cost.
     - After a sortie, its end shows as one mark (✓, ✕ or ↩) with its score.
-    - The buttons are single words (Launch, Hold, Develop and Move side by side), so the whole hub fits on a phone screen.
-    - Every sentence is still there for screen readers and as tooltips.
+    - The buttons are symbols too (owner: "Turn upgrades etc into symbols but have tooltips"):
+      - Develop, Move and Hold are icon buttons (a wrench, arrows and an hourglass). Only Launch and Abandon keep their words.
+      - Develop opens tiles: each upgrade's symbol (radar mast, flak gun, hangar, propeller, and a green cross for a repair), its levels as pips, and its cost in Orbs (◆5) or ✓ once built.
+      - Move opens tiles with each reachable place's symbol.
+    - **Tooltips everywhere:** every symbol in the hub carries its sentence.
+      - It shows on a mouse's hover, on keyboard or gamepad focus, and on a tap.
+      - On a touch screen, an upgrade or a move takes two taps: the first shows what it is and costs, the second buys or moves. Nothing is bought blind.
+      - The sentences are also each symbol's words for screen readers.
   - **The core** gains `Fortress.threatsDue(F)`: the identified assault groups, their steps to Graf Zeppelin and the hull each would cost. It has 12 Node tests.
   - **The browser test** gains real taps on the map, plus the alert, the strip, Move here and the stopping of the pulse. It has 99 checks.
 - Fortress Run: on every build (build 1.2.6.78; owner: "Show it everywhere"). Settings > Fortress Run, at the title above the Daily Sortie, now shows in the published game too; until now it was on local builds only. It stays unranked and reads no other mode's data.
