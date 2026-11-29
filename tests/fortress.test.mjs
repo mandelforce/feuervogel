@@ -477,7 +477,8 @@ test('situations: one per formation plus a final patrol; threats first, then by 
   for (const sd of SEEDS100) {
     let s = lit(newFortress(sd, 'veteran')); /* (lit: every formation is known; the fog has its own tests) */
     for (let i = 0; i < 10; i++, s = alive(hold(s))) {
-      const w = worldOf(sd), list = situations(s), last = list[list.length - 1];
+      const w = worldOf(sd), all = situations(s), list = all.filter(q => q.key !== 'skyfort'), last = list[list.length - 1];
+      assert.equal(all[0].key, 'skyfort'); assert.equal(all.length, list.length + 1); /* (lit: the objective's place is known, and it comes first) */
       assert.equal(list.length, s.formations.length + 1);
       assert.deepEqual(list.slice(0, -1).map(q => q.key).sort(), s.formations.map(f => f.id).sort());
       assert.equal(last.key, 'patrol'); assert.equal(last.side, 'patrol'); assert.equal(last.purpose, 'patrol'); assert.equal(last.formation, null); assert.equal(last.eta, null);
@@ -490,7 +491,7 @@ test('situations: one per formation plus a final patrol; threats first, then by 
         assert.equal(q.reach, distance(w, s.pos, f.at) <= REACH);
         if (k > 0) { const p = list[k - 1]; assert.ok(rank(p) < rank(q) || (rank(p) === rank(q) && p.eta <= q.eta), 'order of ' + p.key + ', ' + q.key); }
       });
-      assert.deepEqual(situations(json(s)), list);
+      assert.deepEqual(situations(json(s)), all);
     }
   }
 });
@@ -892,7 +893,7 @@ test('situations: reach follows reachOf; with the radar every formation at dista
       assert.equal(situations(s0).find(q => q.key === 'E9').reach, false); assert.equal(situations(s1).find(q => q.key === 'E9').reach, true);
       assert.ok(brief(s1, 'E9', compose)); assert.throws(() => brief(s0, 'E9', compose), /out of reach/); checked++;
     }
-    for (const q of situations(base)) assert.equal(q.reach, q.formation ? distance(w, base.pos, q.target) <= reachOf(base) : true);
+    for (const q of situations(base)) assert.equal(q.reach, q.formation || q.key === 'skyfort' ? distance(w, base.pos, q.target) <= reachOf(base) : true);
   }
   assert.ok(checked >= 20, 'places at REACH+1 found: ' + checked);
 });
@@ -1067,7 +1068,8 @@ test('fog: picture never leaks (200 seeds x 10 steps): only explored places, rou
     let s = newFortress(sd * 6151, 'veteran'); const w = worldOf(s.seed);
     for (let i = 0; i < 10; i++, s = alive(i % 2 ? hold(s) : fly(s))) {
       const p = picture(s), ex = new Set(s.explored), known = f => knowledge(s, w, f.at);
-      assert.deepEqual(Object.keys(p).sort(), ['contacts', 'formations', 'leads', 'locations', 'pos', 'routes']);
+      assert.deepEqual(Object.keys(p).sort(), ['contacts', 'formations', 'leads', 'locations', 'pos', 'routes', 'skyfort']);
+      assert.equal(p.skyfort, ex.has(Fortress.skyfortOf(w)) ? Fortress.skyfortOf(w) : null, 'seed ' + sd);
       for (const l of p.locations) assert.ok(ex.has(l.id), 'seed ' + sd + ': ' + l.id + ' is not explored');
       for (const r of p.routes) assert.ok(ex.has(r.a) && ex.has(r.b), 'seed ' + sd + ': route ' + r.id + ' leaves the explored ground');
       for (const l of p.leads) { assert.deepEqual(Object.keys(l).sort(), ['from', 'kind', 'x', 'y']); assert.ok(ex.has(l.from)); }
@@ -1464,4 +1466,122 @@ test('pressure: one fixed policy loses strictly more runs at every step up in di
       if (s.over) lost[d]++; } }
   if (process.argv.includes('--verbose')) console.log('pressure: runs lost of 150 (rookie, veteran, ace)', lost.rookie, lost.veteran, lost.ace);
   assert.ok(lost.rookie < lost.veteran && lost.veteran < lost.ace, JSON.stringify(lost));
+});
+
+
+/* ---------------- the win condition: the sky fortress ---------------- */
+const { skyfortOf, SKYFORT_STRENGTH, CHALLENGE } = Fortress;
+const memo = new Map();
+const composeM = (k, s, u) => { const key = k + '|' + s + '|' + u; if (!memo.has(key)) memo.set(key, compose(k, s, u)); return memo.get(key); };
+/* a lit state with Graf Zeppelin next to the sky fortress (so the objective is in reach), no formations, hull whole */
+const atSky = (seed, diff = 'veteran') => { const s = lit(newFortress(seed, diff)), w = worldOf(seed); s.pos = neighbours(w, skyfortOf(w))[0].id; s.formations = []; return s; };
+
+test('win: skyfortOf is the stronghold with the greatest y in the north band (ties: lowest id number), the same at every difficulty, deterministic', () => {
+  for (let seed = 1; seed <= 150; seed++) {
+    const w = worldOf(seed * 7919), id = skyfortOf(w), l = locationOf(w, id), strong = w.locations.filter(x => x.kind === 'stronghold');
+    assert.equal(l.kind, 'stronghold'); assert.equal(l.band, BANDS - 1, 'seed ' + seed + ': the north band');
+    for (const o of strong) assert.ok(o.y < l.y || (o.y === l.y && +o.id.slice(1) > +l.id.slice(1)) || o.id === id, 'seed ' + seed + ': ' + o.id + ' is further north than ' + id);
+    assert.equal(skyfortOf(worldOf(seed * 7919)), id);
+    for (const d of DIFFS) assert.equal(skyfortOf(worldOf(newFortress(seed * 7919, d).seed)), id);
+  }
+});
+
+test('win: before its place is explored there is no skyfort situation and picture().skyfort is null; once explored the objective comes first and reach follows reachOf', () => {
+  let hidden = 0, shown = 0;
+  for (let seed = 1; seed <= 80; seed++) {
+    const s = newFortress(seed * 101, 'veteran'), w = worldOf(s.seed), sky = skyfortOf(w);
+    assert.ok(!s.explored.includes(sky));
+    assert.equal(picture(s).skyfort, null); assert.ok(!situations(s).some(q => q.key === 'skyfort')); hidden++;
+    const e = { ...json(s), explored: [...s.explored, sky] }; e.explored.sort((a, b) => +a.slice(1) - +b.slice(1));
+    const list = situations(e), q = list[0];
+    assert.deepEqual(q, { key: 'skyfort', side: 'objective', purpose: 'attack', target: sky, formation: null, eta: null, reach: distance(w, e.pos, sky) <= reachOf(e) });
+    assert.equal(list.filter(x => x.key === 'skyfort').length, 1); assert.equal(picture(e).skyfort, sky);
+    const r = { ...json(e), upgrades: { ...e.upgrades, radar: 1 } }; assert.equal(situations(r)[0].reach, distance(w, r.pos, sky) <= reachOf(r)); shown++;
+    const near = atSky(seed * 101); assert.equal(situations(near)[0].reach, true); assert.equal(situations(near)[0].key, 'skyfort');
+  }
+  assert.ok(hidden === 80 && shown === 80);
+});
+
+test('win: brief(skyfort) in reach is an attack with the sky fortress as its boss, no smaller sub-seed giving it, no fits; out of reach it throws; 95 % of 60 seeds', () => {
+  let boss = 0, far = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    const s = atSky(seed * 613), b = brief(s, 'skyfort', composeM);
+    assert.equal(b.purpose, 'attack'); assert.deepEqual(b.fits, []); assert.equal(b.formation, null); assert.equal(b.key, 'skyfort'); assert.equal(b.target, skyfortOf(worldOf(s.seed)));
+    assert.deepEqual(b, brief(json(s), 'skyfort', composeM));
+    if (b.boss === 'skyfort') { boss++; assert.equal(composeM(b.kit, b.seed, b.sub).bossVar.kind, 'skyfort');
+      for (let k = 0; k < b.sub; k++) { const C = composeM(b.kit, b.seed, k); assert.ok(!(C.bossVar && C.bossVar.kind === 'skyfort'), 'seed ' + seed + ': sub ' + k + ' already gives it'); } }
+    else { assert.equal(b.boss, null); assert.equal(b.sub, 0); }
+    assert.deepEqual(launch(s, b).active, b);
+    const w = worldOf(s.seed), farPos = w.locations.find(l => distance(w, l.id, b.target) > reachOf(s)); /* (the far place must be explored and the objective known: lit) */
+    if (farPos) { const f = { ...json(s), pos: farPos.id }; assert.equal(situations(f)[0].reach, false); assert.throws(() => brief(f, 'skyfort', composeM), /out of reach/); far++; }
+  }
+  assert.ok(boss / 60 >= 0.95, 'boss is the sky fortress in ' + boss + ' of 60'); assert.ok(far >= 50, 'out-of-reach cases ' + far);
+  for (const s of [newFortress(5, 'rookie')]) assert.throws(() => brief(s, 'skyfort', composeM), /no situation/);
+  assert.equal(brief(newFortress(5, 'rookie'), 'patrol', composeM).boss, null);
+  for (const q of reachable(lit(newFortress(9, 'ace')))) if (q.key !== 'skyfort') assert.equal(brief(lit(newFortress(9, 'ace')), q.key, composeM).boss, null);
+});
+
+test('win: a cleared attack ends the run as won and the world stops; a withdrawn or lost one does not', () => {
+  for (let seed = 1; seed <= 30; seed++) for (const d of DIFFS) {
+    const s = atSky(seed * 29, d); s.orbs = 5; const b = brief(s, 'skyfort', composeM), l = launch(s, b);
+    const won = applyOutcome(l, b.id, { result: 'cleared', score: 9, frames: 9 }).state;
+    assert.equal(won.over, 'won'); assert.equal(won.step, s.step); assert.equal(won.active, null); assert.ok(won.hull > 0);
+    assert.equal(won.log.filter(e => e.what === 'won').length, 1);
+    const e = won.log.find(x => x.what === 'won'); assert.equal(e.at, b.target); assert.equal(e.by, b.id);
+    assert.deepEqual(advance(won), won); assert.deepEqual(validate(won), won);
+    assert.throws(() => hold(won)); assert.throws(() => launch(won, b)); assert.throws(() => buy(won, 'guns')); assert.throws(() => repair({ ...won, hull: 3 }));
+    assert.throws(() => move(won, s.explored.find(id => id !== won.pos)));
+    for (const result of ['withdrawn', 'lost']) {
+      const o = applyOutcome(launch(s, b), b.id, { result, score: 1, frames: 1 }).state;
+      assert.notEqual(o.over, 'won'); assert.ok(!o.log.some(x => x.what === 'won')); assert.equal(o.step, s.step + 1, result);
+      if (result === 'lost') assert.equal(o.orbs, s.orbs - Math.min(Fortress.pressure(s).replace, s.orbs));
+    }
+  }
+});
+
+test('win: stakes of an attack is { objective: true }; its challenge counts the sky fortress as the force and names it when force is the largest part; mode difficulty changes nothing', () => {
+  const nothing = { encPlan: [], segs: [], len: 40, bossVar: null };
+  let real = 0;
+  for (let seed = 1; seed <= 20; seed++) {
+    const s = atSky(seed * 37), b = brief(s, 'skyfort', composeM);
+    assert.deepEqual(stakes(s, b), { objective: true });
+    const c = Fortress.challenge(s, b, composeM(b.kit, b.seed, b.sub), FACTS);
+    assert.equal(c.parts.force, CHALLENGE.force * SKYFORT_STRENGTH);
+    const top = Object.keys(c.parts).filter(k => k !== 'support').reduce((a, k) => c.parts[k] > c.parts[a] ? k : a, 'encounters');
+    assert.equal(c.main.part, top); if (top === 'force') { assert.equal(c.main.kind, 'skyfort'); assert.equal(c.main.strength, SKYFORT_STRENGTH); real++; }
+    for (const d of DIFFS) assert.deepEqual(Fortress.challenge({ ...json(s), diff: d }, b, composeM(b.kit, b.seed, b.sub), FACTS), c);
+    const n = Fortress.challenge(s, b, nothing, FACTS); assert.equal(n.main.part, 'force'); assert.deepEqual(n.main, { part: 'force', kind: 'skyfort', strength: SKYFORT_STRENGTH }); assert.equal(n.parts.force, CHALLENGE.force * SKYFORT_STRENGTH);
+    for (const d of DIFFS) assert.deepEqual(Fortress.challenge({ ...json(s), diff: d }, b, nothing, FACTS), n);
+  }
+  if (process.argv.includes('--verbose')) console.log('win: real sky-fortress sorties with force as the main threat:', real, 'of 20');
+});
+
+test('win: validate accepts over won with hull above 0, refuses it with hull 0 and refuses unknown over values', () => {
+  const s = newFortress(8, 'ace');
+  assert.deepEqual(validate({ ...json(s), over: 'won' }), { ...json(s), over: 'won' });
+  assert.equal(validate({ ...json(s), over: 'won', hull: 0 }), null);
+  assert.equal(validate({ ...json(s), over: 'sunk', hull: 0 }) && validate({ ...json(s), over: 'sunk', hull: 0 }).over, 'sunk');
+  for (const over of ['lost', 'win', '', 1, true, 'WON']) assert.equal(validate({ ...json(s), over }), null, String(over));
+  assert.equal(validate({ ...json(s), over: null, hull: 0 }), null);
+});
+
+test('win: a purposeful fixed policy wins some runs at every difficulty; wins fall and losses rise from Rookie to Veteran to Ace', () => {
+  const won = {}, sunk = {}, steps = 40, N = 120;
+  for (const d of DIFFS) { won[d] = 0; sunk[d] = 0;
+    for (let seed = 1; seed <= N; seed++) { let s = newFortress(seed * 104729 + 11, d);
+      for (let i = 0; i < steps && !s.over; i++) {
+        if (s.hull <= 6 && s.orbs >= Fortress.REPAIR_COST) s = repair(s);
+        for (const id of ['guns', 'radar', 'engines', 'hangar']) { const up = nextUpgrade(s, id); if (up && s.orbs >= up.cost + 2) s = buy(s, id); }
+        const open = reachable(s), w = worldOf(s.seed), sky = skyfortOf(w);
+        let q = open.find(q => q.key === 'skyfort') || open.find(q => q.side === 'threat');
+        if (!q && picture(s).skyfort) { const here = distance(w, s.pos, sky), best = moves(s).filter(m => distance(w, m.id, sky) < here).sort((a, b) => distance(w, a.id, sky) - distance(w, b.id, sky) || a.steps - b.steps)[0];
+          if (best) { s = move(s, best.id); continue; } }
+        q = q || open.find(q => q.formation) || open[0];
+        const b = brief(s, q.key, composeM), r = Fortress.hash(s.seed, s.step * 31 + 7);
+        s = applyOutcome(launch(s, b), b.id, { result: r < 0.7 ? 'cleared' : r < 0.85 ? 'withdrawn' : 'lost', score: 10, frames: 20 }).state; }
+      if (s.over === 'won') won[d]++; else if (s.over === 'sunk') sunk[d]++; } }
+  if (process.argv.includes('--verbose')) console.log('win: of ' + N + ' runs (rookie, veteran, ace): won', won.rookie, won.veteran, won.ace, '· sunk', sunk.rookie, sunk.veteran, sunk.ace);
+  for (const d of DIFFS) assert.ok(won[d] > 0, d + ' wins none: ' + JSON.stringify(won));
+  assert.ok(won.rookie >= won.veteran && won.veteran >= won.ace, 'wins ' + JSON.stringify(won));
+  assert.ok(sunk.rookie <= sunk.veteran && sunk.veteran <= sunk.ace, 'losses ' + JSON.stringify(sunk));
 });

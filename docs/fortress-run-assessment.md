@@ -476,3 +476,10 @@ A composed sortie always has `S.daily`: the composer's input that `sortieOf` reb
 - **Tuning:** the numbers were tuned with a bot policy, not with players.
   - **Targets:** "almost always survivable", "a real chance either way" and "usually lost within 30 steps", chosen because Fortress Run has no end condition yet.
   - **What changes them:** an end of a run (victory) would move these numbers. A question for the owner.
+
+**The goal, as built (owner, 2026-11-29: destroy the enemy's sky fortress):**
+- **Where:** it lies at the northernmost stronghold, which is derived from the map; nothing is saved for it.
+- **The attack:** its brief looks through up to 64 of the composer's sub-seeds for one whose boss is the sky fortress. In the rare case that none has it (under 5 % of seeds), the attack flies that climate's own boss and a cleared attack still wins. Recorded here so this is not silent.
+- **A won run:** stops the world. The sortie's usual effects (exploring, lighting) still apply.
+- **Open for the owner:**
+  - **Length:** a purposeful run is won in about 8 steps. A longer war could ask for several cleared attacks (more on harder difficulties), or shield the sky fortress with the enemy's Orb stock, which would tie denying convoys to the victory (design 6.2).
