@@ -1,0 +1,331 @@
+# Fortress Run: assessment of the codebase against the design (Stages 1 and 2)
+
+Status: assessment only. Nothing is implemented yet. Written 2026-11-29 against build `1.2.6.66` (composer version 7).
+Design source: *Feuervogel: Fortress Run, game vision, design plan, architecture and AI development guidelines* (November 2026), section 18.13.
+
+This file separates three things:
+
+- **Fact**: found in the code, with a place to look it up.
+- **Proposal**: a recommendation that still needs the owner's OK.
+- **Open**: a design question that this file does not decide.
+
+---
+
+## 1. The current architecture (facts)
+
+### 1.1 Shape
+
+- Everything runs in `index.html`, which is 22,920 lines. CLAUDE.md says about 19,900 lines, which is stale.
+- The page has markup and CSS, then three scripts stored as text and run by a loader:
+  - the settlement generator `tools/citygen.js` (embedded copy);
+  - the Daily Sortie composer `tools/sortie-compose.js` (embedded copy);
+  - the game script, which is one function.
+- There is no build step, no modules and no dependencies.
+- State lives in a few global objects, grouped by lifetime:
+  - `run` holds one playthrough. `createRun()` builds it.
+  - `world` holds the level being flown.
+  - `app` holds screens and flow. `app.state` is `title`, `play` or `over`.
+  - `feel` holds screen effects.
+  - `player` and `p2` are their own objects.
+- `frameLoop` runs `update()` at a fixed 60 steps per second and `render()` once per frame. The canvas is 224 px wide and CSS scales it up.
+- Enemy types live in the entity table `ENT[type]` (`update`, `draw`, `onKill`). Bosses live in `BOSS`, `BOSSDEF` and `BOSSMOVE`. Encounters are data in `ENC`: events, lengths, holds, and a bullet budget per difficulty.
+
+### 1.2 The modes as the code has them
+
+The design lists four modes. The code has more, and none of them has a mode id. Each mode is inferred from flags:
+
+| Mode in code | Started by | Identified by | Ends at | Design name |
+|---|---|---|---|---|
+| **Campaign** (START), ranked | `startEnigma(1, true)` | `run.sortie` set, `run.ranked` | `endEnigmaLevel` chains levels 1 to 6 and a second loop, then the ending | **Enigma Run** |
+| Practice | `startEnigma(n, false)` | `run.sortie`, not ranked | same path | (part of Enigma Run) |
+| **Daily Sortie** | Settings > Daily: `startDaily` → `startComposed(C)` | `run.sortie.daily`, `run.sortie.compose` | `endEnigmaLevel` first branch: title, then rating | **Daily Sortie** |
+| **Retro Run** | Credits > Retro: `startRetro()` | `run.retro`, `RETRO.on` | the old stage flow (`finishResults` non-sortie branch) | **Retro Run** |
+| Endless | `startEndless` (hidden: `SHOW_ENDLESS = false`) | `run.endless` | `gameOver`, then `saveEndless` | not in the design |
+| Tutorial | `startTutorial` | `app.tut` | starts the Campaign | not in the design |
+| Two players | Settings `p2`, PC only | `p2`, `run.twoP` | the underlying mode | not in the design |
+| Generative | dead (`settings.mode` forced to `'camp'`) | `settings.mode === 'gen'` | none | none |
+
+How often the game branches on these flags (`rg -o`):
+
+| Flag | Occurrences |
+|---|---|
+| `run.sortie` | 472 |
+| `.daily` | 42 (35 on `sortie.daily`) |
+| `RETRO.on` | 29 |
+| `rookieRun()` | 23 |
+| `run.endless` | 22 |
+| `run.ranked` | 19 |
+| `run.retro` | 11 |
+
+Where these flags meet:
+
+- `run.sortie` decides a large part of the terrain, director, boss and weather code.
+- Every mode runs through `startAt` → `newGame`.
+- `restartStage`, `endEnigmaLevel`, `resumeRun` and `offerResume` dispatch on the flags in a fixed order: daily, then sortie, then retro, then endless.
+
+### 1.3 The sortie pipeline (the main asset for Fortress Run)
+
+- **`buildSortie(level, seed, C)`** turns a level, or a composed sortie `C`, into plain data in `run.sortie`.
+  - It holds the segments, the plan from CityGen, `encPlan` (encounters at chunk positions), the boss and its variant, the Shadow Wing's place, the weather and the arena.
+  - It uses a pure hash only (`sortieHash`) and never `Math.random`.
+- **`SortieCompose.composeSortie(kitId, seed, sub, flavour, twist, dials, tod, sea)`** is pure, deterministic and has no DOM. It is tested in Node.
+  - It builds a segment list from a kit's grammar. The kits are desert, forest, winter, city and temperate, each with its own templates, heat, encounters and boss pool.
+  - It also gives the encounter plan, the boss, the twist (night, fog, swarm, elite and others), the ground dials and the time of day.
+  - The Daily Sortie proved that a composed level can borrow a Campaign level's boss, art, music and timetable without changing that level. The rules are in ARCHITECTURE.md:
+    - nothing in `sortiePlanComposed` tests the kit or the level;
+    - per-kit behaviour reads `C.game` and `C.boss`.
+- **`sortieRef` / `sortieOf`** save a sortie as a small reference and rebuild it on resume. The rule is: rebuild through `sortieOf`, never `buildSortie` directly.
+- **CityGen** builds plans from presets. There are 44 presets, including `river`, `rivers`, `desertJunction`, `portWinter`, `desertAirbase` and `industrial`. A plan is a 224-px-wide grid of kinds (`K`, `B`) plus feature lists (rails, `rivers2`, lakes, bridges).
+- Encounter ids the kits already use (29):
+  - fortstrike, reefpatrol, flaklane, junctionrun, viaductstrike;
+  - dockraid, dunesweep, dunebattery, oasisambush, burningfield;
+  - fuelconvoy, cliffbattery, ridgesweep, ridgeflak, stationraid;
+  - iceraid, iceroad, whiteoutraid, snowbattery, harbourraid;
+  - cityflak, bridgestrike, worksstrike, stationrun, yardbreakout;
+  - firstcontact, anvil, formations.
+- **Valley convoy** (`VC`, `cvRoad`): river craft and a road column move up a generated river. This is the design's §9.6 example, already flying. It is tied to level 4's first-loop plan (`plan.rivers2`).
+
+### 1.4 Determinism
+
+Three rules keep play reproducible:
+
+- Sim randomness goes through seeded streams. Inside `update()`, `Math.random` is a per-run stream, and in the Campaign each enemy has its own stream.
+- In the Campaign the timetable never reads the player.
+- Visual-only code is wrapped in `fx()`.
+
+`tests/fixed-seed.mjs` and `tests/replay.mjs` guard these rules.
+
+### 1.5 Persistence
+
+- All saved data goes through `KEY` and `store`, which tolerate blocked storage and bad JSON.
+- **Only the Daily Sortie keeps mode-specific data**: `KEY.rated`, its ratings.
+- The Campaign shares `hi`, `loops`, `arts`, `achv` and `local`.
+- **Resume**: `KEY.resume` holds a record plus an exact snapshot (`takeSnapshot`, `snapApply`). The record names its mode by flags.
+  - `resumeRun` rebuilds a sortie only when its `level` is 1 to `ENIGMA_N`, through `sortieOf`.
+  - The snapshot copies `run.*` generically. New sortie fields must go in `SNAP_SORTIE`.
+- There is no global schema version. The settings record is merged over its defaults.
+- **Pre-existing bug:** `KEY.chainBest` is used (`index.html` around 7252) but missing from `KEY`, so it is stored under the key `"undefined"`. This is unrelated to Fortress Run and is reported only.
+
+### 1.6 Screens and input
+
+- **Canvas** draws the title, the ship picker, results, congratulations, the ending, game over and the tutorial.
+  - The title's buttons are hand-written constants plus hit tests.
+  - Keyboard and pad focus `order` arrays are duplicated in two places (`padTitle` and the keydown handler).
+- **DOM dialogs** handle the difficulty panel `#diffAsk`, Settings, the Daily picker `#dPick`, the rating, the pause menu and the leaderboard. They get keyboard and pad support through `padMenus` and the modal key handling.
+- **No hub or map screen exists**, and nothing sits between levels: `endEnigmaLevel` starts the next level directly.
+
+### 1.7 Difficulty
+
+- **Rookie, Veteran and Ace already exist** as the global action difficulty `settings.diff` (0, 1, 2). It drives:
+  - the `DIFF` table (bullet speed, hit points, rings, continues, Novas);
+  - `rankFor` (loop rank);
+  - Rookie's extra easing for the Campaign (`RK`, `rookieRun()`);
+  - the per-difficulty encounter budgets.
+- Gameplay reads `settings.diff` **directly, in 49 places**. Picking a difficulty saves it. Resuming a run overwrites it (`settings.diff = r.diff`).
+
+### 1.8 Tests and CI (checked on this machine)
+
+- **CI** (`.github/workflows/smoke.yml`) runs:
+  - the unit tests (Worker);
+  - `citygen` and `compose` in four shards each;
+  - a browser matrix: smoke + terrain warning, layout, Enigma (`enigma.mjs` + `fixed-seed.mjs`), Daily (`daily.mjs`), jitter, Retro (`retro.mjs`);
+  - perf, as a warning only.
+- The `golden.json` replay comparison is switched off in CI until it is re-baselined.
+- **There is no golden baseline for the Enigma Run.**
+- **Here:**
+  - `node --test tests/` fails on Node 22 because a directory argument is not expanded. `node --test tests/*.test.mjs` passes 23 of 23.
+  - Browser tests need Playwright linked into `node_modules/`, which git ignores, because ESM imports do not see the global install.
+  - The baseline run of the protected modes is in section 7.
+
+---
+
+## 2. Requirement mapping (Horizon 1)
+
+Key: **R** reuse directly · **E** extend safely · **N** new Fortress Run system · **D** defer to a later horizon · **I** investigate first.
+
+| Requirement (design §) | Status | What exists / what is needed |
+|---|---|---|
+| Mode isolation (3.1) | **N + E** | No mode id exists. A new discriminator next to `S.daily` (for example `S.fortress`) is needed. `rookieRun()`, `restartStage`, `endEnigmaLevel`, resume and the banners need **additive** branches. Section 4 lists the risks. |
+| Fortress Run's own state (3.3) | **N** | A new store key, for example `feuervogel-fortress`, with its own `v` field. No existing key is touched. |
+| Action layer = existing shmup (2.3, 3.2) | **R** | `startComposed` / `buildSortie(level, 0, C)` fly any composed sortie. Bosses, encounters, weapons and art are reused as they are. |
+| Sorties from situations (4.1) | **E + N** | The composer takes a kit, seed, twist, dials and time of day. What is new is the **brief**: the situation translated into composer arguments plus objectives. An encounter plan driven by the brief needs a small extension of the composer, for example forced encounter ids. That is an **E** on a shared file, and Daily's output for every date must stay identical. |
+| Sortie purposes (4.2) | **E** | Encounter ids already map to purposes: `fuelconvoy`/`iceroad` for interception, `bridgestrike`/`viaductstrike`/`worksstrike` for disruption, `stationraid`/`dockraid` for attack, `formations`/`anvil` for defence. Escort, rescue and reconnaissance have no encounter today: **N**, later. |
+| Withdrawal as a legit choice (4.3) | **I** | There is no withdraw action. Candidates are the pause menu's quit, or an exit window after the objective. |
+| Other vehicles and genres (4.4) | **D** | |
+| Mode difficulty Rookie/Veteran/Ace (5.1) | **N + I** | It must be separate from `settings.diff`, which already uses the same names for the action layer. Section 3.2 covers this. |
+| Sortie challenge indicator (5.2–5.4) | **N** | It can be derived from data that already exists for each composed sortie: `ENC[id].budget[diff]`, the boss and its form (`hpK`), twist (`elite`, `swarm`, `night`, `fog`), `rank`, the kit's heat per segment, the length, and the player's carried upgrades. This is a pure function, with its presentation kept separate. |
+| Orbs as the one resource (6) | **N + I** | Naming clash: weapon pickups are already called "orbs" in code, and Rookie's first weapon orb is `RK.orb`. The lore fits: a purple alien orb is the Black Fortress's heart, and pods have the same look. The resource needs its own item kind, or comes as an outcome reward. |
+| Fortress upgrades (6.3) | **N** | A data table in the Fortress core. Effects that reach a sortie must go through a narrow launch contract (extra Nova, starting weapon level, and so on), never through `DIFF`. |
+| Graf Zeppelin as a place (3.4) | **R (art) + N** | The carrier *is* the Graf Zeppelin (`CV`, `carrierPaint`, the `zeppelin` shape). Its picture can be reused for the hub and the map. Level 1 already launches from its deck (`carrier_start`), which is a natural sortie launch. |
+| Fortress defence (3.5) | **N** | A strategic rule: auto-defence settles weak formations, and elites need a sortie. |
+| Battlefield, formations, objectives (7) | **N** | There is no strategic simulation today. Proposal: a small graph of locations and typed routes (river, rail, road, air), with formations moving along routes in strategic steps. |
+| Ash Mode fog of war (8) | **N + naming clash** | "Ash mode" already exists as a **visual** setting (`settings.ash`, `ASH`): grey ground that colour returns to. The new system is different (four layers: actual, explored, intelligence, presentation) and needs a different internal name. **Open**: the player-facing name. |
+| Canonical battlefield (9) | **E + N** | The composer's segment list is half-way there: templates and chunk lengths, independent of pixels. CityGen plans are screen-bound (224-px grid). Proposal: a small **sector description** above the composer (features, routes, objectives, formation refs) that the PC client maps to kit, templates and encounters. No universal schema. |
+| Deterministic seeds (9.4) | **R** | `sortieHash` / `hash` and derived sub-seeds are the house style (`hashInt(base, 1000 + attempt)`). Use world seed → mission seed (stable ids) → encounter seed. |
+| Water-convoy example (9.6) | **E** | `VC` exists, but only inside level 4's first-loop plan. Generalising it to any composed river sortie is a later milestone and must leave level 4 unchanged. |
+| Multiplayer, bridge, XR, roles (10–12) | **D** | |
+| Visible consequences (13, 14.2) | **N** | A hub debrief showing what changed. |
+
+---
+
+## 3. Gaps and discrepancies between the design and the code
+
+These are not solved silently here. Each one has a recommendation.
+
+1. **Enigma Run is the ranked leaderboard Campaign.**
+   - Fact: START is `startEnigma(1, true)`, and `lbEligible` requires `run.ranked`.
+   - The design calls Enigma Run "existing campaign, untouched". The stake is higher than it says: a regression there reaches the public leaderboard.
+   - Recommendation: Fortress sorties are always `ranked = false`, and the Worker is not touched.
+2. **Rookie, Veteran and Ace are already taken.**
+   - They name the global action difficulty, read live from `settings.diff` in 49 places.
+   - Two concepts would share three labels, and the design's "mode difficulty" means something else (world pressure).
+   - **Open, for the owner:** does Fortress's mode difficulty also choose the action column for its sorties?
+     - Proposal: yes, by default, because that is the least surprising for the player.
+     - Fortress must then not overwrite the player's saved Campaign difficulty. Today every pick calls `saveSettings()`, and resume writes `settings.diff`.
+     - This needs a small, careful change at the sortie launch, verified against the Enigma and Daily suites.
+3. **Name clashes: "Ash mode" and "orb".**
+   - Both words already mean something else in code and in Settings.
+   - Proposal for internal names: `intel` for the fog of war; `orbs` or `fortress.orbs` for the resource, with a new item kind such as `kind: 'O'` that is never a weapon pickup. The player-facing words stay the owner's choice.
+4. **More modes than four.**
+   - Endless (hidden), Practice, Tutorial and two players also exist.
+   - Proposal: treat all of them as protected. Two players in a Fortress sortie is **Open**: off for the prototype.
+5. **There is no screen between levels.**
+   - `endEnigmaLevel` calls the next start directly. Fortress needs a return path, results → hub, which would be a third branch in `endEnigmaLevel` next to the Daily branch.
+6. **`rookieRun()` assumes that any non-daily sortie is the Campaign.**
+   - A Fortress sortie on Rookie would silently get the Campaign's `RK` easing: extra hit-point scaling, a starting weapon, the first orb.
+   - This is the clearest example of the general risk in section 4.1.
+7. **Resume knows two sortie kinds.**
+   - `resumeRun` rebuilds only `level` 1 to 6 and Daily refs. A Fortress sortie needs a `sortieRef` / `sortieOf` branch, and its record must link back to the Fortress save, which must not be advanced twice.
+8. **The canonical map versus CityGen.**
+   - The generator is pixel-bound by design. The design's canonical map must sit *above* the composer, not replace CityGen.
+9. **The simulation clock is unresolved (§17).**
+   - Proposal for the prototype: the world advances in **strategic steps** between sorties and on an explicit "advance" action, never during a flight.
+   - This keeps the frame loop untouched, which is safest for mobile and for determinism. Real time can come later.
+10. **Failing a sortie (§11.2).**
+    - In a Fortress sortie a game over should end the *sortie*, not the Fortress run.
+    - **Open:** do continues exist in Fortress sorties?
+11. **Stale project notes.**
+    - CLAUDE.md's line numbers are stale, and so is its `node --test tests/` instruction on Node 22.
+    - Proposal: fix them in a separate docs-only commit.
+
+---
+
+## 4. Architectural risks
+
+### 4.1 Sortie-flag leakage (highest)
+
+- `run.sortie` (472 places) and `.daily` (42) are used as stand-ins for "Campaign" and "composed".
+- A Fortress sortie that is a composed sortie gets everything Daily gets. Daily is the right parent, because its kits, plan builder and boss rules already exist.
+- But every `S.daily` check falls into one of two groups:
+  - **daily-only**: the date, rating, twist banner, ending at the title, and the forest kit's look via `C.kit` (which already breaks the house rule);
+  - **any composed sortie**: the stale-composer-version guard, `scrollFor`, `restartStage`, and the smoke `fx()` at around line 19926.
+- Mitigation:
+  - Keep every existing condition byte-for-byte.
+  - Add Fortress branches beside them.
+  - Classify all 35 sites once, in a table in the milestone's PR.
+  - The Daily and Enigma suites must pass unchanged.
+
+### 4.2 Shared composer change
+
+- Steering encounters from a brief means extending `composeSortie`, which is shared with Daily.
+- Rule: new arguments default to today's behaviour.
+- `compose.mjs` must pass, and the output for a range of dates must stay identical. **Proposal:** add a fingerprint test of `composeDaily` over many dates before the change.
+- Changes go in `tools/sortie-compose.js`, then `node scripts/embed-citygen.mjs`.
+
+### 4.3 Global difficulty
+
+- `settings.diff` is a saved user preference *and* a live game parameter.
+- Any Fortress write to it risks changing the player's Campaign and Daily default. It needs a restore or a scoped override, plus a test.
+
+### 4.4 Resume and snapshot
+
+- Fortress state must not be in the snapshot of a sortie, except its ref.
+- Outcome application must be idempotent: a resumed sortie that ends must not pay twice.
+
+### 4.5 Title screen edits
+
+- The title is hand-coded canvas with duplicated focus orders. A new title button touches six or more places, and the `menunav` and `layout` tests cover it.
+- Proposal: enter through Settings first, as the Daily did. Promote it to the title later.
+
+### 4.6 File size and porting
+
+- Adding thousands of lines to `index.html` makes the Rust port harder.
+- Proposal: put Fortress's rules in a **pure file**, `tools/fortress.js`, on the composer's pattern:
+  - no DOM, no `Math.random`, plain data in and out;
+  - Node tests;
+  - an embedded copy refreshed by the embed script, with a staleness test.
+- `index.html` keeps only thin adapters: the hub UI, launching a sortie, and collecting the outcome.
+- This is the most important structural recommendation: it is the part that ports to Rust nearly line for line.
+
+### 4.7 Mobile performance
+
+- No new per-frame work in sorties beyond objective tracking, which is a counter on kill.
+- The strategic step runs between sorties.
+- The hub is DOM, or a static canvas redrawn on change only.
+- Composing a sortie costs what a Daily start costs, which `daily-baseline` measures.
+
+### 4.8 Determinism
+
+- The Fortress simulation uses its own hash streams, never `Math.random`, and is keyed by stable entity ids.
+- A sortie's seed is derived from (world seed, mission id), so re-generating one mission never shifts another.
+
+---
+
+## 5. Proposed boundaries
+
+```
+Fortress core  (tools/fortress.js: pure, Node-tested, embedded like the composer)
+  state schema + version · world generation from a seed · strategic step (formations, threats)
+  intel picture (what the player knows) · briefs: situation -> sortie request
+  challenge assessment (pure; separate from how it is shown) · outcome -> world change · Orbs + upgrades
+        │  brief (plain data)                         ▲ outcome (plain data)
+        ▼                                             │
+Adapter in index.html  (small, one section: /* ================= fortress)
+  brief -> SortieCompose.composeSortie(...) -> buildSortie(level, 0, C) with S.fortress = { mission id, objectives }
+  objective tracking (kill hooks: plain counters) · end of sortie -> outcome · save KEY.fortress
+  hub UI (DOM dialog: map, threats, briefing with challenge, upgrades, debrief)
+        │
+Existing game  (unchanged; only additive branches where S.fortress must differ from S.daily)
+```
+
+Mode difficulty lives in the Fortress state. Sortie challenge is a function of (brief, composed sortie, upgrades). The two are never one field.
+
+---
+
+## 6. Proposed milestones (preview of Stage 3)
+
+The aim is a playable loop early. Each milestone keeps the Enigma (`enigma.mjs`, `fixed-seed.mjs`), Daily (`daily.mjs`, `compose.mjs`), Retro (`retro.mjs`), smoke, layout and menunav suites green.
+
+| # | Player-facing result | Main work | Depends on | Tests |
+|---|---|---|---|---|
+| M0 | none (safety net) | Baseline of the protected suites; a composer date-fingerprint test; a classification table of the `S.daily` / `rookieRun` sites; CLAUDE.md test-command fix | none | the new fingerprint test; the existing suites |
+| M1 | **Fortress Run entry**: pick Rookie/Veteran/Ace, a hub with Graf Zeppelin, one hand-made test sortie, back to the hub after the results | `KEY.fortress`, the `S.fortress` discriminator, additive branches (`rookieRun`, end-of-level, restart, resume, banners), never ranked, `settings.diff` protected | M0 | `tests/fortress.mjs` (browser): start, fly, return, resume, unranked, other modes' saves untouched; protected suites |
+| M2 | **A map**: a small battlefield (8 to 12 locations, typed routes) shown in the hub | `tools/fortress.js` (world generation, schema), embed + staleness test | M1 | Node: determinism, schema, stable ids |
+| M3 | **Situations**: formations with objectives move per step; threats and opportunities listed; choosing one gives a briefing | strategic step, brief → composer arguments (kit from the location's climate, templates from features, encounters from purpose); composer extension with defaults | M2 | Node: step rules, brief mapping; the compose fingerprint is unchanged |
+| M4 | **Challenge indicator** on each briefing (category + main threat) | pure assessment from the composed sortie + upgrades | M3 | Node: a harder encounter, twist or boss raises the rating; mode difficulty alone does not set it |
+| M5 | **Consequences**: a sortie's result changes the formation or location; a debrief says what changed; Orbs awarded | objective tracking, outcome contract, idempotent apply, withdraw rule | M3 | browser: destroy vs ignore a convoy gives different world states; one resume does not pay twice |
+| M6 | **Fortress development**: spend Orbs on 3 to 5 capability upgrades (radar range, hangar, engines, defence) | upgrade table; launch contract for sortie effects | M5 | Node + browser |
+| M7 | **Intelligence**: the hub shows only what is known (unexplored / detected / identified / confirmed); radar from the fortress's position and upgrades | intel layer in the core | M2, M6 | Node: knowledge never leaks actual state |
+| M8 | **Moving the fortress and its defence**: travel in steps (ETA), exposure, auto-defence against small formations, elites need the player | core rules + hub | M3, M6 | Node |
+| M9 | **Mode pressure**: Rookie/Veteran/Ace change response time, spawn rate, recovery and coordination | a data table in the core | M3–M8 | Node: same world seed, different pressure; the challenge function is unchanged |
+| M10 | Playtest pass, tuning, this document updated | none | all | the playtest questions in design §16 |
+
+M1 to M5 already cover steps 1 to 11 of design §16 in a thin form: Orbs exist from M5, and upgrades are minimal in M6.
+
+---
+
+## 7. Baseline of the protected modes (before any change)
+
+Run on this machine on 2026-11-29, before any Fortress code. Results are in the session report.
+
+---
+
+## 8. Decisions needed from the owner before M1
+
+1. **Entry point:** a Settings row (like the Daily; recommended for M1) or a title button?
+2. **Action difficulty in sorties:** does Fortress's mode difficulty choose the `DIFF` column for its sorties, with the player's saved setting protected (recommended), or is it chosen separately?
+3. **The player-facing word for the fog of war**, since "Ash mode" is already a visual setting.
+4. **The simulation clock:** strategic steps between sorties (recommended for the prototype) or a real-time world?
+5. **A lost sortie:** ends the sortie only, with a consequence (recommended). Continues inside a sortie: yes or no?
+6. **A pure `tools/fortress.js`** with an embedded copy. This extends `scripts/embed-citygen.mjs`, which is shared tooling. Recommended.
+7. **Visibility:** behind a local test link at first (as the Daily was), or visible in production builds from M1?
