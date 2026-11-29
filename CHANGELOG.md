@@ -1,6 +1,22 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Fortress Run, milestone 1: the mode shell (build 1.2.6.67; owner: "Follow your suggestions"; `docs/fortress-run-assessment.md`). This is a new mode on local builds only, reached from Settings > Fortress Run at the title.
+  - **What it has:**
+    - a hub for Graf Zeppelin;
+    - a run's own difficulty (Rookie, Veteran, Ace);
+    - one kind of sortie, a patrol over each composer kit in turn;
+    - the debrief.
+  - **Rules:** `tools/fortress.js`, pure and embedded like the composer, saved under its own key.
+  - **Sorties:**
+    - A sortie is a composed sortie tagged with its mission. It is never ranked and has no continues.
+    - It flies at the run's difficulty, while the player's own difficulty stays saved.
+    - It ends at the hub: cleared, lost or withdrawn (Pause > Quit), applied once.
+    - Resume and restart keep it a Fortress Run sortie.
+  - **Other modes:** Enigma Run, Retro Run and the Daily Sortie are unchanged. Their branches are untouched; Fortress Run code asks `fortressOn()` first.
+  - **Tests:**
+    - New: `tests/fortress.test.mjs` (Node, unit), `tests/fortress.mjs` (browser, CI).
+    - New: `tests/compose-fingerprint.test.mjs` pins the composer's output for every date of 2026 and 2027, so later composer extensions can be shown to change no Daily Sortie.
 - Daily Sortie: the Shadow Wing comes at the composer's chunk on city and temperate days (build 1.2.6.66; owner: "fix it and run the flight gate"; `docs/composed-plan-builder-plan.md` section 6). The game divided the composer's chunk by the winter's pacing length for every kit but the desert and the forest. On temperate days the Wing came 2 to 3 chunks early, and on about half of them while the encounter before it was still running, so it followed that encounter with no rest. On city days it came about half a chunk late. `composedWingU` now divides by the kit's own pacing length (`composedBossAt`). Desert, forest and winter days, and the composer's output, are unchanged. Flown by the test bot, **not by a person**: `daily-gate.mjs --sweep 40` on each of the two kits, 120 flights, 0 FAIL, the measures equal to build 1.2.6.65's within noise.
 - Daily Sortie: a kit's game data moved into the composer (build 1.2.6.65; owner: "move into kit data now"; `docs/composed-plan-builder-plan.md` section 5). No date changes. The boss trigger and pacing length come from the kit's boss rule (`composedBossAt`); the tank pits, the Buechse nests, the loop ground's flags and the old land's painters from the kit's line in `KIT_GAME` (`C.game`); the forest arena's seam from the arena itself. The temperate kit's rule is now written as the game always played it (`{ into: 1 }`, one chunk into the last segment). A new kit on an existing level needs no game code. `tests/compose.mjs` checks every kit's rule and game block. Checked: the last commit and this build each built the same 300 sorties (all flavours, archipelago days), identical in every field and slot. **Found, not fixed (owner):** on city days the Shadow Wing comes about half a chunk after the composer's chunk, on temperate days 2 to 3 chunks before it (section 6 of the plan); the bug is kept as it was.
 - Daily Sortie: one plan builder for every kit (build 1.2.6.64; audit C1, `docs/composed-plan-builder-plan.md`; owner: "clean and documented code that follows golden standards for generative levels", ahead of more kits and encounter variants). No sortie changes. `sortiePlanComposed` builds the plan of every composed sortie and reads its limits from the plan through the generator's new `CityGen.planSpan`, in place of five copies of the sums (the winter's had five cases) in the Campaign's builders. Those builders now build only the Campaign's and the Enigma Run's plans. `tests/compose.mjs` checks the generator's span against the composer's numbers on every gate 2 plan. Checked: 375 sorties (75 per kit, 20 to 27 bosses each, archipelago and land days) built by the old and the new code side by side in the page, identical in every field and plan; `compose.mjs`, `daily.mjs` (341), `fixed-seed.mjs` (41), `enigma.mjs` (213), `citysegs.mjs`, `citygen.mjs`, `arena-joins.mjs` (36), `smoke.mjs`, `worker.test.mjs` pass. Not flown in the flight gate: the plans are identical, so the flights are too.

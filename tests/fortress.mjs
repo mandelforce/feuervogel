@@ -1,0 +1,151 @@
+// The Fortress Run in the game (docs/fortress-run-assessment.md, milestone 1: the mode shell). Its rules are tools/fortress.js
+// (tests/fortress.test.mjs); this test checks the game's side.
+// Needs Node and Playwright; serve the folder first (python3 -m http.server 8000).
+//   node tests/fortress.mjs             prints only failures and the number of checks that passed
+//   node tests/fortress.mjs --verbose   also every check that passes, with what it measured
+// Checks:
+//   1. the entry: Settings > Fortress Run at the title only (local builds); a new run picks its difficulty; the hub shows the fortress and the next sortie.
+//   2. a sortie: the brief's composed sortie flies, tagged with its mission, never ranked, no continues, at the run's difficulty, while the
+//      player's own difficulty stays saved (even when Settings are saved mid-sortie) and comes back at the title.
+//   3. the three ends: cleared (results -> hub), lost (game over -> hub), withdrawn (Pause > Quit -> hub); each outcome applies once.
+//   4. a sortie that never reported back counts as withdrawn when the hub opens, unless its resume record still holds it.
+//   5. resume: a sortie saved mid-flight goes on exactly in a fresh page, still tagged; the run's difficulty again, the player's kept; its end applies once.
+//   6. restart from the pause menu: the same sortie, still the active one, still tagged.
+//   7. nothing left behind: the Campaign and a Daily Sortie started afterwards carry no Fortress tag, at the player's own difficulty,
+//      and no other mode's saved data changed.
+import { chromium } from 'playwright';
+import { readFileSync } from 'node:fs';
+
+const PAGE = process.env.STARFALL_URL || 'http://localhost:8000/';
+const harness = readFileSync(new URL('./harness.js', import.meta.url), 'utf8');
+const verbose = process.argv.includes('--verbose');
+let bad = 0, passed = 0;
+const ok = (cond, msg) => { if (cond) { passed++; if (verbose) console.log('ok   ' + msg); } else { bad++; console.error('FAIL ' + msg); } return cond; };
+const browser = await chromium.launch();
+
+/* The player's own difficulty is Ace (2): every Fortress run below is Rookie or Veteran, so a leak shows. */
+async function freshPage(pageSeed, keep) {
+  const page = await browser.newPage({ viewport: { width: 400, height: 700 } });
+  await page.route(/workers\.dev/, r => r.abort());
+  page.on('pageerror', e => { bad++; console.error('page error:', e.message); });
+  await page.addInitScript(([s, keep]) => {
+    let a = s;
+    Math.random = () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    window.requestAnimationFrame = () => 0;
+    if (!keep && !sessionStorage.getItem('ft-init')) { sessionStorage.setItem('ft-init', '1'); localStorage.clear(); localStorage.setItem('starfall-settings', JSON.stringify({ diff: 2 })); localStorage.setItem('starfall44-hi', '123456'); localStorage.setItem('starfall-loops', '3'); }
+  }, [pageSeed, keep]);
+  await page.goto(PAGE);
+  await page.waitForFunction(() => typeof window.__sf === 'function', null, { polling: 100, timeout: 60000 });
+  await page.evaluate(h => window.__sf(h), harness);
+  await page.evaluate(() => window.SF.peek('app.booting && finishBoot(), 0'));
+  return page;
+}
+const peek = (page, code) => page.evaluate(c => window.SF.peek(c), code);
+const J = async (page, code) => JSON.parse(await peek(page, code));
+/* what the game is doing, in a line: compared between a sortie flown on and the same sortie resumed */
+const DUMP = 'JSON.stringify([gf, simS, run.score, Math.round(player.x), Math.round(player.y), world.enemies.length, world.ebul.length, run.lives])';
+const SAVED = "JSON.parse(localStorage.getItem('starfall-settings')).diff";
+const FORT = "JSON.parse(localStorage.getItem('feuervogel-fortress'))";
+/* harness set-up (the bot, an immortal ship), then back to the title with the player's own difficulty, Ace, as saved */
+const SETUP = "SF.setMode('immortal'); SF.start(2, 1); SF.human(8, 15); settings.diff = 2; saveSettings(); toTitle();";
+
+const A = await freshPage(5);
+
+// ---------- 1. the entry ----------
+{ const r = await J(A, `(() => { syncSettingsUI(); const title = document.getElementById('sFortRow').hidden;
+    document.getElementById('sFort').click(); const q = id => document.getElementById(id), o = { title, open: q('fortAsk').classList.contains('open'), fresh: !q('fortNew').hidden && q('fortHub').hidden, store: localStorage.getItem('feuervogel-fortress') };
+    q('fortBack').click(); o.closed = !q('fortAsk').classList.contains('open'); return JSON.stringify(o); })()`);
+  ok(r.title === false, 'Settings > Fortress Run is shown at the title on a local build');
+  ok(r.open && r.fresh && r.store === null, 'it opens the hub; with no run yet it asks for a difficulty and stores nothing');
+  ok(r.closed, 'Back closes the hub'); }
+{ const r = await J(A, `(() => { ${SETUP} openFortress(); document.querySelector('#fortNew [data-fd="rookie"]').click(); const q = id => document.getElementById(id);
+    return JSON.stringify({ F: ${FORT}, hub: !q('fortHub').hidden, info: q('fortInfo').textContent, brief: q('fortBrief').textContent, saved: ${SAVED} }); })()`);
+  ok(r.F && r.F.v === 1 && r.F.diff === 'rookie' && r.F.missions === 0 && r.F.active === null, `a new Rookie run is saved under its own key (${JSON.stringify(r.F)})`);
+  ok(r.hub && /Graf Zeppelin/.test(r.info) && /Rookie/.test(r.info) && /sortie 1/.test(r.brief), `the hub shows the fortress and the next sortie ("${r.info}" "${r.brief}")`);
+  ok(r.saved === 2, 'choosing the run\'s difficulty leaves the player\'s own saved difficulty (Ace)'); }
+
+// ---------- 2 and 3a. a sortie, cleared ----------
+{ const r = await J(A, `(() => { document.getElementById('fortGo').click(); const S = run.sortie;
+    const o = { state: app.state, tag: S && S.fortress, kit: S && S.daily && S.daily.kit, ranked: run.ranked, lb: lbEligible(), conts: maxCont(), diff: settings.diff, runDiff: run.diff, saved: ${SAVED}, msg: app.msg && app.msg.a, active: ${FORT}.active, hub: document.getElementById('fortAsk').classList.contains('open') };
+    o.run = SF.run(900); saveSettings(); o.savedMid = ${SAVED}; o.hi = hi; return JSON.stringify(o); })()`);
+  ok(r.state === 'play' && r.tag && r.tag.id === 'M1' && r.tag.n === 1 && r.kit === 'temperate', `Launch flies sortie M1 over its kit (${JSON.stringify(r.tag)})`);
+  ok(r.active && r.active.id === 'M1' && !r.hub, 'the sortie is the run\'s active one; the hub is closed');
+  ok(r.ranked === false && r.lb === false && r.conts === 0, 'never ranked, not eligible for the board, no continues');
+  ok(r.diff === 0 && r.runDiff === 0 && r.saved === 2 && r.savedMid === 2, `it flies at the run's difficulty (${r.diff}) and the player's stays saved (${r.saved}, ${r.savedMid} after saving Settings mid-sortie)`);
+  ok(r.msg === 'FORTRESS RUN' && r.run === 'ok', `its banner is the Fortress Run's; it flies (${r.run})`);
+  ok(r.hi === 123456, 'the best score is untouched'); }
+{ const r = await J(A, `(() => { if (!app.results) app.results = { lines: [], done: true }; finishResults(); const fn = app.fade && app.fade.fn === fortressCleared; app.fade.fn(); const q = id => document.getElementById(id);
+    const o = { fn, state: app.state, diff: settings.diff, saved: ${SAVED}, hub: q('fortAsk').classList.contains('open'), deb: q('fortDebrief').textContent, F: ${FORT}, sortie: run.sortie };
+    fortressEnd('cleared'); o.again = ${FORT}.history.length; o.loops = localStorage.getItem('starfall-loops'); return JSON.stringify(o); })()`);
+  ok(r.fn, 'after the results a Fortress Run sortie goes to the fortress, not the Campaign\'s next level');
+  ok(r.state === 'title' && r.hub && /cleared/.test(r.deb), `the title comes back with the hub and its debrief ("${r.deb}")`);
+  ok(r.diff === 2 && r.saved === 2, 'the player\'s own difficulty is back');
+  ok(r.F.active === null && r.F.history.length === 1 && r.F.history[0].result === 'cleared' && r.F.history[0].id === 'M1', 'the outcome is in the run\'s history');
+  ok(r.again === 1, 'a second end of the same sortie changes nothing');
+  ok(r.loops === '3', 'the loop count is untouched'); }
+
+// ---------- 3b. lost ----------
+{ const r = await J(A, `(() => { document.getElementById('fortGo').click(); SF.run(300); const o = { tag: run.sortie.fortress.id, conts: maxCont() }; gameOver(); o.over = app.state; o.F = ${FORT}; toTitle();
+    const q = id => document.getElementById(id); o.hub = q('fortAsk').classList.contains('open'); o.deb = q('fortDebrief').textContent; o.diff = settings.diff; return JSON.stringify(o); })()`);
+  const h = r.F.history[r.F.history.length - 1];
+  ok(r.tag === 'M2' && r.conts === 0 && r.over === 'over', 'sortie M2: with no continues a game over ends it');
+  ok(h && h.id === 'M2' && h.result === 'lost' && r.F.active === null, 'it is recorded as lost');
+  ok(r.hub && /lost/.test(r.deb) && r.diff === 2, `the title brings the hub back with the debrief ("${r.deb}"), the player's difficulty back`); }
+
+// ---------- 3c. withdrawn ----------
+{ const r = await J(A, `(() => { document.getElementById('fortGo').click(); SF.run(300); const o = { tag: run.sortie.fortress.id }; showPauseMenu(true); document.getElementById('pmQuit').click();
+    const q = id => document.getElementById(id); o.state = app.state; o.F = ${FORT}; o.hub = q('fortAsk').classList.contains('open'); o.deb = q('fortDebrief').textContent; o.diff = settings.diff; return JSON.stringify(o); })()`);
+  const h = r.F.history[r.F.history.length - 1];
+  ok(r.tag === 'M3' && r.state === 'title' && h.id === 'M3' && h.result === 'withdrawn' && !h.abandoned, 'sortie M3: Pause > Quit is a withdrawal');
+  ok(r.hub && /withdrawn/.test(r.deb) && r.diff === 2, 'the hub shows it; the player\'s difficulty is back'); }
+
+// ---------- 6. restart ----------
+{ const r = await J(A, `(() => { document.getElementById('fortGo').click(); SF.run(300); const a = run.sortie.fortress.id, segs = JSON.stringify(run.sortie.segs); restartStage();
+    return JSON.stringify({ a, b: run.sortie.fortress && run.sortie.fortress.id, same: JSON.stringify(run.sortie.segs) === segs, active: ${FORT}.active, diff: settings.diff, saved: ${SAVED}, frames: run.frames }); })()`);
+  ok(r.a === 'M4' && r.b === 'M4' && r.same && r.active && r.active.id === 'M4', 'Pause > Restart flies the same sortie again, still the active one and tagged');
+  ok(r.diff === 0 && r.saved === 2, 'still at the run\'s difficulty, the player\'s kept'); }
+
+// ---------- 4. never reported back ----------
+{ const r = await J(A, `(() => { toTitle(); clearResume(); const before = ${FORT}.active; openFortress(); const F = ${FORT}, h = F.history[F.history.length - 1];
+    return JSON.stringify({ before, active: F.active, h, deb: document.getElementById('fortDebrief').textContent, diff: settings.diff }); })()`);
+  ok(r.before && r.before.id === 'M4' && r.active === null && r.h.id === 'M4' && r.h.result === 'withdrawn' && r.h.abandoned, 'a sortie left without an end (no resume record) counts as withdrawn when the hub opens');
+  ok(/never reported back/.test(r.deb) && r.diff === 2, `the hub says so ("${r.deb}")`); }
+
+// ---------- 5. resume ----------
+{ const R = await J(A, `(() => { closeFortress(); document.getElementById('fortGo').click(); SF.human(8, 15); const tag = run.sortie.fortress.id; let F = 0; /* (a fresh bot, as the resumed page has: the bot keeps state of its own) */
+    for (F of [4200, 3600, 3000, 2400, 1800]) { SF.run(F); /* (the moments tests/daily.mjs saves at: a snapshot near frame 1500 does not go on exactly, for a Daily Sortie too, on the build before the Fortress Run; see docs/fortress-run-assessment.md) */ app.snap = null; snapNow(); if (app.snap) break; } saveResume(); const rec = localStorage.getItem('starfall-resume');
+    openFortress(); const kept = ${FORT}.active, hubGo = document.getElementById('fortGo').disabled && document.getElementById('fortQuit').disabled; closeFortress();
+    const samples = [${DUMP}]; for (let f = 0; f < 900; f += 60) { const st = SF.run(60); samples.push(${DUMP}); if (st !== 'ok') break; }
+    return JSON.stringify({ tag, rec, kept, hubGo, samples, fort: localStorage.getItem('feuervogel-fortress') }); })()`);
+  const rec = JSON.parse(R.rec || 'null');
+  ok(rec && rec.snap && rec.sortie && rec.sortie.fortress && rec.sortie.fortress.id === R.tag && rec.sortie.daily, `the resume record has a snapshot and the sortie's mission (${R.tag})`);
+  ok(rec && rec.diff === 0, `the record carries the run's difficulty, Rookie (${rec && rec.diff})`);
+  ok(R.kept && R.kept.id === R.tag && R.hubGo === true, 'while its resume record holds it, the hub keeps the sortie active: no new one, and the run cannot be abandoned');
+  await A.close();
+  /* a fresh page, as after the phone closed the game: the same saved data */
+  const B = await freshPage(77);
+  await peek(B, `(() => { localStorage.setItem('feuervogel-fortress', ${JSON.stringify(R.fort)}); localStorage.setItem('starfall-resume', ${JSON.stringify(R.rec)}); return 0; })()`);
+  const G = await J(B, `(() => { SF.setMode('immortal'); SF.human(8, 15); settings.diff = 2; audio(); resumeRun(loadResume()); /* (audio on, as in page A, whose hub buttons started it, and as after a real Resume tap: with audio on a composed sortie's sound code can draw from the simulation's stream, on the build before the Fortress Run too; docs/fortress-run-assessment.md, section 7) */ const exact = app.resumeT === 180 && !app.paused; for (let i = 0; i < 180; i++) update();
+    const o = { exact, tag: run.sortie && run.sortie.fortress && run.sortie.fortress.id, diff: settings.diff, saved: ${SAVED}, ranked: run.ranked, conts: maxCont() };
+    const samples = [${DUMP}]; for (let f = 0; f < 900; f += 60) { const st = SF.run(60); samples.push(${DUMP}); if (st !== 'ok') break; } o.samples = samples;
+    if (!app.results) app.results = { lines: [], done: true }; finishResults(); app.fade.fn(); o.F = ${FORT}; fortressEnd('cleared'); o.again = ${FORT}.history.length; o.diffAfter = settings.diff; return JSON.stringify(o); })()`);
+  let first = -1; for (let i = 0; i < Math.min(R.samples.length, G.samples.length); i++) if (R.samples[i] !== G.samples[i]) { first = i; break; }
+  ok(G.exact && first < 0 && R.samples.length === G.samples.length, `resumed in a fresh page it goes on exactly (${G.samples.length} samples over 900 frames${first >= 0 ? ', first difference at ' + first + ': ' + R.samples[first] + ' / ' + G.samples[first] : ''})`);
+  ok(G.tag === R.tag && G.ranked === false && G.conts === 0, 'still the Fortress Run\'s sortie: tagged, never ranked, no continues');
+  ok(G.diff === 0 && G.saved === 2, `at the run's difficulty (${G.diff}); the player's kept (${G.saved})`);
+  const h = G.F.history[G.F.history.length - 1];
+  ok(G.F.active === null && h.id === R.tag && h.result === 'cleared' && G.again === G.F.history.length, 'its end applies once');
+  ok(G.diffAfter === 2, 'the player\'s difficulty is back afterwards');
+
+  // ---------- 7. nothing left behind ----------
+  const N = await J(B, `(() => { toTitle(); closeFortress(); startEnigma(1, true); const a = { tag: run.sortie.fortress, daily: run.sortie.daily, ranked: run.ranked, diff: settings.diff, conts: maxCont() }; SF.run(300); toTitle();
+    startDaily('2026-11-17'); const b = { tag: run.sortie.fortress, daily: !!run.sortie.daily, diff: settings.diff, conts: maxCont() }; SF.run(300); toTitle();
+    return JSON.stringify({ a, b, saved: ${SAVED}, F: ${FORT}.history.length }); })()`);
+  ok(N.a.tag === undefined && N.a.daily === null && N.a.ranked === true && N.a.diff === 2 && N.a.conts === 2, `the Campaign afterwards: no Fortress tag, ranked, the player's difficulty, its continues (${JSON.stringify(N.a)})`);
+  ok(N.b.tag === undefined && N.b.daily && N.b.diff === 2 && N.b.conts === 2, `a Daily Sortie afterwards: no Fortress tag, the player's difficulty, its continues (${JSON.stringify(N.b)})`);
+  ok(N.saved === 2, 'the saved difficulty is still the player\'s');
+  await B.close(); }
+
+await browser.close();
+console.log(bad ? `${bad} Fortress Run check(s) failed, ${passed} passed.` : `Fortress Run checks pass (${passed}).`);
+process.exit(bad ? 1 : 0);

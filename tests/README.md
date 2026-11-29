@@ -391,6 +391,41 @@ node tests/daily.mjs
 node tests/contact.mjs OUTDIR daily:2026-11-15 14   # contact sheet of that day's sortie (daily:DATE:KIT:SUB:TWIST forces a kit, a sub-seed and a twist, empty fields keep the date's; the night's dark is drawn full)
 ```
 
+## Fortress Run tests (run automatically)
+
+The Fortress Run's rules are a pure file, `tools/fortress.js`, and `fortress.test.mjs` checks them in Node, with the unit tests:
+- the save state's shape and validation;
+- briefs that are deterministic and independent of earlier outcomes;
+- that no function changes its input;
+- that an outcome applies once;
+- that every brief composes, the same way twice;
+- that its hash matches the composer's;
+- that the copy embedded in `index.html` is current. It fails while that copy is old; refresh it with `node scripts/embed-citygen.mjs`.
+
+`fortress.mjs` checks the game's side in the browser (CI, blocking, under 20 s). It covers:
+- the hub, reached from Settings > Fortress Run at the title, on a local build;
+- a new run's difficulty;
+- a sortie that is tagged with its mission, never ranked, has no continues and flies at the run's difficulty, while the player's own difficulty stays saved, even when Settings are saved mid-sortie, and comes back at the title;
+- the three ends, each applied once: cleared, lost and withdrawn;
+- a sortie that never reported back;
+- restart from the pause menu;
+- an exact resume in a fresh page;
+- nothing left behind for the Campaign or a Daily Sortie flown afterwards.
+
+The resume check turns audio on in both pages, as a real Resume tap does: with audio on, a composed sortie's sound code can draw from the simulation's random stream (`docs/fortress-run-assessment.md`, section 7).
+
+```
+node tests/fortress.mjs
+```
+
+## Composer fingerprint (unit test)
+
+`compose-fingerprint.test.mjs` pins what the composer gives for every date of 2026 and 2027, and for 40 seeds per kit, against `compose-fingerprint.json`. Extending `composeSortie` with optional arguments must not change it. Refresh it only when a change to what a date gives is intended, and then also raise `SortieCompose.VERSION`:
+
+```
+UPDATE_FINGERPRINT=1 node --test tests/compose-fingerprint.test.mjs
+```
+
 ## Daily Sortie flight gate (by hand)
 
 The Daily Sortie dialog has a level picker (for everyone, since build 1.2.6.48): a date with arrows; the kit, light, twist, flavour and dials of the day, each forced or the day's own; a finder for the next day with lakes, the oasis town, a sunset and so on. A pick that differs from today's own level is marked `picked` and is not rated. `daily.mjs` section 10 drives it through the real dialog; the same picks are the `?daily=DATE&kit=&tod=&twist=&flavour=&dials=` link (local builds).

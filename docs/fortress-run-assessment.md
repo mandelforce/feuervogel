@@ -104,7 +104,7 @@ Three rules keep play reproducible:
   - `resumeRun` rebuilds a sortie only when its `level` is 1 to `ENIGMA_N`, through `sortieOf`.
   - The snapshot copies `run.*` generically. New sortie fields must go in `SNAP_SORTIE`.
 - There is no global schema version. The settings record is merged over its defaults.
-- **Pre-existing bug:** `KEY.chainBest` is used (`index.html` around 7252) but missing from `KEY`, so it is stored under the key `"undefined"`. This is unrelated to Fortress Run and is reported only.
+- (Corrected 2026-11-29: an earlier draft reported `KEY.chainBest` as missing. It is in `KEY`, past column 400 of a long line that the check had cut off.)
 
 ### 1.6 Screens and input
 
@@ -326,11 +326,66 @@ Run on this machine on 2026-11-29 at commit `cb56967`, before any Fortress code.
 | `tests/daily.mjs` | 341 checks pass | 505 s |
 | `node --test tests/*.test.mjs` | 23 of 23 pass | <1 s |
 
-Not run yet: `fixed-seed.mjs`, `compose.mjs`, `citygen.mjs`, `layout.mjs`, `menunav.mjs`, `jitter.mjs`, `resume-exact.mjs`. M0 completes the baseline with them.
+Also at `cb56967`, from a separate checkout served on port 8001 (`STARFALL_URL`), while the Fortress Run was being built:
+
+| Suite | Result | Time |
+|---|---|---|
+| `tests/fixed-seed.mjs` | 41 checks pass | 105 s |
+| `tests/layout.mjs` | passed | 134 s |
+| `tests/menunav.mjs` | 19 checks pass | 10 s |
+| `tests/jitter.mjs` | no jitter | 53 s |
+| `tests/compose.mjs` | 112 checks pass | 645 s |
+| `tests/resume-exact.mjs` | **6 problems, before any Fortress code** (not in CI) | 196 s |
+
+The six `resume-exact` problems:
+- five Enigma levels saved late have one to three decals too few after the save (`.decals: 66 vs 65` and similar);
+- `stage6-final` differs 180 frames after the save (`drandS`, one enemy's place).
+
+They predate this work, and the Fortress Run neither causes nor fixes them.
+
+### Pre-existing findings while building M1 (reported, not fixed)
+
+- **Sound can change a run.** On `cb56967`, with no Fortress code, a composed city sortie (`composeSortie('city', 387682410, 0, 'plain', 'none', 'off', 'day')`) saved near frame 4200:
+  - goes on exactly in a fresh page when both pages have audio off;
+  - goes on differently when the flying page had audio on and the fresh one not.
+  
+  Something on the sound path draws from the simulation's stream inside `update()`, against ARCHITECTURE.md's rule that sound never changes a run. In practice both pages usually have audio on (the Resume button calls `audio()`), and `tests/replay.mjs`'s isolation check may not cover that sortie's sounds. Worth its own fix, with a test.
+- **One moment can't be resumed exactly.** A Daily Sortie (`2026-11-17`) saved near frame 1500 does not go on exactly. Saved at the moments `tests/daily.mjs` uses (1800 to 4200), it does. Some moment's state seems to be missing from the snapshot.
 
 ---
 
-## 8. Decisions needed from the owner before M1
+## 8. Decisions (owner, 2026-11-29)
+
+"Let's call it fog of war for now. Follow your suggestions." So:
+
+1. **Entry:** a Settings row at the title, like the Daily.
+2. **Action difficulty:** the run's mode difficulty picks the sorties' action difficulty, and the player's saved difficulty is protected.
+3. **Name:** the intelligence layer is **fog of war** for now (internally `intel`).
+4. **Clock:** the world moves in strategic steps between sorties, never during a flight.
+5. **A lost sortie:** it ends that sortie, not the run. Fortress sorties have **no continues** (assumption: the open half of the suggestion, chosen for the simplest rule; easy to revisit).
+6. **Core file:** a pure `tools/fortress.js` with an embedded copy (the embed script extended).
+7. **Visibility:** local builds only for now, as the Daily started (assumption: the suggestion left this open; this is the safe default).
+
+## 9. Classification of the Daily Sortie branches (M0)
+
+A composed sortie always has `S.daily`: the composer's input that `sortieOf` rebuilds from. A Fortress Run sortie keeps it, so it is a composed sortie in every shared respect, and adds `S.fortress`.
+
+| Site | What it does | Fortress Run |
+|---|---|---|
+| `rookieRun()` | the Campaign's Rookie easing, off for composed sorties | same as the Daily: no Campaign easing |
+| `twistOf`, `fixedWpn`, twist banner, the fog twist's drawing | the day's twist | same: the brief asks for twist `none` |
+| `scrollFor`, the composer-version guards (`snapApply`, `resumeRun`), the loop number on resume | any composed sortie | same |
+| the smoke `fx()` at the depot, the forest kit's arena colours (`C.kit` read: an existing exception to the house rule) | any composed sortie | same |
+| `restartStage` | restarts the Daily | **own branch first**: `fortressFly` with the same brief |
+| `endEnigmaLevel` (Daily: title, then rating) | after the results | not reached: **`finishResults` branch first** → `fortressCleared` |
+| `startAt` banners (DAILY SORTIE) | the start banner | overwritten by `fortressFly` after the start (no shared edit) |
+| `offerResume` text | the resume offer | **own branch first** |
+| results screen: DAILY CLEAR, the date line | the results | **text only**: SORTIE CLEAR, FORTRESS RUN SORTIE n |
+| `sortieRef` / `sortieOf` | resume | **extended**: carry `fortress` |
+| `maxCont` | continues | **own rule**: 0 |
+| `gameOver`, Pause > Quit, `toTitle` | the ends | **hooks**: record the outcome, bring the player's difficulty and the hub back |
+
+## 10. Decisions needed from the owner before M1 (answered in section 8)
 
 1. **Entry point:** a Settings row (like the Daily; recommended for M1) or a title button?
 2. **Action difficulty in sorties:** does Fortress's mode difficulty choose the `DIFF` column for its sorties, with the player's saved setting protected (recommended), or is it chosen separately?
