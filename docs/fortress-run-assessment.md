@@ -358,13 +358,13 @@ They predate this work, and the Fortress Run neither causes nor fixes them.
 
 "Let's call it fog of war for now. Follow your suggestions." So:
 
-1. **Entry:** a Settings row at the title, like the Daily.
+1. **Entry:** a Settings row at the title, right above the Daily Sortie's (owner, 2026-11-29).
 2. **Action difficulty:** the run's mode difficulty picks the sorties' action difficulty, and the player's saved difficulty is protected.
 3. **Name:** the intelligence layer is **fog of war** for now (internally `intel`).
 4. **Clock:** the world moves in strategic steps between sorties, never during a flight.
-5. **A lost sortie:** it ends that sortie, not the run. Fortress sorties have **no continues** (assumption: the open half of the suggestion, chosen for the simplest rule; easy to revisit).
+5. **A lost sortie:** it ends that sortie, not the run. Fortress sorties have **no continues** (confirmed by the owner, 2026-11-29).
 6. **Core file:** a pure `tools/fortress.js` with an embedded copy (the embed script extended).
-7. **Visibility:** local builds only for now, as the Daily started (assumption: the suggestion left this open; this is the safe default).
+7. **Visibility:** hidden in Settings, on local builds only for now (confirmed by the owner, 2026-11-29).
 
 ## 9. Classification of the Daily Sortie branches (M0)
 

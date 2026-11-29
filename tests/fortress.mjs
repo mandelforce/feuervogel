@@ -52,10 +52,11 @@ const SETUP = "SF.setMode('immortal'); SF.start(2, 1); SF.human(8, 15); settings
 const A = await freshPage(5);
 
 // ---------- 1. the entry ----------
-{ const r = await J(A, `(() => { syncSettingsUI(); const title = document.getElementById('sFortRow').hidden;
-    document.getElementById('sFort').click(); const q = id => document.getElementById(id), o = { title, open: q('fortAsk').classList.contains('open'), fresh: !q('fortNew').hidden && q('fortHub').hidden, store: localStorage.getItem('feuervogel-fortress') };
+{ const r = await J(A, `(() => { syncSettingsUI(); const title = document.getElementById('sFortRow').hidden, above = document.getElementById('sFortRow').nextElementSibling === document.getElementById('sDailyRow');
+    document.getElementById('sFort').click(); const q = id => document.getElementById(id), o = { title, above, open: q('fortAsk').classList.contains('open'), fresh: !q('fortNew').hidden && q('fortHub').hidden, store: localStorage.getItem('feuervogel-fortress') };
     q('fortBack').click(); o.closed = !q('fortAsk').classList.contains('open'); return JSON.stringify(o); })()`);
   ok(r.title === false, 'Settings > Fortress Run is shown at the title on a local build');
+  ok(r.above, 'its row sits right above the Daily Sortie\'s');
   ok(r.open && r.fresh && r.store === null, 'it opens the hub; with no run yet it asks for a difficulty and stores nothing');
   ok(r.closed, 'Back closes the hub'); }
 { const r = await J(A, `(() => { ${SETUP} openFortress(); document.querySelector('#fortNew [data-fd="rookie"]').click(); const q = id => document.getElementById(id);
