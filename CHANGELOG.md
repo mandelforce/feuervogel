@@ -1,6 +1,25 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Fortress Run, milestone 5: consequences and Orbs (build 1.2.6.71; `docs/fortress-run-assessment.md`).
+  - **What a sortie does:**
+    - **Cleared:** costs the formation flown against 2 strength. A convoy is destroyed and its 3 Orbs captured; an assault group (strength 3) is weakened to 1. A patrol finds 1 Orb.
+    - **Withdrawn:** changes nothing (a legitimate choice).
+    - **Lost:** costs 1 Orb for a new aircraft.
+  - **What the enemy does:**
+    - A convoy that gets through raises the enemy's Orb stock. Every 2 stock makes new assault groups one stronger (at most +2).
+    - An assault group that reaches Graf Zeppelin strikes its hull (10) for its strength less the guns' 1, so a weakened one is driven off.
+    - At hull 0 Graf Zeppelin is lost and the run is over.
+  - **The hub:**
+    - It shows the hull, the Orbs and the enemy's stock.
+    - Each brief says what is at stake ("Clear it to destroy it and capture its 3 Orbs. If it gets through, the enemy's assaults grow stronger.").
+    - The debrief lists the sortie's own effects and what the world did since.
+    - Each formation's strength shows as pips on the map.
+    - A lost run offers only Abandon.
+  - **Saves:** format 4; older saves are upgraded.
+  - **Measured over 300 runs:**
+    - Holding position only sinks every run, after about 10 steps.
+    - Clearing the first formation in reach every step still loses 46 % of runs within 30 sorties, earning about 17 Orbs. Upgrades (M6) and the mode difficulty (M9) will tune this.
 - Fortress Run, milestone 4: the challenge of each sortie (build 1.2.6.70; `docs/fortress-run-assessment.md`).
   - **What it shows:** every situation in reach shows its brief's challenge. It is a category (Low, Moderate, High, Extreme) with pips, and a main threat, such as "YARD BREAKOUT and 1 more set piece", "a reinforced boss" or "the assault group itself".
   - **How it is worked out** (`Fortress.challenge`, pure; only the words and colours are in the game): from the sortie the brief actually flies.

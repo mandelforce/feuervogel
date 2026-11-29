@@ -404,6 +404,7 @@ A composed sortie always has `S.daily`: the composer's input that `sortieOf` reb
 | M2 battlefield | done: a seeded map in four climate bands (8 to 11 places, roads and railways, an Orb site, a northern stronghold); patrols over a neighbouring place in its climate; the map drawn from `picture()` | 1.2.6.68 |
 | M3 situations | done: formations (Orb convoys, assault groups) moving one place per strategic step; threats and opportunities with reach (2 steps); Hold position; briefs with a purpose whose sortie holds a fitting encounter, found among the composer's sub-seeds (no composer change); reports | 1.2.6.69 |
 | M4 challenge | done: each brief rated Low/Moderate/High/Extreme with a main threat, from its composed sortie (encounters at Veteran's budget column, boss form, ground heat, length, opposing force); independent of mode difficulty (tested); runs start with one convoy and one assault; no duplicate formations | 1.2.6.70 |
+| M5 consequences | done: cleared sorties weaken or destroy their formation (a convoy's 3 Orbs captured; a patrol finds 1); a lost one costs an Orb; delivered convoys raise the enemy's stock and the strength of later assaults; strikes damage the hull (10) less the guns (1); hull 0 ends the run; stakes in each brief; debrief of effects | 1.2.6.71 |
 
 **Assumptions made in M2, open to change:**
 - The map runs south (the friendly coast) to north (the enemy's heart), as the shmup flies.
@@ -426,3 +427,16 @@ A composed sortie always has `S.daily`: the composer's input that `sortieOf` reb
 - **Weights:** each encounter about 1 point, the boss 1 point times its form, ground heat up to 2.5 points, length up to 1 point, the opposing force 0.4 points per strength. Bounds at 5, 6.5 and 8 points.
 - **Bosses:** their kinds are not ranked against each other, since no measured basis exists; only a boss's form counts.
 - **Player:** the player's capabilities do not count yet. Upgrades (M6) will add a part.
+
+**Assumptions made in M5, open to playtesting:**
+- **A sortie's end:**
+  - Only a cleared sortie harms its formation, by 2 strength; a withdrawal does nothing.
+  - A lost sortie costs 1 Orb (design 11.2: no harsher loss).
+- **The economy:** a convoy carries 3 Orbs; a patrol finds 1.
+- **Enemy growth:** every 2 delivered convoys make new assaults one stronger, at most +2.
+- **Graf Zeppelin:**
+  - Its hull is 10; its guns stop 1 strength of every strike (design 3.5: small threats are the guns' work).
+  - A hull at 0 ends the run. That gives the fortress stakes; repair comes with upgrades (M6).
+- **Measured over 300 runs:**
+  - Holding only sinks every run, in about 10 steps.
+  - Clearing the first formation in reach every step loses 46 % of runs within 30 sorties, with about 17 Orbs earned. The pressure is intended, but it needs repair (M6) and the mode difficulty (M9) before it can be judged.

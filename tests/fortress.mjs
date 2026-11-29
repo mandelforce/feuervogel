@@ -17,6 +17,9 @@
 //      it was composed with is saved for resume.
 //   9. the challenge (milestone 4): each situation in reach shows its brief's challenge, as the core works it out from the sortie the brief
 //      flies; the brief shows the category, pips and main threat; the run's mode difficulty changes none of them.
+//  10. consequences (milestone 5): the hub shows the hull, the Orbs and the enemy's stock, and each brief's stakes; a cleared interception
+//      destroys its convoy and pays its Orbs, and the debrief says so; a lost sortie costs an Orb; a hull at 0 ends the run: the hub says so,
+//      offers no sortie and no hold, and Abandon begins a new run.
 //   7. nothing left behind: the Campaign and a Daily Sortie started afterwards carry no Fortress tag, at the player's own difficulty,
 //      and no other mode's saved data changed.
 import { chromium } from 'playwright';
@@ -66,8 +69,8 @@ const A = await freshPage(5);
   ok(r.open && r.fresh && r.store === null, 'it opens the hub; with no run yet it asks for a difficulty and stores nothing');
   ok(r.closed, 'Back closes the hub'); }
 { const r = await J(A, `(() => { ${SETUP} openFortress(); document.querySelector('#fortNew [data-fd="rookie"]').click(); const q = id => document.getElementById(id);
-    return JSON.stringify({ F: ${FORT}, hub: !q('fortHub').hidden, info: q('fortInfo').textContent, brief: q('fortBrief').textContent, saved: ${SAVED} }); })()`);
-  ok(r.F && r.F.v === 3 && r.F.diff === 'rookie' && r.F.missions === 0 && r.F.active === null, `a new Rookie run is saved under its own key (${JSON.stringify(r.F)})`);
+    return JSON.stringify({ F: ${FORT}, V: Fortress.VERSION, hub: !q('fortHub').hidden, info: q('fortInfo').textContent, brief: q('fortBrief').textContent, saved: ${SAVED} }); })()`);
+  ok(r.F && r.F.v === r.V && r.F.diff === 'rookie' && r.F.missions === 0 && r.F.active === null, `a new Rookie run is saved under its own key (${JSON.stringify(r.F)})`);
   ok(r.hub && /Graf Zeppelin/.test(r.info) && /Rookie/.test(r.info) && /^Sortie 1: /.test(r.brief), `the hub shows the fortress and the next sortie ("${r.info}" "${r.brief}")`);
   ok(r.saved === 2, 'choosing the run\'s difficulty leaves the player\'s own saved difficulty (Ace)'); }
 
@@ -159,6 +162,36 @@ const A = await freshPage(5);
   ok(Object.keys(r.want).length > 0 && JSON.stringify(r.shown) === JSON.stringify(r.want), `every situation in reach shows its challenge, as the core works it out (${JSON.stringify(r.shown)})`);
   ok(/^Challenge: (LOW|MODERATE|HIGH|EXTREME) [\u25AE\u25AF]{4} Main threat: .+\.$/.test(r.chal), `the brief shows the category, pips and main threat ("${r.chal}")`);
   ok(JSON.stringify(r.shown2) === JSON.stringify(r.shown) && r.chal2 === r.chal, 'another mode difficulty changes no challenge'); }
+
+// ---------- 10. consequences ----------
+{ const r = await J(A, `(() => { closeFortress(); openFortress(); const q = id => document.getElementById(id); q('fortQuit').click(); q('fortQuit').click(); document.querySelector('#fortNew [data-fd="rookie"]').click(); /* (a fresh run: the earlier sections left this one battered) */
+    const o = { info: q('fortInfo').textContent, brief: q('fortBrief').textContent };
+    let F = fortressLoad(), k = 0; const convoyInReach = F => Fortress.situations(F).find(s => s.reach && s.side === 'opportunity');
+    while (!convoyInReach(F) && k++ < 15) { q('fortHold').click(); F = fortressLoad(); }
+    const s = convoyInReach(F); o.found = !!s; if (!s || F.over) return JSON.stringify(o);
+    q('fortSits').querySelector('button[data-key="' + s.key + '"]').click(); o.stakes = q('fortBrief').textContent; const orbs0 = F.orbs, conv = F.formations.find(f => f.id === s.formation);
+    q('fortGo').click(); SF.run(200); if (!app.results) app.results = { lines: [], done: true }; finishResults(); app.fade.fn();
+    const G = fortressLoad(); o.gone = !G.formations.some(f => f.id === conv.id); o.orbs = G.orbs - orbs0; o.cargo = Fortress.CARGO; o.convStrength = conv.strength; o.deb = q('fortDebrief').textContent; o.info2 = q('fortInfo').textContent;
+    closeFortress(); openFortress(); const H = fortressLoad(); if (H.over) { o.sunkFirst = true; return JSON.stringify(o); } /* (the holds may have let an assault sink it) */
+    q('fortSits').querySelector('button[data-key="patrol"]').click(); q('fortGo').click(); SF.run(200);
+    gameOver(); toTitle(); const L = fortressLoad(); o.lostCost = H.orbs - L.orbs; o.lostDeb = q('fortDebrief').textContent;
+    return JSON.stringify(o); })()`);
+  ok(/Hull \d+\/10, \d+ Orbs\. Enemy Orb stock \d+\./.test(r.info), `the hub shows the hull, the Orbs and the enemy's stock ("${r.info}")`);
+  if (ok(r.found, 'within 15 steps an Orb convoy comes within reach')) {
+    ok(/Clear it to destroy it and capture its 3 Orbs\./.test(r.stakes), `its brief says what is at stake ("${r.stakes}")`);
+    ok(r.convStrength <= 2 && r.gone && r.orbs === r.cargo, `cleared, the interception destroys the convoy and captures its ${r.cargo} Orbs (+${r.orbs})`);
+    ok(/destroyed: 3 Orbs captured\./.test(r.deb), `the debrief says so ("${r.deb}")`);
+    if (r.sunkFirst) console.log('note: the run sank before the lost-sortie check; it was skipped this time');
+    else ok(r.lostCost === 1 && /cost 1 Orb to replace/.test(r.lostDeb), `a lost sortie costs an Orb to replace its aircraft ("${r.lostDeb}")`); } }
+{ const r = await J(A, `(() => { closeFortress(); const F = fortressLoad(); F.hull = 1; fortressSave(F); const q = id => document.getElementById(id); let k = 0;
+    openFortress(); while (!fortressLoad().over && k++ < 40) q('fortHold').click(); const G = fortressLoad();
+    const o = { over: G.over, hull: G.hull, info: q('fortInfo').textContent, brief: q('fortBrief').textContent, sits: q('fortSits').children.length, go: q('fortGo').disabled, hold: q('fortHold').disabled, quit: q('fortQuit').disabled, deb: q('fortDebrief').textContent };
+    q('fortQuit').click(); q('fortQuit').click(); o.fresh = !q('fortNew').hidden && localStorage.getItem('feuervogel-fortress') === null; q('fortBack').click(); return JSON.stringify(o); })()`);
+  ok(r.over === 'sunk' && r.hull === 0, 'a hull struck to 0 ends the run');
+  ok(/is lost/.test(r.info) && /Graf Zeppelin is lost\./.test(r.deb) && /run is over/.test(r.brief), `the hub says so ("${r.info}" "${r.brief}")`);
+  ok(r.sits === 0 && r.go && r.hold && !r.quit, 'it offers no sortie and no hold; Abandon stays');
+  ok(r.fresh, 'Abandon begins a new run');
+  await peek(A, "document.getElementById('sFort').click(), document.querySelector('#fortNew [data-fd=\"rookie\"]').click(), closeFortress(), 0"); }
 
 // ---------- 5. resume ----------
 { const R = await J(A, `(() => { closeFortress(); document.getElementById('fortGo').click(); SF.human(8, 15); const tag = run.sortie.fortress.id; let F = 0; /* (a fresh bot, as the resumed page has: the bot keeps state of its own) */
