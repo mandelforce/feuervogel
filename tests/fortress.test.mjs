@@ -1550,7 +1550,8 @@ test('win: stakes of an attack is { objective: true }; its challenge counts the 
     const top = Object.keys(c.parts).filter(k => k !== 'support').reduce((a, k) => c.parts[k] > c.parts[a] ? k : a, 'encounters');
     assert.equal(c.main.part, top); if (top === 'force') { assert.equal(c.main.kind, 'skyfort'); assert.equal(c.main.strength, SKYFORT_STRENGTH); real++; }
     for (const d of DIFFS) assert.deepEqual(Fortress.challenge({ ...json(s), diff: d }, b, composeM(b.kit, b.seed, b.sub), FACTS), c);
-    const n = Fortress.challenge(s, b, nothing, FACTS); assert.equal(n.main.part, 'force'); assert.deepEqual(n.main, { part: 'force', kind: 'skyfort', strength: SKYFORT_STRENGTH }); assert.equal(n.parts.force, CHALLENGE.force * SKYFORT_STRENGTH);
+    const n = Fortress.challenge(s, b, nothing, FACTS), nTop = Object.keys(n.parts).filter(k => k !== 'support').reduce((a, k) => n.parts[k] > n.parts[a] ? k : a, 'encounters'); /* (with no encounters the force or, since milestone 10, a hard climate leads) */
+    assert.equal(n.main.part, nTop); assert.ok(nTop === 'force' || nTop === 'climate'); if (nTop === 'force') assert.deepEqual(n.main, { part: 'force', kind: 'skyfort', strength: SKYFORT_STRENGTH }); assert.equal(n.parts.force, CHALLENGE.force * SKYFORT_STRENGTH);
     for (const d of DIFFS) assert.deepEqual(Fortress.challenge({ ...json(s), diff: d }, b, nothing, FACTS), n);
   }
   if (process.argv.includes('--verbose')) console.log('win: real sky-fortress sorties with force as the main threat:', real, 'of 20');
@@ -1584,4 +1585,12 @@ test('win: a purposeful fixed policy wins some runs at every difficulty; wins fa
   for (const d of DIFFS) assert.ok(won[d] > 0, d + ' wins none: ' + JSON.stringify(won));
   assert.ok(won.rookie >= won.veteran && won.veteran >= won.ace, 'wins ' + JSON.stringify(won));
   assert.ok(sunk.rookie <= sunk.veteran && sunk.veteran <= sunk.ace, 'losses ' + JSON.stringify(sunk));
+});
+
+test('challenge: the climate part is the measured hits per minute of the brief\'s climate (milestone 10), and a forest weighs more than a winter front', () => {
+  const s = lit(newFortress(1357, 'veteran')), nothing = { encPlan: [], segs: [], len: 40, bossVar: null };
+  for (const q of Fortress.situations(s).filter(q => q.reach)) { const b = brief(s, q.key, composeM), c = Fortress.challenge(s, b, nothing, FACTS);
+    assert.equal(c.parts.climate, CHALLENGE.climate * Fortress.CLIMATE_HITS[b.kit]); }
+  for (const k of Fortress.PATROL_KITS) assert.ok(Fortress.CLIMATE_HITS[k] > 0, k);
+  assert.ok(Fortress.CLIMATE_HITS.forest > Fortress.CLIMATE_HITS.winter);
 });

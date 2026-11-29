@@ -4,13 +4,13 @@
 // ship would have taken. Prints one line per flight and, per level, the mean hits per minute, with the rank correlation between the
 // rating's points and the hits per minute (Spearman). A rating that means something gives more hits at higher levels.
 // Needs Node and Playwright; serve the folder first (python3 -m http.server 8000).
-//   node tests/fortress-playtest.mjs [--per=3] [--diff=veteran]
+//   node tests/fortress-playtest.mjs [--per=3] [--diff=veteran] [--json=FILE]   (--json: every flight with the rating's parts, to fit the weights against)
 import { chromium } from 'playwright';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 
 const PAGE = process.env.STARFALL_URL || 'http://localhost:8000/';
 const arg = (k, d) => { const a = process.argv.find(x => x.startsWith('--' + k + '=')); return a ? a.split('=')[1] : d; };
-const PER = +arg('per', 3), DIFF = arg('diff', 'veteran');
+const PER = +arg('per', 3), DIFF = arg('diff', 'veteran'), JSON_OUT = arg('json', '');
 const harness = readFileSync(new URL('./harness.js', import.meta.url), 'utf8');
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 400, height: 700 } });
@@ -29,7 +29,8 @@ const picks = JSON.parse(await peek(`(() => { const lit = s => { const ids = For
   const by = [[], [], [], []];
   for (let sd = 1; sd < 400 && by.some(l => l.length < ${PER}); sd++) { let F = lit(Fortress.newFortress(sd * 7919, '${DIFF}'));
     for (let i = 0; i < 5 && !F.over; i++) { for (const q of Fortress.situations(F).filter(q => q.reach)) { const b = Fortress.brief(F, q.key, fortCompose), c = fortChallengeOf(F, b);
-        const L = by[c.level]; if (L.length < ${PER} && !L.some(x => x.purpose === b.purpose && L.length < 2)) L.push({ F: JSON.parse(JSON.stringify(F)), key: q.key, purpose: b.purpose, level: c.level, label: c.label, points: c.points, main: fortMainThreat(c) }); }
+        const L = by[c.level], same = by.flat().some(x => x.kit === b.kit && x.seed === b.seed && x.sub === b.sub); /* (never the same sortie twice) */
+        if (!same && L.length < ${PER} && !L.some(x => x.purpose === b.purpose && L.length < 2)) L.push({ F: JSON.parse(JSON.stringify(F)), key: q.key, purpose: b.purpose, kit: b.kit, seed: b.seed, sub: b.sub, level: c.level, label: c.label, points: c.points, parts: c.parts, main: fortMainThreat(c) }); }
       F.hull = 10; F = Fortress.hold(F); } }
   return JSON.stringify(by.flat()); })()`));
 
@@ -49,4 +50,5 @@ const rho = 1 - 6 * rp.reduce((a, v, i) => a + (v - rh[i]) ** 2, 0) / (n * (n * 
 console.log('\nper level (mean hits per minute, mean minutes):');
 for (let l = 0; l < 4; l++) { const L = rows.filter(r => r.level === l); if (L.length) console.log(`  ${['Low', 'Moderate', 'High', 'Extreme'][l].padEnd(9)} ${(L.reduce((a, r) => a + r.hpm, 0) / L.length).toFixed(2).padStart(5)}  ${(L.reduce((a, r) => a + r.min, 0) / L.length).toFixed(1)} min  (${L.length} flights)`); }
 console.log(`rank correlation of the rating's points with hits per minute: ${rho.toFixed(2)} over ${n} flights (${DIFF})`);
+if (JSON_OUT) writeFileSync(JSON_OUT, JSON.stringify(rows.map(r => ({ kit: r.kit, purpose: r.purpose, points: r.points, parts: r.parts, hits: r.hits, min: r.min, hpm: r.hpm, result: r.result })), null, 1) + '\n');
 await browser.close();
