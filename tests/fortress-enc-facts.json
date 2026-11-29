@@ -1,0 +1,290 @@
+{
+ "anvil": {
+  "name": "THE ANVIL",
+  "budget": [
+   20,
+   28,
+   34
+  ]
+ },
+ "flaklane": {
+  "name": "FLAK LANE",
+  "budget": [
+   20,
+   28,
+   34
+  ]
+ },
+ "bomberscreen": {
+  "name": "BOMBER SCREEN",
+  "budget": [
+   18,
+   24,
+   30
+  ]
+ },
+ "sowerwindow": {
+  "name": "SOWER WINDOW",
+  "budget": [
+   30,
+   38,
+   46
+  ]
+ },
+ "firstcontact": {
+  "name": "FIRST CONTACT",
+  "budget": [
+   18,
+   24,
+   30
+  ]
+ },
+ "formations": {
+  "name": "FORMATIONS",
+  "budget": [
+   18,
+   24,
+   30
+  ]
+ },
+ "oasisambush": {
+  "name": "OASIS AMBUSH",
+  "budget": [
+   20,
+   28,
+   34
+  ]
+ },
+ "burningfield": {
+  "name": "BURNING FIELD",
+  "budget": [
+   20,
+   28,
+   34
+  ]
+ },
+ "fuelconvoy": {
+  "name": "FUEL CONVOY",
+  "budget": [
+   22,
+   30,
+   36
+  ]
+ },
+ "refineryraid": {
+  "name": "REFINERY RAID",
+  "budget": [
+   20,
+   28,
+   34
+  ]
+ },
+ "searchnet": {
+  "name": "SEARCHLIGHT NET",
+  "budget": [
+   20,
+   28,
+   34
+  ]
+ },
+ "nightconvoy": {
+  "name": "NIGHT CONVOY",
+  "budget": [
+   22,
+   30,
+   36
+  ]
+ },
+ "wing": {
+  "name": "SHADOW WING",
+  "budget": null
+ },
+ "ravenmid": {
+  "name": "RAVEN PROTOTYPE",
+  "budget": null
+ },
+ "cliffbattery": {
+  "name": "CLIFF BATTERY",
+  "budget": [
+   16,
+   22,
+   28
+  ]
+ },
+ "valleyconvoy": {
+  "name": "VALLEY CONVOY",
+  "budget": [
+   20,
+   28,
+   34
+  ]
+ },
+ "harbourraid": {
+  "name": "HARBOUR RAID",
+  "budget": [
+   20,
+   28,
+   34
+  ]
+ },
+ "cityflak": {
+  "name": "CITY FLAK",
+  "budget": [
+   22,
+   30,
+   36
+  ]
+ },
+ "stationrun": {
+  "name": "STATION BREAKOUT",
+  "budget": [
+   22,
+   30,
+   36
+  ]
+ },
+ "dockraid": {
+  "name": "DOCKYARD RAID",
+  "budget": [
+   20,
+   28,
+   34
+  ]
+ },
+ "bridgestrike": {
+  "name": "BRIDGE STRIKE",
+  "budget": [
+   22,
+   30,
+   36
+  ]
+ },
+ "worksstrike": {
+  "name": "WORKS STRIKE",
+  "budget": [
+   22,
+   30,
+   36
+  ]
+ },
+ "yardbreakout": {
+  "name": "YARD BREAKOUT",
+  "budget": [
+   22,
+   30,
+   36
+  ]
+ },
+ "junctionrun": {
+  "name": "JUNCTION RUN",
+  "budget": [
+   22,
+   30,
+   36
+  ]
+ },
+ "viaductstrike": {
+  "name": "VIADUCT STRIKE",
+  "budget": [
+   22,
+   30,
+   36
+  ]
+ },
+ "stationraid": {
+  "name": "STATION RAID",
+  "budget": [
+   22,
+   30,
+   36
+  ]
+ },
+ "fortstrike": {
+  "name": "FORTRESS STRIKE",
+  "budget": [
+   20,
+   28,
+   34
+  ]
+ },
+ "reefpatrol": {
+  "name": "REEF PATROL",
+  "budget": [
+   18,
+   26,
+   32
+  ]
+ },
+ "iceraid": {
+  "name": "ICE BREAKERS",
+  "budget": [
+   20,
+   28,
+   34
+  ]
+ },
+ "iceroad": {
+  "name": "ICE ROAD CONVOY",
+  "budget": [
+   22,
+   30,
+   36
+  ]
+ },
+ "dunesweep": {
+  "name": "DUNE SWEEP",
+  "budget": [
+   18,
+   26,
+   32
+  ]
+ },
+ "ridgesweep": {
+  "name": "RIDGE SWEEP",
+  "budget": [
+   18,
+   26,
+   32
+  ]
+ },
+ "whiteoutraid": {
+  "name": "WHITEOUT RAID",
+  "budget": [
+   20,
+   28,
+   34
+  ]
+ },
+ "dunebattery": {
+  "name": "DUNE BATTERY",
+  "budget": [
+   22,
+   30,
+   36
+  ]
+ },
+ "ridgeflak": {
+  "name": "RIDGE FLAK",
+  "budget": [
+   22,
+   30,
+   36
+  ]
+ },
+ "snowbattery": {
+  "name": "SNOW BATTERY",
+  "budget": [
+   22,
+   30,
+   36
+  ]
+ },
+ "basebreak": {
+  "name": "THE BASE",
+  "budget": [
+   22,
+   30,
+   36
+  ]
+ }
+}

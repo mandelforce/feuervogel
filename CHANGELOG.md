@@ -1,6 +1,19 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Fortress Run, milestone 4: the challenge of each sortie (build 1.2.6.70; `docs/fortress-run-assessment.md`).
+  - **What it shows:** every situation in reach shows its brief's challenge. It is a category (Low, Moderate, High, Extreme) with pips, and a main threat, such as "YARD BREAKOUT and 1 more set piece", "a reinforced boss" or "the assault group itself".
+  - **How it is worked out** (`Fortress.challenge`, pure; only the words and colours are in the game): from the sortie the brief actually flies.
+    - Its encounters, weighed by their bullet budgets.
+    - Its boss's form.
+    - The mean heat of its ground.
+    - Its length.
+    - The force it is flown against.
+  - **Never the mode difficulty:** budgets are read at Veteran's column whatever the run's difficulty, so Rookie, Veteran and Ace see the same rating for the same sortie (tested).
+  - **Measured over 120 runs:** patrols are mostly Low and Moderate, defences mostly High, interceptions spread from Low to Extreme.
+  - **Formations:** a run now starts with one Orb convoy and one assault group (an opportunity and a threat). A new formation never repeats one already on the map.
+  - **The hub:** a shorter map and a tighter layout for phones.
+  - **Tests:** the Node test's encounter facts are a fixture (`tests/fortress-enc-facts.json`); the browser test fails when it differs from the game's `ENC`.
 - Fortress Run, milestone 3: situations (build 1.2.6.69; `docs/fortress-run-assessment.md`).
   - **Formations:**
     - Kinds: Orb convoys (Orb site to works or stronghold, in the enemy's own country) and assault groups (stronghold to Graf Zeppelin's place).

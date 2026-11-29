@@ -27,8 +27,8 @@ test('newFortress: shape for every difficulty', () => {
     const s = newFortress(77, d);
     assert.deepEqual(Object.keys(s).sort(), ['active', 'diff', 'formations', 'history', 'log', 'made', 'missions', 'orbs', 'pos', 'seed', 'step', 'v', 'wv']);
     const { formations, log, ...rest } = s;
-    assert.deepEqual(rest, { v: VERSION, wv: WORLD_VERSION, seed: 77, diff: d, pos: worldOf(77).start, step: 0, orbs: 0, missions: 0, made: FORMATIONS_START, active: null, history: [] });
-    assert.equal(formations.length, FORMATIONS_START); assert.equal(log.length, FORMATIONS_START);
+    assert.deepEqual(rest, { v: VERSION, wv: WORLD_VERSION, seed: 77, diff: d, pos: worldOf(77).start, step: 0, orbs: 0, missions: 0, made: FORMATIONS_START.length, active: null, history: [] });
+    assert.equal(formations.length, FORMATIONS_START.length); assert.equal(log.length, FORMATIONS_START.length);
   }
 });
 test('newFortress: version 3, world version, and Graf Zeppelin at the start', () => {
@@ -181,7 +181,7 @@ test('validate: upgrades a v1 state to v3 at the start, history kept', () => {
   const v1 = { v: 1, seed: 4242, diff: 'ace', orbs: 0, missions: 2, active: null, history: hist }, v10 = json(v1);
   const u = validate(v1);
   assert.deepEqual(v1, v10);
-  assert.equal(u.v, VERSION); assert.equal(u.formations.length, FORMATIONS_START); assert.equal(u.wv, WORLD_VERSION); assert.equal(u.pos, worldOf(4242).start);
+  assert.equal(u.v, VERSION); assert.equal(u.formations.length, FORMATIONS_START.length); assert.equal(u.wv, WORLD_VERSION); assert.equal(u.pos, worldOf(4242).start);
   assert.equal(u.seed, 4242); assert.equal(u.diff, 'ace'); assert.equal(u.missions, 2);
   assert.deepEqual(u.history.map(h => [h.id, h.kit, h.result, h.score, h.frames, h.abandoned]), hist.map(h => [h.id, h.kit, h.result, h.score, h.frames, h.abandoned]));
   assert.deepEqual(validate(u), u);
@@ -411,18 +411,20 @@ test('routeBetween: an unknown place has no route (null, distance Infinity)', ()
 test('newFortress: FORMATIONS_START valid formations E1.., convoys and assaults from the right places, and the log says they appeared', () => {
   for (const sd of SEEDS) {
     const s = newFortress(sd, 'veteran'), w = worldOf(sd);
-    assert.equal(s.formations.length, FORMATIONS_START); assert.equal(s.made, FORMATIONS_START); assert.equal(s.step, 0);
+    assert.equal(s.formations.length, FORMATIONS_START.length); assert.equal(s.made, FORMATIONS_START.length); assert.equal(s.step, 0);
+    assert.deepEqual(s.formations.map(f => f.kind), FORMATIONS_START, 'seed ' + sd + ': a run starts with a convoy and an assault');
     s.formations.forEach((f, i) => {
       assert.equal(f.id, 'E' + (i + 1));
       assert.ok(FORMATIONS[f.kind]); assert.equal(f.strength, FORMATIONS[f.kind].strength);
       assert.ok(f.path.length > 0); assert.equal(f.path[f.path.length - 1], f.to);
       assert.ok(isNear(w, f.at, f.path[0]), 'seed ' + sd + ' ' + f.id + ': first step is not next to ' + f.at);
-      assert.deepEqual(routeBetween(w, f.at, f.to), f.path);
+      const way = f.kind === 'convoy' ? routeBetween(w, f.at, f.to, l => l.side === 'enemy') || routeBetween(w, f.at, f.to) : routeBetween(w, f.at, f.to); /* (a convoy keeps to the enemy's country when it can) */
+      assert.deepEqual(way, f.path);
       const from = locationOf(w, f.at), to = locationOf(w, f.to);
       if (f.kind === 'convoy') { assert.equal(from.kind, 'orbsite'); assert.ok((to.kind === 'factory' || to.kind === 'stronghold') && to.side === 'enemy'); assert.notEqual(f.at, f.to); }
       else { assert.equal(from.kind, 'stronghold'); assert.equal(f.to, s.pos); }
     });
-    assert.equal(s.log.length, FORMATIONS_START);
+    assert.equal(s.log.length, FORMATIONS_START.length);
     s.log.forEach((e, i) => { assert.equal(e.what, 'appeared'); assert.equal(e.step, 0); assert.equal(e.id, s.formations[i].id); assert.equal(e.kind, s.formations[i].kind); assert.equal(e.at, s.formations[i].at); assert.equal(e.to, s.formations[i].to); });
   }
 });
@@ -551,8 +553,8 @@ test('validate: a v2 state upgrades to v3 with the start formations; history and
   const v2 = { v: 2, wv: WORLD_VERSION, seed: sd, diff: 'veteran', pos: w.start, orbs: 0, missions: 2, active: { id: 'M2', n: 2, purpose: 'patrol', target: t.id, kit: t.kit, seed: 99 }, history: hist }, v20 = json(v2);
   const u = validate(v2);
   assert.deepEqual(v2, v20); assert.ok(u);
-  assert.equal(u.v, 3); assert.equal(u.step, 0); assert.equal(u.made, FORMATIONS_START);
-  assert.deepEqual(u.formations, newFortress(sd, 'veteran').formations); assert.equal(u.formations.length, FORMATIONS_START);
+  assert.equal(u.v, 3); assert.equal(u.step, 0); assert.equal(u.made, FORMATIONS_START.length);
+  assert.deepEqual(u.formations, newFortress(sd, 'veteran').formations); assert.equal(u.formations.length, FORMATIONS_START.length);
   assert.deepEqual(u.history, hist);
   assert.deepEqual(u.active, { id: 'M2', n: 2, purpose: 'patrol', target: t.id, kit: t.kit, seed: 99, key: 'patrol', sub: 0, formation: null, fits: [] });
   assert.deepEqual(validate(u), u);
@@ -609,4 +611,45 @@ test('validate: a formation whose path is not a way along the routes is refused'
   const s = json(newFortress(9090, 'veteran')), w = Fortress.worldOf(s.seed), f = s.formations[0];
   const far = w.locations.find(l => l.id !== f.at && !Fortress.neighbours(w, f.at).some(n => n.id === l.id) && l.id !== f.to);
   f.path = [far.id].concat(f.path); assert.equal(validate(s), null);
+});
+
+// ---- the challenge (milestone 4) ----
+/* the game's encounter facts (Fortress.encounterFacts(ENC) in the game, kept in tests/fortress-enc-facts.json; tests/fortress.mjs fails while
+   that file differs from the game's ENC and rewrites it with --update-facts), and the composer's heat: the facts the game passes */
+const ENC_FACTS = JSON.parse(readFileSync(join(root, 'tests', 'fortress-enc-facts.json'), 'utf8'));
+const FACTS = { encounters: ENC_FACTS, heat: Fortress.heatFacts(SortieCompose.KITS) };
+const composeC = (k, sd, u) => SortieCompose.composeSortie(k, sd, u, 'plain', 'none', 'off', 'day');
+const reachable = s => Fortress.situations(s).filter(q => q.reach);
+test('challenge: the facts hold every encounter a Fortress brief may want, with its budget', () => {
+  assert.ok(Object.keys(ENC_FACTS).length >= 30, 'ENC entries read from index.html: ' + Object.keys(ENC_FACTS).length);
+  for (const ids of Object.values(Fortress.PURPOSE_ENC)) for (const id of ids) assert.ok(ENC_FACTS[id] && ENC_FACTS[id].budget.length === 3, id);
+});
+test('challenge: never depends on the mode difficulty', () => {
+  for (const sd of [1, 22, 333, 4444, 55555]) { let s = newFortress(sd, 'rookie');
+    for (let i = 0; i < 5; i++) { for (const q of reachable(s)) { const b = brief(s, q.key, composeC), C = composeC(b.kit, b.seed, b.sub), c0 = Fortress.challenge(s, b, C, FACTS);
+        for (const d of DIFFS) assert.deepEqual(Fortress.challenge(Object.assign(json(s), { diff: d }), b, C, FACTS), c0); }
+      s = Fortress.hold(s); } }
+});
+test('challenge: level and label follow the bounds; the main threat is the largest part', () => {
+  const K = Fortress.CHALLENGE; let s = newFortress(808, 'ace');
+  for (let i = 0; i < 10; i++) { for (const q of reachable(s)) { const b = brief(s, q.key, composeC), c = Fortress.challenge(s, b, composeC(b.kit, b.seed, b.sub), FACTS);
+      assert.equal(c.level, K.bounds.filter(x => c.points >= x).length); assert.equal(c.label, K.labels[c.level]);
+      const max = Math.max(...Object.values(c.parts)); assert.equal(c.parts[c.main.part], max);
+      if (c.main.part === 'encounters' && c.main.encounter) assert.ok(composeC(b.kit, b.seed, b.sub).encPlan.some(e => e.id === c.main.encounter)); }
+    s = Fortress.hold(s); }
+});
+test('challenge: follows the sortie, not its name: more encounters, a stronger boss, hotter ground, a stronger force all raise it', () => {
+  const s = newFortress(31337, 'veteran'), b = brief(s, 'patrol', composeC), C = composeC(b.kit, b.seed, b.sub), base = Fortress.challenge(s, b, C, FACTS).points;
+  const more = json(C); more.encPlan.push({ id: 'fuelconvoy', c: 1, until: 2, live: true }); assert.ok(Fortress.challenge(s, b, more, FACTS).points > base, 'an encounter more');
+  const boss = json(C); boss.bossVar = Object.assign({}, boss.bossVar, { hpK: 1.25 }); assert.ok(Fortress.challenge(s, b, boss, FACTS).points > base || (C.bossVar && C.bossVar.hpK >= 1.25), 'a stronger boss');
+  const hot = json(FACTS); for (const t in hot.heat[b.kit]) hot.heat[b.kit][t] = 1; assert.ok(Fortress.challenge(s, b, C, hot).points >= base, 'hotter ground');
+  const q = Fortress.situations(s).find(q => q.formation); if (q) { const fb = Object.assign({}, b, { formation: q.formation }); assert.ok(Fortress.challenge(s, fb, C, FACTS).points > base, 'a force to fly against'); }
+});
+test('challenge: over many briefs every level occurs, patrols lean low and defences high (design 5.4: different sorties, different challenges)', () => {
+  const by = { patrol: [0, 0, 0, 0], intercept: [0, 0, 0, 0], defend: [0, 0, 0, 0] };
+  for (let sd = 0; sd < 120; sd++) { let s = newFortress(sd, 'veteran');
+    for (let i = 0; i < 4; i++) { for (const q of reachable(s)) { const b = brief(s, q.key, composeC); by[b.purpose][Fortress.challenge(s, b, composeC(b.kit, b.seed, b.sub), FACTS).level]++; } s = Fortress.hold(s); } }
+  const all = [0, 1, 2, 3].map(l => by.patrol[l] + by.intercept[l] + by.defend[l]), mean = a => a.reduce((t, n, l) => t + n * l, 0) / a.reduce((t, n) => t + n, 0);
+  if (process.argv.includes('--verbose')) console.log('challenge levels', JSON.stringify(by));
+  assert.ok(all.every(n => n > 0), 'every level occurs: ' + all); assert.ok(mean(by.patrol) < mean(by.defend), 'patrols lower than defences');
 });

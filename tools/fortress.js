@@ -139,7 +139,7 @@ function neighbours(world, id) {
    When it reaches its goal it leaves the map and the log says so; what that does to the war comes with the consequences (M5). */
 const FORMATIONS = { convoy: { strength: 2, purpose: 'intercept', side: 'opportunity' }, assault: { strength: 3, purpose: 'defend', side: 'threat' } };
 const FORMATIONS_MAX = 3; // on the map at once; one more appears per step while there are fewer
-const FORMATIONS_START = 2; // on the map when a run begins
+const FORMATIONS_START = ['convoy', 'assault']; // on the map when a run begins: an opportunity and a threat (design 16: the first thing the player sees)
 const REACH = 2; // places (steps along the routes) from Graf Zeppelin a sortie can fly to; farther ones are out of reach (movement and upgrades will change it)
 const LOG_MAX = 20; // events kept in the save
 const SALT_SPAWN = 4000;
@@ -154,19 +154,27 @@ function routeBetween(world, from, to, pass) {
 }
 const distance = (world, a, b) => { const r = routeBetween(world, a, b); return r ? r.length : Infinity; };
 
-// The k-th formation the run makes (k counts from 1): its kind, origin and goal come from the world seed and k only.
-function makeFormation(s, world, k) {
-  const r = stream(s.seed + SALT_SPAWN, k), of = kind => world.locations.filter(l => l.kind === kind), choose = list => list[Math.floor(r() * list.length)];
+// The k-th formation the run makes (k counts from 1): its kind, origin and goal come from the world seed and k only. It is never the
+// same as one already on the map (kind, place and goal): up to FORMATION_TRIES draws, else none this time.
+// kind0: the kind it must be (the run's start: one of each), else drawn.
+const FORMATION_TRIES = 4;
+function makeFormation(s, world, k, kind0) {
+  const r = stream(s.seed + SALT_SPAWN, k), same = f => s.formations.some(e => e.kind === f.kind && e.at === f.at && e.to === f.to);
+  for (let t = 0; t < FORMATION_TRIES; t++) { const f = drawFormation(world, s.pos, r, k, kind0); if (f && !same(f)) return f; }
+  return null;
+}
+function drawFormation(world, pos, r, k, kind0) {
+  const of = kind => world.locations.filter(l => l.kind === kind), choose = list => list[Math.floor(r() * list.length)];
   const sites = of('orbsite'), forts = of('stronghold'), uses = world.locations.filter(l => (l.kind === 'factory' || l.kind === 'stronghold') && l.side === 'enemy');
-  let kind = r() < 0.5 ? 'convoy' : 'assault', from, to;
+  let kind = r() < 0.5 ? 'convoy' : 'assault', from, to; if (kind0) kind = kind0;
   if (kind === 'convoy') { from = choose(sites); const dest = uses.filter(l => l.id !== from.id); if (dest.length) to = choose(dest).id; else kind = 'assault'; }
-  if (kind === 'assault') { from = choose(forts); to = s.pos; }
+  if (kind === 'assault') { from = choose(forts); to = pos; }
   const path = kind === 'convoy' ? routeBetween(world, from.id, to, l => l.side === 'enemy') || routeBetween(world, from.id, to) : routeBetween(world, from.id, to); /* (a convoy keeps to the enemy's own country when it can) */
   return path && path.length ? { id: 'E' + k, kind, at: from.id, to, path, strength: FORMATIONS[kind].strength } : null;
 }
 // adds one formation (if the next one has a way to its goal); `made` counts every formation made, so ids never repeat
-function addFormation(s, world) {
-  const k = s.made + 1, f = makeFormation(s, world, k); s.made = k;
+function addFormation(s, world, kind) {
+  const k = s.made + 1, f = makeFormation(s, world, k, kind); s.made = k;
   if (f) { s.formations.push(f); note(s, { what: 'appeared', id: f.id, kind: f.kind, at: f.at, to: f.to }); }
 }
 function note(s, ev) { s.log.push(Object.assign({ step: s.step }, ev)); if (s.log.length > LOG_MAX) s.log.splice(0, s.log.length - LOG_MAX); }
@@ -229,6 +237,58 @@ function brief(s, key, compose) {
   return { id: 'M' + n, n, key, purpose: sit.purpose, formation: sit.formation, target: sit.target, kit, seed, sub, fits };
 }
 
+/* ---------------- a sortie's challenge (design 5.2 to 5.4) ----------------
+   How hard one brief's sortie is expected to be, from the sortie itself: its encounters, its boss, how fortified its ground is, its
+   length, and the force it is flown against. It is not the mode difficulty and never reads it: the encounters are weighed at the
+   game's middle column (REF_COLUMN) whatever the run's difficulty, so Rookie, Veteran and Ace see the same rating for the same
+   sortie. An estimate, shown as a category and its main threat, never as a number (no false precision).
+   challenge(s, brief, sortie, facts):
+     sortie: the composer's sortie for the brief (compose(brief.kit, brief.seed, brief.sub));
+     facts:  what the game knows about its content: { encounters: { id: { name, budget: [rookie, veteran, ace] } },
+             heat: { kit: { template: 0..1 } } } (the game builds it from ENC and SortieCompose.KITS; the Node test likewise).
+   Returns { level: 0..3, label, points, parts: { encounters, boss, ground, length, force }, main: { part, ... } }.
+   The weights and the bounds are tuned on the spread of real briefs (tests/fortress.test.mjs prints it); change them here only. */
+const REF_COLUMN = 1; // the encounters' bullet budgets are read at Veteran's column, whatever the run's difficulty
+const CHALLENGE = {
+  encounter: 1 / 26, // per encounter: its budget at REF_COLUMN over a typical one's (26): about 1 each
+  boss: 1, // times the boss's hit-point factor (a heavy form 1.2, a light one 0.65)
+  ground: 2.5, // times the mean heat of the sortie's middle stretches (0 quiet .. 1 hot: the composer's own estimate)
+  length: 1, // times how far the sortie is past 40 chunks, over 48 (0 .. 1)
+  force: 0.4, // times the strength of the formation it is flown against (none for a patrol)
+  bounds: [5, 6.5, 8], // points at which Moderate, High and Extreme begin
+  labels: ['Low', 'Moderate', 'High', 'Extreme'],
+};
+// The facts challenge() needs, built from the game's and the composer's own tables (so the game and the Node test build them alike):
+//   encounterFacts(ENC): { id: { name, budget } } from the game's encounter table;
+//   heatFacts(KITS): { kit: { template: heat } } from the composer's kits, with their land, mainland and archipelago variants.
+function encounterFacts(ENC) { const out = {}; for (const id in ENC) out[id] = { name: ENC[id].name, budget: ENC[id].budget || null }; return out; }
+function heatFacts(KITS) {
+  const out = {};
+  for (const k in KITS) { const K = KITS[k], t = out[k] = {};
+    for (const m of [K.middle, K.main && K.main.middle, K.landKit && K.landKit.middle, K.archiKit && K.archiKit.middle]) if (m) for (const name in m) if (t[name] === undefined) t[name] = m[name].heat; }
+  return out;
+}
+function challenge(s, b, sortie, facts) {
+  const K = CHALLENGE, encs = sortie.encPlan.map(e => e.id).filter(id => facts.encounters[id] && facts.encounters[id].budget);
+  const weigh = id => facts.encounters[id].budget[REF_COLUMN] * K.encounter, heat = facts.heat[b.kit] || {};
+  const mid = sortie.segs.filter(g => heat[g.t] !== undefined), chunks = mid.reduce((a, g) => a + g.n, 0);
+  const f = b.formation && s.formations.find(e => e.id === b.formation), hpK = sortie.bossVar && sortie.bossVar.hpK ? sortie.bossVar.hpK : 1;
+  const parts = {
+    encounters: encs.reduce((a, id) => a + weigh(id), 0),
+    boss: K.boss * hpK,
+    ground: K.ground * (chunks ? mid.reduce((a, g) => a + heat[g.t] * g.n, 0) / chunks : 0),
+    length: K.length * Math.min(1, Math.max(0, (sortie.len - 40) / 48)),
+    force: K.force * (f ? f.strength : 0),
+  };
+  const points = Object.values(parts).reduce((a, v) => a + v, 0), level = K.bounds.filter(x => points >= x).length;
+  const top = Object.keys(parts).reduce((a, k) => parts[k] > parts[a] ? k : a, 'encounters');
+  const main = { part: top };
+  if (top === 'encounters') { const hardest = encs.reduce((a, id) => weigh(id) > weigh(a) ? id : a, encs[0]); Object.assign(main, { encounter: hardest, more: encs.length - 1 }); }
+  if (top === 'boss') Object.assign(main, { boss: sortie.bossVar ? sortie.bossVar.kind : null, hpK });
+  if (top === 'force') Object.assign(main, { kind: f.kind, strength: f.strength });
+  return { level, label: K.labels[level], points: Math.round(points * 100) / 100, parts, main };
+}
+
 /* ---------------- the run's state ---------------- */
 
 // A new Fortress Run. seed: a 32-bit integer (the game picks one when the run is created; other numbers are cut to 32 bits); diff: one of DIFFS.
@@ -236,7 +296,7 @@ function brief(s, key, compose) {
 function newFortress(seed, diff) {
   if (!DIFFS.includes(diff)) throw new Error('fortress: no difficulty ' + diff);
   const s = { v: VERSION, wv: WORLD_VERSION, seed: seed | 0, diff, pos: worldOf(seed | 0).start, step: 0, orbs: 0, missions: 0, made: 0, formations: [], log: [], active: null, history: [] };
-  const w = worldOf(s.seed); for (let k = 0; k < FORMATIONS_START; k++) addFormation(s, w);
+  const w = worldOf(s.seed); for (const kind of FORMATIONS_START) addFormation(s, w, kind);
   return s;
 }
 
@@ -248,7 +308,7 @@ function upgrade(s0) {
   if (s.v === 1) { s = copy(s); s.v = 2; s.wv = WORLD_VERSION; s.pos = worldOf(s.seed | 0).start; }
   if (s.v === 2) { s = copy(s); s.v = 3; s.step = 0; s.made = 0; s.formations = []; s.log = [];
     if (s.active) Object.assign(s.active, { key: 'patrol', formation: null, sub: 0, fits: [] });
-    const w = worldOf(s.seed | 0); for (let k = 0; k < FORMATIONS_START; k++) addFormation(s, w); }
+    const w = worldOf(s.seed | 0); for (const kind of FORMATIONS_START) addFormation(s, w, kind); }
   return s.v === VERSION ? s : null;
 }
 
@@ -305,8 +365,8 @@ function hold(s) {
 }
 
 const Fortress = { VERSION, WORLD_VERSION, DIFFS, ACTION, PATROL_KITS, RESULTS, HISTORY_MAX, MAP_SIZE, BANDS, THEATRES, SITES, NAMES,
-  FORMATIONS, FORMATIONS_MAX, FORMATIONS_START, REACH, LOG_MAX, PURPOSE_ENC, SUB_TRIES,
-  hash, hashInt, worldOf, locationOf, neighbours, routeBetween, distance, advance, picture, situations, brief, newFortress, validate, launch, applyOutcome, hold };
+  FORMATIONS, FORMATIONS_MAX, FORMATIONS_START, REACH, LOG_MAX, PURPOSE_ENC, SUB_TRIES, REF_COLUMN, CHALLENGE, encounterFacts, heatFacts,
+  hash, hashInt, worldOf, locationOf, neighbours, routeBetween, distance, advance, picture, situations, brief, challenge, newFortress, validate, launch, applyOutcome, hold };
 if (typeof module !== 'undefined' && module.exports) module.exports = Fortress;
 root.Fortress = Fortress;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

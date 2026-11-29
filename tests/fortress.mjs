@@ -3,6 +3,7 @@
 // Needs Node and Playwright; serve the folder first (python3 -m http.server 8000).
 //   node tests/fortress.mjs             prints only failures and the number of checks that passed
 //   node tests/fortress.mjs --verbose   also every check that passes, with what it measured
+//   node tests/fortress.mjs --update-facts   rewrites tests/fortress-enc-facts.json from the game's ENC (after a change to the encounters)
 // Checks:
 //   1. the entry: Settings > Fortress Run at the title only (local builds); a new run picks its difficulty; the hub shows the fortress and the next sortie.
 //   2. a sortie: the brief's composed sortie flies, tagged with its mission, never ranked, no continues, at the run's difficulty, while the
@@ -14,10 +15,12 @@
 //   8. situations (milestone 3): the hub lists every formation and a patrol, out-of-reach ones disabled; Hold position moves the world a step
 //      and reports it; a formation's situation flies with its purpose, its sortie holds the encounters the brief promised, and the sub-seed
 //      it was composed with is saved for resume.
+//   9. the challenge (milestone 4): each situation in reach shows its brief's challenge, as the core works it out from the sortie the brief
+//      flies; the brief shows the category, pips and main threat; the run's mode difficulty changes none of them.
 //   7. nothing left behind: the Campaign and a Daily Sortie started afterwards carry no Fortress tag, at the player's own difficulty,
 //      and no other mode's saved data changed.
 import { chromium } from 'playwright';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 
 const PAGE = process.env.STARFALL_URL || 'http://localhost:8000/';
 const harness = readFileSync(new URL('./harness.js', import.meta.url), 'utf8');
@@ -139,6 +142,23 @@ const A = await freshPage(5);
     ok(r.b.fits.every(id => r.encs.includes(id)) && r.dailySub === r.b.sub, `its sortie holds the promised encounters (${r.b.fits.join(', ') || 'none in this climate'}; plan ${r.encs.join(', ')}) and saves its sub-seed for resume`);
     ok(r.after.step === r.stepLaunch + 1, `its end moves the world one step on (${r.stepLaunch} -> ${r.after.step})`);
     ok(r.after.last.purpose === r.b.purpose && r.after.last.target === r.b.target && r.after.last.result === 'withdrawn', 'and is recorded with its purpose and place'); } }
+
+// ---------- 9. the challenge ----------
+{ const FACTS_FILE = new URL('./fortress-enc-facts.json', import.meta.url), live = await peek(A, 'JSON.stringify(Fortress.encounterFacts(ENC), null, 1)');
+  if (process.argv.includes('--update-facts')) writeFileSync(FACTS_FILE, live + '\n');
+  let kept = ''; try { kept = readFileSync(FACTS_FILE, 'utf8').trim(); } catch (e) {}
+  ok(kept === live.trim(), 'tests/fortress-enc-facts.json (the Node test\'s encounter facts) is the game\'s ENC (if not: node tests/fortress.mjs --update-facts)'); }
+{ const r = await J(A, `(() => { closeFortress(); openFortress(); const F = fortressLoad(), shown = {}, want = {};
+    for (const btn of document.querySelectorAll('#fortSits button')) { const t = btn.querySelector('.chal'); if (t) shown[btn.dataset.key] = t.textContent.replace(/^ \u00b7 /, ''); }
+    for (const q of Fortress.situations(F).filter(q => q.reach)) want[q.key] = fortChallengeOf(F, Fortress.brief(F, q.key, fortCompose)).label;
+    const chal = document.getElementById('fortChal').textContent;
+    const G = JSON.parse(JSON.stringify(F)); G.diff = G.diff === 'ace' ? 'rookie' : 'ace'; fortressSave(G); openFortress(); const shown2 = {};
+    for (const btn of document.querySelectorAll('#fortSits button')) { const t = btn.querySelector('.chal'); if (t) shown2[btn.dataset.key] = t.textContent.replace(/^ \u00b7 /, ''); }
+    const chal2 = document.getElementById('fortChal').textContent; fortressSave(F); openFortress();
+    return JSON.stringify({ shown, want, chal, shown2, chal2 }); })()`);
+  ok(Object.keys(r.want).length > 0 && JSON.stringify(r.shown) === JSON.stringify(r.want), `every situation in reach shows its challenge, as the core works it out (${JSON.stringify(r.shown)})`);
+  ok(/^Challenge: (LOW|MODERATE|HIGH|EXTREME) [\u25AE\u25AF]{4} Main threat: .+\.$/.test(r.chal), `the brief shows the category, pips and main threat ("${r.chal}")`);
+  ok(JSON.stringify(r.shown2) === JSON.stringify(r.shown) && r.chal2 === r.chal, 'another mode difficulty changes no challenge'); }
 
 // ---------- 5. resume ----------
 { const R = await J(A, `(() => { closeFortress(); document.getElementById('fortGo').click(); SF.human(8, 15); const tag = run.sortie.fortress.id; let F = 0; /* (a fresh bot, as the resumed page has: the bot keeps state of its own) */
