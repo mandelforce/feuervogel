@@ -407,6 +407,10 @@ A composed sortie always has `S.daily`: the composer's input that `sortieOf` reb
 | M5 consequences | done: cleared sorties weaken or destroy their formation (a convoy's 3 Orbs captured; a patrol finds 1); a lost one costs an Orb; delivered convoys raise the enemy's stock and the strength of later assaults; strikes damage the hull (10) less the guns (1); hull 0 ends the run; stakes in each brief; debrief of effects | 1.2.6.71 |
 | M6 development | done: Orbs buy a radar mast (reach 3), flak batteries (guns stop 2, then 3) and a hangar (+1 Nova, then weapon level 2: the loadout, the one hand-over to the action game) and repairs; the challenge counts the hangar; the hub scrolls on phones with its actions pinned (a layout bug since M2, now tested) | 1.2.6.72 |
 | M7 fog of war | done: explored ground (for good), sight where sorties flew (2 steps, owner: "for the time being"), radar contacts (2 places, 3 with the mast) and investigate sorties, hidden formations that still act; hub, map and reports show only what is known | 1.2.6.73 |
+| M8 moving | done: Graf Zeppelin moves to explored places, one a step (two with engines, 4 Orbs); a move takes a step; assault groups pursue it, and one standing where it moves strikes at once | 1.2.6.74 |
+| M9 mode difficulty | done: Rookie/Veteran/Ace set the war's pressure (formations at once, assault share, enemy growth, repairs, Orb yields, cost of a lost aircraft) in one table; same map and systems per seed; challenge unaffected; tuned to 1 % / 39 % / 72 % runs lost (fixed policy, 30 steps) | 1.2.6.75 |
+| Goal | done (owner): destroying the enemy's sky fortress (at the northernmost stronghold, flown as the sky fortress boss) wins the run; with a purposeful bot 94 / 75 / 62 % won in 40 steps (Rookie, Veteran, Ace), in about 8 steps | 1.2.6.76 |
+| M10 playtest and notes | done: the challenge flown for real by a bot (48 flights), re-weighted from what it showed and checked on fresh sorties (rank correlation 0.01 → 0.45); `docs/fortress-run-design-notes.md` holds the design against the build | 1.2.6.77 |
 
 **Assumptions made in M2, open to change:**
 - The map runs south (the friendly coast) to north (the enemy's heart), as the shmup flies.
@@ -460,3 +464,23 @@ A composed sortie always has `S.daily`: the composer's input that `sortieOf` reb
 - **Two more details, reviewed and kept:**
   - An identified formation whose goal is still unexplored shows its eta, which hints at the distance.
   - The log keeps full detail of unseen events. The hub filters them by `seen`, and the ARCHITECTURE rule says it must.
+
+**Assumptions made in M8, open to change:**
+- **Where it can move:** only to explored places, never into the fog. Movement is measured in places along the routes, not in distance on the map.
+- **Pursuit:** assault groups always pursue Graf Zeppelin. Convoys keep to their own goals.
+- **Exposure:** Graf Zeppelin may move onto enemy ground (a forward position, design 2.1). There it is closer to the strongholds, and the assaults reach it sooner.
+- **ETA** (design 11.1) is shown as each formation's steps to its goal. Graf Zeppelin's own moves take one step, so they need no ETA yet.
+
+**Assumptions made in M9, open to playtesting** (design 5.5 leaves them open):
+- **When it is chosen:** at the start of a run, and it cannot be changed during it. The hub has no way to change it; a new run is needed.
+- **What it changes:** both resources and recovery (the open question in design 5.5) and enemy pressure, and the sorties' action difficulty.
+- **Tuning:** the numbers were tuned with a bot policy, not with players.
+  - **Targets:** "almost always survivable", "a real chance either way" and "usually lost within 30 steps", chosen because Fortress Run has no end condition yet.
+  - **What changes them:** an end of a run (victory) would move these numbers. A question for the owner.
+
+**The goal, as built (owner, 2026-11-29: destroy the enemy's sky fortress):**
+- **Where:** it lies at the northernmost stronghold, which is derived from the map; nothing is saved for it.
+- **The attack:** its brief looks through up to 64 of the composer's sub-seeds for one whose boss is the sky fortress. In the rare case that none has it (under 5 % of seeds), the attack flies that climate's own boss and a cleared attack still wins. Recorded here so this is not silent.
+- **A won run:** stops the world. The sortie's usual effects (exploring, lighting) still apply.
+- **Open for the owner:**
+  - **Length:** a purposeful run is won in about 8 steps. A longer war could ask for several cleared attacks (more on harder difficulties), or shield the sky fortress with the enemy's Orb stock, which would tie denying convoys to the victory (design 6.2).

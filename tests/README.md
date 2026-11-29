@@ -418,6 +418,15 @@ The resume check turns audio on in both pages, as a real Resume tap does: with a
 node tests/fortress.mjs
 ```
 
+## Fortress Run playtest (by hand)
+
+`fortress-playtest.mjs` flies Fortress briefs of every challenge level in the real game with the harness's fallible bot. The bot is immortal, so every flight ends, and the hits a mortal ship would take are counted. The test prints each flight and, per level, the mean hits per minute, with the rank correlation between the rating's points and those hits. With `--json` it writes every flight with the rating's parts, so the weights in `Fortress.CHALLENGE` and `CLIMATE_HITS` can be fitted again. Fit on one range of seeds and check on another (`--seed0`). Six flights per level take about 35 minutes.
+
+```
+node tests/fortress-playtest.mjs --per=6 --json=flights.json
+node tests/fortress-playtest.mjs --per=6 --seed0=5001
+```
+
 ## Composer fingerprint (unit test)
 
 `compose-fingerprint.test.mjs` pins what the composer gives for every date of 2026 and 2027, and for 40 seeds per kit, against `compose-fingerprint.json`. Extending `composeSortie` with optional arguments must not change it. Refresh it only when a change to what a date gives is intended, and then also raise `SortieCompose.VERSION`:
