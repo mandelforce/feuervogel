@@ -20,6 +20,9 @@
 //  10. consequences (milestone 5): the hub shows the hull, the Orbs and the enemy's stock, and each brief's stakes; a cleared interception
 //      destroys its convoy and pays its Orbs, and the debrief says so; a lost sortie costs an Orb; a hull at 0 ends the run: the hub says so,
 //      offers no sortie and no hold, and Abandon begins a new run.
+//  11. development (milestone 6): Develop lists the upgrades and a repair with their costs; buying through the buttons spends the Orbs,
+//      repairs the hull, widens the reach with the radar mast and is reported; the hangar's loadout reaches the action game: one more Nova
+//      and the weapon at level 2 at the sortie's start, and again after a restart.
 //   7. nothing left behind: the Campaign and a Daily Sortie started afterwards carry no Fortress tag, at the player's own difficulty,
 //      and no other mode's saved data changed.
 import { chromium } from 'playwright';
@@ -192,6 +195,32 @@ const A = await freshPage(5);
   ok(r.sits === 0 && r.go && r.hold && !r.quit, 'it offers no sortie and no hold; Abandon stays');
   ok(r.fresh, 'Abandon begins a new run');
   await peek(A, "document.getElementById('sFort').click(), document.querySelector('#fortNew [data-fd=\"rookie\"]').click(), closeFortress(), 0"); }
+
+// ---------- 11. development ----------
+{ const r = await J(A, `(() => { closeFortress(); openFortress(); const q = id => document.getElementById(id); q('fortQuit').click(); q('fortQuit').click(); document.querySelector('#fortNew [data-fd="rookie"]').click();
+    const F = fortressLoad(); F.orbs = 20; F.hull = 6; fortressSave(F); openFortress(); const o = { hiddenFirst: q('fortUps').hidden }; q('fortDev').click(); o.shown = !q('fortUps').hidden;
+    const up = id => q('fortUps').querySelector('[data-up="' + id + '"]'); o.labels = [...q('fortUps').children].map(b => b.textContent);
+    const reach0 = Fortress.situations(fortressLoad()).filter(x => x.reach).length;
+    up('repair').click(); let G = fortressLoad(); o.repair = [G.hull, G.orbs];
+    up('radar').click(); G = fortressLoad(); o.radar = [G.upgrades.radar, G.orbs, Fortress.reachOf(G)]; o.reach = [reach0, Fortress.situations(G).filter(x => x.reach).length];
+    up('hangar').click(); up('hangar').click(); G = fortressLoad(); o.hangar = [G.upgrades.hangar, G.orbs]; o.radarBuilt = up('radar').disabled && /built/.test(up('radar').textContent);
+    o.deb = q('fortDebrief').textContent; o.unaffordable = up('guns').disabled;
+    q('fortSits').querySelector('button[data-key="patrol"]').click(); const base = DIFF.bombs[Fortress.ACTION[G.diff]]; q('fortGo').click();
+    o.start = { bombs: run.bombs, base, lvl: player.lvl }; SF.run(120); restartStage(); o.restart = { bombs: run.bombs, lvl: player.lvl };
+    showPauseMenu(true); q('pmQuit').click();
+    const pn = document.querySelector('#fortAsk .panel'); o.scroll = { style: getComputedStyle(pn).overflowY, tall: pn.scrollHeight > pn.clientHeight }; pn.scrollTop = pn.scrollHeight;
+    const go = q('fortGo').getBoundingClientRect(), box = pn.getBoundingClientRect(); o.barSeen = go.top >= box.top && go.bottom <= box.bottom + 1; pn.scrollTop = 0; go.top;
+    const go0 = q('fortGo').getBoundingClientRect(); o.barSeen0 = go0.bottom <= pn.getBoundingClientRect().bottom + 1;
+    return JSON.stringify(o); })()`);
+  ok(r.scroll.style === 'auto', `the hub scrolls when it is taller than the screen (overflow ${r.scroll.style}, taller: ${r.scroll.tall})`);
+  ok(r.barSeen && r.barSeen0, 'Launch and Hold stay in view at the top and the bottom of the scroll');
+  ok(r.hiddenFirst && r.shown && r.labels.length === 4, `Develop opens the list: ${r.labels.join(' | ')}`);
+  ok(r.repair[0] === 8 && r.repair[1] === 18, `a repair spends 2 Orbs for 2 hull (hull ${r.repair[0]}, ${r.repair[1]} Orbs)`);
+  ok(r.radar[0] === 1 && r.radar[1] === 13 && r.radar[2] === 3 && r.reach[1] >= r.reach[0] && r.radarBuilt, `the radar mast costs 5 and reaches 3 places (situations in reach ${r.reach[0]} -> ${r.reach[1]})`);
+  ok(r.hangar[0] === 2 && r.hangar[1] === 4, `the hangar's two levels cost 3 and 6 (${r.hangar[1]} Orbs left)`);
+  ok(/Hull repaired to 8\./.test(r.deb) && /Radar mast built/.test(r.deb) && /Hangar 2 built/.test(r.deb), `the hub reports what was built ("${r.deb}")`);
+  ok(r.start.bombs === r.start.base + 1 && r.start.lvl >= 2, `the hangar arms the sortie: ${r.start.bombs} Novas (${r.start.base} + 1), weapon level ${r.start.lvl}`);
+  ok(r.restart.bombs === r.start.base + 1 && r.restart.lvl >= 2, `and again after a restart (${r.restart.bombs} Novas, level ${r.restart.lvl})`); }
 
 // ---------- 5. resume ----------
 { const R = await J(A, `(() => { closeFortress(); document.getElementById('fortGo').click(); SF.human(8, 15); const tag = run.sortie.fortress.id; let F = 0; /* (a fresh bot, as the resumed page has: the bot keeps state of its own) */

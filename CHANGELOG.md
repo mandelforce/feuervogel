@@ -1,6 +1,19 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Fortress Run, milestone 6: developing Graf Zeppelin (build 1.2.6.72; `docs/fortress-run-assessment.md`).
+  - **Upgrades:** Orbs buy upgrades that change what the player can do (Develop in the hub):
+    - the **radar mast** (5): sorties reach 3 places instead of 2;
+    - the **flak batteries** (4, then 8): the guns stop 2, then 3, of every strike;
+    - the **hangar** (3, then 6): every sortie starts with one more Nova, then also with the weapon at level 2. That is the only thing the Fortress Run hands to the action game besides the sortie (`Fortress.loadout`, applied at launch and restart).
+  - **Repair:** 2 Orbs give back 2 hull.
+  - Buying and repairing take no time; the Orbs are the cost.
+  - **The challenge:** it now counts the player's equipment. A hangar lowers it (design 5.2); the mode difficulty still never does.
+  - **Measured over 150 runs × 30 sorties of the same naive flying:** 77 runs lost without spending, 12 with sensible repairs and upgrades.
+  - **The hub:**
+    - Launch and Hold sit in a bar that stays in view.
+    - The hub now scrolls. Since milestone 2 its lower part (Develop, Abandon, Back) was cut off on phones, and no test had noticed; the browser test now checks it.
+  - **Saves:** format 5; older saves are upgraded.
 - Fortress Run, milestone 5: consequences and Orbs (build 1.2.6.71; `docs/fortress-run-assessment.md`).
   - **What a sortie does:**
     - **Cleared:** costs the formation flown against 2 strength. A convoy is destroyed and its 3 Orbs captured; an assault group (strength 3) is weakened to 1. A patrol finds 1 Orb.

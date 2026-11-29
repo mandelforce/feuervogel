@@ -28,16 +28,16 @@ const fly = (s, result = 'cleared') => { const b = brief(s, 'patrol', compose); 
 test('newFortress: shape for every difficulty', () => {
   for (const d of DIFFS) {
     const s = newFortress(77, d);
-    assert.deepEqual(Object.keys(s).sort(), ['active', 'diff', 'enemy', 'formations', 'history', 'hull', 'log', 'made', 'missions', 'orbs', 'over', 'pos', 'seed', 'step', 'v', 'wv']);
+    assert.deepEqual(Object.keys(s).sort(), ['active', 'diff', 'enemy', 'formations', 'history', 'hull', 'log', 'made', 'missions', 'orbs', 'over', 'pos', 'seed', 'step', 'upgrades', 'v', 'wv']);
     const { formations, log, ...rest } = s;
-    assert.deepEqual(rest, { v: VERSION, wv: WORLD_VERSION, seed: 77, diff: d, pos: worldOf(77).start, step: 0, hull: HULL_MAX, over: null, orbs: 0, enemy: { stock: 0 }, missions: 0, made: FORMATIONS_START.length, active: null, history: [] });
+    assert.deepEqual(rest, { v: VERSION, wv: WORLD_VERSION, seed: 77, diff: d, pos: worldOf(77).start, step: 0, hull: HULL_MAX, over: null, orbs: 0, enemy: { stock: 0 }, upgrades: { radar: 0, guns: 0, hangar: 0 }, missions: 0, made: FORMATIONS_START.length, active: null, history: [] });
     assert.equal(formations.length, FORMATIONS_START.length); assert.equal(log.length, FORMATIONS_START.length);
   }
 });
-test('newFortress: version 4, world version, and Graf Zeppelin at the start', () => {
+test('newFortress: version 5, world version, and Graf Zeppelin at the start', () => {
   for (const seed of [0, 1, 77, -5, 2 ** 31 + 9]) {
     const s = newFortress(seed, 'ace');
-    assert.equal(s.v, 4); assert.equal(s.v, VERSION);
+    assert.equal(s.v, 5); assert.equal(s.v, VERSION);
     assert.equal(s.wv, WORLD_VERSION);
     assert.equal(s.pos, worldOf(seed).start);
   }
@@ -178,7 +178,7 @@ test('validate: refuses what is not a Fortress state', () => {
     { ...s, active: { id: 'M1', n: 1, kit: 'nope', seed: 3 } }, { ...s, active: {} }];
   for (const b of bad) assert.equal(validate(b), null, JSON.stringify(b));
 });
-test('validate: upgrades a v1 state to v4 at the start, history kept', () => {
+test('validate: upgrades a v1 state to v5 at the start, history kept', () => {
   const hist = [{ id: 'M1', n: 1, purpose: 'patrol', kit: 'desert', result: 'cleared', score: 40, frames: 90, abandoned: false },
     { id: 'M2', n: 2, purpose: 'patrol', kit: 'city', result: 'lost', score: 7, frames: 30, abandoned: true }];
   const v1 = { v: 1, seed: 4242, diff: 'ace', orbs: 0, missions: 2, active: null, history: hist }, v10 = json(v1);
@@ -551,13 +551,13 @@ test('applyOutcome moves the world exactly one step on; hold() is advance() and 
   }
 });
 
-test('validate: a v2 state upgrades to v4 with the start formations; history and an active patrol brief are kept', () => {
+test('validate: a v2 state upgrades to v5 with the start formations; history and an active patrol brief are kept', () => {
   const sd = 2024, w = worldOf(sd), t = neighbours(w, w.start)[0];
   const hist = [{ id: 'M1', n: 1, purpose: 'patrol', target: t.id, kit: t.kit, result: 'cleared', score: 9, frames: 8, abandoned: false }];
   const v2 = { v: 2, wv: WORLD_VERSION, seed: sd, diff: 'veteran', pos: w.start, orbs: 0, missions: 2, active: { id: 'M2', n: 2, purpose: 'patrol', target: t.id, kit: t.kit, seed: 99 }, history: hist }, v20 = json(v2);
   const u = validate(v2);
   assert.deepEqual(v2, v20); assert.ok(u);
-  assert.equal(u.v, 4); assert.equal(u.step, 0); assert.equal(u.hull, HULL_MAX); assert.equal(u.over, null); assert.deepEqual(u.enemy, { stock: 0 }); assert.equal(u.made, FORMATIONS_START.length);
+  assert.equal(u.v, 5); assert.deepEqual(u.upgrades, { radar: 0, guns: 0, hangar: 0 }); assert.equal(u.step, 0); assert.equal(u.hull, HULL_MAX); assert.equal(u.over, null); assert.deepEqual(u.enemy, { stock: 0 }); assert.equal(u.made, FORMATIONS_START.length);
   assert.deepEqual(u.formations, newFortress(sd, 'veteran').formations); assert.equal(u.formations.length, FORMATIONS_START.length);
   assert.deepEqual(u.history, hist);
   assert.deepEqual(u.active, { id: 'M2', n: 2, purpose: 'patrol', target: t.id, kit: t.kit, seed: 99, key: 'patrol', sub: 0, formation: null, fits: [] });
@@ -769,10 +769,10 @@ test('stakes: a patrol puts FOUND Orbs at stake; a convoy of 2 is destroyed for 
   const gone = stakes(a, { formation: 'E404' }); assert.deepEqual(gone, { orbs: FOUND, damage: 0, strike: 0 });
 });
 
-test('validate: a v3 state upgrades to v4 with a whole hull, no ending and no stock; bad hull, ending and stock values are refused', () => {
+test('validate: a v3 state upgrades to v5 with a whole hull, no ending and no stock; bad hull, ending and stock values are refused', () => {
   const v3 = json(world(555)); v3.v = 3; delete v3.hull; delete v3.over; delete v3.enemy; const v30 = json(v3);
   const u = validate(v3); assert.deepEqual(v3, v30); assert.ok(u);
-  assert.equal(u.v, 4); assert.equal(u.hull, HULL_MAX); assert.equal(u.over, null); assert.deepEqual(u.enemy, { stock: 0 });
+  assert.equal(u.v, 5); assert.equal(u.hull, HULL_MAX); assert.equal(u.over, null); assert.deepEqual(u.enemy, { stock: 0 });
   assert.deepEqual(u, world(555)); assert.deepEqual(validate(u), u);
   const s = world(555), mut = fn => { const c = json(s); fn(c); return validate(c); };
   assert.ok(mut(c => { c.hull = HULL_MAX; })); assert.ok(mut(c => { c.hull = 1; }));
@@ -819,4 +819,127 @@ test('long run, mixed outcomes: Orbs never go negative or fractional, the hull s
     if (s.over) { sunk++; assert.deepEqual(advance(s), s); }
   }
   assert.ok(flown > 1000 && sunk > 20, 'too little happened: ' + [flown, sunk]);
+});
+
+/* ---------------- developing Graf Zeppelin (milestone 6): upgrades, repair, reach, guns, loadout, support ---------------- */
+const { UPGRADES, REPAIR_COST, REPAIR_HULL, reachOf, gunsOf, loadout, nextUpgrade, buy, repair } = Fortress;
+const rich = (seed = 99, orbs = 100, up = {}) => { const s = newFortress(seed, 'veteran'); s.orbs = orbs; Object.assign(s.upgrades, up); return s; };
+const active = s => { const b = brief(s, 'patrol', compose); return launch(s, b); };
+
+test('nextUpgrade: level and cost for each id from 0 to its maximum, null when fully built', () => {
+  assert.deepEqual(Object.keys(UPGRADES).sort(), ['guns', 'hangar', 'radar']);
+  for (const id of Object.keys(UPGRADES)) {
+    const s = rich();
+    for (let lv = 0; lv < UPGRADES[id].costs.length; lv++) { s.upgrades[id] = lv; assert.deepEqual(nextUpgrade(s, id), { id, level: lv + 1, cost: UPGRADES[id].costs[lv] }, id + ' at ' + lv); }
+    s.upgrades[id] = UPGRADES[id].costs.length; assert.equal(nextUpgrade(s, id), null, id + ' fully built');
+  }
+  assert.equal(nextUpgrade(rich(), 'bogus'), null);
+});
+test('buy: deducts the cost, raises the level, logs built; pure; does not advance the world', () => {
+  for (const id of Object.keys(UPGRADES)) {
+    let s = rich(5, 100);
+    for (let lv = 1; lv <= UPGRADES[id].costs.length; lv++) {
+      const before = json(s), up = nextUpgrade(s, id), n = buy(s, id);
+      assert.deepEqual(s, before, 'input untouched'); assert.notEqual(n, s);
+      assert.equal(n.orbs, s.orbs - up.cost); assert.equal(n.upgrades[id], lv);
+      for (const o of Object.keys(UPGRADES)) if (o !== id) assert.equal(n.upgrades[o], s.upgrades[o]);
+      assert.deepEqual(n.log.at(-1), { step: s.step, what: 'built', id, level: lv, orbs: up.cost });
+      assert.equal(n.step, s.step); assert.deepEqual(n.formations, s.formations); assert.equal(n.hull, s.hull); assert.equal(n.missions, s.missions);
+      assert.deepEqual(validate(json(n)), n); s = n;
+    }
+    assert.throws(() => buy(s, id), /no further/, 'fully built');
+  }
+  assert.throws(() => buy(rich(), 'bogus'));
+  assert.throws(() => buy(rich(5, 2), 'radar'), /costs/, 'unaffordable');
+  assert.ok(buy(rich(5, UPGRADES.radar.costs[0]), 'radar'), 'exactly affordable');
+  assert.throws(() => buy(active(rich()), 'guns'), /active/);
+  assert.throws(() => buy({ ...rich(), over: 'sunk', hull: 0 }, 'guns'), /over/);
+});
+test('repair: costs REPAIR_COST Orbs, gives REPAIR_HULL hull up to HULL_MAX, logs repaired; pure; no step', () => {
+  const s = rich(7, 10); s.hull = 5; const before = json(s), n = repair(s);
+  assert.deepEqual(s, before); assert.equal(n.orbs, 10 - REPAIR_COST); assert.equal(n.hull, 5 + REPAIR_HULL);
+  assert.deepEqual(n.log.at(-1), { step: s.step, what: 'repaired', hull: n.hull, orbs: REPAIR_COST });
+  assert.equal(n.step, s.step); assert.deepEqual(n.formations, s.formations);
+  const near = { ...s, hull: HULL_MAX - 1 }; assert.equal(repair(near).hull, HULL_MAX, 'capped');
+  assert.equal(repair({ ...s, hull: HULL_MAX - REPAIR_HULL }).hull, HULL_MAX);
+  assert.throws(() => repair({ ...s, orbs: REPAIR_COST - 1 }), /costs/); assert.ok(repair({ ...s, orbs: REPAIR_COST }));
+  assert.throws(() => repair({ ...s, hull: HULL_MAX }), /whole/);
+  assert.throws(() => repair(active(s)), /active/);
+  assert.throws(() => repair({ ...s, over: 'sunk', hull: 0 }), /over/);
+});
+test('reachOf and gunsOf: REACH + radar, GUNS + guns', () => {
+  for (const r of [0, 1]) for (const g of [0, 1, 2]) { const s = rich(1, 0, { radar: r, guns: g }); assert.equal(reachOf(s), REACH + r); assert.equal(gunsOf(s), GUNS + g); }
+});
+test('situations: reach follows reachOf; with the radar every formation at distance REACH+1 is reachable', () => {
+  let checked = 0;
+  for (let sd = 1; sd <= 40; sd++) {
+    const base = newFortress(sd, 'veteran'), w = worldOf(base.seed);
+    const far = w.locations.filter(l => distance(w, base.pos, l.id) === REACH + 1);
+    for (const l of far.slice(0, 3)) {
+      const f = { id: 'E9', kind: 'convoy', at: l.id, to: l.id, path: [l.id], strength: 2 };
+      const s0 = { ...base, formations: [f] }, s1 = { ...s0, upgrades: { ...s0.upgrades, radar: 1 } };
+      assert.equal(situations(s0).find(q => q.key === 'E9').reach, false); assert.equal(situations(s1).find(q => q.key === 'E9').reach, true);
+      assert.ok(brief(s1, 'E9', compose)); assert.throws(() => brief(s0, 'E9', compose), /out of reach/); checked++;
+    }
+    for (const q of situations(base)) assert.equal(q.reach, q.formation ? distance(w, base.pos, q.target) <= reachOf(base) : true);
+  }
+  assert.ok(checked >= 20, 'places at REACH+1 found: ' + checked);
+});
+test('guns: an assault stopped by the guns does no damage; stakes().strike follows gunsOf', () => {
+  const base = newFortress(321, 'veteran'), w = worldOf(base.seed), from = neighbours(w, base.pos)[0].id;
+  const f = { id: 'E9', kind: 'assault', at: from, to: base.pos, path: [base.pos], strength: 3 };
+  const run = g => { const s = { ...json(base), formations: [json(f)], hull: HULL_MAX }; s.upgrades.guns = g; return s; };
+  assert.equal(GUNS + 2, 3);
+  const n2 = hold(run(2)); assert.equal(n2.hull, HULL_MAX); assert.equal(n2.log.find(e => e.what === 'struck').damage, 0);
+  const n1 = hold(run(1)); assert.equal(n1.hull, HULL_MAX - 1); assert.equal(n1.log.find(e => e.what === 'struck').damage, 1);
+  const n0 = hold(run(0)); assert.equal(n0.hull, HULL_MAX - 2);
+  for (const g of [0, 1, 2]) { const s = run(g); assert.equal(stakes(s, { formation: 'E9' }).strike, Math.max(0, 3 - gunsOf(s))); }
+});
+test('loadout: hangar 0 -> no Nova, weapon 1; 1 -> a Nova; 2 -> a Nova and weapon 2', () => {
+  assert.deepEqual(loadout(rich(1, 0, { hangar: 0 })), { novas: 0, weaponLevel: 1 });
+  assert.deepEqual(loadout(rich(1, 0, { hangar: 1 })), { novas: 1, weaponLevel: 1 });
+  assert.deepEqual(loadout(rich(1, 0, { hangar: 2 })), { novas: 1, weaponLevel: 2 });
+});
+test('challenge: a hangar lowers the points by exactly CHALLENGE.support per level; support is never the main threat', () => {
+  const K = Fortress.CHALLENGE; assert.ok(K.support < 0);
+  for (const sd of [3, 14, 159, 2653]) { let s = newFortress(sd, 'veteran');
+    for (let i = 0; i < 4; i++) { for (const q of reachable(s)) { const b = brief(s, q.key, composeC), C = composeC(b.kit, b.seed, b.sub), c0 = Fortress.challenge(s, b, C, FACTS);
+        assert.ok(c0.parts.support === 0, "no hangar, no support");
+        for (const h of [1, 2]) { const t = json(s); t.upgrades.hangar = h; const c = Fortress.challenge(t, b, C, FACTS);
+          assert.equal(c.parts.support, K.support * h); assert.ok(Math.abs((c0.points - c.points) - (-K.support * h)) <= 0.011, 'points differ by ' + (c0.points - c.points));
+          for (const k of ['encounters', 'boss', 'ground', 'length', 'force']) assert.equal(c.parts[k], c0.parts[k]);
+          assert.notEqual(c.main.part, 'support'); assert.equal(c.main.part, c0.main.part); } }
+      s = alive(hold(s)); } }
+});
+test('validate: a v4 state upgrades to v5 with no upgrades; bad upgrade levels are refused; bought upgrades round-trip', () => {
+  const v4 = json(world(555)); v4.v = 4; delete v4.upgrades; const v40 = json(v4), u = validate(v4);
+  assert.deepEqual(v4, v40); assert.ok(u); assert.equal(u.v, 5); assert.deepEqual(u.upgrades, { radar: 0, guns: 0, hangar: 0 }); assert.deepEqual(u, world(555));
+  const mut = fn => { const c = json(world(555)); fn(c); return validate(c); };
+  for (const id of Object.keys(UPGRADES)) {
+    assert.equal(mut(c => { c.upgrades[id] = -1; }), null, id + ' negative'); assert.equal(mut(c => { c.upgrades[id] = 0.5; }), null, id + ' fractional');
+    assert.equal(mut(c => { c.upgrades[id] = UPGRADES[id].costs.length + 1; }), null, id + ' above max'); assert.equal(mut(c => { delete c.upgrades[id]; }), null, id + ' missing');
+    assert.equal(mut(c => { c.upgrades[id] = '1'; }), null, id + ' a string'); assert.ok(mut(c => { c.upgrades[id] = UPGRADES[id].costs.length; }), id + ' at max');
+  }
+  for (const bad of [null, 3, 'x', [], []]) assert.equal(mut(c => { c.upgrades = bad; }), null, 'upgrades ' + JSON.stringify(bad));
+  assert.equal(mut(c => { delete c.upgrades; }), null, 'no upgrades on a v5 state');
+  let s = rich(555, 100); for (const id of ['radar', 'guns', 'guns', 'hangar', 'hangar']) s = buy(s, id);
+  assert.deepEqual(s.upgrades, { radar: 1, guns: 2, hangar: 2 }); assert.deepEqual(validate(json(s)), s);
+});
+test('policy: spending Orbs on repairs and upgrades sinks fewer runs than flying the same and keeping them (150 seeds x 30 steps)', () => {
+  const flyRun = (sd, spend) => {
+    let s = newFortress(sd * 6151, 'veteran');
+    for (let i = 0; i < 30 && !s.over; i++) {
+      if (spend) {
+        while (s.hull <= 6 && s.hull < HULL_MAX && s.orbs >= REPAIR_COST) s = repair(s);
+        for (const id of ['guns', 'radar', 'hangar']) { const up = nextUpgrade(s, id); if (up && s.orbs >= up.cost + 2) s = buy(s, id); }
+      }
+      const q = situations(s).find(q => q.formation && q.reach) || situations(s).find(q => q.key === 'patrol'), b = brief(s, q.key, compose);
+      s = applyOutcome(launch(s, b), b.id, { result: 'cleared', score: 10, frames: 20 }).state;
+    }
+    return s.over === 'sunk';
+  };
+  let spent = 0, kept = 0;
+  for (let sd = 1; sd <= 150; sd++) { if (flyRun(sd, true)) spent++; if (flyRun(sd, false)) kept++; }
+  if (process.argv.includes('--verbose')) console.log('sunk with spending', spent, 'without', kept, 'of 150');
+  assert.ok(spent < kept, 'with spending ' + spent + ', without ' + kept);
 });

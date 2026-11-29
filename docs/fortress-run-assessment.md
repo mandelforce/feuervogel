@@ -405,6 +405,7 @@ A composed sortie always has `S.daily`: the composer's input that `sortieOf` reb
 | M3 situations | done: formations (Orb convoys, assault groups) moving one place per strategic step; threats and opportunities with reach (2 steps); Hold position; briefs with a purpose whose sortie holds a fitting encounter, found among the composer's sub-seeds (no composer change); reports | 1.2.6.69 |
 | M4 challenge | done: each brief rated Low/Moderate/High/Extreme with a main threat, from its composed sortie (encounters at Veteran's budget column, boss form, ground heat, length, opposing force); independent of mode difficulty (tested); runs start with one convoy and one assault; no duplicate formations | 1.2.6.70 |
 | M5 consequences | done: cleared sorties weaken or destroy their formation (a convoy's 3 Orbs captured; a patrol finds 1); a lost one costs an Orb; delivered convoys raise the enemy's stock and the strength of later assaults; strikes damage the hull (10) less the guns (1); hull 0 ends the run; stakes in each brief; debrief of effects | 1.2.6.71 |
+| M6 development | done: Orbs buy a radar mast (reach 3), flak batteries (guns stop 2, then 3) and a hangar (+1 Nova, then weapon level 2: the loadout, the one hand-over to the action game) and repairs; the challenge counts the hangar; the hub scrolls on phones with its actions pinned (a layout bug since M2, now tested) | 1.2.6.72 |
 
 **Assumptions made in M2, open to change:**
 - The map runs south (the friendly coast) to north (the enemy's heart), as the shmup flies.
@@ -440,3 +441,9 @@ A composed sortie always has `S.daily`: the composer's input that `sortieOf` reb
 - **Measured over 300 runs:**
   - Holding only sinks every run, in about 10 steps.
   - Clearing the first formation in reach every step loses 46 % of runs within 30 sorties, with about 17 Orbs earned. The pressure is intended, but it needs repair (M6) and the mode difficulty (M9) before it can be judged.
+
+**Assumptions made in M6, open to playtesting:**
+- **The upgrades:** three of them, with prices 5; 4/8; 3/6. Repair is 2 Orbs for 2 hull. Engines wait for movement (M8).
+- **Spending:** buying and repairing take no time.
+- **The hangar in the challenge:** it lowers a sortie's challenge by 0.5 per level. No other upgrade touches the challenge, because only the hangar changes the flight itself.
+- **Measured:** the same naive flying loses 77 of 150 runs without spending and 12 with it. Development matters, as design 16 asks ("does fortress development change available possibilities?").
