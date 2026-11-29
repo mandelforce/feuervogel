@@ -370,20 +370,20 @@ function brief(s, key, compose) {
    Returns { level: 0..3, label, points, parts: { encounters, boss, ground, length, force }, main: { part, ... } }.
    The weights and the bounds are tuned on the spread of real briefs (tests/fortress.test.mjs prints it); change them here only. */
 const REF_COLUMN = 1; // the encounters' bullet budgets are read at Veteran's column, whatever the run's difficulty
-/* How hard each climate's ground and bosses are to fly, measured: the hits per minute the harness's fallible bot took on Veteran before the
-   boss, the mean of its flights in tests/daily-baseline.json (byDiff.Veteran.hitsPerMin per kit; refresh with node tests/daily-baseline.mjs
-   --twice --save tests/daily-baseline.json, then copy the means here). Milestone 10's playtest (tests/fortress-playtest.mjs) found the
-   climate the strongest single cause of how hard a Fortress sortie flew, which the rating had not counted. */
-const CLIMATE_HITS = { forest: 2.97, city: 2.14, desert: 1.43, temperate: 0.92, winter: 0.74 };
+/* How hard each climate is to fly in a Fortress Run sortie, measured: the mean hits per minute the harness's fallible bot took in milestone
+   10's playtest (tests/fortress-playtest.mjs --per=6, 24 flights on Veteran; winter had no flight and takes the Daily Sortie baseline's
+   0.74). The Daily Sortie's own baseline (tests/daily-baseline.json: forest 2.97, city 2.14 ...) did not carry over: its levels are
+   hand-made, and in Fortress sorties the forest flew easy and the city hard. Refresh from a new playtest's --json. */
+const CLIMATE_HITS = { city: 1.46, desert: 0.76, forest: 0.70, temperate: 0.47, winter: 0.74 };
 const CHALLENGE = {
-  encounter: 1 / 26, // per encounter: its budget at REF_COLUMN over a typical one's (26): about 1 each
+  encounter: 0.25 / 26, // per encounter: its budget at REF_COLUMN over a typical one's (26), a quarter (milestone 10: the set pieces' count barely moved the bot's hits)
   boss: 1, // times the boss's hit-point factor (a heavy form 1.2, a light one 0.65)
-  ground: 2.5, // times the mean heat of the sortie's middle stretches (0 quiet .. 1 hot: the composer's own estimate)
+  ground: 5, // times the mean heat of the sortie's middle stretches (0 quiet .. 1 hot: the composer's own estimate); milestone 10: the part that best followed the bot's hits
   length: 1, // times how far the sortie is past 40 chunks, over 48 (0 .. 1)
   force: 0.4, // times the strength of the formation it is flown against (none for a patrol)
-  climate: 1, // times the climate's measured hits per minute (CLIMATE_HITS): its ground and bosses, as a pilot meets them
+  climate: 3, // times the climate's measured hits per minute (CLIMATE_HITS): its ground and bosses, as a pilot meets them
   support: -0.5, // per hangar level: a better-armed start makes the same sortie easier (design 5.2: the player's equipment)
-  bounds: [6.75, 8.25, 9.75], // points at which Moderate, High and Extreme begin (milestone 10: re-set to the same shares after the climate part, about 30 / 30 / 28 / 12 %)
+  bounds: [6.3, 8.5, 10.2], // points at which Moderate, High and Extreme begin (milestone 10: re-set after re-weighting, about 30 / 30 / 28 / 12 %)
   labels: ['Low', 'Moderate', 'High', 'Extreme'],
 };
 // The facts challenge() needs, built from the game's and the composer's own tables (so the game and the Node test build them alike):

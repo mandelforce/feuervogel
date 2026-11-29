@@ -1587,10 +1587,10 @@ test('win: a purposeful fixed policy wins some runs at every difficulty; wins fa
   assert.ok(sunk.rookie <= sunk.veteran && sunk.veteran <= sunk.ace, 'losses ' + JSON.stringify(sunk));
 });
 
-test('challenge: the climate part is the measured hits per minute of the brief\'s climate (milestone 10), and a forest weighs more than a winter front', () => {
+test('challenge: the climate part is the measured hits per minute of the brief\'s climate (milestone 10); the city, the hardest measured, weighs most', () => {
   const s = lit(newFortress(1357, 'veteran')), nothing = { encPlan: [], segs: [], len: 40, bossVar: null };
   for (const q of Fortress.situations(s).filter(q => q.reach)) { const b = brief(s, q.key, composeM), c = Fortress.challenge(s, b, nothing, FACTS);
     assert.equal(c.parts.climate, CHALLENGE.climate * Fortress.CLIMATE_HITS[b.kit]); }
   for (const k of Fortress.PATROL_KITS) assert.ok(Fortress.CLIMATE_HITS[k] > 0, k);
-  assert.ok(Fortress.CLIMATE_HITS.forest > Fortress.CLIMATE_HITS.winter);
+  for (const k of Fortress.PATROL_KITS) if (k !== 'city') assert.ok(Fortress.CLIMATE_HITS.city > Fortress.CLIMATE_HITS[k], k);
 });

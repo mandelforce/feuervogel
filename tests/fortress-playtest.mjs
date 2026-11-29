@@ -4,13 +4,13 @@
 // ship would have taken. Prints one line per flight and, per level, the mean hits per minute, with the rank correlation between the
 // rating's points and the hits per minute (Spearman). A rating that means something gives more hits at higher levels.
 // Needs Node and Playwright; serve the folder first (python3 -m http.server 8000).
-//   node tests/fortress-playtest.mjs [--per=3] [--diff=veteran] [--json=FILE]   (--json: every flight with the rating's parts, to fit the weights against)
+//   node tests/fortress-playtest.mjs [--per=3] [--diff=veteran] [--seed0=1] [--json=FILE]   (--json: every flight with the rating's parts, to fit the weights against)
 import { chromium } from 'playwright';
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const PAGE = process.env.STARFALL_URL || 'http://localhost:8000/';
 const arg = (k, d) => { const a = process.argv.find(x => x.startsWith('--' + k + '=')); return a ? a.split('=')[1] : d; };
-const PER = +arg('per', 3), DIFF = arg('diff', 'veteran'), JSON_OUT = arg('json', '');
+const PER = +arg('per', 3), DIFF = arg('diff', 'veteran'), JSON_OUT = arg('json', ''), SEED0 = +arg('seed0', 1); /* (--seed0: another range of runs, to check a rule on sorties it was not tuned on) */
 const harness = readFileSync(new URL('./harness.js', import.meta.url), 'utf8');
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 400, height: 700 } });
@@ -27,7 +27,7 @@ const peek = c => page.evaluate(c => window.SF.peek(c), c);
    steps, with their challenge; up to PER per level, spread over purposes (picked in the page, where the game's composer and facts are) */
 const picks = JSON.parse(await peek(`(() => { const lit = s => { const ids = Fortress.worldOf(s.seed).locations.map(l => l.id); s.explored = ids; s.sight = Object.fromEntries(ids.map(id => [id, 1e9])); return s; };
   const by = [[], [], [], []];
-  for (let sd = 1; sd < 400 && by.some(l => l.length < ${PER}); sd++) { let F = lit(Fortress.newFortress(sd * 7919, '${DIFF}'));
+  for (let sd = ${SEED0}; sd < ${SEED0} + 400 && by.some(l => l.length < ${PER}); sd++) { let F = lit(Fortress.newFortress(sd * 7919, '${DIFF}'));
     for (let i = 0; i < 5 && !F.over; i++) { for (const q of Fortress.situations(F).filter(q => q.reach)) { const b = Fortress.brief(F, q.key, fortCompose), c = fortChallengeOf(F, b);
         const L = by[c.level], same = by.flat().some(x => x.kit === b.kit && x.seed === b.seed && x.sub === b.sub); /* (never the same sortie twice) */
         if (!same && L.length < ${PER} && !L.some(x => x.purpose === b.purpose && L.length < 2)) L.push({ F: JSON.parse(JSON.stringify(F)), key: q.key, purpose: b.purpose, kit: b.kit, seed: b.seed, sub: b.sub, level: c.level, label: c.label, points: c.points, parts: c.parts, main: fortMainThreat(c) }); }
