@@ -13,10 +13,13 @@
     - An assault one or two steps away raises a red alert with the hull it would cost, for example "⚠ Assault next step: hull −2".
     - While the alert is up, the map's frame pulses and the hull segments the next step would cost blink, both in the strip and on the map.
     - The pulse redraws only the overlay, four times a second and only while the hub is open. The map itself is drawn once per change.
-  - **Less text:**
-    - The situations are icon chips with their steps and their challenge as coloured pips.
-    - The card has a title, one short line (for example "Reef Patrol · destroy: +4 Orbs") and its single action.
-    - The full sentences are the card's tooltip and its words for screen readers.
+  - **Almost no text** (owner: "even simpler with less text"):
+    - The situations are icon chips showing their steps and their challenge as coloured pips.
+    - The card is the place's name, then the challenge pips and the stakes as symbols. For example, "assault 3→1 ⚠−2" means a cleared sortie leaves the group at strength 1, and if it is left alone Graf Zeppelin loses 2 hull. "◆+1" means an Orb.
+    - The alert is symbols too: ⚠, the assault group, its steps, → Graf Zeppelin, and the hull it would cost.
+    - After a sortie, its end shows as one mark (✓, ✕ or ↩) with its score.
+    - The buttons are single words (Launch, Hold, Develop and Move side by side), so the whole hub fits on a phone screen.
+    - Every sentence is still there for screen readers and as tooltips.
   - **The core** gains `Fortress.threatsDue(F)`: the identified assault groups, their steps to Graf Zeppelin and the hull each would cost. It has 12 Node tests.
   - **The browser test** gains real taps on the map, plus the alert, the strip, Move here and the stopping of the pulse. It has 99 checks.
 - Fortress Run: on every build (build 1.2.6.78; owner: "Show it everywhere"). Settings > Fortress Run, at the title above the Daily Sortie, now shows in the published game too; until now it was on local builds only. It stays unranked and reads no other mode's data.

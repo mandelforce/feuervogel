@@ -30,7 +30,7 @@
 //  14. the goal (owner: destroy the enemy's sky fortress): unexplored, the hub says it lies in the north; explored and in reach it is the
 //      objective, its brief flies the sky fortress itself as the boss, and a cleared attack wins the run: the hub says so and offers no sortie.
 //  15. the visual hub (milestone 11): the strip shows the hull as segments, those the next step costs blinking; an assault group a step away
-//      raises the alert with the hull it would cost; the card is one short line, the full brief its words for screen readers; real taps on
+//      raises the alert with the hull it would cost; the card and the alert are symbols, the full brief their words for screen readers; real taps on
 //      the map select a unit's situation, or a place in reach with Move here, which moves Graf Zeppelin; closing the hub stops the blink.
 //   7. nothing left behind: the Campaign and a Daily Sortie started afterwards carry no Fortress tag, at the player's own difficulty,
 //      and no other mode's saved data changed.
@@ -297,15 +297,15 @@ async function tapMark(page, m) { const loc = page.locator('#fortMap'); await lo
     const segs = [...q('fortStrip').querySelectorAll('.forthull i')], S = fortMapState, mark = S.marks.find(m => m.key === a.id);
     const moves = Fortress.moves(F).map(m => m.id), free = S.marks.find(m => !m.key && !m.zeppelin && moves.includes(m.place) && !Fortress.situations(F).some(s => s.target === m.place && s.reach && (s.formation === null || s.side === 'objective')) && S.marks.every(n => n === m || Math.hypot(n.x - m.x, n.y - m.y) > 2));
     return JSON.stringify({ id: a.id, hull: F.hull, step: F.step, segs: segs.length, lit: segs.filter(s => s.style.background !== 'rgb(58, 52, 72)').length, lose: segs.filter(s => s.className === 'lose').length, now,
-      strip: q('fortStrip').getAttribute('aria-label'), alert: q('fortAlert').hidden ? null : q('fortAlert').textContent, pulse: fortPulseT !== 0, mark, free: free || null,
-      line: q('fortBrief').textContent, full: q('fortCard').getAttribute('aria-label') }); })()`);
+      strip: q('fortStrip').getAttribute('aria-label'), alert: q('fortAlert').hidden ? null : q('fortAlert').getAttribute('aria-label'), pulse: fortPulseT !== 0, mark, free: free || null,
+      line: q('fortCard').innerText.replace(/\s+/g, ' ').trim(), icons: q('fortAlert').querySelectorAll('canvas').length + q('fortBrief').querySelectorAll('canvas').length, full: q('fortCard').getAttribute('aria-label') }); })()`);
   ok(setup.segs === 10 && setup.lit === setup.hull && setup.lose === Math.min(setup.now, setup.hull) && setup.now > 0 && /^Hull \d+ of 10/.test(setup.strip), `the strip shows the hull as segments, the ones the next step would cost blinking (${setup.lit} lit, ${setup.lose} blinking)`);
   ok(setup.alert && new RegExp('Assault next step: hull −' + setup.now + '$').test(setup.alert) && setup.pulse, `an assault group a step away raises the alert, with the hull it would cost ("${setup.alert}")`);
-  ok(setup.line.length < 60 && setup.full.length > setup.line.length, `the card shows one short line; the full brief is its words for screen readers ("${setup.line}")`);
+  ok(setup.line.length < 40 && setup.full.length > 2 * setup.line.length && setup.icons >= 3, `the card and the alert are symbols, a place's name and figures; the full brief is their words for screen readers ("${setup.line}", ${setup.icons} symbols)`);
   ok(!!setup.mark, 'the assault group is a mark on the map');
   await tapMark(A, setup.mark);
   const t1 = await J(A, `(() => JSON.stringify({ sel: fortSel, pressed: (document.querySelector('#fortSits button[data-key="${setup.id}"]') || {}).ariaPressed, go: document.getElementById('fortGo').textContent }))()`);
-  ok(t1.sel === setup.id && t1.pressed === 'true' && t1.go === 'Launch sortie', `tapping its symbol selects its situation (${t1.sel})`);
+  ok(t1.sel === setup.id && t1.pressed === 'true' && t1.go === 'Launch', `tapping its symbol selects its situation (${t1.sel})`);
   if (ok(!!setup.free, 'a place Graf Zeppelin can reach is a mark on the map')) {
     await tapMark(A, setup.free);
     const t2 = await J(A, `(() => { const q = id => document.getElementById(id), o = { sel: fortSel, go: q('fortGo').textContent, dis: q('fortGo').disabled }; q('fortGo').click(); const G = fortressLoad();

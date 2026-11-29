@@ -152,7 +152,15 @@ canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;box-s
 #diffAsk .dback{display:block;width:auto;margin:10px auto 0;padding:4px 8px;background:none;border:0;box-shadow:none;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#8a84b4}#diffAsk .dback::before{content:'< '}#diffAsk .dback:hover{color:#fff0a0}
 @media (max-height:600px){#diffAsk .panel{padding:6px 10px 4px}#diffAsk h2{font-size:18px;margin-bottom:6px}#diffAsk .dmenu [data-d]{padding:4px 8px 4px 26px}#diffAsk .dmenu [data-d]::before{top:7px}#diffAsk .dextra{margin-top:8px}#diffAsk .dback{margin-top:4px;padding:2px 8px}}
 @media (prefers-reduced-motion: reduce){#diffAsk .dmenu [data-d]::before,#diffAsk .dsel button{animation:none!important}}
-#fortAsk{position:absolute;inset:0;display:none;place-items:center;background:rgba(18,14,26,.6);z-index:8}#fortAsk.open{display:grid}#fortAsk .panel{width:min(90%,340px);max-height:96%;overflow-y:auto;box-sizing:border-box} /* (it scrolls: on a phone the hub is taller than the screen) */#fortAsk .note{font-size:13px;line-height:1.3;color:#f2ecd8;margin:4px 0}#fortAsk .fortcol{display:grid;gap:5px;margin:8px 0}#fortAsk .fortrow{display:grid;grid-template-columns:1fr 1fr;gap:5px}#fortAsk .fortbar{position:sticky;bottom:-8px;display:grid;grid-template-columns:2fr 1fr;gap:5px;padding:6px 0 8px;margin-top:6px;background:#1b1830;box-shadow:0 -6px 8px -4px #120e1a;z-index:1} /* (the hub's actions stay in view while the panel scrolls: on a phone the list and the brief are taller than the screen) */#fortSits .chal,#fortChal b{font-weight:600}#fortAsk [hidden]{display:none!important} /* (a class that sets display, such as .fortcol, would otherwise show a hidden list) */#fortDiffs button{display:grid;text-align:left;gap:2px}#fortDiffs small{font-size:12px;color:#c8c0ec}#fortUps,#fortMoves{margin:0}#fortUps button,#fortMoves button{text-align:left;font-size:13px}#fortUps button i,#fortMoves button i{font-style:normal;color:#ffd070;float:right}#fortAsk button:disabled{opacity:.45;cursor:default}#fortSits button{text-align:left;font-size:13px;line-height:1.25}#fortSits button[aria-pressed="true"]{border-color:#ffd040;box-shadow:inset 0 0 0 1px #ffd040}#fortSits button.threat b{color:#ff8a70}#fortSits button.contact b{color:#c8d0e0}#fortSits button.objective b{color:#ff60c0}#fortSits button.opportunity b{color:#ffd070}#fortAsk .lbrow{display:flex;justify-content:center}#fortMap{display:block;width:100%;height:auto;image-rendering:pixelated;margin:4px 0;border:2px solid #120e1a;touch-action:manipulation;cursor:pointer}#fortAsk .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}#fortStrip{display:flex;gap:10px;align-items:center;font-size:13px;color:#f2ecd8;margin:2px 0}#fortStrip .forthull{display:flex;gap:2px}#fortStrip .forthull i{display:block;width:7px;height:10px;box-shadow:0 0 0 1px #120e1a}#fortStrip .forthull i.lose{animation:fortblink .5s steps(1) infinite}@keyframes fortblink{50%{background:#3a3448!important}}#fortStrip .fortorbs::before{content:'\25C6 ';color:#b070ff}#fortStrip .fortstock::before{content:'\25C6 ';color:#e04a3a}#fortStrip .fortstep::before{content:'\23F1 ';color:#c8c0ec}#fortAlert{margin:2px 0;padding:3px 6px;background:#5a1410;color:#ffd0c0;font-size:13px;border:1px solid #ff3020;animation:fortblink2 .5s steps(1) infinite}@keyframes fortblink2{50%{border-color:#120e1a}}#fortSits{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}#fortSits .fortchip{display:flex;align-items:center;gap:4px;padding:3px 6px;font-size:12px}#fortSits .fortchip canvas{width:18px;height:18px;image-rendering:pixelated}#fortSits .fortchip small{color:#fff;background:#c03020;border:1px solid #ff6040;font-size:11px;line-height:1;padding:1px 3px;min-width:8px;text-align:center}#fortCard{margin:4px 0}#fortCardHead{display:block;font-size:14px;color:#fff0a0}#fortCardHead.threat{color:#ff8a70}#fortCardHead.objective{color:#ff60c0}#fortCardHead.won{color:#9af08a}#fortCardHead.lost{color:#ff6050}#fortDebrief{font-size:12px;color:#b8b0d8}
+#fortAsk{position:absolute;inset:0;display:none;place-items:center;background:rgba(18,14,26,.6);z-index:8}#fortAsk.open{display:grid}#fortAsk .panel{width:min(90%,340px);max-height:96%;overflow-y:auto;box-sizing:border-box} /* (it scrolls: on a phone the hub is taller than the screen) */#fortAsk .note{font-size:13px;line-height:1.3;color:#f2ecd8;margin:4px 0}#fortAsk .fortcol{display:grid;gap:5px;margin:8px 0}
+.fortpair{display:grid;grid-template-columns:1fr 1fr;gap:5px}#fortAsk .fortrow{display:grid;grid-template-columns:1fr 1fr;gap:5px}#fortAsk .fortbar{position:sticky;bottom:-8px;display:grid;grid-template-columns:2fr 1fr;gap:5px;padding:6px 0 8px;margin-top:6px;background:#1b1830;box-shadow:0 -6px 8px -4px #120e1a;z-index:1} /* (the hub's actions stay in view while the panel scrolls: on a phone the list and the brief are taller than the screen) */#fortSits .chal,#fortChal b{font-weight:600}#fortAsk [hidden]{display:none!important} /* (a class that sets display, such as .fortcol, would otherwise show a hidden list) */#fortDiffs button{display:grid;text-align:left;gap:2px}#fortDiffs small{font-size:12px;color:#c8c0ec}#fortUps,#fortMoves{margin:0}#fortUps button,#fortMoves button{text-align:left;font-size:13px}#fortUps button i,#fortMoves button i{font-style:normal;color:#ffd070;float:right}#fortAsk button:disabled{opacity:.45;cursor:default}#fortSits button{text-align:left;font-size:13px;line-height:1.25}#fortSits button[aria-pressed="true"]{border-color:#ffd040;box-shadow:inset 0 0 0 1px #ffd040}#fortSits button.threat b{color:#ff8a70}#fortSits button.contact b{color:#c8d0e0}#fortSits button.objective b{color:#ff60c0}#fortSits button.opportunity b{color:#ffd070}#fortAsk .lbrow{display:flex;justify-content:center}#fortMap{display:block;width:100%;height:auto;image-rendering:pixelated;margin:4px 0;border:2px solid #120e1a;touch-action:manipulation;cursor:pointer}#fortAsk .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}#fortStrip{display:flex;gap:10px;align-items:center;font-size:13px;color:#f2ecd8;margin:2px 0}#fortStrip .forthull{display:flex;gap:2px}#fortStrip .forthull i{display:block;width:7px;height:10px;box-shadow:0 0 0 1px #120e1a}#fortStrip .forthull i.lose{animation:fortblink .5s steps(1) infinite}@keyframes fortblink{50%{background:#3a3448!important}}#fortStrip .fortorbs::before{content:'\25C6 ';color:#b070ff}#fortStrip .fortstock::before{content:'\25C6 ';color:#e04a3a}#fortStrip .fortstep::before{content:'\23F1 ';color:#c8c0ec}#fortAlert{margin:2px 0;padding:3px 6px;background:#5a1410;color:#ffd0c0;font-size:13px;border:1px solid #ff3020;animation:fortblink2 .5s steps(1) infinite}@keyframes fortblink2{50%{border-color:#120e1a}}#fortSits{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}#fortSits .fortchip{display:flex;align-items:center;gap:4px;padding:3px 6px;font-size:12px}#fortSits .fortchip canvas{width:18px;height:18px;image-rendering:pixelated}#fortSits .fortchip small{color:#fff;background:#c03020;border:1px solid #ff6040;font-size:11px;line-height:1;padding:1px 3px;min-width:8px;text-align:center}#fortCard{margin:4px 0}#fortCardHead{display:block;font-size:14px;color:#fff0a0}#fortCardHead.threat{color:#ff8a70}#fortCardHead.objective{color:#ff60c0}#fortCardHead.won{color:#9af08a}#fortCardHead.lost{color:#ff6050}#fortDebrief{font-size:12px;color:#b8b0d8}
+#fortHub .fortrow:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:14px;font-weight:600}
+#fortHub .fortrow canvas{display:inline-block;width:auto;height:18px;image-rendering:pixelated;box-shadow:none;cursor:default}
+#fortCardHead{float:left;margin-right:10px}
+#fortCard::after{content:'';display:block;clear:both}
+.fortrow .orbs{color:#c890ff}.fortrow .hurt{color:#ff6050}.fortrow .good{color:#9af08a}.fortrow .star{color:#ff60c0}
+.fortbadge{color:#fff;background:#c03020;border:1px solid #ff6040;font-size:11px;line-height:1;padding:1px 3px}
+#fortResult{min-height:0;margin:2px 0}
 #rateAsk{position:absolute;inset:0;display:none;place-items:center;background:rgba(18,14,26,.6);z-index:8}#rateAsk.open{display:grid}#rateAsk .panel{width:min(90%,340px)}#rateAsk .note{text-align:center;font-size:14px;color:#f2ecd8}#rateStars{display:flex;gap:6px;margin:12px 0 4px}#rateStars button{flex:1;font:28px/1 'StarFall Text',monospace;padding:6px 0 4px;background:#241f3c;color:#f4d050;border:2px solid #120e1a;box-shadow:inset 0 0 0 2px #6e62a8,0 3px 0 #120e1a;cursor:pointer}#rateStars button small{display:block;font-size:12px;color:#c8c0ec;margin-top:2px}#rateStars button:hover,#rateStars button:focus-visible{background:#352e58;outline:none;box-shadow:inset 0 0 0 2px #d0a020,0 3px 0 #120e1a}#rateAsk .lbrow{display:flex;gap:8px;margin-top:10px}#rateAsk .lbrow button{flex:1;padding:10px}
 #resumeAsk,#installAsk{position:absolute;inset:0;display:none;place-items:center;background:rgba(18,14,26,.6);z-index:8}#resumeAsk.open,#installAsk.open{display:grid}#resumeAsk .panel,#installAsk .panel{width:min(90%,340px)}#resumeAsk .note,#installAsk .note{font-size:14px;color:#f2ecd8}#resumeAsk .lbrow,#installAsk .lbrow{display:flex;gap:8px;margin-top:10px}#resumeAsk .lbrow button,#installAsk .lbrow button{flex:1;padding:10px}
 #howto{position:absolute;inset:0;display:none;place-items:center;background:rgba(18,14,26,.6);line-height:1.25;z-index:7}
@@ -452,15 +460,15 @@ body[data-results="1"] #bombBtn{display:none !important}
           <p id="fortAlert" role="alert" hidden></p>
           <canvas id="fortMap" width="168" height="150" role="img" aria-label="The battlefield: tap a symbol to select it"></canvas>
           <div id="fortSits" role="group" aria-label="Situations"></div>
-          <div id="fortCard"><b id="fortCardHead"></b><p class="note" id="fortChal"></p><p class="note" id="fortBrief"></p></div>
-          <p class="note" id="fortDebrief"></p>
+          <div id="fortCard"><b id="fortCardHead"></b><div class="fortrow"><span id="fortChal"></span><span class="fortrow" id="fortBrief"></span></div></div>
+          <div id="fortResult" aria-hidden="true"></div>
+          <p class="sr" id="fortDebrief"></p>
           <p class="sr" id="fortInfo"></p>
-          <div class="fortcol"><button type="button" id="fortDev" aria-expanded="false">Develop Graf Zeppelin</button>
+          <div class="fortcol"><div class="fortpair"><button type="button" id="fortDev" aria-expanded="false">Develop</button><button type="button" id="fortMoveBtn" aria-expanded="false">Move</button></div>
             <div class="fortcol" id="fortUps" role="group" aria-label="Upgrades" hidden></div>
-            <button type="button" id="fortMoveBtn" aria-expanded="false">Move Graf Zeppelin</button>
             <div class="fortcol" id="fortMoves" role="group" aria-label="Where Graf Zeppelin can move" hidden></div>
             <button type="button" id="fortQuit" class="danger">Abandon run</button></div>
-          <div class="fortbar"><button type="button" id="fortGo">Launch sortie</button><button type="button" id="fortHold">Hold position</button></div>
+          <div class="fortbar"><button type="button" id="fortGo">Launch</button><button type="button" id="fortHold" title="Hold position: let a step pass">Hold</button></div>
         </div>
         <div class="lbrow"><button type="button" id="fortBack">Back</button></div>
       </div>
@@ -13870,7 +13878,20 @@ function fortUpgradesFill(F) {
     else add(U.name + (up.level > 1 ? ' ' + up.level : '') + ': ' + U.does[up.level - 1], up.cost + ' Orbs', F.orbs >= up.cost, G => Fortress.buy(G, id)).dataset.up = id; }
   add('Repair the hull by ' + Fortress.REPAIR_HULL + ' (' + F.hull + '/' + Fortress.HULL_MAX + ')', Fortress.REPAIR_COST + ' Orbs', F.orbs >= Fortress.REPAIR_COST && F.hull < Fortress.HULL_MAX, G => Fortress.repair(G)).dataset.up = 'repair';
 }
-// the card's one line: what to expect and what is at stake, short (the full sentences are its title and its words for screen readers)
+// a symbol as a small canvas (the map's glyphs), and a row of symbols and short figures
+function fortIcon(glyph, col) { const cv = document.createElement('canvas'), x = cv.getContext('2d'), g = FORT_GLYPH[glyph]; cv.width = g[0].length + 2; cv.height = 9; x.imageSmoothingEnabled = false; fortGlyph(x, glyph, 1, 1, col); return cv; }
+function fortBit(text, cls) { const s = document.createElement('span'); s.textContent = text; if (cls) s.className = cls; return s; }
+// what a brief puts at stake, as symbols: the unit and its strength after a cleared sortie, the Orbs it pays, the hull it costs if left alone
+function fortStakeRow(F, b) {
+  const k = Fortress.stakes(F, b), f = b.formation && F.formations.find(e => e.id === b.formation), out = [];
+  if (k.objective) out.push(fortIcon('skyfort', '#ff60c0'), fortBit('\u2192 \u2605', 'star'));
+  else if (k.unknown) out.push(fortIcon('contact', FORT_COL.contact), fortBit('?'));
+  else if (!f) out.push(fortBit('\u25c6+' + k.orbs, 'orbs'));
+  else { out.push(fortIcon(f.kind, FORT_COL[f.kind]), fortBit(f.strength + '\u2192' + (k.destroys ? '\u2715' : f.strength - k.damage), 'good'));
+    if (k.orbs) out.push(fortBit('\u25c6+' + k.orbs, 'orbs')); if (k.strike) out.push(fortBit('\u26a0\u2212' + k.strike, 'hurt')); }
+  return out;
+}
+// the card's one line, in words (kept for the tests of the words' rules; the card shows fortStakeRow)
 function fortCardLine(F, P, b) {
   const k = Fortress.stakes(F, b), f = b.formation && F.formations.find(e => e.id === b.formation), names = b.fits.map(id => ENC[id] && ENC[id].name).filter(Boolean), bits = [];
   if (names.length) bits.push(names[0]);
@@ -14042,14 +14063,15 @@ function fortAlertFill(F) {
   const el = document.getElementById('fortAlert'), soon = Fortress.threatsDue(F).filter(t => t.eta <= FORT_ALERT);
   el.hidden = !soon.length; fortPulse(soon.length > 0); if (!soon.length) return;
   const t = soon[0], hit = soon.filter(q => q.eta === t.eta).reduce((a, q) => a + q.damage, 0);
-  el.textContent = '⚠ ' + (t.eta <= 1 ? 'Assault next step' : 'Assault in ' + t.eta + ' steps') + (hit ? ': hull −' + hit : ': the guns hold it');
+  const say = (t.eta <= 1 ? 'Assault next step' : 'Assault in ' + t.eta + ' steps') + (hit ? ': hull \u2212' + hit : ': the guns hold it');
+  el.textContent = ''; el.className = 'fortrow'; el.append(fortBit('\u26a0'), fortIcon('assault', FORT_COL.assault), fortBit(t.eta, 'fortbadge'), fortBit('\u2192'), fortIcon('zeppelin', FORT_COL.zeppelin), fortBit(hit ? '\u2212' + hit : '\u2713', hit ? '' : 'good'));
+  el.setAttribute('aria-label', say); el.title = say;
 }
 // a chip: a situation as a symbol, with its steps (a threat) and its challenge as coloured pips; the words are its label for screen readers
 function fortChip(F, P, q) {
   const b = document.createElement('button'); b.type = 'button'; b.className = 'fortchip ' + q.side; b.dataset.key = q.key; b.disabled = !q.reach || !!F.active;
   const f = q.formation && P.formations.find(e => e.id === q.formation), glyph = q.side === 'objective' ? 'skyfort' : q.side === 'contact' ? 'contact' : q.side === 'patrol' ? 'airbase' : f.kind;
-  const cv = document.createElement('canvas'), x = cv.getContext('2d'), g = FORT_GLYPH[glyph]; cv.width = g[0].length + 2; cv.height = 9; x.imageSmoothingEnabled = false;
-  fortGlyph(x, glyph, 1, 1, glyph === 'skyfort' ? '#ff60c0' : glyph === 'assault' ? FORT_COL.assault : glyph === 'convoy' ? FORT_COL.convoy : glyph === 'contact' ? FORT_COL.contact : FORT_COL.friend); b.append(cv);
+  b.append(fortIcon(glyph, glyph === 'skyfort' ? '#ff60c0' : glyph === 'assault' ? FORT_COL.assault : glyph === 'convoy' ? FORT_COL.convoy : glyph === 'contact' ? FORT_COL.contact : FORT_COL.friend));
   if (q.eta !== null && q.eta !== undefined) { const e = document.createElement('small'); e.textContent = q.eta; b.append(e); }
   let label = fortSitText(P, q);
   if (q.reach && !F.active) { const c = fortChallengeOf(F, Fortress.brief(F, q.key, fortCompose)), k = document.createElement('span'); k.className = 'chal'; k.dataset.label = c.label; k.style.color = FORT_CHAL_COL[c.level]; k.textContent = fortPips(c); b.append(k); label += ', challenge ' + c.label; }
@@ -14057,16 +14079,16 @@ function fortChip(F, P, q) {
   b.addEventListener('click', () => { fortSel = q.key; sfx('tick'); fortHubFill(fortressLoad()); }); return b;
 }
 // the card's line, and the full sentences behind it (its tooltip and its words for screen readers)
-function fortCardSay(line, full) { const c = document.getElementById('fortCard'); document.getElementById('fortBrief').textContent = line; c.title = full || ''; c.setAttribute('aria-label', full || line); }
+function fortCardSay(line, full) { const c = document.getElementById('fortCard'), r = document.getElementById('fortBrief'); r.textContent = ''; if (Array.isArray(line)) r.append(...line); else r.textContent = line; c.title = full || ''; c.setAttribute('aria-label', full || r.textContent); }
 function fortHubFill(F, debrief) {
   const el = id => document.getElementById(id), P = Fortress.picture(F), at = P.locations.find(l => l.id === P.pos), last = F.history[F.history.length - 1];
   fortStripFill(F);
   if (F.over) { fortPulse(false); el('fortAlert').hidden = true; drawFortMapBase(F, P, null);
     el('fortInfo').textContent = F.over === 'won' ? 'Victory: the sky fortress is destroyed, after ' + F.step + (F.step === 1 ? ' step and ' : ' steps and ') + F.history.length + (F.history.length === 1 ? ' sortie' : ' sorties') + '. Graf Zeppelin\'s hull ' + F.hull + '/' + Fortress.HULL_MAX + '.' : 'Graf Zeppelin is lost at ' + at.name + ' after ' + F.step + ' steps and ' + F.history.length + ' sorties.';
     el('fortCardHead').textContent = F.over === 'won' ? 'Victory' : 'Graf Zeppelin is lost'; el('fortCardHead').className = F.over === 'won' ? 'won' : 'lost';
-    el('fortDebrief').textContent = fortReports(F, P, null); el('fortSits').textContent = ''; fortCardSay(F.over === 'won' ? 'End the run to begin a new one.' : 'The run is over. Abandon it to begin a new one.'); el('fortQuit').textContent = F.over === 'won' ? 'End run' : 'Abandon run';
+    el('fortResult').textContent = ''; el('fortDebrief').textContent = fortReports(F, P, null); el('fortSits').textContent = ''; fortCardSay('', F.over === 'won' ? 'End the run to begin a new one.' : 'The run is over. Abandon it to begin a new one.'); el('fortQuit').textContent = F.over === 'won' ? 'End run' : 'Abandon run';
     el('fortDev').hidden = el('fortMoveBtn').hidden = true; fortDevOpen = fortMoveOpen = false; el('fortChal').textContent = el('fortChal').title = '';
-    el('fortGo').disabled = el('fortHold').disabled = true; el('fortGo').textContent = 'Launch sortie'; el('fortQuit').disabled = false; fortUpgradesFill(F); fortMovesFill(F); return; }
+    el('fortGo').disabled = el('fortHold').disabled = true; el('fortGo').textContent = 'Launch'; el('fortQuit').disabled = false; fortUpgradesFill(F); fortMovesFill(F); return; }
   const sits = Fortress.situations(F), pickable = sits.filter(q => q.reach);
   if (!fortSel || (!pickable.some(q => q.key === fortSel) && !(fortSel.startsWith('place:') && P.locations.some(l => fortPlaceSel(l.id) === fortSel)))) fortSel = pickable[0].key; /* (the most urgent in reach first) */
   el('fortInfo').textContent = (P.skyfort ? '' : 'The enemy\'s sky fortress lies somewhere in the north: find it and destroy it. ') + 'Graf Zeppelin at ' + at.name + '. Hull ' + F.hull + '/' + Fortress.HULL_MAX + ', ' + F.orbs + ' Orbs. Enemy Orb stock ' + F.enemy.stock + '. ' + FORT_DIFF_NAME[F.diff] + ', step ' + F.step + '.';
@@ -14074,17 +14096,19 @@ function fortHubFill(F, debrief) {
   const head = debrief ? 'Sortie ' + debrief.n + ' over ' + fortPlace(P, debrief.target, debrief.kit) + ': ' + FORT_RESULT[debrief.result] + ', score ' + debrief.score + '.'
     : last ? 'Last: sortie ' + last.n + ', ' + FORT_RESULT[last.result] + (last.abandoned ? ' (never reported back)' : '') + '.' : 'No sorties flown yet.';
   el('fortDebrief').textContent = (head + ' ' + fortReports(F, P, debrief && 'M' + debrief.n)).trim();
+  const res = el('fortResult'); res.textContent = ''; res.className = 'fortrow'; /* (right after a sortie: its end as one mark and its score; the words are for screen readers) */
+  if (debrief) res.append(fortBit(debrief.result === 'cleared' ? '\u2713' : debrief.result === 'lost' ? '\u2715' : '\u21a9', debrief.result === 'cleared' ? 'good' : 'hurt'), fortBit(String(debrief.score)));
   const box = el('fortSits'); box.textContent = ''; for (const q of sits) box.append(fortChip(F, P, q));
   const S = fortSelection(F, sits), ch = el('fortChal'), go = el('fortGo'), head2 = el('fortCardHead'); ch.textContent = ch.title = ''; head2.className = '';
-  if (F.active) { head2.textContent = 'Sortie ' + F.active.n + ' in the air'; fortCardSay('Resume it from the title.'); go.textContent = 'Launch sortie'; go.disabled = true; }
+  if (F.active) { head2.textContent = 'Sortie ' + F.active.n + ' in the air'; fortCardSay('', 'Resume it from the title.'); go.textContent = 'Launch'; go.disabled = true; }
   else if (S.sit) { const b = Fortress.brief(F, S.sit.key, fortCompose), c = fortChallengeOf(F, b), k = document.createElement('b');
-    head2.textContent = FORT_PURPOSE[b.purpose] + ': ' + fortName(P, b.target); head2.className = S.sit.side;
-    fortCardSay(fortCardLine(F, P, b), fortBriefText(P, b) + ' ' + fortStakesText(F, b));
-    k.style.color = FORT_CHAL_COL[c.level]; k.textContent = fortPips(c) + ' ' + c.label; ch.append(k, ' ' + fortMainThreat(c)); ch.title = 'Challenge: ' + c.label + '. Main threat: ' + fortMainThreat(c) + '.' + (c.unknown ? ' The contact\'s own force is unknown.' : '');
-    go.textContent = 'Launch sortie'; go.disabled = !S.sit.reach; }
+    head2.textContent = fortName(P, b.target); head2.className = S.sit.side;
+    fortCardSay(fortStakeRow(F, b), fortBriefText(P, b) + ' ' + fortStakesText(F, b));
+    k.style.color = FORT_CHAL_COL[c.level]; k.textContent = fortPips(c); ch.append(k); ch.title = 'Challenge: ' + c.label + '. Main threat: ' + fortMainThreat(c) + '.' + (c.unknown ? ' The contact\'s own force is unknown.' : '');
+    go.textContent = 'Launch'; go.disabled = !S.sit.reach; }
   else { const l = P.locations.find(q => fortPlaceSel(q.id) === fortSel); head2.textContent = l.id === P.pos ? 'Graf Zeppelin at ' + l.name : l.name;
-    fortCardSay(fortPlace(P, l.id) + (S.move ? ': Graf Zeppelin can move here (a step).' : l.id === P.pos ? '' : ': out of Graf Zeppelin\'s range.'));
-    go.textContent = S.move ? 'Move here' : 'Launch sortie'; go.disabled = !S.move; }
+    fortCardSay('', fortPlace(P, l.id) + (S.move ? ': Graf Zeppelin can move here (a step).' : l.id === P.pos ? '' : ': out of Graf Zeppelin\'s range.'));
+    go.textContent = S.move ? 'Move here' : 'Launch'; go.disabled = !S.move; }
   drawFortMapBase(F, P, F.active ? null : S.sit ? { key: S.sit.formation || (S.sit.key === 'skyfort' ? 'skyfort' : null), place: S.sit.target } : { place: S.place });
   el('fortHold').disabled = el('fortQuit').disabled = !!F.active; /* (a sortie waiting to be resumed keeps its run) */
   el('fortDev').hidden = el('fortMoveBtn').hidden = false; fortUpgradesFill(F); fortMovesFill(F);
