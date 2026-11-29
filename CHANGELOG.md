@@ -1,6 +1,24 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Fortress Run, milestone 11: the visual hub (build 1.2.6.79; owner, after a playtest: the map "is confusing and I didn't feel urgency"; "an interactive map with symbols ... avoid text and go for visual communication"; "visible clock").
+  - **The map is interactive:** tap a symbol to select it.
+    - Every place is drawn as a symbol of its kind. Places out of Graf Zeppelin's reach are dimmed.
+    - Units stand where they are: convoys amber, assault groups red, with their strength as pips and their route drawn. Radar contacts show as a "?".
+    - Graf Zeppelin and the enemy's sky fortress are drawn as carriers, each with a hull bar.
+    - A tap on a unit selects its situation. A tap on a place in reach offers Move here.
+  - **The visible clock:**
+    - A strip above the map shows the hull as ten segments, then the Orbs, the enemy's stock and the step.
+    - Each assault group shows a countdown badge with its steps to Graf Zeppelin.
+    - An assault one or two steps away raises a red alert with the hull it would cost, for example "⚠ Assault next step: hull −2".
+    - While the alert is up, the map's frame pulses and the hull segments the next step would cost blink, both in the strip and on the map.
+    - The pulse redraws only the overlay, four times a second and only while the hub is open. The map itself is drawn once per change.
+  - **Less text:**
+    - The situations are icon chips with their steps and their challenge as coloured pips.
+    - The card has a title, one short line (for example "Reef Patrol · destroy: +4 Orbs") and its single action.
+    - The full sentences are the card's tooltip and its words for screen readers.
+  - **The core** gains `Fortress.threatsDue(F)`: the identified assault groups, their steps to Graf Zeppelin and the hull each would cost. It has 12 Node tests.
+  - **The browser test** gains real taps on the map, plus the alert, the strip, Move here and the stopping of the pulse. It has 99 checks.
 - Fortress Run: on every build (build 1.2.6.78; owner: "Show it everywhere"). Settings > Fortress Run, at the title above the Daily Sortie, now shows in the published game too; until now it was on local builds only. It stays unranked and reads no other mode's data.
 - Fortress Run, milestone 10: the playtest pass and the design notes (build 1.2.6.77; `docs/fortress-run-design-notes.md`).
   - **The playtest:** `tests/fortress-playtest.mjs` (by hand) flies Fortress briefs of every challenge level in the real game with the harness's fallible bot and compares the rating with the hits taken.

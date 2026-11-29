@@ -309,6 +309,7 @@ The aim is a playable loop early. Each milestone keeps the Enigma (`enigma.mjs`,
 | M8 | **Moving the fortress and its defence**: travel in steps (ETA), exposure, auto-defence against small formations, elites need the player | core rules + hub | M3, M6 | Node |
 | M9 | **Mode pressure**: Rookie/Veteran/Ace change response time, spawn rate, recovery and coordination | a data table in the core | M3–M8 | Node: same world seed, different pressure; the challenge function is unchanged |
 | M10 | Playtest pass, tuning, this document updated | none | all | the playtest questions in design §16 |
+| M11 | **Visual hub** (owner, after a playtest): a tap-to-select symbol map, carriers with hull bars, a visible clock (hull strip, countdown badges, alert with its cost) | `Fortress.threatsDue` | M10 | Node + browser (real taps) |
 
 M1 to M5 already cover steps 1 to 11 of design §16 in a thin form: Orbs exist from M5, and upgrades are minimal in M6.
 
@@ -411,6 +412,7 @@ A composed sortie always has `S.daily`: the composer's input that `sortieOf` reb
 | M9 mode difficulty | done: Rookie/Veteran/Ace set the war's pressure (formations at once, assault share, enemy growth, repairs, Orb yields, cost of a lost aircraft) in one table; same map and systems per seed; challenge unaffected; tuned to 1 % / 39 % / 72 % runs lost (fixed policy, 30 steps) | 1.2.6.75 |
 | Goal | done (owner): destroying the enemy's sky fortress (at the northernmost stronghold, flown as the sky fortress boss) wins the run; with a purposeful bot 94 / 75 / 62 % won in 40 steps (Rookie, Veteran, Ace), in about 8 steps | 1.2.6.76 |
 | M10 playtest and notes | done: the challenge flown for real by a bot (48 flights), re-weighted from what it showed and checked on fresh sorties (rank correlation 0.01 → 0.45); `docs/fortress-run-design-notes.md` holds the design against the build | 1.2.6.77 |
+| M11 visual hub | done: an interactive symbol map (units where they stand, with strength pips and routes; Graf Zeppelin and the sky fortress as carriers with hull bars; tap to select, Move here); a visible clock (a hull strip, countdown badges, a red alert one or two steps ahead with the hull it costs, blinking); icon chips and a one-line card, the full sentences for screen readers | 1.2.6.79 |
 
 **Assumptions made in M2, open to change:**
 - The map runs south (the friendly coast) to north (the enemy's heart), as the shmup flies.

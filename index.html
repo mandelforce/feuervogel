@@ -152,7 +152,7 @@ canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;box-s
 #diffAsk .dback{display:block;width:auto;margin:10px auto 0;padding:4px 8px;background:none;border:0;box-shadow:none;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#8a84b4}#diffAsk .dback::before{content:'< '}#diffAsk .dback:hover{color:#fff0a0}
 @media (max-height:600px){#diffAsk .panel{padding:6px 10px 4px}#diffAsk h2{font-size:18px;margin-bottom:6px}#diffAsk .dmenu [data-d]{padding:4px 8px 4px 26px}#diffAsk .dmenu [data-d]::before{top:7px}#diffAsk .dextra{margin-top:8px}#diffAsk .dback{margin-top:4px;padding:2px 8px}}
 @media (prefers-reduced-motion: reduce){#diffAsk .dmenu [data-d]::before,#diffAsk .dsel button{animation:none!important}}
-#fortAsk{position:absolute;inset:0;display:none;place-items:center;background:rgba(18,14,26,.6);z-index:8}#fortAsk.open{display:grid}#fortAsk .panel{width:min(90%,340px);max-height:96%;overflow-y:auto;box-sizing:border-box} /* (it scrolls: on a phone the hub is taller than the screen) */#fortAsk .note{font-size:13px;line-height:1.3;color:#f2ecd8;margin:4px 0}#fortAsk .fortcol{display:grid;gap:5px;margin:8px 0}#fortAsk .fortrow{display:grid;grid-template-columns:1fr 1fr;gap:5px}#fortAsk .fortbar{position:sticky;bottom:-8px;display:grid;grid-template-columns:2fr 1fr;gap:5px;padding:6px 0 8px;margin-top:6px;background:#1b1830;box-shadow:0 -6px 8px -4px #120e1a;z-index:1} /* (the hub's actions stay in view while the panel scrolls: on a phone the list and the brief are taller than the screen) */#fortSits .chal,#fortChal b{font-weight:600}#fortAsk [hidden]{display:none!important} /* (a class that sets display, such as .fortcol, would otherwise show a hidden list) */#fortDiffs button{display:grid;text-align:left;gap:2px}#fortDiffs small{font-size:12px;color:#c8c0ec}#fortUps,#fortMoves{margin:0}#fortUps button,#fortMoves button{text-align:left;font-size:13px}#fortUps button i,#fortMoves button i{font-style:normal;color:#ffd070;float:right}#fortAsk button:disabled{opacity:.45;cursor:default}#fortSits button{text-align:left;font-size:13px;line-height:1.25}#fortSits button[aria-pressed="true"]{border-color:#ffd040;box-shadow:inset 0 0 0 1px #ffd040}#fortSits button.threat b{color:#ff8a70}#fortSits button.contact b{color:#c8d0e0}#fortSits button.objective b{color:#ff60c0}#fortSits button.opportunity b{color:#ffd070}#fortAsk .lbrow{display:flex;justify-content:center}#fortMap{display:block;width:100%;height:auto;image-rendering:pixelated;margin:6px 0 2px;border:2px solid #120e1a}
+#fortAsk{position:absolute;inset:0;display:none;place-items:center;background:rgba(18,14,26,.6);z-index:8}#fortAsk.open{display:grid}#fortAsk .panel{width:min(90%,340px);max-height:96%;overflow-y:auto;box-sizing:border-box} /* (it scrolls: on a phone the hub is taller than the screen) */#fortAsk .note{font-size:13px;line-height:1.3;color:#f2ecd8;margin:4px 0}#fortAsk .fortcol{display:grid;gap:5px;margin:8px 0}#fortAsk .fortrow{display:grid;grid-template-columns:1fr 1fr;gap:5px}#fortAsk .fortbar{position:sticky;bottom:-8px;display:grid;grid-template-columns:2fr 1fr;gap:5px;padding:6px 0 8px;margin-top:6px;background:#1b1830;box-shadow:0 -6px 8px -4px #120e1a;z-index:1} /* (the hub's actions stay in view while the panel scrolls: on a phone the list and the brief are taller than the screen) */#fortSits .chal,#fortChal b{font-weight:600}#fortAsk [hidden]{display:none!important} /* (a class that sets display, such as .fortcol, would otherwise show a hidden list) */#fortDiffs button{display:grid;text-align:left;gap:2px}#fortDiffs small{font-size:12px;color:#c8c0ec}#fortUps,#fortMoves{margin:0}#fortUps button,#fortMoves button{text-align:left;font-size:13px}#fortUps button i,#fortMoves button i{font-style:normal;color:#ffd070;float:right}#fortAsk button:disabled{opacity:.45;cursor:default}#fortSits button{text-align:left;font-size:13px;line-height:1.25}#fortSits button[aria-pressed="true"]{border-color:#ffd040;box-shadow:inset 0 0 0 1px #ffd040}#fortSits button.threat b{color:#ff8a70}#fortSits button.contact b{color:#c8d0e0}#fortSits button.objective b{color:#ff60c0}#fortSits button.opportunity b{color:#ffd070}#fortAsk .lbrow{display:flex;justify-content:center}#fortMap{display:block;width:100%;height:auto;image-rendering:pixelated;margin:4px 0;border:2px solid #120e1a;touch-action:manipulation;cursor:pointer}#fortAsk .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}#fortStrip{display:flex;gap:10px;align-items:center;font-size:13px;color:#f2ecd8;margin:2px 0}#fortStrip .forthull{display:flex;gap:2px}#fortStrip .forthull i{display:block;width:7px;height:10px;box-shadow:0 0 0 1px #120e1a}#fortStrip .forthull i.lose{animation:fortblink .5s steps(1) infinite}@keyframes fortblink{50%{background:#3a3448!important}}#fortStrip .fortorbs::before{content:'\25C6 ';color:#b070ff}#fortStrip .fortstock::before{content:'\25C6 ';color:#e04a3a}#fortStrip .fortstep::before{content:'\23F1 ';color:#c8c0ec}#fortAlert{margin:2px 0;padding:3px 6px;background:#5a1410;color:#ffd0c0;font-size:13px;border:1px solid #ff3020;animation:fortblink2 .5s steps(1) infinite}@keyframes fortblink2{50%{border-color:#120e1a}}#fortSits{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}#fortSits .fortchip{display:flex;align-items:center;gap:4px;padding:3px 6px;font-size:12px}#fortSits .fortchip canvas{width:18px;height:18px;image-rendering:pixelated}#fortSits .fortchip small{color:#fff;background:#c03020;border:1px solid #ff6040;font-size:11px;line-height:1;padding:1px 3px;min-width:8px;text-align:center}#fortCard{margin:4px 0}#fortCardHead{display:block;font-size:14px;color:#fff0a0}#fortCardHead.threat{color:#ff8a70}#fortCardHead.objective{color:#ff60c0}#fortCardHead.won{color:#9af08a}#fortCardHead.lost{color:#ff6050}#fortDebrief{font-size:12px;color:#b8b0d8}
 #rateAsk{position:absolute;inset:0;display:none;place-items:center;background:rgba(18,14,26,.6);z-index:8}#rateAsk.open{display:grid}#rateAsk .panel{width:min(90%,340px)}#rateAsk .note{text-align:center;font-size:14px;color:#f2ecd8}#rateStars{display:flex;gap:6px;margin:12px 0 4px}#rateStars button{flex:1;font:28px/1 'StarFall Text',monospace;padding:6px 0 4px;background:#241f3c;color:#f4d050;border:2px solid #120e1a;box-shadow:inset 0 0 0 2px #6e62a8,0 3px 0 #120e1a;cursor:pointer}#rateStars button small{display:block;font-size:12px;color:#c8c0ec;margin-top:2px}#rateStars button:hover,#rateStars button:focus-visible{background:#352e58;outline:none;box-shadow:inset 0 0 0 2px #d0a020,0 3px 0 #120e1a}#rateAsk .lbrow{display:flex;gap:8px;margin-top:10px}#rateAsk .lbrow button{flex:1;padding:10px}
 #resumeAsk,#installAsk{position:absolute;inset:0;display:none;place-items:center;background:rgba(18,14,26,.6);z-index:8}#resumeAsk.open,#installAsk.open{display:grid}#resumeAsk .panel,#installAsk .panel{width:min(90%,340px)}#resumeAsk .note,#installAsk .note{font-size:14px;color:#f2ecd8}#resumeAsk .lbrow,#installAsk .lbrow{display:flex;gap:8px;margin-top:10px}#resumeAsk .lbrow button,#installAsk .lbrow button{flex:1;padding:10px}
 #howto{position:absolute;inset:0;display:none;place-items:center;background:rgba(18,14,26,.6);line-height:1.25;z-index:7}
@@ -448,12 +448,13 @@ body[data-results="1"] #bombBtn{display:none !important}
           <p class="note">The difficulty sets the war's pressure and the sorties' action difficulty. Each sortie's own challenge is shown before you fly it.</p>
         </div>
         <div id="fortHub" hidden>
-          <canvas id="fortMap" width="224" height="136" role="img" aria-label="The battlefield"></canvas>
-          <p class="note" id="fortInfo"></p>
+          <div id="fortStrip" role="status"></div>
+          <p id="fortAlert" role="alert" hidden></p>
+          <canvas id="fortMap" width="168" height="150" role="img" aria-label="The battlefield: tap a symbol to select it"></canvas>
+          <div id="fortSits" role="group" aria-label="Situations"></div>
+          <div id="fortCard"><b id="fortCardHead"></b><p class="note" id="fortChal"></p><p class="note" id="fortBrief"></p></div>
           <p class="note" id="fortDebrief"></p>
-          <div class="fortcol" id="fortSits" role="group" aria-label="Situations"></div>
-          <p class="note" id="fortBrief"></p>
-          <p class="note" id="fortChal"></p>
+          <p class="sr" id="fortInfo"></p>
           <div class="fortcol"><button type="button" id="fortDev" aria-expanded="false">Develop Graf Zeppelin</button>
             <div class="fortcol" id="fortUps" role="group" aria-label="Upgrades" hidden></div>
             <button type="button" id="fortMoveBtn" aria-expanded="false">Move Graf Zeppelin</button>
@@ -6822,6 +6823,16 @@ function sortieEffects(s, b, result) {
   s.formations = s.formations.filter(e => e !== f);
   const orbs = f.kind === 'convoy' ? P.cargo : 0; s.orbs += orbs; note(s, { what: 'destroyed', id: f.id, kind: f.kind, at: f.at, orbs });
 }
+/* The visible clock (owner, 2026-11-29: urgency from a visible clock): the assault groups the player has identified, how many steps each
+   needs to reach Graf Zeppelin where it lies now (they pursue it, so it is their distance to it), and the hull each would take if it
+   arrived as it is, after the guns. Nearest first. Hidden and unidentified ones are not counted: what the fog hides stays hidden. */
+function threatsDue(s) {
+  if (s.over) return [];
+  const w = worldOf(s.seed), out = [];
+  for (const f of s.formations) { if (f.kind !== 'assault' || knowledge(s, w, f.at) !== 'identified') continue;
+    out.push({ id: f.id, at: f.at, eta: distance(w, f.at, s.pos), strength: f.strength, damage: Math.min(s.hull, Math.max(0, f.strength - gunsOf(s))) }); }
+  return out.sort((a, b) => a.eta - b.eta || (a.id < b.id ? -1 : 1));
+}
 // what a brief puts at stake, for the hub to say before launch: { orbs: captured if cleared, damage: to its formation, strike: what its
 // formation would do to the hull if it arrived as it is now, after the guns }
 function stakes(s, b) {
@@ -7126,7 +7137,7 @@ function hold(s) {
 
 const Fortress = { VERSION, WORLD_VERSION, DIFFS, ACTION, PRESSURE, pressure, PATROL_KITS, RESULTS, HISTORY_MAX, MAP_SIZE, BANDS, THEATRES, SITES, NAMES,
   FORMATIONS, FORMATIONS_MAX, FORMATIONS_START, REACH, LOG_MAX, PURPOSE_ENC, SUB_TRIES, REF_COLUMN, CLIMATE_HITS, CHALLENGE, encounterFacts, heatFacts,
-  HULL_MAX, GUNS, CARGO, FOUND, REPLACE, CLEARED_DAMAGE, STOCK_STEP, ASSAULT_GROWTH, strengthOf, stakes,
+  HULL_MAX, GUNS, CARGO, FOUND, REPLACE, CLEARED_DAMAGE, STOCK_STEP, ASSAULT_GROWTH, strengthOf, stakes, threatsDue,
   UPGRADES, REPAIR_COST, REPAIR_HULL, reachOf, gunsOf, loadout, nextUpgrade, buy, repair,
   VISUAL, RADAR, SIGHT_STEPS, LEAD, radarOf, knowledge, SPEED, speedOf, moves, move, SKYFORT_KIND, SKYFORT_STRENGTH, skyfortOf,
   hash, hashInt, worldOf, locationOf, neighbours, routeBetween, distance, advance, picture, situations, brief, challenge, newFortress, validate, launch, applyOutcome, hold };
@@ -7155,7 +7166,7 @@ function rsRun(o, k, fn) { const po = rsObj, pk = rsKey; rsObj = o; rsKey = k; t
 const onStream = (on, fn) => function (...a) { const was = simOn; simOn = on; try { return fn.apply(this, a); } finally { simOn = was; } };
 // fx(): run a visual-effect block on the free stream. Used where an effect only runs when lowFX is off (a speed setting that differs between devices).
 const fx = fn => onStream(false, fn)();
-const VERSION = '1.2.6.78'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
+const VERSION = '1.2.6.79'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
 const FRAME2 = document.documentElement.classList.contains('standalone') ? 0 : 12; // the 6px frame on both sides (none in the Home Screen app)
 const W = 224, H = (() => {
   // size the playfield to the box #app really offers (minus its padding and the frame), so it fills the screen width
@@ -13859,6 +13870,15 @@ function fortUpgradesFill(F) {
     else add(U.name + (up.level > 1 ? ' ' + up.level : '') + ': ' + U.does[up.level - 1], up.cost + ' Orbs', F.orbs >= up.cost, G => Fortress.buy(G, id)).dataset.up = id; }
   add('Repair the hull by ' + Fortress.REPAIR_HULL + ' (' + F.hull + '/' + Fortress.HULL_MAX + ')', Fortress.REPAIR_COST + ' Orbs', F.orbs >= Fortress.REPAIR_COST && F.hull < Fortress.HULL_MAX, G => Fortress.repair(G)).dataset.up = 'repair';
 }
+// the card's one line: what to expect and what is at stake, short (the full sentences are its title and its words for screen readers)
+function fortCardLine(F, P, b) {
+  const k = Fortress.stakes(F, b), f = b.formation && F.formations.find(e => e.id === b.formation), names = b.fits.map(id => ENC[id] && ENC[id].name).filter(Boolean), bits = [];
+  if (names.length) bits.push(names[0]);
+  if (k.objective) bits.push('wins the war'); else if (k.unknown) bits.push('force unknown');
+  else if (!f) bits.push('+' + k.orbs + ' Orb' + (k.orbs === 1 ? '' : 's'));
+  else { bits.push(k.destroys ? (k.orbs ? 'destroy: +' + k.orbs + ' Orbs' : 'destroy it') : 'weaken to ' + (f.strength - k.damage)); if (k.strike) bits.push('else hull \u2212' + k.strike); }
+  return bits.join(' \u00b7 ');
+}
 // what a brief puts at stake (Fortress.stakes), in words
 function fortStakesText(F, b) {
   const k = Fortress.stakes(F, b), f = b.formation && F.formations.find(e => e.id === b.formation);
@@ -13899,36 +13919,6 @@ function openFortress(debrief) {
   if (F) { el('fortDev').hidden = el('fortMoveBtn').hidden = false; fortHubFill(F, debrief); }
   el('fortAsk').classList.add('open'); const f = el(F ? (F.active ? 'fortBack' : F.over ? 'fortQuit' : 'fortGo') : 'fortNewV'); if (f) f.focus();
 }
-function fortHubFill(F, debrief) {
-  const el = id => document.getElementById(id), P = Fortress.picture(F), at = P.locations.find(l => l.id === P.pos), last = F.history[F.history.length - 1];
-  if (F.over) { drawFortMap(P, null); el('fortInfo').textContent = F.over === 'won' ? 'Victory: the sky fortress is destroyed, after ' + F.step + (F.step === 1 ? ' step and ' : ' steps and ') + F.history.length + (F.history.length === 1 ? ' sortie' : ' sorties') + '. Graf Zeppelin\'s hull ' + F.hull + '/' + Fortress.HULL_MAX + '.' : 'Graf Zeppelin is lost at ' + at.name + ' after ' + F.step + ' steps and ' + F.history.length + ' sorties.';
-    el('fortDebrief').textContent = fortReports(F, P, null); el('fortSits').textContent = ''; el('fortBrief').textContent = F.over === 'won' ? 'End the run to begin a new one.' : 'The run is over. Abandon it to begin a new one.'; el('fortQuit').textContent = F.over === 'won' ? 'End run' : 'Abandon run';
-    el('fortDev').hidden = el('fortMoveBtn').hidden = true; fortDevOpen = fortMoveOpen = false; /* (nothing to develop or move once the run is over) */ el('fortChal').textContent = '';
-    el('fortGo').disabled = el('fortHold').disabled = true; el('fortQuit').disabled = false; fortUpgradesFill(F); fortMovesFill(F); return; }
-  const sits = Fortress.situations(F), pickable = sits.filter(q => q.reach);
-  if (!pickable.some(q => q.key === fortSel)) fortSel = pickable[0].key; /* (the most urgent one in reach first: situations() sorts threats first) */
-  el('fortInfo').textContent = (P.skyfort ? '' : 'The enemy\'s sky fortress lies somewhere in the north: find it and destroy it. ') + 'Graf Zeppelin at ' + at.name + '. Hull ' + F.hull + '/' + Fortress.HULL_MAX + ', ' + F.orbs + ' Orbs. Enemy Orb stock ' + F.enemy.stock + '. ' + FORT_DIFF_NAME[F.diff] + ', step ' + F.step + '.';
-  const head = debrief ? 'Sortie ' + debrief.n + ' over ' + fortPlace(P, debrief.target, debrief.kit) + ': ' + FORT_RESULT[debrief.result] + ', score ' + debrief.score + '.'
-    : last ? 'Last: sortie ' + last.n + ', ' + FORT_RESULT[last.result] + (last.abandoned ? ' (never reported back)' : '') + '.' : 'No sorties flown yet.';
-  el('fortDebrief').textContent = (head + ' ' + fortReports(F, P, debrief && 'M' + debrief.n)).trim();
-  const box = el('fortSits'); box.textContent = '';
-  for (const q of sits) { const b = document.createElement('button'); b.type = 'button'; b.className = q.side; b.dataset.key = q.key; b.disabled = !q.reach || !!F.active;
-    b.setAttribute('aria-pressed', String(q.key === fortSel && !F.active)); const t = document.createElement('b'); t.textContent = FORT_SIDE[q.side] + ': '; b.append(t, fortSitText(P, q));
-    if (q.reach && !F.active) { const c = fortChallengeOf(F, Fortress.brief(F, q.key, fortCompose)), k = document.createElement('span'); k.className = 'chal'; k.style.color = FORT_CHAL_COL[c.level]; k.textContent = ' \u00b7 ' + c.label; b.append(k); }
-    b.addEventListener('click', () => { fortSel = q.key; sfx('tick'); fortHubFill(fortressLoad()); }); box.append(b); }
-  const sel = sits.find(q => q.key === fortSel), b = F.active || Fortress.brief(F, fortSel, fortCompose);
-  el('fortBrief').textContent = F.active ? 'Sortie ' + F.active.n + ' is still in the air: resume it from the title.' : fortBriefText(P, b) + ' ' + fortStakesText(F, b);
-  const ch = el('fortChal'); ch.textContent = ''; ch.hidden = !!F.active;
-  if (!F.active) { const c = fortChallengeOf(F, b), k = document.createElement('b'); k.style.color = FORT_CHAL_COL[c.level]; k.textContent = c.label.toUpperCase() + ' ' + fortPips(c); ch.append('Challenge: ', k, ' Main threat: ' + fortMainThreat(c) + '.' + (c.unknown ? ' The contact\'s own force is unknown.' : '')); }
-  drawFortMap(P, F.active ? null : sel.target, F.active ? null : sel.formation);
-  el('fortGo').disabled = el('fortHold').disabled = el('fortQuit').disabled = !!F.active; /* (a sortie waiting to be resumed keeps its run) */
-  fortUpgradesFill(F); fortMovesFill(F);
-}
-/* The battlefield in the hub: drawn once when the hub opens (never per frame), from Fortress.picture only, on a 224 x 168 canvas
-   scaled up by CSS. North is up. Each band is tinted by its climate; roads are tan, railways pale with sleepers; places are squares,
-   friendly blue, enemy red, an Orb site violet, a stronghold larger; Graf Zeppelin is the grey hull by its place; the picked situation's
-   place has a yellow frame. A formation is a small flag by its place (amber: an Orb convoy, orange: an assault group), with a dotted
-   trail along the way it will take to its goal. */
 // The fog of war (Fortress.picture says what is known): ash grey over the map, cleared in a soft circle round each explored place. Made on
 // a small canvas once per drawing (the hub draws when it opens, never per frame).
 let fortFogC = null;
@@ -13938,34 +13928,182 @@ function fortFog(c, x, P, px, py) {
   fx.globalAlpha = 0.18; fx.fillStyle = '#7a7a80'; for (let i = 0; i < 90; i++) fx.fillRect((i * 37) % fc.width, (i * 53) % fc.height, 2, 1); fx.globalAlpha = 1; /* (a little grain: ash, not a blank) */
   fx.globalCompositeOperation = 'destination-out';
   for (const l of P.locations) { const g = fx.createRadialGradient(px(l.x), py(l.y), 6, px(l.x), py(l.y), 26); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); fx.fillStyle = g; fx.fillRect(px(l.x) - 26, py(l.y) - 26, 52, 52); }
-  fx.globalCompositeOperation = 'source-over'; x.globalAlpha = 0.94; x.drawImage(fc, 0, 0); x.globalAlpha = 1;
+  fx.globalCompositeOperation = 'source-over'; x.globalAlpha = 0.82; x.drawImage(fc, 0, 0); x.globalAlpha = 1; /* (milestone 11: lighter, so the ground under the fog still reads) */
 }
 const FORT_LAND = { temperate: '#33502f', forest: '#26401f', city: '#3e3e48', desert: '#7a6640', winter: '#6f7c8c' };
-function drawFortMap(P, target, formation) { /* target: the picked situation's place; formation: its formation's id (a radar contact over unexplored ground is framed by its blip) */
-  const c = document.getElementById('fortMap'), x = c.getContext('2d'), M = Fortress.MAP_SIZE, B = Fortress.BANDS;
-  const px = v => Math.round(10 + v / M * (c.width - 20)), py = v => Math.round(c.height - 10 - v / M * (c.height - 20)), at = id => P.locations.find(l => l.id === id);
-  x.imageSmoothingEnabled = false; x.fillStyle = '#1b3550'; x.fillRect(0, 0, c.width, c.height); /* (the sea south of the coast) */
-  for (let b = 0; b < B; b++) { const l = P.locations.find(q => q.band === b); if (!l) continue; const y0 = b === B - 1 ? 0 : py((b + 1) * M / B), y1 = b ? py(b * M / B) : c.height - 14; /* (the north band runs on to the top edge; the coast's sea is at the bottom) */
-    x.fillStyle = FORT_LAND[l.kit]; x.fillRect(0, y0, c.width, y1 - y0); }
-  for (const r of P.routes) { const a = at(r.a), b = at(r.b); if (!a || !b) continue; const ax = px(a.x), ay = py(a.y), bx = px(b.x), by = py(b.y);
-    x.strokeStyle = r.kind === 'rail' ? '#d8d8e0' : '#b89a62'; x.lineWidth = r.kind === 'rail' ? 1 : 2; x.beginPath(); x.moveTo(ax + 0.5, ay + 0.5); x.lineTo(bx + 0.5, by + 0.5); x.stroke();
-    if (r.kind === 'rail') { const n = Math.max(2, Math.round(Math.hypot(bx - ax, by - ay) / 5)); x.fillStyle = '#d8d8e0'; for (let k = 1; k < n; k++) x.fillRect(Math.round(ax + (bx - ax) * k / n) - 1, Math.round(ay + (by - ay) * k / n), 3, 1); } }
-  for (const d of P.leads) { const a = at(d.from); x.strokeStyle = d.kind === 'rail' ? '#d8d8e0' : '#b89a62'; x.lineWidth = d.kind === 'rail' ? 1 : 2; x.beginPath(); x.moveTo(px(a.x) + 0.5, py(a.y) + 0.5); x.lineTo(px(d.x) + 0.5, py(d.y) + 0.5); x.stroke(); }
-  fortFog(c, x, P, px, py); /* (the fog of war over everything not explored; what is known is drawn over it) */
-  for (const l of P.locations) { const s = l.kind === 'stronghold' ? 7 : 5, lx = px(l.x) - (s >> 1), ly = py(l.y) - (s >> 1);
-    x.fillStyle = '#120e1a'; x.fillRect(lx - 1, ly - 1, s + 2, s + 2); x.fillStyle = l.side === 'allied' ? '#6ab0ff' : l.kind === 'orbsite' ? '#b070ff' : '#e04a3a'; x.fillRect(lx, ly, s, s);
-    if (l.id === target) { x.strokeStyle = '#ffd040'; x.lineWidth = 1; x.strokeRect(lx - 3.5, ly - 3.5, s + 7, s + 7); } }
-  for (const k of P.contacts) { const cx = px(k.x) - 8, cy = py(k.y) - 9; if (k.id === formation && !k.place) { x.strokeStyle = '#ffd040'; x.lineWidth = 1; x.strokeRect(cx - 3.5, cy - 3.5, 12, 12); } x.strokeStyle = '#120e1a'; x.lineWidth = 3; x.strokeRect(cx - 0.5, cy - 0.5, 6, 6); x.strokeStyle = '#d8e0f0'; x.lineWidth = 1; x.strokeRect(cx - 0.5, cy - 0.5, 6, 6); x.fillStyle = '#d8e0f0'; x.fillRect(cx + 2, cy + 2, 1, 1); } /* (a radar contact: a hollow square, nothing more known) */
-  for (const f of P.formations) { const way = [f.at].concat(f.path).map(at); x.fillStyle = f.kind === 'convoy' ? '#f0b030' : '#ff6a40';
-    for (let k = 1; k < way.length; k++) { const a = way[k - 1], b = way[k], n = Math.max(2, Math.round(Math.hypot(px(b.x) - px(a.x), py(b.y) - py(a.y)) / 4)); for (let j = 1; j < n; j += 2) x.fillRect(Math.round(px(a.x) + (px(b.x) - px(a.x)) * j / n), Math.round(py(a.y) + (py(b.y) - py(a.y)) * j / n), 1, 1); }
-    const h = at(f.at), fx0 = px(h.x) - 8, fy0 = py(h.y) - 9; x.fillStyle = '#120e1a'; x.fillRect(fx0 - 1, fy0 - 1, 7, 6); x.fillStyle = f.kind === 'convoy' ? '#f0b030' : '#ff6a40'; x.fillRect(fx0, fy0, 5, 4); x.fillStyle = '#120e1a'; x.fillRect(fx0 + 2, fy0 + 1, 1, 2);
-    for (let k = 0; k < f.strength; k++) { x.fillStyle = '#120e1a'; x.fillRect(fx0 - 1 + k * 2, fy0 - 4, 3, 3); x.fillStyle = '#f2ecd8'; x.fillRect(fx0 + k * 2, fy0 - 3, 1, 1); } } /* (its strength: one pip each) */
-  if (P.skyfort) { const k = at(P.skyfort), sx = px(k.x) - 6, sy = py(k.y) + 5; x.fillStyle = '#120e1a'; x.fillRect(sx - 1, sy - 1, 14, 6); x.fillStyle = '#ff60c0'; x.fillRect(sx, sy, 12, 4); x.fillStyle = '#ffd0f0'; x.fillRect(sx + 2, sy + 1, 8, 1); } /* (the enemy's sky fortress: a magenta hull by its stronghold) */
-  const z = at(P.pos); if (z) { const zx = px(z.x) + 6, zy = py(z.y) + 5; x.fillStyle = '#120e1a'; x.fillRect(zx - 1, zy - 1, 16, 6); x.fillStyle = '#a8acb8'; x.fillRect(zx, zy, 14, 4); x.fillStyle = '#e8ecf4'; x.fillRect(zx + 2, zy, 9, 1); x.fillStyle = '#d0a020'; x.fillRect(zx + 13, zy + 1, 2, 2); }
+/* ================= fortress hub: the visual map (milestone 11; owner's playtest: "an interactive map with symbols ... the player and
+   enemy carrier symbols at their current position with information on the hull. Avoid text and go for visual communication";
+   urgency from "a visible clock").
+   The map is the hub's interface. Everything on it comes from Fortress.picture (what the player knows) and is drawn as pixel symbols:
+   each place by its kind, friendly blue or enemy red, dimmed when out of reach; Graf Zeppelin and, once found, the enemy's sky fortress
+   as carriers with hull bars; enemy units as icons with strength pips; each identified assault group's way to Graf Zeppelin in solid red
+   with the steps left in a badge (the visible clock). Tapping a symbol selects it; the card under the map and the one action button
+   follow the selection. The icon chips under the map are the same choices for a keyboard or a pad.
+   Drawing: the base layer is drawn once per change into a cached canvas; only the alert (a pulsing frame, Graf Zeppelin's halo and the
+   hull it is about to lose) is redrawn, every FORT_PULSE ms, and only while the hub is open and an assault group is FORT_ALERT steps away
+   or less. Nothing here runs in the game's frame loop. */
+const FORT_MAP_W = 168, FORT_MAP_H = 150, FORT_ALERT = 2, FORT_PULSE = 250;
+// 7 x 7 symbols ('#' a light pixel), one per kind of place and of unit, and two carriers, 17 x 7
+const FORT_GLYPH = {
+  harbour: ['...#...', '..###..', '...#...', '...#...', '#..#..#', '.#.#.#.', '..###..'],
+  town: ['...#...', '..###..', '.#####.', '.#.#.#.', '.#####.', '.#####.', '.......'],
+  airbase: ['...#...', '...#...', '#######', '...#...', '...#...', '..###..', '.......'],
+  station: ['#.....#', '#######', '#.....#', '#######', '#.....#', '#######', '#.....#'],
+  factory: ['#......', '#..#...', '#.##.#.', '#######', '#.#.#.#', '#######', '.......'],
+  orbsite: ['..###..', '.#...#.', '#..#..#', '#.###.#', '#..#..#', '.#...#.', '..###..'],
+  stronghold: ['#.#.#.#', '#######', '.#####.', '.##.##.', '.#####.', '.#####.', '#######'],
+  convoy: ['.......', '#####..', '#####.#', '#######', '#######', '.#..#..', '.......'],
+  assault: ['...#...', '..###..', '.#####.', '###.###', '##...##', '#.....#', '.......'],
+  contact: ['.#####.', '#.....#', '....##.', '...#...', '...#...', '.......', '...#...'],
+  zeppelin: ['....##########....#', '..##############.##', '.################.#', '###################', '.################.#', '..##############.##', '.......###........#'],
+  skyfort: ['........#........', '......#####......', '....#########....', '..#############..', '#################', '..##.##...##.##..', '.................'],
+};
+// 3 x 5 digits for the countdown badges
+const FORT_DIGIT = ['###,#.#,#.#,#.#,###', '.#.,##.,.#.,.#.,###', '###,..#,###,#..,###', '###,..#,.##,..#,###', '#.#,#.#,###,..#,..#', '###,#..,###,..#,###', '###,#..,###,#.#,###', '###,..#,..#,.#.,.#.', '###,#.#,###,#.#,###', '###,#.#,###,..#,###'].map(d => d.split(','));
+const FORT_COL = { friend: '#5aa8ff', enemy: '#e04a3a', orb: '#b070ff', convoy: '#f0b030', assault: '#ff5a3a', contact: '#d8e0f0', zeppelin: '#c8ccd8', skyfort: '#7a2a8a', sel: '#ffd040', ink: '#120e1a' };
+function fortGlyph(x, name, gx, gy, col) { /* draws a symbol with a dark outline; gx, gy: its top left corner */
+  const g = FORT_GLYPH[name], w = g[0].length, h = g.length;
+  x.fillStyle = FORT_COL.ink; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (g[j][i] === '#') x.fillRect(gx + i - 1, gy + j - 1, 3, 3);
+  x.fillStyle = col; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (g[j][i] === '#') x.fillRect(gx + i, gy + j, 1, 1);
 }
-function closeFortress() { document.getElementById('fortAsk').classList.remove('open'); }
+function fortDigit(x, n, cx, cy, col) { /* a number badge centred on cx, cy */
+  const s = String(n), w = s.length * 4 + 1; x.fillStyle = FORT_COL.ink; x.fillRect(cx - (w >> 1) - 1, cy - 4, w + 2, 9); x.fillStyle = col; x.fillRect(cx - (w >> 1), cy - 3, w, 7);
+  x.fillStyle = FORT_COL.ink; [...s].forEach((ch, k) => { const d = FORT_DIGIT[+ch]; for (let j = 0; j < 5; j++) for (let i = 0; i < 3; i++) if (d[j][i] === '#') x.fillRect(cx - (w >> 1) + 1 + k * 4 + i, cy - 2 + j, 1, 1); });
+}
+// a hull bar of `max` segments, `left` of them full; `lose` of the full ones blink (the alert draws them dark when off)
+function fortHullBar(x, cx, top, left, max, col) {
+  const w = max * 3 + 1; x.fillStyle = FORT_COL.ink; x.fillRect(cx - (w >> 1) - 1, top - 1, w + 2, 5);
+  for (let k = 0; k < max; k++) { x.fillStyle = k < left ? col : '#3a3448'; x.fillRect(cx - (w >> 1) + 1 + k * 3, top, 2, 3); }
+}
+const fortHullCol = (h, max) => h * 10 > max * 6 ? '#6ad070' : h * 10 > max * 3 ? '#f0c040' : '#ff5040';
+let fortMapState = null, fortPulseT = 0, fortPulseOn = false; /* (the cached base layer, the markers to hit-test, the alert: hub state only) */
+function fortMapXY(v, vert) { return vert ? Math.round(FORT_MAP_H - 12 - v / Fortress.MAP_SIZE * (FORT_MAP_H - 26)) : Math.round(10 + v / Fortress.MAP_SIZE * (FORT_MAP_W - 20)); }
+function drawFortMapBase(F, P, sel) {
+  const c = document.getElementById('fortMap'); if (c.width !== FORT_MAP_W) { c.width = FORT_MAP_W; c.height = FORT_MAP_H; }
+  if (!fortMapState || !fortMapState.base) fortMapState = { base: mk(FORT_MAP_W, FORT_MAP_H) };
+  const [bc, x] = fortMapState.base, px = v => fortMapXY(v, false), py = v => fortMapXY(v, true), at = id => P.locations.find(l => l.id === id), M = Fortress.MAP_SIZE, B = Fortress.BANDS;
+  const W = Fortress.worldOf(F.seed), reach = Fortress.reachOf(F), near = id => Fortress.distance(W, F.pos, id), marks = [];
+  x.imageSmoothingEnabled = false; x.globalAlpha = 1; x.fillStyle = '#1b3550'; x.fillRect(0, 0, FORT_MAP_W, FORT_MAP_H);
+  for (let b = 0; b < B; b++) { const l = P.locations.find(q => q.band === b); const y0 = b === B - 1 ? 0 : py((b + 1) * M / B), y1 = b ? py(b * M / B) : FORT_MAP_H - 8; x.fillStyle = l ? FORT_LAND[l.kit] : '#3a3a40'; x.fillRect(0, y0, FORT_MAP_W, y1 - y0); }
+  const line = (a, b2, col, w) => { x.strokeStyle = col; x.lineWidth = w; x.beginPath(); x.moveTo(px(a.x) + 0.5, py(a.y) + 0.5); x.lineTo(px(b2.x) + 0.5, py(b2.y) + 0.5); x.stroke(); };
+  for (const r of P.routes) { const a = at(r.a), b2 = at(r.b); line(a, b2, FORT_COL.ink, 4); line(a, b2, r.kind === 'rail' ? '#d8d8e0' : '#c8a66e', 2); }
+  for (const d of P.leads) { const a = at(d.from); line(a, d, '#8a7a5a', 2); }
+  fortFog(c, x, P, px, py);
+  /* routes the enemy takes: convoys amber to their goal, assault groups red to Graf Zeppelin (the clock: steps left in a badge) */
+  for (const f of P.formations) { const way = [f.at].concat(f.path).map(at).filter(Boolean); for (let k = 1; k < way.length; k++) line(way[k - 1], way[k], f.kind === 'assault' ? FORT_COL.assault : FORT_COL.convoy, f.kind === 'assault' ? 2 : 1); }
+  for (const l of P.locations) { const inReach = near(l.id) <= reach, col = l.side === 'allied' ? FORT_COL.friend : l.kind === 'orbsite' ? FORT_COL.orb : FORT_COL.enemy;
+    x.globalAlpha = inReach ? 1 : 0.55; fortGlyph(x, l.kind, px(l.x) - 3, py(l.y) - 3, col); x.globalAlpha = 1; marks.push({ x: px(l.x), y: py(l.y), r: 6, place: l.id }); }
+  if (P.skyfort) { const k = at(P.skyfort), sx = px(k.x) - 8, sy = py(k.y) - 13; fortGlyph(x, 'skyfort', sx, sy, FORT_COL.skyfort); x.fillStyle = '#ff60c0'; x.fillRect(sx + 8, sy + 3, 1, 1); fortHullBar(x, sx + 8, sy + 9, 6, 6, '#ff60c0'); marks.push({ x: sx + 8, y: sy + 4, r: 9, place: P.skyfort, key: 'skyfort' }); }
+  for (const f of P.formations) { const h = at(f.at), fx = px(h.x) + 4, fy = py(h.y) - 11; fortGlyph(x, f.kind, fx, fy, f.kind === 'assault' ? FORT_COL.assault : FORT_COL.convoy);
+    for (let k = 0; k < f.strength; k++) { x.fillStyle = FORT_COL.ink; x.fillRect(fx - 1 + k * 2, fy - 4, 3, 3); x.fillStyle = '#f2ecd8'; x.fillRect(fx + k * 2, fy - 3, 1, 1); }
+    if (f.kind === 'assault') fortDigit(x, Fortress.distance(W, f.at, F.pos), fx + 11, fy + 3, FORT_COL.assault); else if (f.to) fortDigit(x, f.eta, fx + 11, fy + 3, FORT_COL.convoy);
+    marks.push({ x: fx + 3, y: fy + 3, r: 7, key: f.id, place: f.at }); }
+  for (const k of P.contacts) { const cx = px(k.x) + 4, cy = py(k.y) - 11; fortGlyph(x, 'contact', cx, cy, FORT_COL.contact); marks.push({ x: cx + 3, y: cy + 3, r: 7, key: k.id, place: k.place }); }
+  const z = at(P.pos), zx = px(z.x) - 9, zy = py(z.y) + 4; fortGlyph(x, 'zeppelin', zx, zy, FORT_COL.zeppelin); x.fillStyle = '#d0a020'; x.fillRect(zx + 7, zy + 6, 3, 1); x.fillStyle = '#8a8fa0'; x.fillRect(zx + 2, zy + 3, 14, 1); /* (its keel line) */
+  fortHullBar(x, zx + 9, zy + 9, F.hull, Fortress.HULL_MAX, fortHullCol(F.hull, Fortress.HULL_MAX)); marks.push({ x: zx + 9, y: zy + 4, r: 9, place: P.pos, zeppelin: true });
+  /* where it can move: a dotted ring round each place in its engines' range */
+  for (const m of Fortress.moves(F)) { const l = at(m.id); if (!l) continue; x.fillStyle = '#f2ecd8'; for (let a = 0; a < 12; a += 2) x.fillRect(Math.round(px(l.x) + Math.cos(a * Math.PI / 6) * 7), Math.round(py(l.y) + Math.sin(a * Math.PI / 6) * 7), 1, 1); }
+  const sm = sel && marks.find(m => (sel.key && m.key === sel.key) || (!sel.key && sel.place && m.place === sel.place && !m.key));
+  if (sm) { x.fillStyle = FORT_COL.sel; const r = sm.r + 1; for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { x.fillRect(sm.x + dx * r - (dx < 0 ? 0 : 2), sm.y + dy * r - (dy < 0 ? 0 : 0), 3, 1); x.fillRect(sm.x + dx * r - (dx < 0 ? 0 : 0), sm.y + dy * r - (dy < 0 ? 0 : 2), 1, 3); } }
+  Object.assign(fortMapState, { marks, zx, zy, due: Fortress.threatsDue(F), hull: F.hull });
+  fortMapShow(true);
+}
+// the frame on screen: the base layer, then the alert when one is due (it blinks: on/off by fortPulseOn)
+function fortMapShow(on) {
+  const S = fortMapState; if (!S || !S.base) return; const c = document.getElementById('fortMap'), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(S.base[0], 0, 0);
+  const soon = S.due.filter(t => t.eta <= FORT_ALERT); if (!soon.length || !on) return;
+  const next = S.due.filter(t => t.eta <= 1).reduce((a, t) => a + t.damage, 0);
+  x.strokeStyle = '#ff3020'; x.lineWidth = 2; x.strokeRect(1, 1, FORT_MAP_W - 2, FORT_MAP_H - 2);
+  x.strokeStyle = 'rgba(255,48,32,0.8)'; x.lineWidth = 1; x.strokeRect(S.zx - 3.5, S.zy - 3.5, 26, 17);
+  const w = Fortress.HULL_MAX * 3 + 1; for (let k = Math.max(0, S.hull - next); k < S.hull; k++) { x.fillStyle = '#3a3448'; x.fillRect(S.zx + 9 - (w >> 1) + 1 + k * 3, S.zy + 9, 2, 3); } /* (the hull it is about to lose, blinking) */
+}
+function fortPulse(start) { /* the alert's blink, only while the hub is open and an assault group is near */
+  clearInterval(fortPulseT); fortPulseT = 0; if (!start) return;
+  fortPulseT = setInterval(() => { if (!document.getElementById('fortAsk').classList.contains('open')) { fortPulse(false); return; } fortPulseOn = !fortPulseOn; fortMapShow(fortPulseOn); }, FORT_PULSE);
+}
+/* What is selected: a situation's key ('patrol', 'skyfort', a formation's id) or 'place:L3' (a place: Graf Zeppelin can move there, or
+   it is only looked at). Picked on the map or with the chips; hub state only. */
+const fortPlaceSel = id => 'place:' + id;
+function fortSelection(F, sits) {
+  const sit = sits.find(q => q.key === fortSel), place = !sit && fortSel && fortSel.startsWith('place:') ? fortSel.slice(6) : null;
+  return { sit, place, move: place ? Fortress.moves(F).find(m => m.id === place) || null : null };
+}
+// the status strip: Graf Zeppelin's hull as a bar, the Orbs, the enemy's Orb stock and the step, as symbols with numbers
+function fortStripFill(F) {
+  const el = document.getElementById('fortStrip'); el.textContent = ''; const bar = document.createElement('span'); bar.className = 'forthull'; bar.title = 'Hull ' + F.hull + '/' + Fortress.HULL_MAX;
+  const col = fortHullCol(F.hull, Fortress.HULL_MAX), due = Fortress.threatsDue(F), lose = due.filter(t => t.eta <= 1).reduce((a, t) => a + t.damage, 0);
+  for (let k = 0; k < Fortress.HULL_MAX; k++) { const s = document.createElement('i'); s.style.background = k < F.hull ? col : '#3a3448'; if (k < F.hull && k >= F.hull - lose) s.className = 'lose'; bar.append(s); }
+  const item = (cls, n, title) => { const s = document.createElement('span'); s.className = cls; s.textContent = n; s.title = title; return s; };
+  el.append(bar, item('fortorbs', F.orbs, F.orbs + ' Orbs'), item('fortstock', F.enemy.stock, 'Enemy Orb stock ' + F.enemy.stock), item('fortstep', F.step, 'Step ' + F.step));
+  el.setAttribute('aria-label', 'Hull ' + F.hull + ' of ' + Fortress.HULL_MAX + ', ' + F.orbs + ' Orbs, enemy Orb stock ' + F.enemy.stock + ', step ' + F.step);
+}
+// the alert: the nearest identified assault group, its steps to Graf Zeppelin and the hull it would take
+function fortAlertFill(F) {
+  const el = document.getElementById('fortAlert'), soon = Fortress.threatsDue(F).filter(t => t.eta <= FORT_ALERT);
+  el.hidden = !soon.length; fortPulse(soon.length > 0); if (!soon.length) return;
+  const t = soon[0], hit = soon.filter(q => q.eta === t.eta).reduce((a, q) => a + q.damage, 0);
+  el.textContent = '⚠ ' + (t.eta <= 1 ? 'Assault next step' : 'Assault in ' + t.eta + ' steps') + (hit ? ': hull −' + hit : ': the guns hold it');
+}
+// a chip: a situation as a symbol, with its steps (a threat) and its challenge as coloured pips; the words are its label for screen readers
+function fortChip(F, P, q) {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'fortchip ' + q.side; b.dataset.key = q.key; b.disabled = !q.reach || !!F.active;
+  const f = q.formation && P.formations.find(e => e.id === q.formation), glyph = q.side === 'objective' ? 'skyfort' : q.side === 'contact' ? 'contact' : q.side === 'patrol' ? 'airbase' : f.kind;
+  const cv = document.createElement('canvas'), x = cv.getContext('2d'), g = FORT_GLYPH[glyph]; cv.width = g[0].length + 2; cv.height = 9; x.imageSmoothingEnabled = false;
+  fortGlyph(x, glyph, 1, 1, glyph === 'skyfort' ? '#ff60c0' : glyph === 'assault' ? FORT_COL.assault : glyph === 'convoy' ? FORT_COL.convoy : glyph === 'contact' ? FORT_COL.contact : FORT_COL.friend); b.append(cv);
+  if (q.eta !== null && q.eta !== undefined) { const e = document.createElement('small'); e.textContent = q.eta; b.append(e); }
+  let label = fortSitText(P, q);
+  if (q.reach && !F.active) { const c = fortChallengeOf(F, Fortress.brief(F, q.key, fortCompose)), k = document.createElement('span'); k.className = 'chal'; k.dataset.label = c.label; k.style.color = FORT_CHAL_COL[c.level]; k.textContent = fortPips(c); b.append(k); label += ', challenge ' + c.label; }
+  b.setAttribute('aria-label', FORT_SIDE[q.side] + ': ' + label); b.title = label; b.setAttribute('aria-pressed', String(q.key === fortSel && !F.active));
+  b.addEventListener('click', () => { fortSel = q.key; sfx('tick'); fortHubFill(fortressLoad()); }); return b;
+}
+// the card's line, and the full sentences behind it (its tooltip and its words for screen readers)
+function fortCardSay(line, full) { const c = document.getElementById('fortCard'); document.getElementById('fortBrief').textContent = line; c.title = full || ''; c.setAttribute('aria-label', full || line); }
+function fortHubFill(F, debrief) {
+  const el = id => document.getElementById(id), P = Fortress.picture(F), at = P.locations.find(l => l.id === P.pos), last = F.history[F.history.length - 1];
+  fortStripFill(F);
+  if (F.over) { fortPulse(false); el('fortAlert').hidden = true; drawFortMapBase(F, P, null);
+    el('fortInfo').textContent = F.over === 'won' ? 'Victory: the sky fortress is destroyed, after ' + F.step + (F.step === 1 ? ' step and ' : ' steps and ') + F.history.length + (F.history.length === 1 ? ' sortie' : ' sorties') + '. Graf Zeppelin\'s hull ' + F.hull + '/' + Fortress.HULL_MAX + '.' : 'Graf Zeppelin is lost at ' + at.name + ' after ' + F.step + ' steps and ' + F.history.length + ' sorties.';
+    el('fortCardHead').textContent = F.over === 'won' ? 'Victory' : 'Graf Zeppelin is lost'; el('fortCardHead').className = F.over === 'won' ? 'won' : 'lost';
+    el('fortDebrief').textContent = fortReports(F, P, null); el('fortSits').textContent = ''; fortCardSay(F.over === 'won' ? 'End the run to begin a new one.' : 'The run is over. Abandon it to begin a new one.'); el('fortQuit').textContent = F.over === 'won' ? 'End run' : 'Abandon run';
+    el('fortDev').hidden = el('fortMoveBtn').hidden = true; fortDevOpen = fortMoveOpen = false; el('fortChal').textContent = el('fortChal').title = '';
+    el('fortGo').disabled = el('fortHold').disabled = true; el('fortGo').textContent = 'Launch sortie'; el('fortQuit').disabled = false; fortUpgradesFill(F); fortMovesFill(F); return; }
+  const sits = Fortress.situations(F), pickable = sits.filter(q => q.reach);
+  if (!fortSel || (!pickable.some(q => q.key === fortSel) && !(fortSel.startsWith('place:') && P.locations.some(l => fortPlaceSel(l.id) === fortSel)))) fortSel = pickable[0].key; /* (the most urgent in reach first) */
+  el('fortInfo').textContent = (P.skyfort ? '' : 'The enemy\'s sky fortress lies somewhere in the north: find it and destroy it. ') + 'Graf Zeppelin at ' + at.name + '. Hull ' + F.hull + '/' + Fortress.HULL_MAX + ', ' + F.orbs + ' Orbs. Enemy Orb stock ' + F.enemy.stock + '. ' + FORT_DIFF_NAME[F.diff] + ', step ' + F.step + '.';
+  fortAlertFill(F);
+  const head = debrief ? 'Sortie ' + debrief.n + ' over ' + fortPlace(P, debrief.target, debrief.kit) + ': ' + FORT_RESULT[debrief.result] + ', score ' + debrief.score + '.'
+    : last ? 'Last: sortie ' + last.n + ', ' + FORT_RESULT[last.result] + (last.abandoned ? ' (never reported back)' : '') + '.' : 'No sorties flown yet.';
+  el('fortDebrief').textContent = (head + ' ' + fortReports(F, P, debrief && 'M' + debrief.n)).trim();
+  const box = el('fortSits'); box.textContent = ''; for (const q of sits) box.append(fortChip(F, P, q));
+  const S = fortSelection(F, sits), ch = el('fortChal'), go = el('fortGo'), head2 = el('fortCardHead'); ch.textContent = ch.title = ''; head2.className = '';
+  if (F.active) { head2.textContent = 'Sortie ' + F.active.n + ' in the air'; fortCardSay('Resume it from the title.'); go.textContent = 'Launch sortie'; go.disabled = true; }
+  else if (S.sit) { const b = Fortress.brief(F, S.sit.key, fortCompose), c = fortChallengeOf(F, b), k = document.createElement('b');
+    head2.textContent = FORT_PURPOSE[b.purpose] + ': ' + fortName(P, b.target); head2.className = S.sit.side;
+    fortCardSay(fortCardLine(F, P, b), fortBriefText(P, b) + ' ' + fortStakesText(F, b));
+    k.style.color = FORT_CHAL_COL[c.level]; k.textContent = fortPips(c) + ' ' + c.label; ch.append(k, ' ' + fortMainThreat(c)); ch.title = 'Challenge: ' + c.label + '. Main threat: ' + fortMainThreat(c) + '.' + (c.unknown ? ' The contact\'s own force is unknown.' : '');
+    go.textContent = 'Launch sortie'; go.disabled = !S.sit.reach; }
+  else { const l = P.locations.find(q => fortPlaceSel(q.id) === fortSel); head2.textContent = l.id === P.pos ? 'Graf Zeppelin at ' + l.name : l.name;
+    fortCardSay(fortPlace(P, l.id) + (S.move ? ': Graf Zeppelin can move here (a step).' : l.id === P.pos ? '' : ': out of Graf Zeppelin\'s range.'));
+    go.textContent = S.move ? 'Move here' : 'Launch sortie'; go.disabled = !S.move; }
+  drawFortMapBase(F, P, F.active ? null : S.sit ? { key: S.sit.formation || (S.sit.key === 'skyfort' ? 'skyfort' : null), place: S.sit.target } : { place: S.place });
+  el('fortHold').disabled = el('fortQuit').disabled = !!F.active; /* (a sortie waiting to be resumed keeps its run) */
+  el('fortDev').hidden = el('fortMoveBtn').hidden = false; fortUpgradesFill(F); fortMovesFill(F);
+}
+// a tap on the map selects what is under it: a unit, the sky fortress, a place (its situation if it has one), or Graf Zeppelin
+function fortMapTap(e) {
+  const S = fortMapState, F = fortressLoad(); if (!S || !F || F.over || F.active) return;
+  const r = e.currentTarget.getBoundingClientRect(), mx = (e.clientX - r.left) * FORT_MAP_W / r.width, my = (e.clientY - r.top) * FORT_MAP_H / r.height;
+  let best = null, bd = 1e9; for (const m of S.marks) { const d = Math.hypot(m.x - mx, m.y - my); if (d <= m.r + 4 && d < bd) { best = m; bd = d; } }
+  if (!best) return; const sits = Fortress.situations(F);
+  const bySit = best.key ? sits.find(q => q.key === best.key) : sits.find(q => q.target === best.place && (q.formation === null || q.side === 'objective') && q.reach && !best.zeppelin);
+  fortSel = bySit ? bySit.key : best.place ? fortPlaceSel(best.place) : fortSel; sfx('tick'); fortHubFill(F);
+}
+function closeFortress() { document.getElementById('fortAsk').classList.remove('open'); fortPulse(false); }
 for (const b of document.querySelectorAll('#fortNew [data-fd]')) b.addEventListener('click', () => { sfx('tick'); fortressSave(Fortress.newFortress((realRandom() * 4294967296) | 0, b.dataset.fd)); openFortress(); });
-document.getElementById('fortGo').addEventListener('click', () => { if (app.state === 'title' && fortSel) fortressLaunch(fortSel); });
+document.getElementById('fortGo').addEventListener('click', () => { if (app.state !== 'title' || !fortSel) return; const F = fortressLoad(); if (!F) return;
+  if (fortSel.startsWith('place:')) { const to = fortSel.slice(6); if (Fortress.moves(F).some(m => m.id === to)) { sfx('tick'); fortressSave(Fortress.move(F, to)); fortSel = null; fortHubFill(fortressLoad()); } return; } /* (Move here: the map's selection is a place in range) */
+  fortressLaunch(fortSel); });
+document.getElementById('fortMap').addEventListener('pointerdown', fortMapTap);
 document.getElementById('fortHold').addEventListener('click', () => { const F = fortressLoad(); if (!F || F.active) return; sfx('tick'); fortressSave(Fortress.hold(F)); fortHubFill(fortressLoad()); });
 document.getElementById('fortQuit').addEventListener('click', e => { const q = e.currentTarget; if (!q.dataset.sure) { q.dataset.sure = '1'; q.textContent = 'Abandon: sure?'; sfx('tick'); return; } store.remove(KEY.fortress); sfx('tick'); openFortress(); });
 document.getElementById('fortBack').addEventListener('click', closeFortress);

@@ -168,6 +168,8 @@ The playtest can veto a rule that is clearly wrong; it cannot prove one right. P
 
 ---
 
+- **The first human playtest (owner):** the text map was confusing and the war carried no urgency. Milestone 11 answers both: a symbol map to tap, and a visible clock (hull strip, countdown badges, an alert with the hull it would cost). Whether it is enough is for the next playtest.
+
 ## 6. Proposed next steps (for the owner to choose)
 
 1. **The length of a war.**

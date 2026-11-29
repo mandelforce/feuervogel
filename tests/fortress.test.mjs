@@ -1594,3 +1594,88 @@ test('challenge: the climate part is the measured hits per minute of the brief\'
   for (const k of Fortress.PATROL_KITS) assert.ok(Fortress.CLIMATE_HITS[k] > 0, k);
   for (const k of Fortress.PATROL_KITS) if (k !== 'city') assert.ok(Fortress.CLIMATE_HITS.city > Fortress.CLIMATE_HITS[k], k);
 });
+
+/* ---- threatsDue: the visible clock ---- */
+/* a lit state whose formations are replaced by hand: [id, kind, at, strength] */
+const withForms = (s, list) => { const t = lit(s); t.formations = list.map(([id, kind, at, strength]) => ({ id, kind, at, to: t.pos, path: [at], strength })); return t; };
+const placesBy = (s) => { const w = worldOf(s.seed); return w.locations.map(l => l.id).filter(id => id !== s.pos).sort((a, b) => distance(w, a, s.pos) - distance(w, b, s.pos) || (a < b ? -1 : 1)); };
+const refThreats = s => { const w = worldOf(s.seed);
+  return s.formations.filter(f => f.kind === 'assault').map(f => ({ id: f.id, at: f.at, eta: distance(w, f.at, s.pos), strength: f.strength, damage: Math.min(s.hull, Math.max(0, f.strength - (GUNS + s.upgrades.guns))) }))
+    .sort((a, b) => a.eta - b.eta || (a.id < b.id ? -1 : 1)); };
+test('threatsDue: an ended run has no threats', () => {
+  const places = placesBy(world());
+  for (const over of ['sunk', 'won']) { const s = withForms(world(), [['A1', 'assault', places[0], 5]]); s.over = over; assert.deepEqual(Fortress.threatsDue(s), []); }
+});
+test('threatsDue: a fresh lit state lists exactly its identified assaults, as computed independently', () => {
+  for (const seed of [1, 77, 12345]) { const s = lit(newFortress(seed, 'veteran')), got = Fortress.threatsDue(s);
+    assert.deepEqual(got, refThreats(s)); assert.deepEqual(got.map(t => t.id), s.formations.filter(f => f.kind === 'assault').map(f => f.id).sort((a, b) => refThreats(s).findIndex(t => t.id === a) - refThreats(s).findIndex(t => t.id === b))); }
+});
+test('threatsDue: convoys are not threats', () => {
+  const p = placesBy(world()), s = withForms(world(), [['C1', 'convoy', p[0], 4], ['C2', 'convoy', p[1], 9]]);
+  assert.deepEqual(Fortress.threatsDue(s), []);
+  const t = withForms(world(), [['C1', 'convoy', p[0], 4], ['A1', 'assault', p[1], 3]]);
+  assert.deepEqual(Fortress.threatsDue(t).map(x => x.id), ['A1']);
+});
+test('threatsDue: unidentified assaults (contact or unknown) are left out', () => {
+  const s0 = world(), w = worldOf(s0.seed), all = w.locations.map(l => l.id), vis = id => distance(w, id, s0.pos) <= Fortress.SIGHT_STEPS * 0 + 1;
+  const near = all.find(id => id !== s0.pos && vis(id)), contact = all.find(id => distance(w, id, s0.pos) === 2), far = all.find(id => distance(w, id, s0.pos) > 2);
+  assert.ok(near && contact && far, 'the test map has places at each range');
+  const s = json(s0); s.formations = [['Aa', near], ['Ab', contact], ['Ac', far]].map(([id, at]) => ({ id, kind: 'assault', at, to: s.pos, path: [at], strength: 4 }));
+  assert.equal(Fortress.threatsDue(s).length, 1); assert.equal(Fortress.threatsDue(s)[0].id, 'Aa');
+  s.sight = { [far]: 1e9 }; assert.deepEqual(Fortress.threatsDue(s).map(t => t.id).sort(), ['Aa', 'Ac']);
+});
+test('threatsDue: each entry has id, at, eta, strength, damage and nothing else', () => {
+  const p = placesBy(world()), s = withForms(world(), [['A1', 'assault', p[2], 3]]), [t] = Fortress.threatsDue(s);
+  assert.deepEqual(Object.keys(t).sort(), ['at', 'damage', 'eta', 'id', 'strength']);
+  assert.deepEqual(t, { id: 'A1', at: p[2], eta: distance(worldOf(s.seed), p[2], s.pos), strength: 3, damage: 2 });
+  assert.ok(t.eta >= 1);
+});
+test('threatsDue: eta is the distance to Graf Zeppelin where it lies now', () => {
+  const s0 = world(), w = worldOf(s0.seed), p = placesBy(s0);
+  const s = withForms(s0, p.slice(0, 6).map((at, i) => ['A' + i, 'assault', at, 3]));
+  for (const t of Fortress.threatsDue(s)) assert.equal(t.eta, distance(w, t.at, s.pos));
+  const moved = { ...s, pos: p[3] }; /* (Graf Zeppelin elsewhere: the clock follows it) */
+  for (const t of Fortress.threatsDue(moved)) assert.equal(t.eta, distance(w, t.at, p[3]));
+  assert.deepEqual(Fortress.threatsDue(moved), refThreats(moved));
+});
+test('threatsDue: sorted by eta, then id', () => {
+  const s0 = world(), p = placesBy(s0), w = worldOf(s0.seed);
+  const s = withForms(s0, [['Z', 'assault', p[p.length - 1], 3], ['B', 'assault', p[0], 3], ['A', 'assault', p[0], 3], ['M', 'assault', p[Math.floor(p.length / 2)], 3]]);
+  const got = Fortress.threatsDue(s);
+  assert.equal(got.length, 4);
+  for (let i = 1; i < got.length; i++) assert.ok(got[i - 1].eta < got[i].eta || (got[i - 1].eta === got[i].eta && got[i - 1].id < got[i].id), 'order at ' + i);
+  assert.deepEqual(got.slice(0, 2).map(t => t.id), ['A', 'B']);
+  assert.equal(got[3].eta, distance(w, p[p.length - 1], s.pos));
+  const rev = withForms(s0, [...s.formations].reverse().map(f => [f.id, f.kind, f.at, f.strength])); /* (input order does not matter) */
+  assert.deepEqual(Fortress.threatsDue(rev), got);
+});
+test('threatsDue: damage is the strength less the guns, never below 0', () => {
+  const p = placesBy(world()), s = withForms(world(), [['A1', 'assault', p[0], 1], ['A2', 'assault', p[1], 2], ['A3', 'assault', p[2], 6]]);
+  const by = Object.fromEntries(Fortress.threatsDue(s).map(t => [t.id, t.damage]));
+  assert.deepEqual(by, { A1: 0, A2: 1, A3: 5 }); /* (GUNS is 1) */
+  assert.equal(GUNS, 1);
+});
+test('threatsDue: damage is capped by the hull', () => {
+  const p = placesBy(world()), s = withForms(world(), [['A1', 'assault', p[0], 9], ['A2', 'assault', p[1], 1]]);
+  s.hull = 1;
+  const by = Object.fromEntries(Fortress.threatsDue(s).map(t => [t.id, t])); assert.equal(by.A1.damage, 1); assert.equal(by.A1.strength, 9); assert.equal(by.A2.damage, 0);
+  s.hull = 4; assert.equal(Fortress.threatsDue(s).find(t => t.id === 'A1').damage, 4);
+});
+test('threatsDue: a guns upgrade lowers the damage', () => {
+  const p = placesBy(world()), s = withForms(world(), [['A1', 'assault', p[0], 5]]);
+  const before = Fortress.threatsDue(s)[0].damage; s.upgrades.guns = 2;
+  const after = Fortress.threatsDue(s)[0].damage;
+  assert.equal(before, 4); assert.equal(after, 2); assert.equal(after, Math.max(0, 5 - Fortress.gunsOf(s)));
+  s.upgrades.guns = 9; assert.equal(Fortress.threatsDue(s)[0].damage, 0);
+});
+test('threatsDue: pure (the input is not mutated) and repeatable', () => {
+  const p = placesBy(world()), s = withForms(world(), [['A2', 'assault', p[1], 4], ['A1', 'assault', p[0], 4], ['C1', 'convoy', p[2], 2]]);
+  const before = json(s), a = Fortress.threatsDue(s), b = Fortress.threatsDue(s);
+  assert.deepEqual(json(s), before); assert.deepEqual(a, b); assert.notEqual(a, b);
+  a[0].damage = 99; a.pop(); assert.deepEqual(json(s), before); assert.deepEqual(Fortress.threatsDue(s), b);
+  const o = { ...s, over: 'sunk' }; Fortress.threatsDue(o); assert.equal(o.over, 'sunk');
+});
+test('threatsDue: follows the real war (a lit run stepped on stays consistent with the reference)', () => {
+  let s = lit(newFortress(2024, 'veteran'));
+  for (let i = 0; i < 12 && !s.over; i++) { s = lit(advance(alive(s))); assert.deepEqual(Fortress.threatsDue(s), refThreats(s)); }
+});
