@@ -11,6 +11,7 @@
 
    Functions never change their input: each returns a new value.
 
+   Milestone 8 (moving): Graf Zeppelin moves to explored places (one a step, two with engines); assault groups pursue it.
    Milestone 7 (the fog of war): the player sees only explored ground, formations next to Graf Zeppelin or where a sortie flew lately,
    and radar contacts; picture() and situations() show only that.
    Milestone 6 (development): Orbs buy upgrades (a radar mast for reach, flak batteries, a hangar that arms each sortie better) and repairs.
@@ -19,10 +20,10 @@
    Milestone 3 (situations): enemy formations (Orb convoys, assault groups) move along the routes one place per strategic step (a step
    passes when a sortie ends or the player holds position). Each is a threat or an opportunity; with a patrol they are the situations
    the player picks from. A brief carries its purpose, and its sortie holds an encounter that fits it where the climate has one.
-   Not yet: moving Graf Zeppelin (M8), the mode difficulty's pressure (M9). */
+   Not yet: the mode difficulty's pressure (M9). */
 (function (root) {
 'use strict';
-const VERSION = 6; // the save format: raise it with any change to the shape of the state (validate() upgrades older ones it knows)
+const VERSION = 7; // the save format: raise it with any change to the shape of the state (validate() upgrades older ones it knows)
 const WORLD_VERSION = 1; // the geography's rules: raise it with any change that alters what a seed gives (a saved run of another one is refused, its map would move)
 
 // The mode difficulty (design section 5.1): the pressure of the whole run. Kept by name, never by the game's number, so it can
@@ -190,6 +191,7 @@ function noteLog(s, ev) { s.log.push(Object.assign({ step: s.step }, ev)); if (s
 function advance(s0) {
   const s = copy(s0), world = worldOf(s.seed); if (s.over) return s;
   s.step += 1;
+  for (const f of s.formations) if (f.kind === 'assault' && f.to !== s.pos) { const way = routeBetween(world, f.at, s.pos); if (way && way.length) { f.to = s.pos; f.path = way; } } /* (an assault group pursues Graf Zeppelin: design 7.2) */
   for (const f of s.formations) f.at = f.path.shift();
   for (const f of s.formations.filter(f => !f.path.length)) arrive(s, f);
   s.formations = s.formations.filter(f => f.path.length);
@@ -211,7 +213,7 @@ function arrive(s, f) {
   const seen = knowledge(s, worldOf(s.seed), f.at);
   if (f.kind === 'convoy') { s.enemy.stock += 1; note(s, { what: 'delivered', id: f.id, kind: f.kind, at: f.at, stock: s.enemy.stock, seen }); return; }
   const damage = f.at === s.pos ? Math.min(s.hull, Math.max(0, f.strength - gunsOf(s))) : 0; /* (an assault whose goal Graf Zeppelin has left strikes nothing; the damage noted is what the hull lost) */
-  s.hull -= damage; note(s, { what: 'struck', id: f.id, kind: f.kind, at: f.at, strength: f.strength, damage, hull: s.hull, seen });
+  s.hull -= damage; note(s, { what: 'struck', id: f.id, kind: f.kind, at: f.at, strength: f.strength, damage, hull: s.hull, seen, fortress: f.at === s.pos }); /* (fortress: it reached Graf Zeppelin, wherever that is later) */
   if (s.hull === 0) { s.over = 'sunk'; note(s, { what: 'sunk', at: s.pos }); }
 }
 // a sortie's effect on the run and the formation it was flown against (b: its brief; called by applyOutcome before the world moves on)
@@ -375,16 +377,19 @@ function challenge(s, b, sortie, facts) {
      radar:  a radar mast: a sortie can fly one place farther (REACH + 1), so convoys deep in the enemy's country can be met;
      guns:   flak batteries: the guns stop one more strength of every strike (GUNS + level), so more assaults are driven off;
      hangar: sorties start better armed: level 1 one more Nova, level 2 also the weapon at level 2 (loadout(): the one thing the
-             Fortress Run hands to the action game, besides the sortie itself).
+             Fortress Run hands to the action game, besides the sortie itself);
+     engines: Graf Zeppelin moves two places in a step, not one (speedOf).
    Repair is not an upgrade: REPAIR_COST Orbs give back REPAIR_HULL hull, up to HULL_MAX.
    Buying and repairing take no time (the world does not move): the cost is the Orbs. Not after the run is over, nor while a sortie flies. */
 const UPGRADES = {
   radar: { costs: [5] },
   guns: { costs: [4, 8] },
   hangar: { costs: [3, 6] },
+  engines: { costs: [4] },
 };
 const REPAIR_COST = 2, REPAIR_HULL = 2;
 const reachOf = s => REACH + s.upgrades.radar;
+const speedOf = s => SPEED + (s.upgrades.engines || 0);
 const gunsOf = s => GUNS + s.upgrades.guns;
 // what a sortie starts with, for the game to apply at its start: { novas: extra Nova bombs, weaponLevel: the lowest weapon level }
 function loadout(s) { const h = s.upgrades.hangar; return { novas: h >= 1 ? 1 : 0, weaponLevel: h >= 2 ? 2 : 1 }; }
@@ -402,20 +407,39 @@ function repair(s0) {
   const s = copy(s0); s.orbs -= REPAIR_COST; s.hull = Math.min(HULL_MAX, s.hull + REPAIR_HULL); note(s, { what: 'repaired', hull: s.hull, orbs: REPAIR_COST }); return s;
 }
 
+/* ---------------- moving Graf Zeppelin (design 3.4, 11.1) ----------------
+   Its place decides what it can reach, what its radar and lookouts see, and how soon the enemy's assaults reach it. It moves to an
+   explored place (never into the fog) at most speedOf(s) places away along the routes, and the move takes a step: the world moves on,
+   and assault groups re-route after it (they pursue it). Not while a sortie flies, nor after the run is over. */
+const SPEED = 1;
+// where Graf Zeppelin can move now: explored places within its speed, nearest first, then by id: [{ id, steps }] (steps along the routes)
+function moves(s) {
+  if (s.active || s.over) return [];
+  const w = worldOf(s.seed), out = [];
+  for (const id of s.explored) { if (id === s.pos) continue; const d = distance(w, s.pos, id); if (d <= speedOf(s)) out.push({ id, steps: d }); }
+  return out.sort((a, b) => a.steps - b.steps || +a.id.slice(1) - +b.id.slice(1));
+}
+function move(s0, to) {
+  canChange(s0);
+  if (!moves(s0).some(m => m.id === to)) throw new Error('fortress: Graf Zeppelin cannot move to ' + to + ' now');
+  const s = copy(s0), from = s.pos; s.pos = to; explore(s, worldOf(s.seed), to); note(s, { what: 'moved', from, to });
+  return advance(s);
+}
+
 /* ---------------- the run's state ---------------- */
 
 // A new Fortress Run. seed: a 32-bit integer (the game picks one when the run is created; other numbers are cut to 32 bits); diff: one of DIFFS.
 // Graf Zeppelin starts at the world's start, the friendly harbour; FORMATIONS_START formations are on the map.
 function newFortress(seed, diff) {
   if (!DIFFS.includes(diff)) throw new Error('fortress: no difficulty ' + diff);
-  const s = { v: VERSION, wv: WORLD_VERSION, seed: seed | 0, diff, pos: worldOf(seed | 0).start, step: 0, hull: HULL_MAX, over: null, orbs: 0, enemy: { stock: 0 }, upgrades: { radar: 0, guns: 0, hangar: 0 }, explored: [], sight: {}, missions: 0, made: 0, formations: [], log: [], active: null, history: [] };
+  const s = { v: VERSION, wv: WORLD_VERSION, seed: seed | 0, diff, pos: worldOf(seed | 0).start, step: 0, hull: HULL_MAX, over: null, orbs: 0, enemy: { stock: 0 }, upgrades: { radar: 0, guns: 0, hangar: 0, engines: 0 }, explored: [], sight: {}, missions: 0, made: 0, formations: [], log: [], active: null, history: [] };
   const w = worldOf(s.seed); explore(s, w, s.pos); for (const kind of FORMATIONS_START) addFormation(s, w, kind);
   return s;
 }
 
 // An older save brought up to this format, or null when it can't be (each step is one version).
 //   1 -> 2: the map's fields (wv, pos).  2 -> 3: formations (step, made, formations, log; the start's formations appear), and an
-//   active brief gets the fields a brief has now (a patrol: key, sub 0, no formation, fits []).  3 -> 4: consequences (hull, over, enemy stock).  4 -> 5: upgrades.  5 -> 6: the fog of war (explored: Graf Zeppelin's surroundings; sight: none).
+//   active brief gets the fields a brief has now (a patrol: key, sub 0, no formation, fits []).  3 -> 4: consequences (hull, over, enemy stock).  4 -> 5: upgrades.  5 -> 6: the fog of war (explored: Graf Zeppelin's surroundings; sight: none).  6 -> 7: engines.
 function upgrade(s0) {
   let s = s0;
   if (s.v === 1) { s = copy(s); s.v = 2; s.wv = WORLD_VERSION; s.pos = worldOf(s.seed | 0).start; }
@@ -425,6 +449,7 @@ function upgrade(s0) {
   if (s.v === 3) { s = copy(s); s.v = 4; s.hull = HULL_MAX; s.over = null; s.enemy = { stock: 0 }; }
   if (s.v === 4) { s = copy(s); s.v = 5; s.upgrades = { radar: 0, guns: 0, hangar: 0 }; }
   if (s.v === 5) { s = copy(s); s.v = 6; s.explored = []; s.sight = {}; explore(s, worldOf(s.seed | 0), s.pos); }
+  if (s.v === 6) { s = copy(s); s.v = 7; s.upgrades = Object.assign({}, s.upgrades, { engines: 0 }); }
   return s.v === VERSION ? s : null;
 }
 
@@ -450,7 +475,7 @@ function validate(s0) {
   if (s.active !== null && !okBrief(s.active)) return null;
   const history = s.history.filter(h => h && typeof h.id === 'string' && RESULTS.includes(h.result)).slice(-HISTORY_MAX).map(entry);
   const log = s.log.filter(e => e && typeof e.what === 'string' && int(e.step)).slice(-LOG_MAX);
-  return { v: VERSION, wv: WORLD_VERSION, seed: s.seed, diff: s.diff, pos: s.pos, step: s.step, hull: s.hull, over: s.over, orbs: s.orbs, enemy: { stock: s.enemy.stock }, upgrades: { radar: s.upgrades.radar, guns: s.upgrades.guns, hangar: s.upgrades.hangar }, explored: [...new Set(s.explored)], sight: Object.assign({}, s.sight), missions: s.missions, made: s.made,
+  return { v: VERSION, wv: WORLD_VERSION, seed: s.seed, diff: s.diff, pos: s.pos, step: s.step, hull: s.hull, over: s.over, orbs: s.orbs, enemy: { stock: s.enemy.stock }, upgrades: { radar: s.upgrades.radar, guns: s.upgrades.guns, hangar: s.upgrades.hangar, engines: s.upgrades.engines }, explored: [...new Set(s.explored)], sight: Object.assign({}, s.sight), missions: s.missions, made: s.made,
     formations: copy(s.formations), log: copy(log), active: s.active ? copy(s.active) : null, history };
 }
 
@@ -490,7 +515,7 @@ const Fortress = { VERSION, WORLD_VERSION, DIFFS, ACTION, PATROL_KITS, RESULTS, 
   FORMATIONS, FORMATIONS_MAX, FORMATIONS_START, REACH, LOG_MAX, PURPOSE_ENC, SUB_TRIES, REF_COLUMN, CHALLENGE, encounterFacts, heatFacts,
   HULL_MAX, GUNS, CARGO, FOUND, REPLACE, CLEARED_DAMAGE, STOCK_STEP, ASSAULT_GROWTH, strengthOf, stakes,
   UPGRADES, REPAIR_COST, REPAIR_HULL, reachOf, gunsOf, loadout, nextUpgrade, buy, repair,
-  VISUAL, RADAR, SIGHT_STEPS, LEAD, radarOf, knowledge,
+  VISUAL, RADAR, SIGHT_STEPS, LEAD, radarOf, knowledge, SPEED, speedOf, moves, move,
   hash, hashInt, worldOf, locationOf, neighbours, routeBetween, distance, advance, picture, situations, brief, challenge, newFortress, validate, launch, applyOutcome, hold };
 if (typeof module !== 'undefined' && module.exports) module.exports = Fortress;
 root.Fortress = Fortress;

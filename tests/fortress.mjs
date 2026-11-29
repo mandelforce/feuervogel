@@ -25,6 +25,8 @@
 //      and the weapon at level 2 at the sortie's start, and again after a restart.
 //  12. the fog of war (milestone 7): a new run sees only Graf Zeppelin's surroundings; the map is ash grey beyond; the hub names no hidden
 //      place; a sortie (whatever its end) reveals its place and those around it for good, and shows the enemy there for SIGHT_STEPS steps.
+//  13. moving (milestone 8): Move lists the explored places Graf Zeppelin can reach; a move takes a step, explores around the new place and
+//      is reported; assault groups then head for the new place; engines let it move two places.
 //   7. nothing left behind: the Campaign and a Daily Sortie started afterwards carry no Fortress tag, at the player's own difficulty,
 //      and no other mode's saved data changed.
 import { chromium } from 'playwright';
@@ -244,6 +246,20 @@ const A = await freshPage(5);
   ok(r.sitsKnown, 'every situation is something the player knows of');
   ok(r.revealed && r.places2 > r.places, `a sortie reveals its place and those around it (${r.places} -> ${r.places2} places known), even withdrawn`);
   ok(r.lit && r.stillExplored && r.faded, `it shows the enemy there for ${2} steps; the ground stays explored, the sight fades`); }
+
+// ---------- 13. moving ----------
+{ const r = await J(A, `(() => { closeFortress(); openFortress(); const q = id => document.getElementById(id), F = fortressLoad(), list = Fortress.moves(F);
+    const o = { hidden: q('fortMoves').hidden }; q('fortMoveBtn').click(); const btns = [...q('fortMoves').querySelectorAll('button')]; o.n = btns.length; o.want = list.length; o.ids = btns.map(b => b.dataset.move).join() === list.map(m => m.id).join();
+    const to = list[0].id; btns[0].click(); const G = fortressLoad(); o.pos = G.pos === to; o.step = G.step - F.step; o.explored = G.explored.length - F.explored.length; o.deb = q('fortDebrief').textContent; o.name = (Fortress.picture(G).locations.find(l => l.id === to) || {}).name;
+    o.pursue = G.formations.filter(f => f.kind === 'assault').every(f => f.to === G.pos); o.closed = q('fortMoves').hidden;
+    const H = fortressLoad(); H.orbs += 4; fortressSave(H); openFortress(); q('fortDev').click(); q('fortUps').querySelector('[data-up="engines"]').click(); const E = fortressLoad(); o.engines = E.upgrades.engines;
+    o.far = Fortress.moves(E).some(m => m.steps === 2) || Fortress.moves(E).length === E.explored.length - 1; q('fortDev').click();
+    return JSON.stringify(o); })()`);
+  ok(r.hidden && r.n === r.want && r.n > 0 && r.ids, `Move lists the places Graf Zeppelin can reach (${r.n})`);
+  ok(r.pos && r.step === 1 && r.explored >= 0 && r.closed, 'a move takes Graf Zeppelin there in one step');
+  ok(r.deb.includes('Graf Zeppelin moved to ' + r.name), `and is reported ("${r.deb}")`);
+  ok(r.pursue, 'assault groups head for its new place');
+  ok(r.engines === 1 && r.far, 'engines let it move two places in a step'); }
 
 // ---------- 5. resume ----------
 { const R = await J(A, `(() => { closeFortress(); document.getElementById('fortGo').click(); SF.human(8, 15); const tag = run.sortie.fortress.id; let F = 0; /* (a fresh bot, as the resumed page has: the bot keeps state of its own) */
