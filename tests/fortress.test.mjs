@@ -26,7 +26,7 @@ const alive = s => ({ ...s, hull: HULL_MAX, over: null });
    which would otherwise depend on what Graf Zeppelin happens to see. The fog's own tests (the end of the file) use the real thing. */
 /* what a sortie over `target` does to the fog (explore and light up the place and its neighbours), applied by hand to a state: for tests that expect applyOutcome == advance(by hand) */
 const overflown = (s, target) => { const w = worldOf(s.seed), ids = [target, ...neighbours(w, target).map(l => l.id)];
-  s.explored = [...new Set([...s.explored, ...ids])].sort((a, b) => +a.slice(1) - +b.slice(1)); for (const p of ids) s.sight[p] = s.step + Fortress.SIGHT_STEPS; return s; };
+  s.explored = [...new Set([...s.explored, ...ids])].sort((a, b) => +a.slice(1) - +b.slice(1)); for (const p of ids) s.sight[p] = Math.max(s.sight[p] || 0, s.step + Fortress.SIGHT_STEPS); return s; }; /* (as lightUp: a sight is never shortened) */
 const lit = s => { const ids = worldOf(s.seed).locations.map(l => l.id); return { ...json(s), explored: ids, sight: Object.fromEntries(ids.map(id => [id, 1e9])) }; };
 /* fly one patrol sortie: launch the patrol brief and apply an outcome (the world moves one step on) */
 const fly = (s, result = 'cleared') => { const b = brief(s, 'patrol', compose); return alive(applyOutcome(launch(s, b), b.id, { result, score: 10, frames: 20 }).state); };
@@ -1205,4 +1205,11 @@ test('fog: exploration grows: 15 steps of flying the first reachable situation e
   const mean = share / 100;
   if (process.argv.includes('--verbose')) console.log('explored share after 15 steps: mean ' + (100 * mean).toFixed(1) + '%, lowest ' + (100 * min).toFixed(1) + '%');
   assert.ok(mean > 0.5, 'mean explored share ' + mean);
+});
+
+test('fog: a later sortie never shortens a longer sight', () => {
+  const s = json(newFortress(2468, 'veteran')), w = worldOf(s.seed), t = brief(s, 'patrol', compose).target;
+  s.sight[t] = s.step + 50; const b = brief(s, 'patrol', compose), out = applyOutcome(launch(s, b), b.id, { result: 'withdrawn' }).state;
+  assert.equal(out.sight[t], s.step + 50);
+  for (const n of neighbours(w, t)) if (s.sight[n.id] === undefined) assert.equal(out.sight[n.id], s.step + Fortress.SIGHT_STEPS);
 });
