@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vogelfrei Demo</title>
+<style>
+/* A demo, not part of the game: the level is twice as wide as the screen (448 px of ground behind the same 224 px playfield), and the view slides
+   sideways with the ship, the way 1993's DOS shooters did it. The ground is the game's own settlement generator (tools/citygen.js) asked for W = 448. */
+:root {
+  color-scheme: dark;
+  --bg: #120e1a; --panel: #1c1628; --line: #352e58; --ink: #e8e2f6; --muted: #a99cdc; --gold: #ffd040; --on: #fff0a0;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, sans-serif; padding: 12px max(16px, env(safe-area-inset-right)) 16px max(16px, env(safe-area-inset-left)); }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-bottom: 10px; }
+h1 { font: 700 16px ui-monospace, monospace; letter-spacing: .12em; margin: 0; color: var(--gold); }
+a.back { color: var(--muted); font: 13px ui-monospace, monospace; text-decoration: none; border: 1px solid var(--line); border-radius: 3px; padding: 2px 8px; }
+a.back:hover, a.back:focus-visible { color: var(--on); border-color: var(--gold); }
+header p { flex-basis: 100%; margin: 0; color: var(--muted); max-width: 72ch; }
+.wrap { display: flex; gap: 18px; align-items: flex-start; justify-content: center; flex-wrap: wrap; }
+#stage { position: relative; line-height: 0; border: 6px solid #241f3c; border-radius: 4px; background: #000; }
+canvas#game { display: block; image-rendering: pixelated; image-rendering: crisp-edges; touch-action: none; cursor: crosshair;
+  height: min(calc(100vh - 110px), 1000px); height: min(calc(100dvh - 110px), 1000px); width: auto; aspect-ratio: 224 / 400; max-width: calc(100vw - 44px); }
+aside { width: 280px; max-width: 100%; display: flex; flex-direction: column; gap: 12px; }
+.box { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 10px 12px; }
+.box h2 { font: 700 11px ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+.seg { display: grid; grid-template-columns: 1fr; gap: 6px; }
+button, select { font: inherit; color: var(--ink); background: #241f3c; border: 1px solid var(--line); border-radius: 3px; padding: 6px 8px; cursor: pointer; text-align: left; }
+button[aria-pressed="true"] { border-color: var(--gold); color: var(--on); box-shadow: inset 0 0 0 1px var(--gold); }
+button small { display: block; color: var(--muted); font-size: 12px; }
+select { width: 100%; }
+label.ck { display: flex; gap: 8px; align-items: center; margin-top: 8px; cursor: pointer; }
+kbd { font: 12px ui-monospace, monospace; background: #241f3c; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; }
+ul { margin: 0; padding-left: 18px; color: var(--muted); }
+.row { display: flex; gap: 6px; } .row > * { flex: 1; }
+@media (max-width: 700px) { header p { display: none; } canvas#game { height: auto; width: min(calc(100vw - 44px), calc((100dvh - 60px) * 0.56)); } aside { width: 100%; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>VOGELFREI DEMO</h1>
+  <a class="back" href="../">← Back to the game</a>
+  <p>The level is 448 px wide, twice the screen. The screen stays 224 px and slides sideways with the ship. The ground comes from the game's own settlement generator.</p>
+</header>
+<div class="wrap">
+  <div id="stage"><canvas id="game" width="224" height="400" aria-label="Demo playfield"></canvas></div>
+  <aside>
+    <div class="box">
+      <h2>Camera</h2>
+      <div class="seg" id="modes">
+        <button data-m="prop" aria-pressed="true">1 · Proportional<small>The view follows the ship's place across the level. Ship at the left edge: view at the far left.</small></button>
+        <button data-m="push" aria-pressed="false">2 · Edge push<small>The ship flies free in the middle; the view moves once it nears a side.</small></button>
+        <button data-m="off" aria-pressed="false">3 · Off (today's game)<small>Same ground, only its middle 224 px. For comparison.</small></button>
+      </div>
+      <label class="ck"><input type="checkbox" id="ind"> Arrows for enemies off the sides (<kbd>I</kbd>)</label>
+      <label class="ck"><input type="checkbox" id="map" checked> Level strip at the bottom (<kbd>M</kbd>)</label>
+    </div>
+    <div class="box">
+      <h2>Ground</h2>
+      <select id="preset" aria-label="Ground"></select>
+      <div class="row" style="margin-top:6px"><button id="reseed">New seed (<kbd>N</kbd>)</button><button id="pause">Pause (<kbd>P</kbd>)</button></div>
+    </div>
+    <div class="box">
+      <h2>Controls</h2>
+      <ul>
+        <li>Move: arrows or <kbd>WASD</kbd>, or drag on the playfield (mouse or touch)</li>
+        <li>The guns fire on their own</li>
+        <li><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> camera</li>
+      </ul>
+    </div>
+  </aside>
+</div>
+<script src="citygen.js"></script>
+<script>
+'use strict';
+(() => {
+const SW = 224, H = 400, WW = 448, SCROLL = 0.4, SPEED = 2.2;
+const cv = document.getElementById('game'), ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a, b) => a + Math.random() * (b - a), TAU = Math.PI * 2;
+
+/* ---------- options ---------- */
+const PRESETS = [['town', 'Town'], ['river', 'River town'], ['village', 'Village'], ['port', 'Port'], ['industrial', 'Industrial'], ['crossroads', 'Crossroads'], ['coast', 'Coast'], ['villageDesert', 'Desert village'], ['villageWinter', 'Winter village']]
+  .filter(([k]) => CityGen.PRESETS[k]);
+const opt = { mode: 'prop', ind: false, map: true, preset: 'town', seed: 1989, paused: false };
+const selP = document.getElementById('preset');
+for (const [k, n] of PRESETS) { const o = document.createElement('option'); o.value = k; o.textContent = n; selP.appendChild(o); }
+selP.onchange = () => { opt.preset = selP.value; newGround(); };
+document.getElementById('reseed').onclick = () => { opt.seed++; newGround(); };
+document.getElementById('pause').onclick = () => { opt.paused = !opt.paused; };
+const ind = document.getElementById('ind'), mapCk = document.getElementById('map');
+ind.onchange = () => { opt.ind = ind.checked; }; mapCk.onchange = () => { opt.map = mapCk.checked; };
+const modeBtns = [...document.querySelectorAll('#modes button')];
+function setMode(m) { opt.mode = m; for (const b of modeBtns) b.setAttribute('aria-pressed', b.dataset.m === m); toast(m === 'prop' ? 'CAMERA: PROPORTIONAL' : m === 'push' ? 'CAMERA: EDGE PUSH' : 'CAMERA: OFF  224 PX'); }
+for (const b of modeBtns) b.onclick = () => { setMode(b.dataset.m); b.blur(); };
+
+/* ---------- pixel font 3x5 ---------- */
+const FONT = { 'A': '.#. #.# ### #.# #.#', 'B': '##. #.# ##. #.# ##.', 'C': '.## #.. #.. #.. .##', 'D': '##. #.# #.# #.# ##.', 'E': '### #.. ##. #.. ###', 'F': '### #.. ##. #.. #..', 'G': '.## #.. #.# #.# .##', 'H': '#.# #.# ### #.# #.#', 'I': '### .#. .#. .#. ###', 'J': '..# ..# ..# #.# .#.', 'K': '#.# #.# ##. #.# #.#', 'L': '#.. #.. #.. #.. ###', 'M': '#.# ### ### #.# #.#', 'N': '##. #.# #.# #.# #.#', 'O': '.#. #.# #.# #.# .#.', 'P': '##. #.# ##. #.. #..', 'Q': '.#. #.# #.# ##. .##', 'R': '##. #.# ##. #.# #.#', 'S': '.## #.. .#. ..# ##.', 'T': '### .#. .#. .#. .#.', 'U': '#.# #.# #.# #.# ###', 'V': '#.# #.# #.# #.# .#.', 'W': '#.# #.# ### ### #.#', 'X': '#.# #.# .#. #.# #.#', 'Y': '#.# #.# .#. .#. .#.', 'Z': '### ..# .#. #.. ###', '0': '### #.# #.# #.# ###', '1': '.#. ##. .#. .#. ###', '2': '##. ..# .#. #.. ###', '3': '##. ..# .#. ..# ##.', '4': '#.# #.# ### ..# ..#', '5': '### #.. ##. ..# ##.', '6': '.## #.. ### #.# ###', '7': '### ..# .#. .#. .#.', '8': '### #.# ### #.# ###', '9': '### #.# ### ..# ##.', '-': '... ... ### ... ...', ':': '... .#. ... .#. ...', '.': '... ... ... ... .#.', '/': '..# ..# .#. #.. #..' }; for (const k in FONT) FONT[k] = FONT[k].replace(/ /g, '');
+function text(s, x, y, col, align) {
+  s = String(s).toUpperCase(); const w = s.length * 4 - 1; if (align === 'center') x -= w >> 1; else if (align === 'right') x -= w; x = Math.round(x);
+  for (const [c, dx, dy] of [['#120e1a', 1, 1], [col, 0, 0]]) { ctx.fillStyle = c;
+    for (let i = 0; i < s.length; i++) { const g = FONT[s[i]]; if (!g) continue; for (let p = 0; p < 15; p++) if (g[p] === '#') ctx.fillRect(x + i * 4 + (p % 3) + dx, y + ((p / 3) | 0) + dy, 1, 1); } }
+}
+
+/* ---------- sprites (drawn from strings; palette letters) ---------- */
+function sprite(rows, pal) {
+  const h = rows.length, w = rows[0].length, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
+  const k = document.createElement('canvas'); k.width = w; k.height = h; const kx = k.getContext('2d'); kx.fillStyle = '#000';
+  for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) { const ch = rows[y][i]; if (ch === '.') continue; x.fillStyle = pal[ch]; x.fillRect(i, y, 1, 1); kx.fillRect(i, y, 1, 1); }
+  return { c, k, w, h };
+}
+const PPAL = { o: '#120e1a', r: '#c8402c', y: '#f8a83a', l: '#fff0a0', d: '#7a2418', c: '#6ad0f0', w: '#ffffff' };
+const SHIP = sprite([
+  '......o......',
+  '.....oyo.....',
+  '.....oyo.....',
+  '....oylyo....',
+  '....oycyo....',
+  '.ooooycyoooo.',
+  'oyyyyrlryyyyo',
+  'orrrrryrrrrro',
+  '.oddoryroddo.',
+  '....orrro....',
+  '.....oro.....',
+  '....oyryo....',
+  '...ooo.ooo...'], PPAL);
+const EPAL = { o: '#141a14', g: '#5e7a48', h: '#8ea870', d: '#3a4c2c', k: '#c4d4a0', r: '#e86050' };
+const FIGHTER = sprite([
+  '....ooo....',
+  'ooooogooooo',
+  'ohhhhghhhho',
+  'oddddgddddo',
+  '.ooodkdooo.',
+  '....oro....',
+  '...ohgho...',
+  '....ogo....',
+  '.....o.....'], EPAL);
+const BOMBER = sprite([
+  '.........ooo.........',
+  '.......oohgoo........',
+  'ooooooooohgdooooooooo',
+  'ohhhhhhhhhggddddddddo',
+  'oggggggggggggggggggdo',
+  'odddoddddggggdddodddo',
+  '.ooo.ooooggggoooo.ooo',
+  '........ohkko........',
+  '........okkro........',
+  '.........ogo.........',
+  '.......oohgdoo.......',
+  '......ohhhgdddo......',
+  '.......ooogooo.......',
+  '..........o..........'], EPAL);
+
+/* ---------- ground ---------- */
+let plan = null, planCv = null, planX = null, painted = 0, scroll = 0, groundName = '';
+function newGround() {
+  const t0 = performance.now();
+  plan = CityGen.generate({ preset: opt.preset, seed: opt.seed, params: { W: WW, L: CityGen.PRESETS[opt.preset].L } });
+  planCv = document.createElement('canvas'); planCv.width = WW; planCv.height = plan.L; planX = planCv.getContext('2d');
+  painted = 0; scroll = 0; paintAhead(H + 64);
+  groundName = (PRESETS.find(p => p[0] === opt.preset) || [0, opt.preset])[1] + ' ' + opt.seed;
+  ground = (plan.slots || []).filter(s => s.kind === 'flak' || s.kind === 'arty').map(s => ({ x: s.x, y: s.y, kind: s.kind, hp: s.kind === 'arty' ? 6 : 4, cd: 60 + rnd(0, 90), a: Math.PI / 2, dead: false, flash: 0 }));
+  craters = []; air = []; ebul = []; shots = []; fx = []; waveT = 90;
+  console.log('ground', opt.preset, opt.seed, plan.W + 'x' + plan.L, Math.round(performance.now() - t0) + ' ms', ground.length + ' guns');
+}
+/* paint the plan's rows up to `upto` (plan y, counted from the level's start) into one tall canvas; the plan's last row is the canvas's top row */
+function paintAhead(upto) {
+  upto = Math.min(plan.L, Math.ceil(upto));
+  while (painted < upto) { const n = Math.min(32, plan.L - painted), img = planX.createImageData(WW, n); CityGen.paint(plan, img, painted, n, {}); planX.putImageData(img, 0, plan.L - painted - n); painted += n; }
+}
+
+/* ---------- state ---------- */
+const player = { x: WW / 2, y: H - 60, inv: 0, bank: 0, lives: 3 };
+let camX = (WW - SW) / 2, ground = [], craters = [], air = [], ebul = [], shots = [], fx = [], waveT = 90, score = 0, gf = 0, msg = null;
+function toast(s) { msg = { s, t: 120 }; }
+
+/* the camera: where the 224 px window sits on the 448 px level */
+function camTarget() {
+  const span = WW - SW;
+  if (opt.mode === 'off') return span / 2;
+  if (opt.mode === 'prop') return (player.x - 8) / (WW - 16) * span; /* the ship's place on the level, mapped onto the window's travel */
+  const M = 72, sx = player.x - camX; /* edge push: a free middle; past M px from a side, the view is pushed along */
+  return clamp(sx < M ? player.x - M : sx > SW - M ? player.x - (SW - M) : camX, 0, span);
+}
+const groundY = y => H - 1 - (y - scroll); /* a plan row's screen y */
+
+/* ---------- input ---------- */
+const keys = {};
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'SELECT') return; keys[e.code] = true;
+  if (e.code === 'Digit1') setMode('prop'); else if (e.code === 'Digit2') setMode('push'); else if (e.code === 'Digit3') setMode('off');
+  else if (e.code === 'KeyI') { opt.ind = ind.checked = !opt.ind; } else if (e.code === 'KeyM') { opt.map = mapCk.checked = !opt.map; }
+  else if (e.code === 'KeyN') { opt.seed++; newGround(); } else if (e.code === 'KeyP') opt.paused = !opt.paused;
+  if (/^Arrow|^Space$/.test(e.code)) e.preventDefault();
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+let drag = null;
+cv.addEventListener('pointerdown', e => { drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { cv.setPointerCapture(e.pointerId); } catch (err) {} });
+cv.addEventListener('pointermove', e => {
+  if (!drag || drag.id !== e.pointerId) return; const sc = cv.getBoundingClientRect().width / SW;
+  const dx = (e.clientX - drag.x) / sc * 1.3, dy = (e.clientY - drag.y) / sc * 1.3; drag.x = e.clientX; drag.y = e.clientY;
+  player.x += dx; player.y += dy; player.bank = clamp(player.bank + dx * 0.3, -1, 1); /* relative, as the game's own drag: the ship moves in level pixels */
+});
+for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, e => { if (drag && drag.id === e.pointerId) drag = null; });
+
+/* ---------- spawning ---------- */
+function spawnBand() { return opt.mode === 'off' ? [camX + 14, camX + SW - 14] : [14, WW - 14]; }
+function wave() {
+  const [a, b] = spawnBand(), r = Math.random();
+  if (r < 0.4) { const x = rnd(a, b); for (let i = 0; i < 5; i++) air.push({ k: 'f', x, y: -14 - i * 16, vx: 0, vy: 1.5, hp: 2, t: -i * 8, sway: rnd(0.6, 1.2) * (Math.random() < 0.5 ? -1 : 1) }); }
+  else if (r < 0.75) { /* a sweep across the level from beyond one side: in a wide level it enters from off the view */
+    const left = Math.random() < 0.5, y0 = rnd(30, 130);
+    for (let i = 0; i < 6; i++) air.push({ k: 's', x: opt.mode === 'off' ? (left ? camX - 12 : camX + SW + 12) : (left ? -12 : WW + 12), y: y0, vx: (left ? 1 : -1) * 1.7, vy: 0.25, hp: 1, t: -i * 12 });
+  }
+  else air.push({ k: 'b', x: rnd(a + 20, b - 20), y: -20, vx: 0, vy: 0.45, hp: 14, t: 0 });
+}
+function aimShot(x, y, sp, spread) { const a = Math.atan2(player.y - y, player.x - x) + (spread || 0); ebul.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp }); }
+function boom(x, y, n, big, ground) { for (let i = 0; i < n; i++) { const a = rnd(0, TAU), s = rnd(0.2, big ? 2.2 : 1.4); fx.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, life: rnd(16, big ? 40 : 26), g: !!ground }); } }
+
+/* ---------- one step ---------- */
+function update() {
+  gf++;
+  scroll += SCROLL; if (scroll > plan.L - H) { opt.seed++; newGround(); toast('NEXT GROUND'); return; }
+  paintAhead(scroll + H + 64);
+  /* the ship */
+  let mx = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0), my = (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0);
+  if (mx && my) { mx *= 0.75; my *= 0.75; }
+  player.x += mx * SPEED; player.y += my * SPEED;
+  player.bank = mx ? clamp(player.bank + mx * 0.15, -1, 1) : player.bank * 0.85;
+  const span = WW - SW, xa = opt.mode === 'off' ? span / 2 + 8 : 8, xb = opt.mode === 'off' ? span / 2 + SW - 8 : WW - 8;
+  player.x = clamp(player.x, xa, xb); player.y = clamp(player.y, 18, H - 16);
+  const tgt = camTarget(); camX += opt.mode === 'off' && Math.abs(tgt - camX) > 1 ? (tgt - camX) * 0.2 : tgt - camX; /* (a mode change into 'off' glides there) */
+  if (player.inv > 0) player.inv--;
+  if (gf % 5 === 0) for (const o of [-4, 4]) shots.push({ x: player.x + o, y: player.y - 8 });
+  /* waves */
+  if (--waveT <= 0) { wave(); waveT = rnd(70, 130); }
+  for (const s of shots) s.y -= 6;
+  shots = shots.filter(s => s.y > -8 && !s.hit);
+  /* the air */
+  for (const e of air) {
+    e.t++; if (e.t < 0) continue;
+    if (e.k === 'f') { e.y += e.vy; e.x += Math.sin(e.t * 0.05) * e.sway; if (e.t === 50 && e.x % 2 < 1 && onView(e.x, e.y)) aimShot(e.x, e.y + 6, 1.6); }
+    else if (e.k === 's') { e.x += e.vx; e.y += e.vy; e.vy += 0.004; if (e.t === 60 && onView(e.x, e.y)) aimShot(e.x, e.y, 1.5); }
+    else { e.y += e.vy; if (e.t % 90 === 45 && onView(e.x, e.y)) for (const s of [-0.25, 0, 0.25]) aimShot(e.x, e.y + 8, 1.2, s); }
+    for (const s of shots) if (!s.hit && Math.abs(s.x - e.x) < (e.k === 'b' ? 11 : 6) && Math.abs(s.y - e.y) < (e.k === 'b' ? 8 : 6)) { s.hit = true; e.hp--; e.flash = 3; }
+    if (e.hp <= 0) { e.dead = true; score += e.k === 'b' ? 500 : 100; boom(e.x, e.y, e.k === 'b' ? 26 : 12, e.k === 'b'); }
+    if (!e.dead && player.inv === 0 && Math.abs(e.x - player.x) < 7 && Math.abs(e.y - player.y) < 7) { hitPlayer(); e.hp = 0; e.dead = true; boom(e.x, e.y, 12); }
+    if (e.flash) e.flash--;
+  }
+  air = air.filter(e => !e.dead && e.y < H + 30 && e.x > -40 && e.x < WW + 40 && e.y > -200);
+  /* the ground guns, from the plan's own flak and artillery slots */
+  for (const g of ground) {
+    if (g.dead) continue; const sy = groundY(g.y); if (sy < -10 || sy > H + 10) continue;
+    g.a = Math.atan2(player.y - sy, player.x - g.x);
+    if (--g.cd <= 0 && sy > 8 && sy < H - 40 && onView(g.x, sy)) { aimShot(g.x, sy, g.kind === 'arty' ? 1.1 : 1.4); g.cd = g.kind === 'arty' ? 220 : 160; }
+    for (const s of shots) if (!s.hit && Math.abs(s.x - g.x) < 6 && Math.abs(s.y - sy) < 6) { s.hit = true; g.hp--; g.flash = 3; }
+    if (g.flash) g.flash--;
+    if (g.hp <= 0) { g.dead = true; score += 300; craters.push({ x: g.x, y: g.y }); boom(g.x, sy, 16, false, true); }
+  }
+  /* bullets */
+  for (const b of ebul) { b.x += b.vx; b.y += b.vy; if (player.inv === 0 && Math.abs(b.x - player.x) < 2.5 && Math.abs(b.y - player.y) < 2.5) { b.dead = true; hitPlayer(); } }
+  ebul = ebul.filter(b => !b.dead && b.y > -10 && b.y < H + 10 && b.x > camX - 40 && b.x < camX + SW + 40); /* (a bullet that leaves the view is gone, as in the game) */
+  for (const p of fx) { p.t++; p.x += p.vx; p.y += p.vy + (p.g ? SCROLL : 0); p.vx *= 0.94; p.vy *= 0.94; }
+  fx = fx.filter(p => p.t < p.life);
+  if (msg && --msg.t <= 0) msg = null;
+}
+const onView = (x, sy) => x > camX - 4 && x < camX + SW + 4 && sy > -4 && sy < H + 4;
+function hitPlayer() {
+  boom(player.x, player.y, 20, true); player.inv = 150; player.lives--;
+  if (player.lives < 0) { player.lives = 3; toast('SCORE ' + score + '  AGAIN'); score = 0; }
+}
+
+/* ---------- drawing ---------- */
+function drawSpr(s, x, y, flash) { ctx.drawImage(flash ? s.w8 || (s.w8 = whiteOf(s)) : s.c, Math.round(x - s.w / 2), Math.round(y - s.h / 2)); }
+function whiteOf(s) { const c = document.createElement('canvas'); c.width = s.w; c.height = s.h; const x = c.getContext('2d'); x.drawImage(s.k, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, s.w, s.h); return c; }
+function shadowOf(s, x, y, dx, dy) { ctx.globalAlpha = 0.3; ctx.drawImage(s.k, Math.round(x - s.w * 0.35 + dx), Math.round(y - s.h * 0.35 + dy), Math.round(s.w * 0.7), Math.round(s.h * 0.7)); ctx.globalAlpha = 1; }
+function render() {
+  const cx = Math.round(camX);
+  /* the ground: a 224 px window of the 448 px plan */
+  const top = Math.round(plan.L - scroll - H);
+  ctx.drawImage(planCv, cx, top, SW, H, 0, 0, SW, H);
+  ctx.save(); ctx.translate(-cx, 0);
+  for (const c of craters) { const sy = groundY(c.y); if (sy < -10 || sy > H + 10) continue; ctx.fillStyle = 'rgba(20,14,10,0.7)'; ctx.beginPath(); ctx.ellipse(c.x, sy, 7, 5, 0, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(60,44,30,0.8)'; ctx.fillRect(c.x - 3, sy - 1, 6, 3); }
+  for (const g of ground) { if (g.dead) continue; const sy = Math.round(groundY(g.y)); if (sy < -10 || sy > H + 10) continue;
+    ctx.fillStyle = '#120e1a'; ctx.beginPath(); ctx.arc(g.x, sy, 6, 0, TAU); ctx.fill();
+    ctx.fillStyle = g.flash ? '#fff' : g.kind === 'arty' ? '#6a6458' : '#5a6a56'; ctx.beginPath(); ctx.arc(g.x, sy, 5, 0, TAU); ctx.fill();
+    ctx.fillStyle = g.flash ? '#fff' : '#8e9a84'; ctx.fillRect(g.x - 2, sy - 2, 4, 4);
+    ctx.strokeStyle = '#120e1a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(g.x, sy); ctx.lineTo(g.x + Math.cos(g.a) * 9, sy + Math.sin(g.a) * 9); ctx.stroke();
+    ctx.strokeStyle = '#c4c8b4'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(g.x, sy); ctx.lineTo(g.x + Math.cos(g.a) * 8, sy + Math.sin(g.a) * 8); ctx.stroke(); }
+  for (const p of fx) if (p.g) dot(p);
+  /* shadows, then the air */
+  for (const e of air) if (e.t >= 0) shadowOf(e.k === 'b' ? BOMBER : FIGHTER, e.x, e.y, 10, 16);
+  if (player.inv % 8 < 5) shadowOf(SHIP, player.x, player.y, 12, 20);
+  for (const e of air) if (e.t >= 0) drawSpr(e.k === 'b' ? BOMBER : FIGHTER, e.x, e.y, e.flash);
+  for (const s of shots) { ctx.fillStyle = '#f8a83a'; ctx.fillRect(Math.round(s.x) - 1, Math.round(s.y) - 4, 2, 7); ctx.fillStyle = '#fff0a0'; ctx.fillRect(Math.round(s.x) - 1, Math.round(s.y) - 3, 2, 4); }
+  if (player.inv % 8 < 5) { drawSpr(SHIP, player.x, player.y);
+    const fl = (gf >> 1) & 1; ctx.fillStyle = '#f8a83a'; ctx.fillRect(Math.round(player.x) - 1, Math.round(player.y) + 7, 2, 2 + fl * 2); }
+  for (const p of fx) if (!p.g) dot(p);
+  for (const b of ebul) { const x = Math.round(b.x), y = Math.round(b.y); ctx.fillStyle = '#120e1a'; ctx.fillRect(x - 2, y - 2, 5, 5); ctx.fillStyle = (gf >> 2) & 1 ? '#ff7a9a' : '#ff4a6a'; ctx.fillRect(x - 1, y - 1, 3, 3); ctx.fillStyle = '#fff'; ctx.fillRect(x, y, 1, 1); }
+  ctx.restore();
+  hud(cx);
+}
+function dot(p) { const f = p.t / p.life, r = (1 - f) * (p.g ? 3 : 2.5) + 0.5; ctx.fillStyle = f < 0.25 ? '#fff0a0' : f < 0.55 ? '#f8a83a' : p.g ? '#4a3a30' : '#7a6a80'; ctx.fillRect(Math.round(p.x - r), Math.round(p.y - r), Math.ceil(r * 2), Math.ceil(r * 2)); }
+function hud(cx) {
+  text('SCORE ' + score, 4, 4, '#fff0a0');
+  text('SHIPS ' + Math.max(0, player.lives), SW - 4, 4, '#a8f6dc', 'right');
+  text(groundName, 4, 11, '#a99cdc');
+  if (opt.ind && opt.mode !== 'off') for (const e of air) { if (e.t < 0 || e.y < 0 || e.y > H) continue; const sx = e.x - cx; if (sx >= -2 && sx <= SW + 2) continue;
+    const L = sx < 0, x = L ? 1 : SW - 4, y = Math.round(e.y); ctx.fillStyle = '#120e1a'; ctx.fillRect(x - 1, y - 3, 5, 7); ctx.fillStyle = '#ff4a6a'; for (let i = 0; i < 3; i++) ctx.fillRect(L ? x + i : x + 2 - i, y - 2 + i, 1, 5 - i * 2); }
+  if (opt.map) { /* the level strip: 448 px drawn as 112, the 224 px view as a frame, the ship and the enemies as dots */
+    const mw = 112, k = mw / WW, mx = (SW - mw) >> 1, my = H - 10;
+    ctx.fillStyle = 'rgba(18,14,26,0.75)'; ctx.fillRect(mx - 1, my - 1, mw + 2, 7);
+    ctx.fillStyle = '#352e58'; ctx.fillRect(mx, my, mw, 5);
+    ctx.fillStyle = '#6e62a8'; ctx.fillRect(mx + Math.round(cx * k), my, Math.round(SW * k), 5);
+    ctx.fillStyle = '#ff4a6a'; for (const e of air) if (e.t >= 0 && e.y > 0 && e.y < H) ctx.fillRect(mx + Math.round(e.x * k), my + 1 + (e.y > H / 2 ? 2 : 0), 1, 1);
+    ctx.fillStyle = '#fff0a0'; ctx.fillRect(mx + Math.round(player.x * k), my + 1, 1, 3);
+  }
+  if (msg) text(msg.s, SW / 2, 40, '#fff0a0', 'center');
+  if (opt.paused) text('PAUSED', SW / 2, H / 2 - 2, '#fff0a0', 'center');
+}
+
+/* ---------- loop: 60 fixed steps a second ---------- */
+newGround(); camX = camTarget(); toast('CAMERA: PROPORTIONAL');
+let last = performance.now(), acc = 0;
+function frame(t) {
+  acc += Math.min(100, t - last); last = t;
+  if (opt.paused) acc = 0;
+  while (acc >= 1000 / 60) { update(); acc -= 1000 / 60; }
+  render(); requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__ws = { opt, player, get camX() { return camX; }, get scroll() { return scroll; }, setMode, get air() { return air; } }; /* (for the test) */
+})();
+</script>
+</body>
+</html>
