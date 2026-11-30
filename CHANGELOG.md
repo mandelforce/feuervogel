@@ -1,6 +1,11 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- The Vogelfrei demo (build 1.2.6.80; owner: "levels to have double the width but without changing the screen resolution ... the screen should scroll", then "make it a link in the settings menu for everyone").
+  - **What it is:** a page of its own (`tools/widescroll.html`), not part of the game. The ground is the settlement generator's at 448 px wide behind the unchanged 224 px playfield, and the view slides sideways with the ship.
+  - **Three cameras to compare:** proportional (the view follows the ship's place across the level), edge push (the view moves once the ship nears a side), and off (only the middle 224 px, as the game is today).
+  - **Where:** Settings > Vogelfrei demo > Open, on every build. A run in flight is kept by the resume save. The demo's Back to the game link returns.
+  - **The service worker** now stores only the game's own page for offline play: opening the demo no longer replaces the offline copy of the game.
 - Fortress Run, milestone 11: the visual hub (build 1.2.6.79; owner, after a playtest: the map "is confusing and I didn't feel urgency"; "an interactive map with symbols ... avoid text and go for visual communication"; "visible clock").
   - **The map is interactive:** tap a symbol to select it.
     - Every place is drawn as a symbol of its kind. Places out of Graf Zeppelin's reach are dimmed.
