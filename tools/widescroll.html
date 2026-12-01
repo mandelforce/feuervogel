@@ -42,7 +42,7 @@ ul { margin: 0; padding-left: 18px; color: var(--muted); }
 <header>
   <h1>VOGELFREI DEMO</h1>
   <a class="back" href="../">← Back to the game</a>
-  <p>The level is 448 px wide, twice the screen. The screen stays 224 px and slides sideways with the ship. The ground comes from the game's own settlement generator.</p>
+  <p>The level is 448 px wide, twice the screen. The screen stays 224 px and slides sideways with the ship. The ground is the game's own: Campaign levels and Daily Sorties rebuilt at double width. The enemies are the demo's own.</p>
 </header>
 <div class="wrap">
   <div id="stage"><canvas id="game" width="224" height="400" aria-label="Demo playfield"></canvas></div>
@@ -68,11 +68,14 @@ ul { margin: 0; padding-left: 18px; color: var(--muted); }
         <li>Move: arrows or <kbd>WASD</kbd>, or drag on the playfield (mouse or touch)</li>
         <li>The guns fire on their own</li>
         <li><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> camera</li>
+        <li>New seed: another version of the same ground (a level's own is seed 0)</li>
       </ul>
     </div>
   </aside>
 </div>
 <script src="citygen.js"></script>
+<script src="sortie-compose.js"></script>
+<script src="vogelfrei-levels.js"></script>
 <script>
 'use strict';
 (() => {
@@ -81,12 +84,26 @@ const cv = document.getElementById('game'), ctx = cv.getContext('2d'); ctx.image
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a, b) => a + Math.random() * (b - a), TAU = Math.PI * 2;
 
 /* ---------- options ---------- */
-const PRESETS = [['town', 'Town'], ['river', 'River town'], ['village', 'Village'], ['port', 'Port'], ['industrial', 'Industrial'], ['crossroads', 'Crossroads'], ['coast', 'Coast'], ['villageDesert', 'Desert village'], ['villageWinter', 'Winter village']]
+/* The grounds to pick: the Campaign's levels (their exact CityGen opts, recorded from the game by scripts/vogelfrei-levels.mjs), today's Daily Sortie and the
+   composer's kits (tools/sortie-compose.js, as the game builds them), and plain settlements. Each is generated again at W = 448.
+   Level 2 is left out: its builder (sandSea) is 224 px wide inside, whatever W it is given. Level 5's last stretch (the pass into the gorge) cannot be
+   painted at 448, so the level ends where its paint first fails (see paintAhead). */
+const LEVEL_NAMES = { 1: 'Islands', 2: 'Sea of Sand', 3: 'The Long Night', 4: 'The Iron Forest', 5: 'The Winter Line', 6: 'The Harbour City' };
+const LEVELS = (window.VOGELFREI_LEVELS || []).filter(lv => lv.level !== 2);
+const KITS = typeof SortieCompose !== 'undefined' ? SortieCompose.KIT_ORDER || Object.keys(SortieCompose.KITS) : [];
+const SETTLE = [['town', 'Town'], ['river', 'River town'], ['village', 'Village'], ['port', 'Port'], ['industrial', 'Industrial'], ['crossroads', 'Crossroads'], ['coast', 'Coast'], ['villageDesert', 'Desert village'], ['villageWinter', 'Winter village']]
   .filter(([k]) => CityGen.PRESETS[k]);
-const opt = { mode: 'prop', ind: false, map: true, preset: 'town', seed: 1989, paused: false };
+const today = () => new Date().toISOString().slice(0, 10); /* (the game's day is UTC, as the Daily Sortie's) */
+const GROUNDS = [].concat(
+  LEVELS.map(lv => ({ id: 'lv:' + lv.level, group: 'Campaign levels', name: 'Level ' + lv.level + ' · ' + (LEVEL_NAMES[lv.level] || ''), short: 'LEVEL ' + lv.level })),
+  KITS.length ? [{ id: 'daily', group: 'Daily Sortie', name: "Today's Daily Sortie", short: 'DAILY' }] : [],
+  KITS.map(k => ({ id: 'kit:' + k, group: 'Daily Sortie', name: 'Kit: ' + k, short: k.toUpperCase() })),
+  SETTLE.map(([k, n]) => ({ id: 'set:' + k, group: 'Settlements', name: n, short: n.toUpperCase() })));
+const opt = { mode: 'prop', ind: false, map: true, ground: GROUNDS[0].id, seed: 0, paused: false };
 const selP = document.getElementById('preset');
-for (const [k, n] of PRESETS) { const o = document.createElement('option'); o.value = k; o.textContent = n; selP.appendChild(o); }
-selP.onchange = () => { opt.preset = selP.value; newGround(); };
+{ const groups = {}; for (const g of GROUNDS) { let og = groups[g.group]; if (!og) { og = groups[g.group] = document.createElement('optgroup'); og.label = g.group; selP.appendChild(og); }
+  const o = document.createElement('option'); o.value = g.id; o.textContent = g.name; og.appendChild(o); } }
+selP.onchange = () => { opt.ground = selP.value; opt.seed = 0; newGround(); selP.blur(); };
 document.getElementById('reseed').onclick = () => { opt.seed++; newGround(); };
 document.getElementById('pause').onclick = () => { opt.paused = !opt.paused; };
 const ind = document.getElementById('ind'), mapCk = document.getElementById('map');
@@ -154,20 +171,41 @@ const BOMBER = sprite([
 
 /* ---------- ground ---------- */
 let plan = null, planCv = null, planX = null, painted = 0, scroll = 0, groundName = '';
-function newGround() {
-  const t0 = performance.now();
-  plan = CityGen.generate({ preset: opt.preset, seed: opt.seed, params: { W: WW, L: CityGen.PRESETS[opt.preset].L } });
+let endL = 0, paintOpts = {}, building = 0, gunT = 0;
+/* the CityGen opts of a ground, at W = 448; seed: 0 is the ground as the game has it, 1, 2 ... variations (another generator seed) */
+function groundOpts(id, seed) {
+  const g = GROUNDS.find(q => q.id === id) || GROUNDS[0], [kind, key] = g.id.split(':');
+  const W448 = o => ({ preset: o.preset, seed: (o.seed + seed * 7919) | 0, params: Object.assign({}, o.params, { W: WW }) });
+  if (kind === 'lv') { const lv = LEVELS.find(q => String(q.level) === key); return { g, gen: W448(lv.opts), night: lv.time === 'night', label: g.short + (seed ? ' VAR ' + seed : '') }; }
+  /* alt: the island version of the same day, for a day whose land builder is 224 px wide inside (the desert's sandSea) */
+  if (kind === 'daily') { const S = SortieCompose.composeDaily(today(), null, seed || undefined), A = SortieCompose.composeDaily(today(), null, seed || undefined, undefined, undefined, undefined, undefined, 'on');
+    return { g, gen: W448(S.gen), alt: W448(A.gen), night: S.twist === 'night', label: 'DAILY ' + S.date + ' ' + S.kit.toUpperCase() + (seed ? ' SUB ' + seed : '') }; }
+  if (kind === 'kit') { const S = SortieCompose.composeSortie(key, 1989 + seed, 0, undefined, undefined, undefined, undefined, 'off'), A = SortieCompose.composeSortie(key, 1989 + seed, 0, undefined, undefined, undefined, undefined, 'on');
+    return { g, gen: W448(S.gen), alt: W448(A.gen), night: false, label: 'KIT ' + key.toUpperCase() + ' ' + (1989 + seed) }; }
+  return { g, gen: { preset: key, seed: 1989 + seed, params: { W: WW, L: CityGen.PRESETS[key].L } }, night: false, label: g.short + ' ' + (1989 + seed) };
+}
+/* a new ground: a frame saying so first (a long level takes a second or two to build) */
+function newGround() { building = 2; }
+function buildGround() {
+  const t0 = performance.now(), G = groundOpts(opt.ground, opt.seed);
+  try { plan = CityGen.generate(G.gen); if (plan.W !== WW && G.alt) { plan = CityGen.generate(G.alt); G.label += ' ISLES'; toast('LAND IS 224 PX ONLY: ISLANDS'); } } catch (e) { console.error(e); toast('CANNOT BUILD THIS ONE'); opt.seed++; return newGround(); }
+  if (plan.W !== WW) { toast('THIS GROUND IS 224 PX ONLY'); const i = GROUNDS.findIndex(g => g.id === opt.ground); opt.ground = selP.value = GROUNDS[(i + 1) % GROUNDS.length].id; opt.seed = 0; return newGround(); }
+  paintOpts = { night: G.night }; endL = plan.L;
   planCv = document.createElement('canvas'); planCv.width = WW; planCv.height = plan.L; planX = planCv.getContext('2d');
   painted = 0; scroll = 0; paintAhead(H + 64);
-  groundName = (PRESETS.find(p => p[0] === opt.preset) || [0, opt.preset])[1] + ' ' + opt.seed;
-  ground = (plan.slots || []).filter(s => s.kind === 'flak' || s.kind === 'arty').map(s => ({ x: s.x, y: s.y, kind: s.kind, hp: s.kind === 'arty' ? 6 : 4, cd: 60 + rnd(0, 90), a: Math.PI / 2, dead: false, flash: 0 }));
+  groundName = G.label;
+  const SHOOT = { flak: 4, arty: 6, aatower: 8, bunker: 8 }, STILL = { parked: 3, search: 3, gen: 4 };
+  ground = (plan.slots || []).filter(s => SHOOT[s.kind] || STILL[s.kind]).map(s => ({ x: s.x, y: s.y, kind: s.kind, shoots: !!SHOOT[s.kind], hp: SHOOT[s.kind] || STILL[s.kind], cd: 60 + rnd(0, 90), a: Math.PI / 2, dead: false, flash: 0 }));
   craters = []; air = []; ebul = []; shots = []; fx = []; waveT = 90;
-  console.log('ground', opt.preset, opt.seed, plan.W + 'x' + plan.L, Math.round(performance.now() - t0) + ' ms', ground.length + ' guns');
+  console.log('ground', G.label, plan.preset, plan.W + 'x' + plan.L, Math.round(performance.now() - t0) + ' ms', ground.length + ' targets');
 }
-/* paint the plan's rows up to `upto` (plan y, counted from the level's start) into one tall canvas; the plan's last row is the canvas's top row */
+/* paint the plan's rows up to `upto` (plan y, counted from the level's start) into one tall canvas; the plan's last row is the canvas's top row.
+   A strip the generator cannot paint at this width ends the ground there (level 5's pass into the gorge). */
 function paintAhead(upto) {
-  upto = Math.min(plan.L, Math.ceil(upto));
-  while (painted < upto) { const n = Math.min(32, plan.L - painted), img = planX.createImageData(WW, n); CityGen.paint(plan, img, painted, n, {}); planX.putImageData(img, 0, plan.L - painted - n); painted += n; }
+  upto = Math.min(endL, Math.ceil(upto));
+  while (painted < upto) { const n = Math.min(32, endL - painted), img = planX.createImageData(WW, n);
+    try { CityGen.paint(plan, img, painted, n, paintOpts); } catch (e) { console.warn('paint fails at row ' + painted + ': the ground ends there', e.message); endL = painted; break; }
+    planX.putImageData(img, 0, plan.L - painted - n); painted += n; }
 }
 
 /* ---------- state ---------- */
@@ -221,7 +259,7 @@ function boom(x, y, n, big, ground) { for (let i = 0; i < n; i++) { const a = rn
 /* ---------- one step ---------- */
 function update() {
   gf++;
-  scroll += SCROLL; if (scroll > plan.L - H) { opt.seed++; newGround(); toast('NEXT GROUND'); return; }
+  scroll += SCROLL; if (scroll > endL - H) { const i = GROUNDS.findIndex(g => g.id === opt.ground); opt.ground = selP.value = GROUNDS[(i + 1) % GROUNDS.length].id; opt.seed = 0; newGround(); toast('END OF THE GROUND: NEXT'); return; }
   paintAhead(scroll + H + 64);
   /* the ship */
   let mx = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0), my = (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0);
@@ -249,11 +287,12 @@ function update() {
     if (e.flash) e.flash--;
   }
   air = air.filter(e => !e.dead && e.y < H + 30 && e.x > -40 && e.x < WW + 40 && e.y > -200);
+  if (gunT > 0) gunT--;
   /* the ground guns, from the plan's own flak and artillery slots */
   for (const g of ground) {
     if (g.dead) continue; const sy = groundY(g.y); if (sy < -10 || sy > H + 10) continue;
-    g.a = Math.atan2(player.y - sy, player.x - g.x);
-    if (--g.cd <= 0 && sy > 8 && sy < H - 40 && onView(g.x, sy)) { aimShot(g.x, sy, g.kind === 'arty' ? 1.1 : 1.4); g.cd = g.kind === 'arty' ? 220 : 160; }
+    if (g.shoots) g.a = Math.atan2(player.y - sy, player.x - g.x);
+    if (g.shoots && --g.cd <= 0 && gunT <= 0 && sy > 8 && sy < H - 40 && onView(g.x, sy)) { aimShot(g.x, sy, g.kind === 'arty' ? 1.1 : 1.4); g.cd = g.kind === 'arty' ? 220 : 160; gunT = 18; } /* (gunT: one ground shot in 18 frames at most, for the levels with dozens of guns) */
     for (const s of shots) if (!s.hit && Math.abs(s.x - g.x) < 6 && Math.abs(s.y - sy) < 6) { s.hit = true; g.hp--; g.flash = 3; }
     if (g.flash) g.flash--;
     if (g.hp <= 0) { g.dead = true; score += 300; craters.push({ x: g.x, y: g.y }); boom(g.x, sy, 16, false, true); }
@@ -283,6 +322,8 @@ function render() {
   ctx.save(); ctx.translate(-cx, 0);
   for (const c of craters) { const sy = groundY(c.y); if (sy < -10 || sy > H + 10) continue; ctx.fillStyle = 'rgba(20,14,10,0.7)'; ctx.beginPath(); ctx.ellipse(c.x, sy, 7, 5, 0, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(60,44,30,0.8)'; ctx.fillRect(c.x - 3, sy - 1, 6, 3); }
   for (const g of ground) { if (g.dead) continue; const sy = Math.round(groundY(g.y)); if (sy < -10 || sy > H + 10) continue;
+    if (!g.shoots) { /* a target that does not shoot: a parked plane, a searchlight, a generator */ ctx.fillStyle = '#120e1a'; ctx.fillRect(g.x - 5, sy - 4, 11, 9); ctx.fillStyle = g.flash ? '#fff' : '#7a7468'; ctx.fillRect(g.x - 4, sy - 3, 9, 7); ctx.fillStyle = g.flash ? '#fff' : '#b0a890'; ctx.fillRect(g.x - 4, sy - 3, 9, 2); continue; }
+    if (g.kind === 'bunker' || g.kind === 'aatower') { ctx.fillStyle = '#120e1a'; ctx.fillRect(g.x - 7, sy - 7, 15, 15); ctx.fillStyle = g.flash ? '#fff' : '#8a8a80'; ctx.fillRect(g.x - 6, sy - 6, 13, 13); ctx.fillStyle = g.flash ? '#fff' : '#a8a89c'; ctx.fillRect(g.x - 6, sy - 6, 13, 3); }
     ctx.fillStyle = '#120e1a'; ctx.beginPath(); ctx.arc(g.x, sy, 6, 0, TAU); ctx.fill();
     ctx.fillStyle = g.flash ? '#fff' : g.kind === 'arty' ? '#6a6458' : '#5a6a56'; ctx.beginPath(); ctx.arc(g.x, sy, 5, 0, TAU); ctx.fill();
     ctx.fillStyle = g.flash ? '#fff' : '#8e9a84'; ctx.fillRect(g.x - 2, sy - 2, 4, 4);
@@ -321,16 +362,20 @@ function hud(cx) {
 }
 
 /* ---------- loop: 60 fixed steps a second ---------- */
-newGround(); camX = camTarget(); toast('CAMERA: PROPORTIONAL');
+selP.value = opt.ground; buildGround(); building = 0; camX = camTarget(); toast('CAMERA: PROPORTIONAL');
 let last = performance.now(), acc = 0;
 function frame(t) {
+  if (building) { /* a frame that says so, then the build (it blocks for up to two seconds on a long level) */
+    render(); ctx.fillStyle = 'rgba(18,14,26,0.8)'; ctx.fillRect(0, H / 2 - 14, SW, 26); text('BUILDING THE GROUND', SW / 2, H / 2 - 8, '#fff0a0', 'center'); text(((GROUNDS.find(g => g.id === opt.ground) || {}).name || '').replace('·', '-'), SW / 2, H / 2 + 1, '#a99cdc', 'center');
+    if (--building === 0) { buildGround(); last = performance.now(); acc = 0; }
+    requestAnimationFrame(frame); return; }
   acc += Math.min(100, t - last); last = t;
   if (opt.paused) acc = 0;
   while (acc >= 1000 / 60) { update(); acc -= 1000 / 60; }
   render(); requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__ws = { opt, player, get camX() { return camX; }, get scroll() { return scroll; }, setMode, get air() { return air; } }; /* (for the test) */
+window.__ws = { GROUNDS, get endL() { return endL; }, get plan() { return plan; }, get building() { return building; }, paintTo(y) { paintAhead(y); }, pick(id) { opt.ground = selP.value = id; opt.seed = 0; newGround(); }, opt, player, get camX() { return camX; }, get scroll() { return scroll; }, setMode, get air() { return air; } }; /* (for the test) */
 })();
 </script>
 </body>

@@ -1,6 +1,11 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- The Vogelfrei demo flies the game's own levels (the demo page only; the game is unchanged; owner: "show a level from the actual game in the demo with the proportional camera").
+  - **The grounds:** Campaign levels 1, 3, 4, 5 and 6, today's Daily Sortie, each Daily Sortie kit, and the plain settlements as before. Each is the game's own ground, generated again 448 px wide.
+  - **How the levels get there:** `scripts/vogelfrei-levels.mjs` runs the game, starts each level and records what it asks the generator for, into `tools/vogelfrei-levels.js`.
+  - **Left out or cut:** level 2 (its desert builder is 224 px wide inside); level 5 and the winter kit end before the pass into the gorge, which cannot be painted at 448. A desert kit's land day becomes its island day for the same reason. Only the generated part of a level is shown: no carrier, no boss arena, none of the older ground some levels end on.
+  - **The enemies** are still the demo's own; the ground guns stand where the level has its flak, artillery, bunkers and towers, and fire at most once every 18 frames.
 - The Vogelfrei demo (build 1.2.6.80; owner: "levels to have double the width but without changing the screen resolution ... the screen should scroll", then "make it a link in the settings menu for everyone").
   - **What it is:** a page of its own (`tools/widescroll.html`), not part of the game. The ground is the settlement generator's at 448 px wide behind the unchanged 224 px playfield, and the view slides sideways with the ship.
   - **Three cameras to compare:** proportional (the view follows the ship's place across the level), edge push (the view moves once the ship nears a side), and off (only the middle 224 px, as the game is today).
