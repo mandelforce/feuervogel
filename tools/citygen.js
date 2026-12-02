@@ -2512,7 +2512,7 @@ function islands(o) {
   // 3. the large island's village: the village preset generated on its own, its road on the island's axis, then copied in and clipped to the
   // shore. Whatever would reach the beach is left out whole (a farmstead with all its buildings, a church with all its parts); so is a house
   // that would lose the street it fronts.
-  const VL = P.villageL, vy0 = by0 + 26, v = generate({ seed: h32(seed, 77), preset: 'village', params: { L: VL, road: { c: bc(vy0 + VL / 2), amp: 4, fr: 0.004, ph: ph2 }, damage: 0, density: [[0, 0.05], [0.3, 0.32], [0.55, 0.4], [0.8, 0.25], [1, 0.05]] } });
+  const VL = P.villageL, vy0 = by0 + 26, v = generate({ seed: h32(seed, 77), preset: 'village', params: { W, L: VL, road: { c: bc(vy0 + VL / 2), amp: 4, fr: 0.004, ph: ph2 }, damage: 0, density: [[0, 0.05], [0.3, 0.32], [0.55, 0.4], [0.8, 0.25], [1, 0.05]] } });
   const inner = (x, y) => inB(x, y) && land[idx(x, y)] === 1 && Kr[idx(x, y)] === K.MEADOW;
   const drop = new Uint8Array(v.items.length), clear = (x0, y0, w, h) => { for (let y = y0 - 2; y < y0 + h + 2; y++) for (let x = x0 - 2; x < x0 + w + 2; x++) if (!inner(x, y + vy0)) return false; return true; };
   for (const it of v.items) if (!clear(it.x0, it.y0, it.w, it.h)) drop[it.id] = 1;
@@ -2608,7 +2608,7 @@ function islands(o) {
       main_estate: { tag: 197, preset: 'industrial', params: { damage: 0.3, harbour: false, farms: 0, parishMinU: 9, density: [[0, 0.3], [0.2, 0.6], [0.8, 0.6], [1, 0.3]] } },
       main_airbase: { tag: 207, preset: 'town', params: { damage: 0, oldTown: null, squares: false, cathedral: false, stars: 0, harbour: false, farms: 0, railway: false, density: [[0, 0], [1, 0]], airbase: { at: [0.02, 0.98] } } } };
     const subs = mains.filter(m => SUBP[m.t]), vil = subs.find(m => m.t === 'main_village'), inVil = y => subs.some(q => y >= q.y0 && y < q.y1);
-    for (const sb of subs) { const SP = SUBP[sb.t], VLm = sb.y1 - sb.y0, vy = sb.y0, fr = 0.0045, v = generate({ seed: h32(seed, SP.tag), preset: SP.preset, params: Object.assign({ L: VLm, road: { c: W / 2, amp: 22, fr, ph: phM + fr * (vy + yO) } }, SP.params) }); sb.offA = 0; sb.offB = 0;
+    for (const sb of subs) { const SP = SUBP[sb.t], VLm = sb.y1 - sb.y0, vy = sb.y0, fr = 0.0045, v = generate({ seed: h32(seed, SP.tag), preset: SP.preset, params: Object.assign({ W, L: VLm, road: { c: W / 2, amp: 22, fr, ph: phM + fr * (vy + yO) } }, SP.params) }); sb.offA = 0; sb.offB = 0;
       const nI = plan.items.length, nS = plan.streets.length, nP = plan.parcels.length, up = q => { const r = Object.assign({}, q); for (const k of upk) if (typeof r[k] === 'number') r[k] += vy; return r; };
       for (let y = 0; y < VLm; y++) for (let x = 0; x < W; x++) { const j = y * W + x, yy = y + vy; if (!inB(x, yy)) continue; const i = idx(x, yy); let k = v.K[j], b = v.B[j]; if (k === K.NONE) k = K.MEADOW; if (b >= 0) b += nI; else if (b <= -2 && (k === K.ROAD || k === K.STREET || k === K.WALK || k === K.BRIDGE)) b -= nS; Kr[i] = k; Br[i] = b; F[i] = k === K.FIELD && v.F[j] >= 0 ? v.F[j] + nP : -1; }
       const chs = new Map(), nC = plan.churches.length; v.churches.forEach(c => chs.set(c, Object.assign(up(c), c.parts ? { parts: c.parts.map(p => p + nI) } : {}))); plan.churches.push(...chs.values());

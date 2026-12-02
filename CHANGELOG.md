@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Vogelfrei demo: the first island's village is back (build 1.2.6.83; owner: a phone screenshot with "a part blank on the island"). The settlement generator built the island's village, and the mainland's villages, with a nested `generate` call that left out the width. At 448 the village came out 224 wide and was copied in as if 448 wide, so its north half was plain meadow. Both calls now pass the plan's width. The 224 ground is unchanged (the same plans, byte for byte).
 - The Vogelfrei demo in the game itself (build 1.2.6.82; owner: "proportional camera feels best", then "use the vogelfrei link in the settings menu for everyone and a demo level based on the actual game").
   - **What it is:** Settings > Vogelfrei demo, at the title, starts Campaign level 1 in the real game, in a world 448 px wide behind the unchanged 224 px screen. The view follows the ship with the proportional camera. It is a practice run: unranked, no play data, no resume save; it ends at the title after the level.
   - **How:** `W` is now the world's width (224, or 448 during the demo) and the new `SW` the screen's. The world is drawn on its own 448 px canvas and the camera's window is copied to the screen before the HUD. The level's ground plan is generated 448 wide. Leaving the demo puts everything back at 224.
