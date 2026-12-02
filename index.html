@@ -542,7 +542,7 @@ body[data-results="1"] #bombBtn{display:none !important}
         <div class="row" id="sAshLookRow"><span>Ash look</span><span class="seg"><button type="button" id="sAshLook">Shard 1989</button></span></div>
         <div class="row" id="sFortRow" hidden><span>Fortress Run</span><span class="seg"><button type="button" id="sFort">Open</button></span></div>
         <div class="row" id="sDailyRow"><span>Daily Sortie <i id="sDailyKit" style="font-style:normal;color:#fff0a0"></i></span><span class="seg"><button type="button" id="sDaily">Play</button></span></div>
-        <div class="row" id="sVogelRow"><span>Vogelfrei demo</span><span class="seg"><button type="button" id="sVogel">Open</button></span></div>
+        <div class="row" id="sVogelRow" hidden><span>Vogelfrei demo</span><span class="seg"><button type="button" id="sVogel">Open</button></span></div>
         <details id="sSensRow"><summary>Sensitivity</summary>
           <div class="row"><label for="sSensMouse">Mouse</label><input type="range" id="sSensMouse" min="25" max="175" step="5"><output id="sSensMouseV"></output></div>
           <div class="row"><label for="sSensKey">Keyboard</label><input type="range" id="sSensKey" min="25" max="175" step="5"><output id="sSensKeyV"></output></div>
@@ -7184,9 +7184,12 @@ function rsRun(o, k, fn) { const po = rsObj, pk = rsKey; rsObj = o; rsKey = k; t
 const onStream = (on, fn) => function (...a) { const was = simOn; simOn = on; try { return fn.apply(this, a); } finally { simOn = was; } };
 // fx(): run a visual-effect block on the free stream. Used where an effect only runs when lowFX is off (a speed setting that differs between devices).
 const fx = fn => onStream(false, fn)();
-const VERSION = '1.2.6.81'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
+const VERSION = '1.2.6.82'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
 const FRAME2 = document.documentElement.classList.contains('standalone') ? 0 : 12; // the 6px frame on both sides (none in the Home Screen app)
-const W = 224, H = (() => {
+/* W: the width of the world the game is flown in; SW: the screen's (the canvas, the HUD, the menus). They are the same 224, except in the Vogelfrei demo
+   (VF, Settings > Vogelfrei demo), whose world is twice as wide: W is 448 while it runs, and the screen shows a 224 px window of it (vfCam). */
+let W = 224;
+const SW = 224, H = (() => {
   // size the playfield to the box #app really offers (minus its padding and the frame), so it fills the screen width
   const a = document.getElementById('app'), cs = getComputedStyle(a);
   const aw = a.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - FRAME2;
@@ -13765,6 +13768,24 @@ function startEnigma(level, ranked, loops) { // ranked: the Campaign proper (STA
 }
 /* The boss test link (?boss, levels 2 to 6): the level starts a few chunks before its boss (the Campaign's unchanged: only a practice run, or a local build, takes it, as ?enc does).
    The Shadow Wing and the level's encounters are skipped, the weapon is at level 4 and there are three Novas, so a boss can be tried at once. Every level started in the run is moved the same way. */
+/* ================= Vogelfrei: the wide-world demo (Settings > Vogelfrei demo, on every build) =================
+   One Campaign level flown in a world twice as wide as the screen (VF.W = 448 behind the 224 px screen), the screen sliding sideways with the ship
+   (the proportional camera, owner's pick after playtesting tools/widescroll.html). The simulation runs with W = VF.W, so the ground, the spawns and
+   the bounds are the wide world's; render draws the world on VF.cv and shows a window of it, then the HUD at the screen's width (renderMain).
+   The level's ground plan is generated at VF.W (the CityGen.generate hook below). A practice run: unranked, no play data, no resume save; it ends
+   after its level (endEnigmaLevel) and toTitle puts everything back at 224. A demo, not a mode: what the wide world breaks is listed in
+   docs/vogelfrei-findings.md. */
+const VF = { on: false, W: 448, level: 1, cv: null, x: null, main: null, cam: 0 };
+/* the proportional camera: the ship's place across the world, mapped onto the window's travel (at the left edge the view is at the far left) */
+function vfCam() { const q = player && !player.dead ? player : null; if (!q) return VF.cam; return Math.round(clamp((q.x - 8) / (VF.W - 16), 0, 1) * (VF.W - SW)); }
+function startVogelfrei() {
+  if (!VF.cv) { VF.cv = document.createElement('canvas'); VF.x = VF.cv.getContext('2d', CTX_OPT); }
+  VF.cv.width = VF.W; VF.cv.height = H; VF.x.imageSmoothingEnabled = false;
+  VF.on = true; W = VF.W; VF.cam = (VF.W - SW) >> 1;
+  resetTerrainState(); startEnigma(VF.level, false);
+}
+function vfOff() { if (!VF.on) return; VF.on = false; W = SW; VF.cam = 0; VF.main = null; resetTerrainState(); }
+{ const gen = CityGen.generate; CityGen.generate = o => VF.on && o ? gen(Object.assign({}, o, { params: Object.assign({}, o.params, { W: VF.W }) })) : gen(o); } /* (a level's ground plan at the wide world's width) */
 const BOSS_TRY = new URLSearchParams(location.search).get('boss');
 function bossJump() {
   const S = run.sortie; if (BOSS_TRY === null || !S || S.level < 2 || S.bossAt == null || !(LB_TEST || !run.ranked) || app.tut || world.bossSpawned) return;
@@ -14179,6 +14200,7 @@ document.getElementById('fortAsk').addEventListener('pointerdown', e => e.stopPr
 // continues, weapon and drones carried over; after the last level (6) came the congratulations (finishResults), then the title.
 const ENIGMA_NEXT = [2, 3, 4, 5, 6, 0];
 function endEnigmaLevel() {
+  if (VF.on) { stopMusic(); toTitle(); return; } /* the Vogelfrei demo is one level */
   if (run.sortie && run.sortie.daily) { const d = run.sortie.daily, info = { date: d.date, kit: d.kit, sub: d.sub | 0, cv: d.v, twist: d.twist || 'none', flavour: d.flavour || 'plain', tod: d.tod || 'day', dials: ((run.sortie.compose && run.sortie.compose.dialNames) || []).join('+'), diff: run.diff, score: run.score, dur: rrSec(run.frames) }; stopMusic(); toTitle(); askRating(d.picked ? null : info); return; } /* (a picked level is not rated: the rating is the day's own, one per date) */ // a Daily Sortie is one level: after its results, the title, then the rating
   const lv = run.sortie ? run.sortie.level : app.enigmaLast || 1, nx = ENIGMA_NEXT[lv - 1];
   if (nx && run.sortie) {
@@ -14900,7 +14922,7 @@ for (const [id, key] of [['lbPlat', 'plat'], ['lbDiffSeg', 'diff'], ['lbPeriod',
 lbEl('lbPanel').addEventListener('pointerdown', e => { app.lbDown = true; e.stopPropagation(); });
 lbEl('lbPanel').addEventListener('click', e => { if (e.detail > 0 && !app.lbDown) { e.stopPropagation(); e.preventDefault(); } }, true); // same ghost-click guard as #diffAsk
 
-function toTitle() { abortEnding(); run.enigma = 0; setLook(0); app.shipPick = false; clearResume(); if (app.state === 'play') rrSend('quit'); app.rr = null; if (app.tut) { app.tut = null; world.quiet = false; } SCROLL = SCROLL0; world.scrollTarget = SCROLL; app.results = null; props.length = 0; towerRows.clear(); towerCells.clear(); app.state = 'title'; world.enemies = []; world.ebul = []; world.shots = []; world.items = []; world.parts = []; world.decals = []; world.later = []; world.collect = null; app.msg = null; app.cont = 0; player = null;
+function toTitle() { vfOff(); abortEnding(); run.enigma = 0; setLook(0); app.shipPick = false; clearResume(); if (app.state === 'play') rrSend('quit'); app.rr = null; if (app.tut) { app.tut = null; world.quiet = false; } SCROLL = SCROLL0; world.scrollTarget = SCROLL; app.results = null; props.length = 0; towerRows.clear(); towerCells.clear(); app.state = 'title'; world.enemies = []; world.ebul = []; world.shots = []; world.items = []; world.parts = []; world.decals = []; world.later = []; world.collect = null; app.msg = null; app.cont = 0; player = null;
   if (run.sortie) { run.sortie = null; world.chunks = new Map(); world.chunkInfo = new Map(); world.chunkJobs = []; world.genP = -Math.floor((-Math.floor(world.scroll) + H) / CH) - 2; } setEnigmaArt(false); if (app.retroNext) { app.retroNext = false; openDiff('retro', 1); } fortressAtTitle(); } // (fortressAtTitle: the player's own difficulty back, and the hub after a Fortress Run sortie) the title keeps scrolling: rebuild it without the sortie (app.retroNext: the ending's Retro Run button asked for its picker)
 function doContinue() {
   if (app.cont <= 0 || !player) return;
@@ -14917,6 +14939,7 @@ function doContinue() {
 
 function markStage() { app.snap = null; app.stageMark = { score: run.score, nextExtend: run.nextExtend, extendsGot: run.extendsGot, camp: Object.assign({}, run.camp) }; rrStage(); }
 function saveResume() {
+  if (VF.on) return; /* (the Vogelfrei demo is not resumed: a reloaded page is back at 224) */
   if (app.state !== 'play' || app.tut || !player || !app.stageMark || app.ending) return;
   let st = run.stage, theme = world.curTheme, mark = app.stageMark, lv = run.lives, cn = run.conts;
   if ((app.results || app.congrats) && !run.sortie) { // the stage is already cleared: pick up at the next one with the bonus banked
@@ -14930,6 +14953,7 @@ function saveResume() {
   store.setJSON(KEY.resume, r);
 }
 function snapNow() { // keep the newest snapshot the game can write down (the one before it stays if this moment can't be)
+  if (VF.on) return;
   const text = takeSnapshot(); if (text) app.snap = { text, stage: run.stage, seed: run.seed, score: run.score, gf };
 }
 function clearResume() { app.snap = null; store.remove(KEY.resume); }
@@ -20630,6 +20654,7 @@ function pollPad() {
   }
 }
 function update() {
+  if (VF.on) W = VF.W;
   rsObj = null; // (a step that threw must not leave an enemy's stream in use)
   if (app.booting) { if (++app.bootT >= 110 && warmIdx >= warmList.length || app.bootT > 300) finishBoot(); return; }
   SPOS = null;
@@ -22399,7 +22424,7 @@ function gfxBack() { app.gfxLost = false; ctx.imageSmoothingEnabled = false; fad
 function newCanvas() {
   const n = document.createElement('canvas');
   for (const a of cv.attributes) n.setAttribute(a.name, a.value);
-  n.width = W; n.height = H; cv.replaceWith(n); cv = n; pauseDraws = 0; ctx = n.getContext('2d', CTX_OPT);
+  n.width = SW; n.height = H; cv.replaceWith(n); cv = n; pauseDraws = 0; ctx = n.getContext('2d', CTX_OPT);
   for (const [type, fn] of cvHandlers) n.addEventListener(type, fn);
   gfxBack(); logError('canvasreplaced', 'graphics context replaced');
 }
@@ -23073,13 +23098,15 @@ function drawBossBar(big, by) {
   if (nm) { const y0 = by + h + 3; softShadow(nm, bx, y0, 'left'); text(nm, bx, y0, '#f48a60', 1, 'left', '#d84a34'); } // the name at the small size, on the same soft shadow as the weapon names
 }
 function render() {
-  renderMain();
+  try { renderMain(); } finally { if (VF.on) { if (VF.main) ctx = VF.main; W = VF.W; } } /* (a frame that threw must not leave the world at 224 or the drawing on the world canvas) */
 }
 function renderMain() {
   if (app.gfxLost) return;
   if (app.booting) return; // the page's own splash (#preboot) covers the screen until the title is ready
   retroSync();
   if (app.ending) { drawEnding(); return; }
+  const vf = VF.on && app.state !== 'title'; /* the Vogelfrei demo: the world is drawn on its own canvas, VF.W wide, and the screen shows a window of it */
+  if (vf) { W = VF.W; VF.main = ctx; ctx = VF.x; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
   ctx.save();
   if (feel.shake > 0) ctx.translate(Math.round(rnd(-feel.shake, feel.shake) / 2), Math.round(rnd(-feel.shake, feel.shake) / 2));
   drawGround();
@@ -23280,6 +23307,7 @@ function renderMain() {
   }
   drawFlyby();
   ctx.restore();
+  if (vf) { ctx = VF.main; VF.cam = vfCam(); ctx.drawImage(VF.cv, VF.cam, 0, SW, H, 0, 0, SW, H); W = SW; } /* the screen's window; from here on (HUD, messages, overlays) the screen's own 224 */
 
   if (feel.flashFx > 0 && RETRO.on) { if (feel.flashFx > 4) { ctx.fillStyle = 'rgba(255,248,224,0.55)'; ctx.fillRect(0, 0, W, H); } } /* Retro Run: a hard two-frame flash */
   else if (feel.flashFx > 0) { ctx.fillStyle = `rgba(240,236,255,${feel.flashFx / 14})`; ctx.fillRect(0, 0, W, H); }
@@ -23491,7 +23519,7 @@ for (const b of document.querySelectorAll('#sRumble button')) b.setAttribute('ar
   const pb = document.getElementById('sPower'); pb.setAttribute('aria-pressed', String(!!settings.power)); pb.textContent = settings.power ? 'On' : 'Off';
   const ab = document.getElementById('sAsh'); ab.setAttribute('aria-pressed', String(!!settings.ash)); ab.textContent = settings.ash ? 'On' : 'Off';
   document.getElementById('sAshLook').textContent = ASH_LOOKS[settings.ashLook] || ASH_LOOKS.arcade; document.getElementById('sAshLookRow').hidden = !settings.ash;
-  document.getElementById('sFortRow').hidden = app.state !== 'title'; /* (the Fortress Run: at the title, as the Daily Sortie) */ const dr = document.getElementById('sDailyRow'); dr.hidden = app.state !== 'title'; if (!dr.hidden) document.getElementById('sDailyKit').textContent = '(' + dailyToday().kit.toUpperCase() + ')'; // only at the title: a Daily Sortie starts from there
+  document.getElementById('sFortRow').hidden = app.state !== 'title'; document.getElementById('sVogelRow').hidden = app.state !== 'title'; /* (the Vogelfrei demo too) */ /* (the Fortress Run: at the title, as the Daily Sortie) */ const dr = document.getElementById('sDailyRow'); dr.hidden = app.state !== 'title'; if (!dr.hidden) document.getElementById('sDailyKit').textContent = '(' + dailyToday().kit.toUpperCase() + ')'; // only at the title: a Daily Sortie starts from there
 }
 function buildHelp() {
   const box = document.getElementById('helpBox'); if (!box || box.dataset.built) return; box.dataset.built = '1';
@@ -23692,7 +23720,7 @@ document.getElementById('sPower').addEventListener('click', () => { settings.pow
 document.getElementById('sAsh').addEventListener('click', () => { settings.ash = !settings.ash; syncSettingsUI(); saveSettings(); });
 document.getElementById('sAshLook').addEventListener('click', () => { const k = Object.keys(ASH_LOOKS); settings.ashLook = k[(k.indexOf(settings.ashLook) + 1) % k.length]; syncSettingsUI(); saveSettings(); });
 document.getElementById('sDaily').addEventListener('click', () => { if (app.state !== 'title') return; setPanel.classList.remove('open'); saveSettings(); showPauseMenu(false); openDaily(); });
-document.getElementById('sVogel').addEventListener('click', () => { saveSettings(); location.href = 'tools/widescroll.html'; }); /* the Vogelfrei demo (tools/widescroll.html): a level twice as wide as the screen; a page of its own, for playtests. A run in flight is kept by the resume save when the page is left. */
+document.getElementById('sVogel').addEventListener('click', () => { if (app.state !== 'title') return; setPanel.classList.remove('open'); saveSettings(); showPauseMenu(false); startVogelfrei(); }); /* the Vogelfrei demo: a Campaign level in a world twice as wide as the screen (startVogelfrei) */
 document.getElementById('sFort').addEventListener('click', () => { if (app.state !== 'title') return; setPanel.classList.remove('open'); saveSettings(); showPauseMenu(false); openFortress(); });
 function rangeFill(r) { r.style.setProperty('--v', (r.min ? (r.value - r.min) / (r.max - r.min) * 100 : r.value) + '%'); } // the pixel bar fills up to the handle
 for (const [id, k] of SENS_UI) document.getElementById(id).addEventListener('input', e => { settings[k] = +e.target.value; rangeFill(e.target); document.getElementById(id + 'V').textContent = e.target.value + '%'; });
@@ -23782,7 +23810,7 @@ document.addEventListener('mousemove', e => {
   if (document.pointerLockElement !== cv || !canSteer()) return;
   player.x = clamp(player.x + e.movementX / scale * 1.1 * sensOf('sensMouse'), 8, W - 8); player.y = clamp(player.y + e.movementY / scale * 1.1 * sensOf('sensMouse'), 18, H - 14);
 });
-document.addEventListener('mousemove', e => { if (p2Mode() !== 'mouse') return; const r = cv.getBoundingClientRect(); p2Mouse = { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; });
+document.addEventListener('mousemove', e => { if (p2Mode() !== 'mouse') return; const r = cv.getBoundingClientRect(); p2Mouse = { x: (e.clientX - r.left) / r.width * SW + VF.cam, y: (e.clientY - r.top) / r.height * H }; });
 document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== cv && app.state === 'play' && !app.paused) togglePause(); });
 onCv('contextmenu', e => { if (settings.mouseMode === 'click' || app.state === 'play') e.preventDefault(); });
 onCv('pointermove', e => {
@@ -23858,13 +23886,13 @@ function fit() {
   const cs = getComputedStyle(app), fr = tall ? FRAME2 : 28;
   const aw = app.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - fr + (tall ? 0 : 16);
   const ah = app.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - fr + (tall ? 0 : 16);
-  let s = Math.min(aw / W, (ah - (tall ? 0 : hintH)) / H);
+  let s = Math.min(aw / SW, (ah - (tall ? 0 : hintH)) / H);
   // in a short window the game matters more than the hint line below it
-  if (!tall && hintH && s < 1.5) { hint.style.display = 'none'; s = Math.min(aw / W, ah / H); }
+  if (!tall && hintH && s < 1.5) { hint.style.display = 'none'; s = Math.min(aw / SW, ah / H); }
   if (s > 2 && !tall) s = Math.floor(s * 4) / 4;
   if (tall) hint.style.display = 'none';
   scale = Math.max(0.5, s);
-  cv.style.width = Math.round(W * scale) + 'px';
+  cv.style.width = Math.round(SW * scale) + 'px';
   cv.style.height = Math.round(H * scale) + 'px';
 }
 addEventListener('resize', fit);

@@ -1,6 +1,11 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- The Vogelfrei demo in the game itself (build 1.2.6.82; owner: "proportional camera feels best", then "use the vogelfrei link in the settings menu for everyone and a demo level based on the actual game").
+  - **What it is:** Settings > Vogelfrei demo, at the title, starts Campaign level 1 in the real game, in a world 448 px wide behind the unchanged 224 px screen. The view follows the ship with the proportional camera. It is a practice run: unranked, no play data, no resume save; it ends at the title after the level.
+  - **How:** `W` is now the world's width (224, or 448 during the demo) and the new `SW` the screen's. The world is drawn on its own 448 px canvas and the camera's window is copied to the screen before the HUD. The level's ground plan is generated 448 wide. Leaving the demo puts everything back at 224.
+  - **Findings** for the other levels (boss arenas laid out for 224, levels 2 and 5's builders, waves off screen, resume, two players, phones) are in `docs/vogelfrei-findings.md`. `tests/vogelfrei.mjs` (14 checks) runs in CI.
+  - The demo page `tools/widescroll.html` stays as a tool; Settings no longer links it.
 - Settings: the Vogelfrei demo's row moves below the Daily Sortie's (build 1.2.6.81). Between the Fortress Run and the Daily Sortie it broke the Fortress Run test's check that its row sits right above the Daily Sortie's, so every smoke run on `main` since build 1.2.6.80 failed.
 - The Vogelfrei demo flies the game's own levels (the demo page only; the game is unchanged; owner: "show a level from the actual game in the demo with the proportional camera").
   - **The grounds:** Campaign levels 1, 3, 4, 5 and 6, today's Daily Sortie, each Daily Sortie kit, and the plain settlements as before. Each is the game's own ground, generated again 448 px wide.
