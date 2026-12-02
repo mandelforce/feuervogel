@@ -7184,7 +7184,7 @@ function rsRun(o, k, fn) { const po = rsObj, pk = rsKey; rsObj = o; rsKey = k; t
 const onStream = (on, fn) => function (...a) { const was = simOn; simOn = on; try { return fn.apply(this, a); } finally { simOn = was; } };
 // fx(): run a visual-effect block on the free stream. Used where an effect only runs when lowFX is off (a speed setting that differs between devices).
 const fx = fn => onStream(false, fn)();
-const VERSION = '1.2.6.83'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
+const VERSION = '1.2.6.84'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
 const FRAME2 = document.documentElement.classList.contains('standalone') ? 0 : 12; // the 6px frame on both sides (none in the Home Screen app)
 /* W: the width of the world the game is flown in; SW: the screen's (the canvas, the HUD, the menus). They are the same 224, except in the Vogelfrei demo
    (VF, Settings > Vogelfrei demo), whose world is twice as wide: W is 448 while it runs, and the screen shows a 224 px window of it (vfCam). */
@@ -15338,8 +15338,17 @@ function frenzyTick() {
   if (air > 20) return;
   const s0 = drandS, sl = ttSlot, od = ttOrd; ttSeed(90);
   const r = Math.random();
-  if (r < 0.4) waveDive(5, undefined, 2.2); else if (r < 0.65) waveSweep(); else if (r < 0.85) waveStrafe(); else waveChase();
+  vfInView(() => { if (r < 0.4) waveDive(5, undefined, 2.2); else if (r < 0.65) waveSweep(); else if (r < 0.85) waveStrafe(); else waveChase(); });
   drandS = s0; ttSlot = sl; ttOrd = od;
+}
+// The Vogelfrei demo: a frenzy wave comes at the screen, not somewhere in the wide world. It is built as at 224 (W = SW) and moved by the camera at the time
+// it was called, the planes that join it later too, so the formation arrives whole: dives over the view, sweeps and strafes in from the screen's edges.
+// Its planes are marked (view): they turn back, fire their strafing pass and leave by the screen's sides, not the world's (the fighter's update).
+function vfInView(fn) {
+  if (!VF.on) return fn();
+  const cam = vfCam(), l0 = world.later.length, at224 = f => { const m = world.enemies.length; W = SW; try { f(); } finally { W = VF.W; } for (let k = m; k < world.enemies.length; k++) { world.enemies[k].x += cam; world.enemies[k].view = 1; } };
+  at224(fn);
+  for (let k = l0; k < world.later.length; k++) { const it = world.later[k], f = it.fn; it.fn = () => at224(f); }
 }
 function director() {
   if (app.tut) { tutTick(); return; }
@@ -18870,7 +18879,8 @@ const ENT = {
       return;
     }
     if (e.homeT > 0) { e.homeT--; if (hasT()) e.h += clamp(angDiff(e.h, aim(e.x, e.y)), -0.035, 0.035); }
-    if (e.boom && !e.lead && !e.back && e.t > 30 && (e.y > H - 20 || e.x < -10 || e.x > W + 10 || (hasT() && e.y > nearShip(e.x, e.y).y + 24))) { e.back = 1; e.turn = 0; e.homeT = 0; }
+    const X0 = e.view && VF.on ? vfCam() : 0, X1 = e.view && VF.on ? X0 + SW : W; // its sides: the world's; a frenzy plane in the Vogelfrei demo (e.view) the screen's, so it turns back and leaves as at 224
+    if (e.boom && !e.lead && !e.back && e.t > 30 && (e.y > H - 20 || e.x < X0 - 10 || e.x > X1 + 10 || (hasT() && e.y > nearShip(e.x, e.y).y + 24))) { e.back = 1; e.turn = 0; e.homeT = 0; }
     if (e.back === 1) {
       const tg = nearShip(e.x, e.y), tgt = !hasT() ? -PI / 2 : Math.atan2(tg.y - 60 - e.y, tg.x - e.x);
       e.h += clamp(angDiff(e.h, tgt), -0.055, 0.055); e.v = Math.min(2.2, e.v + 0.01);
@@ -18878,13 +18888,13 @@ const ENT = {
       if (Math.abs(angDiff(e.h, tgt)) < 0.25 && e.y < H - 10) { e.back = 2; if (hasT() && e.y > 0) { eshot(e.x, e.y, aim(e.x, e.y), bspeed()); sfx('gun'); } }
     }
     e.h += e.back ? 0 : e.turn; e.x += Math.cos(e.h) * e.v; e.y += Math.sin(e.h) * e.v;
-    if (e.back === 1) { e.x = clamp(e.x, -26, W + 26); e.y = Math.min(e.y, H + 26); }
+    if (e.back === 1) { e.x = clamp(e.x, X0 - 26, X1 + 26); e.y = Math.min(e.y, H + 26); }
     if (e.t === e.fireAt && e.y > 0 && e.y < H * 0.6 && hasT()) { if (volleyOK(1)) { eshot(e.x, e.y, aim(e.x, e.y), bspeed()); sfx('gun'); } else e.fireAt++; }
-    if (e.strafe && !e.fired && Math.abs(e.x - W / 2) < 40 && hasT() && volleyOK(run.loop >= 1 ? 3 : 1)) {
+    if (e.strafe && !e.fired && Math.abs(e.x - (X0 + X1) / 2) < 40 && hasT() && volleyOK(run.loop >= 1 ? 3 : 1)) {
       e.fired = true; const a = aim(e.x, e.y);
       eshot(e.x, e.y, a, bspeed()); if (run.loop >= 1) { eshot(e.x, e.y, a - 0.2, bspeed()); eshot(e.x, e.y, a + 0.2, bspeed()); }
     }
-    if (e.t > 40 && e.back !== 1 && (e.x < -30 || e.x > W + 30 || e.y > H + 30 || (e.back === 2 && e.y < -40))) e.dead = true;
+    if (e.t > 40 && e.back !== 1 && (e.x < X0 - 30 || e.x > X1 + 30 || e.y > H + 30 || (e.back === 2 && e.y < -40))) e.dead = true;
   } },
   heavy: { revenge: 2, medals: 1, stats: { hp: 12, hw: 13, hh: 10, score: 1200 }, update(e) {
     const hold = e.holdT > 0 && e.y >= e.holdY; if (hold) e.holdT--; // an encounter's Heavy (holdY, holdT) stops there for a while, firing as usual, then sinks on
@@ -20888,11 +20898,12 @@ function update() {
     if (it.kind === 'W' && !it.fixed && it.t % 110 === 0) it.w = { S: 'L', L: 'H', H: run.stage >= 3 ? 'A' : 'S', A: 'S' }[it.w] || 'S';
   }
 
+  const vx0 = VF.on ? vfCam() : -1e9, vx1 = VF.on ? vx0 + SW : 1e9; // the Vogelfrei demo: as above the screen's top edge, nothing wholly beyond its sides can be hit (the shots fly on into the wide world)
   for (const s of world.shots) {
     if (s.dead) continue;
     scorer = s.o || 1;
     for (const e of world.enemies) {
-      if (e.dead || e.dying || (e.y < 4 && e.type !== 'boss') || e.untarget) continue;
+      if (e.dead || e.dying || (e.y < 4 && e.type !== 'boss') || e.untarget || (e.type !== 'boss' && (e.x + (e.hw || 0) < vx0 || e.x - (e.hw || 0) > vx1))) continue;
       if (e.type === 'boss') {
         let hitPart = null;
         for (const p of e.parts) { if (p.dead || e.y + p.oy < 4 || bossShielded(e, p)) continue; if (Math.abs(s.x - e.x - p.ox) < p.hw + s.w / 2 && Math.abs(s.y - e.y - p.oy) < p.hh + s.h / 2) { hitPart = p; break; } }

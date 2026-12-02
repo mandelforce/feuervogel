@@ -8,7 +8,8 @@
 //   2. the camera: the ship at the left edge shows the far left, in the middle the middle, at the right edge the far right; the drawn frame is the
 //      wide world's window (a pixel of the screen is the world canvas's pixel at the camera's offset).
 //   3. steering: a drag on the screen moves the ship in the wide world, past the screen's old right edge.
-//   4. flying: a stretch of the level without an error; enemies use the whole width; no resume record or snapshot is written.
+//   4. flying: a stretch of the level without an error; enemies use the whole width; no resume record or snapshot is written; the frenzy's waves
+//      (the super weapon) start at the screen, not across the wide world.
 //   5. the end: the boss falls, the level ends at the title, everything back at 224 (the world, the camera, the drawing); no resume record.
 //   6. Pause > Quit ends the demo the same way.
 //   7. nothing left behind: the Campaign started afterwards is 224 wide, its plan too.
@@ -64,6 +65,15 @@ ok(!thrown, `3000 steps of the level without an error${thrown ? ': ' + thrown : 
 ok(maxX > 260, `enemies fly in the whole width (an air enemy as far as x ${Math.round(maxX)})`);
 await peek('(saveResume(), snapNow(), 0)');
 ok(!(await peek("localStorage.getItem('starfall-resume')")) && !(await peek('app.snap')), 'no resume record and no snapshot of the demo');
+
+// ---------- 4b. the frenzy comes at the screen ----------
+/* the ship at the right of the world, the super weapon held: every frenzy plane starts in the screen's window (or just past its sides), none at the world's far left */
+const FZ = await J(`(() => { const ft = frenzyTick, xs = []; frenzyTick = () => { const n0 = world.enemies.length, l0 = world.later.length; ft();
+    for (let k = n0; k < world.enemies.length; k++) xs.push(world.enemies[k].x - vfCam());
+    for (let k = l0; k < world.later.length; k++) { const it = world.later[k], f = it.fn; it.fn = () => { const m = world.enemies.length; f(); for (let j = m; j < world.enemies.length; j++) xs.push(world.enemies[j].x - vfCam()); }; } };
+  try { for (let i = 0; i < 900; i++) { if (app.state !== 'play') break; player.inv = 999; run.lives = 9; player.lvl = 4; player.sup = SUP_MAX; player.x = 400; update(); } } finally { frenzyTick = ft; }
+  player.sup = 0; const out = { n: xs.length, lo: Math.round(Math.min(...xs)), hi: Math.round(Math.max(...xs)) }; return JSON.stringify(out); })()`);
+ok(FZ.n >= 10 && FZ.lo >= -40 && FZ.hi <= 264, `the frenzy's planes start at the screen, not across the world (${FZ.n} planes, ${FZ.lo} to ${FZ.hi} px from the screen's left edge)`);
 
 // ---------- 5. the end ----------
 let end = null;

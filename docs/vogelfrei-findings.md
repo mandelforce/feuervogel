@@ -46,7 +46,7 @@ Levels 1, 3, 4 and 6 were each flown from start to boss at 448, by fast-forwardi
 
 **What needs a decision or work, level by level:**
 1. **Boss arenas.** Anything placed at a fixed x (112, rails at 55/169, the castle) or built 224 wide stays in the left half. Each arena needs centring at 224 or rebuilding at 448. This is the largest item: one boss at a time.
-2. **Waves arriving off screen.** With the proportional camera half the world is out of view, so a wave can arrive and leave unseen. The original games' answer is to spawn relative to the view, or to spread formations knowingly. This is a design decision before it is a code change.
+2. **Waves arriving off screen.** With the proportional camera half the world is out of view, so a wave can arrive and leave unseen. The frenzy's waves already come at the screen (`vfInView`: built as at 224 and moved by the camera; their planes use the screen's sides), and nothing beyond the screen's sides can be hit. The director's own waves still spread across the world: after playtesting, the same treatment for some or all of them is a design decision.
 3. **The generator's 224-only builders:** level 2's desert (`sandSea`) and level 5's gorge. Each needs its width opened up in `tools/citygen.js`, with the Node tests guarding the 224 output.
 4. **Resume.** A wide run cannot be saved yet. The snapshot would need the width, and restoring it the world canvas.
 5. **Two players.** Both ships share one camera, which follows player 1. Player 2 can fly off screen. It needs a rule (follow the midpoint, or hold the two together).
@@ -54,13 +54,14 @@ Levels 1, 3, 4 and 6 were each flown from start to boss at 448, by fast-forwardi
 
 ## The tests
 
-`tests/vogelfrei.mjs` (14 checks, in CI with the other browser tests):
+`tests/vogelfrei.mjs` (15 checks, in CI with the other browser tests):
 - the entry, at the title only;
 - level 1, unranked, the plan 448 wide, the canvas 224;
 - the camera at the left edge, the middle and the right edge;
 - the screen showing the world canvas at the camera's offset;
 - a drag past the old right edge;
 - 3,000 steps without an error, with enemies across the width;
+- the frenzy's planes starting at the screen;
 - no resume record or snapshot;
 - the end at the title, back at 224;
 - quitting;
