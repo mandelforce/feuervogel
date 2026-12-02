@@ -50,7 +50,9 @@ Levels 1, 3, 4 and 6 were each flown from start to boss at 448, by fast-forwardi
 3. **The generator's 224-only builders:** level 2's desert (`sandSea`) and level 5's gorge. Each needs its width opened up in `tools/citygen.js`, with the Node tests guarding the 224 output.
 4. **Resume.** Done (build 1.2.6.85): the record and snapshot carry `vf`, and resuming rebuilds the level in the wide world.
 5. **Two players.** Done (build 1.2.6.85, owner's rule A): the camera follows the ships' midpoint and both are held on the screen.
-6. **Performance.** The ground is painted twice as wide, which is the known cost on phones. This needs measuring on a real phone before more levels go wide; a headless desktop is not a phone.
+6. **Performance.** The ground is painted twice as wide, which is the known cost on phones.
+   - Measured headless (build 1.2.6.85, level 1, an iPhone 13's screen emulated, the CPU not slowed down, two runs each): drawing a frame takes 2.8 to 3.3 ms at 448 against 1.8 to 2.0 ms at 224, about 55 % more. A simulation step (the chunk painting included) costs about the same: 0.22 to 0.25 ms against 0.21 to 0.22 ms.
+   - Still to do: measure on a real phone before more levels go wide; a headless desktop is not a phone.
 
 ## The tests
 
