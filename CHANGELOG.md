@@ -1,6 +1,9 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Vogelfrei: planes from the sides appear beyond the screen's edge, not on it (build 1.2.6.86; owner: "enemies need to spawn further away from the wide screen edges as player can see the spawn when moving"). A wave's later planes (a sweep's, a strafe's) were placed by where the camera had been when the wave began. Steering slid the camera toward them, so they appeared on the screen. A plane from a side is now placed by the camera when it is made, 8 px further out than at 224 (`VF_EDGE`).
+  - Measured with the ship steering fast: air enemies born on the screen 0 of 186 (before: 32 of 182), apart from the carrier's take-offs, which are meant to be seen. 28 px further out was tried: frenzy planes never seen rose from 24 to 48 of 270.
+  - `tests/vogelfrei.mjs` checks it (18 checks).
 - Vogelfrei groundwork for every level (build 1.2.6.85; owner: "Go with your suggestions, A for camera, start groundwork"; the plan: `docs/vogelfrei-plan.md`). The 224 game is unchanged.
   - **Attackers come at you, targets stay in the world** (owner's pick). The director's dives, sweeps, strafes, chases and leader formations come at the screen, as the frenzy's do: in `spawnWave`, the encounters' verbs and the carrier's opening. Kolibri and Pfeil come in and leave by the screen's sides. Bombers, heavies, pods, ground and sea units and pickups stay where the world puts them.
   - **Nothing fires from beyond the screen's sides** (`eshot`, `mortarShot`), as nothing there can be hit.

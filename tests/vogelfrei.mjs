@@ -10,7 +10,7 @@
 //   3. steering: a drag on the screen moves the ship in the wide world, past the screen's old right edge.
 //   4. flying: a stretch of the level without an error; enemies use the whole width; the run saves a resume record marked as wide, and a reloaded
 //      page resumes it in the wide world where it was; the frenzy's waves
-//      (the super weapon) start at the screen, not across the wide world.
+//      (the super weapon) start at the screen, not across the wide world; with the ship steering fast no air enemy is born on the screen.
 //   5. the end: the boss falls, the level ends at the title, everything back at 224 (the world, the camera, the drawing); no resume record.
 //   6. Pause > Quit ends the demo the same way. 6b: two players: the camera on their midpoint, both ships held on the screen.
 //   7. nothing left behind: the Campaign started afterwards is 224 wide, its plan too.
@@ -81,6 +81,16 @@ const FZ = await J(`(() => { const ft = frenzyTick, xs = []; frenzyTick = () => 
   try { for (let i = 0; i < 900; i++) { if (app.state !== 'play') break; player.inv = 999; run.lives = 9; player.lvl = 4; player.sup = SUP_MAX; player.x = 400; update(); } } finally { frenzyTick = ft; }
   player.sup = 0; const out = { n: xs.length, lo: Math.round(Math.min(...xs)), hi: Math.round(Math.max(...xs)) }; return JSON.stringify(out); })()`);
 ok(FZ.n >= 10 && FZ.lo >= -40 && FZ.hi <= 264, `the frenzy's planes start at the screen, not across the world (${FZ.n} planes, ${FZ.lo} to ${FZ.hi} px from the screen's left edge)`);
+
+// ---------- 4c. no attacker is born on the screen ----------
+/* the ship swept fast across the world (about 3 px a frame), so the camera slides while waves come in: an air enemy must appear beyond the screen's edges, not on it
+   (missiles are fired by something already on the screen and are left out) */
+const BV = await J(`(() => { const seen = new WeakSet(); for (const e of world.enemies) seen.add(e); let n = 0; const vis = [];
+  for (let i = 0; i < 2400; i++) { if (app.state !== 'play') break; player.inv = 999; run.lives = 9; player.lvl = 4; player.sup = i < 1200 ? SUP_MAX : 0; if (canSteer()) player.x = 224 + Math.sin(i * 0.015) * 210; update();
+    const c = vfCam(); for (const e of world.enemies) { if (seen.has(e) || e.ground || e.type === 'boss' || e.type === 'missile') continue; seen.add(e); n++; const hw = e.hw || 10, hh = e.hh || 10;
+      if (e.x + hw > c && e.x - hw < c + SW && e.y + hh > 0 && e.y - hh < H) vis.push(e.type + '@' + Math.round(e.x - c) + ',' + Math.round(e.y)); } }
+  player.sup = 0; return JSON.stringify({ n, vis: vis.slice(0, 6), nv: vis.length }); })()`);
+ok(BV.n >= 20 && BV.nv === 0, `with the ship steering fast, no air enemy is born on the screen (${BV.n} born, ${BV.nv} on the screen${BV.nv ? ': ' + BV.vis.join(' ') : ''})`);
 
 // ---------- 5. the end ----------
 let end = null;

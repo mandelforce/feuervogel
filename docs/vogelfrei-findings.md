@@ -56,7 +56,7 @@ Levels 1, 3, 4 and 6 were each flown from start to boss at 448, by fast-forwardi
 
 ## The tests
 
-`tests/vogelfrei.mjs` (17 checks, in CI with the other browser tests):
+`tests/vogelfrei.mjs` (18 checks, in CI with the other browser tests):
 - the entry, at the title only;
 - level 1, unranked, the plan 448 wide, the canvas 224;
 - the camera at the left edge, the middle and the right edge;
@@ -66,6 +66,7 @@ Levels 1, 3, 4 and 6 were each flown from start to boss at 448, by fast-forwardi
 - the frenzy's planes starting at the screen;
 - a resume record marked as wide, resumed by a reloaded page in the wide world;
 - two players: the camera on their midpoint, both ships on the screen;
+- no air enemy born on the screen while the ship steers fast;
 - the end at the title, back at 224;
 - quitting;
 - the Campaign afterwards at 224.
