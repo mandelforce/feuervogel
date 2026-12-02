@@ -1,6 +1,18 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Vogelfrei groundwork for every level (build 1.2.6.85; owner: "Go with your suggestions, A for camera, start groundwork"; the plan: `docs/vogelfrei-plan.md`). The 224 game is unchanged.
+  - **Attackers come at you, targets stay in the world** (owner's pick). The director's dives, sweeps, strafes, chases and leader formations come at the screen, as the frenzy's do: in `spawnWave`, the encounters' verbs and the carrier's opening. Kolibri and Pfeil come in and leave by the screen's sides. Bombers, heavies, pods, ground and sea units and pickups stay where the world puts them.
+  - **Nothing fires from beyond the screen's sides** (`eshot`, `mortarShot`), as nothing there can be hit.
+  - **Two players: rule A.** The camera follows the ships' midpoint and both ships are held on the screen.
+  - **Resume:** a wide run saves and resumes like any run. The record and snapshot are marked `vf`, and resuming turns the wide world on before the level is rebuilt.
+  - **The screen's centre** (`SCX()`, `vfX0()`) for the sound panning, the building and tower lean, the light vignettes and the Sower's lanes. `AX(x)` moves a place in an arena laid out for 224 to the middle of the wide world, for the boss arenas to come.
+  - `tests/vogelfrei.mjs`: resume and two players added (17 checks).
+- Vogelfrei demo: the frenzy comes at the screen again (build 1.2.6.84; owner: "the frenzy moment feels less dramatic now, are there less planes spawning?"). As many planes spawned as before, but placed across the 448 px world, so about one in five was never seen.
+  - **The frenzy's waves** (dives, sweeps, strafes, chases) are now built as at 224 and moved to the screen's window, their later planes too. The planes turn back, fire their strafing pass and leave by the screen's sides (`e.view`).
+  - **Nothing beyond the screen's sides can be hit,** as nothing above its top edge could already. The shots fly on into the wide world and used to bring down planes before they came into view.
+  - Measured on level 1 with the super weapon held and the ship moving slowly: frenzy planes never seen 17 of 251 (before: 44 of 253; at 224: 23 of 268), about 3.2 on screen at once (224: 3.1). The 224 game is unchanged (fixed seed, Enigma Run, smoke and Retro Run tests pass). `tests/vogelfrei.mjs` checks the frenzy's planes start at the screen.
+- Vogelfrei demo: the first island's village is back (build 1.2.6.83; owner: a phone screenshot with "a part blank on the island"). The settlement generator built the island's village, and the mainland's villages, with a nested `generate` call that left out the width. At 448 the village came out 224 wide and was copied in as if 448 wide, so its north half was plain meadow. Both calls now pass the plan's width. The 224 ground is unchanged (the same plans, byte for byte).
 - The Vogelfrei demo in the game itself (build 1.2.6.82; owner: "proportional camera feels best", then "use the vogelfrei link in the settings menu for everyone and a demo level based on the actual game").
   - **What it is:** Settings > Vogelfrei demo, at the title, starts Campaign level 1 in the real game, in a world 448 px wide behind the unchanged 224 px screen. The view follows the ship with the proportional camera. It is a practice run: unranked, no play data, no resume save; it ends at the title after the level.
   - **How:** `W` is now the world's width (224, or 448 during the demo) and the new `SW` the screen's. The world is drawn on its own 448 px canvas and the camera's window is copied to the screen before the HUD. The level's ground plan is generated 448 wide. Leaving the demo puts everything back at 224.
