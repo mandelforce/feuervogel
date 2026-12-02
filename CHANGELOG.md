@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Settings: the Vogelfrei demo's row moves below the Daily Sortie's (build 1.2.6.81). Between the Fortress Run and the Daily Sortie it broke the Fortress Run test's check that its row sits right above the Daily Sortie's, so every smoke run on `main` since build 1.2.6.80 failed.
 - The Vogelfrei demo flies the game's own levels (the demo page only; the game is unchanged; owner: "show a level from the actual game in the demo with the proportional camera").
   - **The grounds:** Campaign levels 1, 3, 4, 5 and 6, today's Daily Sortie, each Daily Sortie kit, and the plain settlements as before. Each is the game's own ground, generated again 448 px wide.
   - **How the levels get there:** `scripts/vogelfrei-levels.mjs` runs the game, starts each level and records what it asks the generator for, into `tools/vogelfrei-levels.js`.
