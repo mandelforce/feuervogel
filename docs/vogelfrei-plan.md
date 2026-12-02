@@ -134,10 +134,7 @@ The owner can playtest each level as soon as it lands.
 
 ## 8. Decisions for the owner
 
-1. **How Vogelfrei ships when it's done.**
-   - A run option like the Retro Run: a 448 world, its own leaderboard, the 224 Campaign as it is. Recommended.
-   - A setting.
-   - Replacing the 224 game.
+1. **How Vogelfrei ships when it's done.** Decided (owner: "it's its own mode"): its own mode, like the Retro Run. A 448 world, its own leaderboard, and the 224 Campaign as it is.
 2. **The director's waves** (G4): view-relative, world-spread, or a mix.
 3. **Two players** (G6): follow the midpoint, or hold both on one screen.
 4. **After playtesting:**
