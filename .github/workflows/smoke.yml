@@ -84,6 +84,9 @@ jobs:
           # The Retro Run's own look and chip sound: on only in a Retro Run, the same sprite sizes, the same game with and without it (tests/retro.mjs).
           - name: Retro Run test
             run: node tests/retro.mjs
+          # The Vogelfrei demo: level 1 in a world twice as wide as the screen, the proportional camera; its entry, steering, end, and nothing left at 448 afterwards.
+          - name: Vogelfrei demo test
+            run: node tests/vogelfrei.mjs
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
