@@ -326,6 +326,26 @@ canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;box-s
 #howto summary{text-transform:uppercase;letter-spacing:.1em;font-size:13px}
 #howto .wide{margin-bottom:6px}
 @media (prefers-reduced-motion: reduce){.panel .menu button::before{animation:none!important}}
+/* Survival (docs/survival-plan.md): the level-up cards and the laser button */
+#svAsk{position:absolute;inset:0;display:none;place-items:center;background:rgba(18,14,26,.55);z-index:8}#svAsk.open{display:grid}
+#svAsk .panel{width:min(92%,340px);box-sizing:border-box;padding:10px 12px 12px;border:9px solid transparent;border-image:var(--pxframe) 3 / 9px stretch;background:repeating-linear-gradient(-45deg,#171526 0 6px,#1e1a32 6px 12px) padding-box;box-shadow:none}
+#svAsk h2{margin:0 0 10px;text-align:center;font-size:21px;letter-spacing:.12em;text-transform:uppercase;color:transparent;background:linear-gradient(#fff8d0 0 50%,#f4c040 50% 100%);-webkit-background-clip:text;background-clip:text;text-shadow:none;filter:drop-shadow(2px 2px 0 #120e1a)}
+#svCards{display:flex;flex-direction:column;gap:8px}
+#svCards button{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;border-radius:0;text-align:left;font-size:17px;padding:6px 12px}
+#svCards button[disabled]{opacity:.55}
+#svCards .ic{flex:0 0 30px;height:30px;display:grid;place-items:center;font-size:22px;border:2px solid #120e1a;background:#2a2440;color:var(--c,#fff0a0)}
+#svCards small{display:block;font-size:13px;color:#c9bcf0}
+#laserBtn{
+  bottom:calc(86px + env(safe-area-inset-bottom,0px) + var(--t-sab,0px));right:20px;width:52px;height:52px;border-radius:50%;
+  background:conic-gradient(#4ccfae calc(var(--fill,0) * 1%),#2a2833 0);color:#fff;border:2px solid #120e1a;font-size:12px;display:none;
+  box-shadow:0 3px 0 #120e1a;text-shadow:0 1px 0 #120e1a;
+}
+#laserBtn.ready{background:radial-gradient(circle at 35% 30%,#e8fff6 0,#4ccfae 45%,#1a6a58 100%);animation:svPulse .6s ease-in-out infinite alternate}
+@keyframes svPulse{from{transform:scale(1)}to{transform:scale(1.08)}}
+@media (prefers-reduced-motion: reduce){#laserBtn.ready{animation:none}}
+body[data-state="play"][data-surv="1"] #laserBtn{display:block}
+body[data-results="1"] #laserBtn{display:none !important}
+@media not all and (pointer:coarse){body #laserBtn{display:none !important}} /* PC: C or Shift fires the laser */
 #bombBtn{
   bottom:calc(14px + env(safe-area-inset-bottom,0px) + var(--t-sab,0px));right:14px;width:64px;height:64px;border-radius:50%;
   background:radial-gradient(circle at 35% 30%,#e8dcff 0,#8466dc 38%,#34226a 100%);
@@ -446,6 +466,12 @@ body[data-results="1"] #bombBtn{display:none !important}
         <div class="lbrow"><button type="button" class="primary" id="resYes">Resume</button><button type="button" id="resNo">New game</button></div>
       </div>
     </div>
+    <div id="svAsk" role="dialog" aria-modal="true" aria-labelledby="svTitle">
+      <div class="panel">
+        <h2 id="svTitle">Level up</h2>
+        <div id="svCards"></div>
+      </div>
+    </div>
     <div id="rateAsk" role="dialog" aria-modal="true" aria-labelledby="rateTitle">
       <div class="panel">
         <h2 id="rateTitle">Rate this sortie</h2>
@@ -543,6 +569,7 @@ body[data-results="1"] #bombBtn{display:none !important}
         <div class="row" id="sFortRow" hidden><span>Fortress Run</span><span class="seg"><button type="button" id="sFort">Open</button></span></div>
         <div class="row" id="sDailyRow"><span>Daily Sortie <i id="sDailyKit" style="font-style:normal;color:#fff0a0"></i></span><span class="seg"><button type="button" id="sDaily">Play</button></span></div>
         <div class="row" id="sVogelRow" hidden><span>Vogelfrei demo</span><span class="seg"><button type="button" id="sVogel">Open</button></span></div>
+        <div class="row" id="sSurvRow" hidden><span>Survival</span><span class="seg"><button type="button" id="sSurvW" aria-label="World width">448</button><button type="button" id="sSurv">Play</button></span></div>
         <details id="sSensRow"><summary>Sensitivity</summary>
           <div class="row"><label for="sSensMouse">Mouse</label><input type="range" id="sSensMouse" min="25" max="175" step="5"><output id="sSensMouseV"></output></div>
           <div class="row"><label for="sSensKey">Keyboard</label><input type="range" id="sSensKey" min="25" max="175" step="5"><output id="sSensKeyV"></output></div>
@@ -562,7 +589,7 @@ body[data-results="1"] #bombBtn{display:none !important}
         </div>
       </div>
     </div>
-    <button class="btn" id="bombBtn" type="button">Nova</button><div id="bombPips" aria-hidden="true"></div>
+    <button class="btn" id="bombBtn" type="button">Nova</button><button class="btn" id="laserBtn" type="button">Laser</button><div id="bombPips" aria-hidden="true"></div>
   </div>
   <p id="hint">Mouse, arrow keys or WASD to fly. Guns fire on their own. X, Space or the right mouse button sets off a Nova bomb. Esc or P pauses and opens the menu. Controllers work too.</p>
 </div>
@@ -7184,7 +7211,7 @@ function rsRun(o, k, fn) { const po = rsObj, pk = rsKey; rsObj = o; rsKey = k; t
 const onStream = (on, fn) => function (...a) { const was = simOn; simOn = on; try { return fn.apply(this, a); } finally { simOn = was; } };
 // fx(): run a visual-effect block on the free stream. Used where an effect only runs when lowFX is off (a speed setting that differs between devices).
 const fx = fn => onStream(false, fn)();
-const VERSION = '1.2.6.85'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
+const VERSION = '1.2.6.86'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
 const FRAME2 = document.documentElement.classList.contains('standalone') ? 0 : 12; // the 6px frame on both sides (none in the Home Screen app)
 /* W: the width of the world the game is flown in; SW: the screen's (the canvas, the HUD, the menus). They are the same 224, except in the Vogelfrei demo
    (VF, Settings > Vogelfrei demo), whose world is twice as wide: W is 448 while it runs, and the screen shows a 224 px window of it (vfCam). */
@@ -7219,7 +7246,7 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const rnd = (a, b) => a + Math.random() * (b - a);
 // Every key the game saves on the device. The names are fixed: renaming one would reset players' progress.
 const KEY = {
-  settings: 'starfall-settings', muted: 'starfall44-muted', hi: 'starfall44-hi', loops: 'starfall-loops', endless: 'starfall-endless',
+  settings: 'starfall-settings', survival: 'feuervogel-survival', muted: 'starfall44-muted', hi: 'starfall44-hi', loops: 'starfall-loops', endless: 'starfall-endless',
   arts: 'starfall-arts', tut: 'starfall-tut', player: 'starfall-player', local: 'starfall-local', seen: 'starfall-seen',
   status: 'starfall-status', name: 'starfall-name', resume: 'starfall-resume', lastError: 'starfall-lasterror',
   report: 'starfall-report', rated: 'starfall-rated', lbCache: 'starfall-lbcache', lbQueue: 'starfall-lbqueue', runs: 'starfall-runs', lastRun: 'starfall-lastrun', overs: 'starfall-overs', lastBeat: 'starfall-lastbeat', nacht: 'feuervogel-nachtvogel', phoenix: 'feuervogel-phoenix', robin: 'feuervogel-rotkehlchen', raptor: 'feuervogel-raptor', install: 'feuervogel-install', achv: 'feuervogel-achv', chainBest: 'feuervogel-chainbest', fortress: 'feuervogel-fortress' /* (the Fortress Run's own state: tools/fortress.js) */
@@ -7232,7 +7259,7 @@ const store = {
   getJSON(key, fallback = null) { try { const v = localStorage.getItem(key); return v === null ? fallback : JSON.parse(v); } catch (e) { return fallback; } },
   setJSON(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {} }
 };
-const settings = { music: 70, sfx: 85, hap: true, diff: 1, fps: false, power: false, ash: false, ashLook: 'arcade', gold: false, mode: 'camp', musicOn: true, sfxOn: true, mouseMode: 'drag', rumble: true, p2: 'off', nacht: false, phoenix: false, robin: false, raptor: false, crt: false, enigma: 0, pb: true, fire: 90, sensMouse: 100, sensKey: 100, sensPad: 100 };
+const settings = { music: 70, sfx: 85, hap: true, diff: 1, fps: false, power: false, ash: false, ashLook: 'arcade', gold: false, mode: 'camp', musicOn: true, sfxOn: true, mouseMode: 'drag', rumble: true, p2: 'off', nacht: false, phoenix: false, robin: false, raptor: false, crt: false, enigma: 0, pb: true, fire: 90, sensMouse: 100, sensKey: 100, sensPad: 100, svWide: true };
 Object.assign(settings, store.getJSON(KEY.settings, {}));
 settings.fire = 90; settings.pb = true; settings.enigma = 0; // v1.2.5: gun speed (percent, 100 = standard) and point-blank fire are fixed and no longer in Settings; the Enigma look slider is hidden and stays off
 settings.mode = 'camp'; settings.hap = false;
@@ -13223,7 +13250,7 @@ let player = null;
 const feel = { shake: 0, flashFx: 0, bombFx: 0, bombX: 0, bombY: 0, hitStop: 0, slowT: 0 };
 
 
-const maxCont = () => fortressOn() ? 0 : DIFF.conts[run.diff]; // Easy gets a third continue; scores are submitted with at most 2 (the Worker rejects more, and only 0 earns the star)
+const maxCont = () => fortressOn() || svOn() ? 0 : DIFF.conts[run.diff]; // Easy gets a third continue; scores are submitted with at most 2 (the Worker rejects more, and only 0 earns the star)
 hi = +store.get(KEY.hi) || 0;
 const SCROLL0 = 0.4; let SCROLL = SCROLL0; /* (the ground's speed; the Daily Sortie's twist Fast scroll runs it 20 % faster: scrollFor, set at every start and resume) */
 const scrollFor = d => d && d.twist === 'fast' ? SCROLL0 * 1.2 : SCROLL0;
@@ -13254,7 +13281,7 @@ const TOUCH_HUD = matchMedia('(pointer:coarse)').matches; // phone HUD: bigger s
 const p2Mode = () => P2_OK ? (settings.p2 || 'off') : 'off';
 const dmgK = () => p2 ? 0.5 : 1; // two ships share the firepower of one
 function setP2() {
-  if (p2Mode() === 'off') { p2 = null; return; }
+  if (p2Mode() === 'off' || svOn()) { p2 = null; return; } // (Survival: one player for now)
   if (!p2 && player) { p2 = { x: W / 2 + 34, y: Math.round(H * 0.71) + 8, inv: 150, dead: 0, out: false, wpn: player.wpn, lvl: player.lvl, sup: player.sup || 0, supT: player.supT || 0, cd: 0, mcd: 0, bank: 0, lx: W / 2 + 34, tagT: 180, charge: 0, heat: 0, over: 0, beam: null, drones: 0, dcd: 0, dr: [{ x: W / 2, y: H - 30 }, { x: W / 2, y: H - 30 }] }; run.twoP = true; run.lives2 = run.lives; run.bombs2 = run.bombs; run.score2 = 0; }
 }
 const props = [], towerRows = new Set(), towerCells = new Set(), critters = [];
@@ -13316,7 +13343,7 @@ function createRun(diff, seed) {
 }
 function newGame(lp) { // lp: the Campaign's loop (0: the first pass, seed 1944; 1: seed 1945 ...)
   const seed = (LB_TEST && window.__forceSeed !== undefined) ? window.__forceSeed >>> 0 : (realRandom() * 4294967296) >>> 0; // test builds can force a seed (tests/replay.js)
-  Object.assign(run, createRun(settings.diff, seed)); simS = run.seed | 0;
+  Object.assign(run, createRun(settings.diff, seed)); simS = run.seed | 0; run.survival = SV.arm ? svNew() : null; // (Survival: startSurvival / resumeRun set SV.arm)
   run.enigma = settings.enigma; setLook(run.enigma); // the look is fixed for the run: moving the slider later applies from the next one
   world.protoWatch = null; world.duelWatch = null;
   laserHeat = 0; overheatT = 0;
@@ -13803,11 +13830,205 @@ function bossJump() {
   world.midDone = true; const P = S.encPlan || ENC_PLAN[S.level]; if (P) world.encPlanI = P.length;
   if (player) player.lvl = Math.max(player.lvl, 4); run.bombs = Math.max(run.bombs, 3);
 }
-function restartStage() { // pause menu: restart the stage in the mode being played (startAt alone would drop the Enigma sortie and fly the Retro Run)
+function restartStage() { if (run.survival) { startSurvival(); return; } // pause menu: restart the stage in the mode being played (startAt alone would drop the Enigma sortie and fly the Retro Run)
   const lv = run.sortie ? run.sortie.level : 0, ranked = run.ranked, retro = run.retro, endless = run.endless, st = run.stage;
   if (fortressOn()) fortressFly(run.sortie.fortress); else if (run.sortie && run.sortie.daily) { const C = dailyCompose(run.sortie.daily); if (C) startComposed(C); } else if (lv) startEnigma(lv, ranked, run.loops || 0); else if (endless) startAt(st, true); else { startAt(st); run.retro = retro; run.ranked = ranked; }
 }
 function startRetro() { setRetroArt(true); startAt(1); run.retro = true; run.ranked = false; } // Retro Run: the old campaign, as it was; nothing goes to the leaderboard
+/* ================= survival: Feuervogel Survival (Settings > Survival, on every build; docs/survival-plan.md) =================
+   Level 1 flown for five minutes against rising waves, with HP instead of lives, medals as XP and a level-up card every few medals.
+   A practice run like the Vogelfrei demo: unranked, no play data. The world is 448 wide (the Vogelfrei camera) or 224 (Settings: the
+   width button), settings.svWide. Everything the mode decides is in run.survival (plain data, so the snapshot keeps it); null in every
+   other mode, and shared code asks svOn() before it does anything different. What it changes elsewhere: die (a hit costs HP: svHit),
+   maxCont (none), checkExtend (no extra lives), setP2 (one player), fcd and damage (the cards), the medal pickup (svMedal), the
+   items (the repair kit 'R'), E and startCrash/killE (a squadron's medal bonus: svSqKill), the director's air waves and the boss
+   trigger (the survival director svTick), updPlayer (the laser is fired by a button, not by holding still), the HUD (svHUD). */
+const SV = {
+  T: 300 * 60, // frames until the final encounter (5:00)
+  HP: 100, INV: 45, HEAL: 25, // starting HP; frames without damage after a hit; a repair kit
+  arm: false, // set while a Survival run is started or resumed: newGame makes run.survival
+  DMG: { s: 8, b: 10, shell: 16, mega: 20, fbomb: 18, amine: 16, flame: 20, rocket: 24, mortar: 20, ram: 15, ramBig: 25 }, // HP a hit costs, by die()'s cause
+  NEED0: 5, NEED_STEP: 3, PULL: 18, // (PULL: the medals' pull radius without the Magnet card; each card adds 22) // medals to the first level-up, and how many more each level after it
+  LASER_T: 100 / (45 * 60), LASER_MEDAL: 5, // the laser meter: full in 45 s by itself, each medal adds 5 %
+  SQ_MIN: 3, // a squadron is at least this many planes; only a whole squadron shot down drops medals (owner)
+  CHAIN_XP: 0.25, CHAIN_XP_MAX: 4 // a medal in a chain gives 0.25 XP more per step, at most 4 steps (2 XP a medal)
+};
+// The flight: phases by time (seconds). every: seconds between waves; two: the chance a second wave comes with it; air: planes up at most; bul: enemy bullets at most; mix: wave weights.
+// The last SV_REST seconds of each phase are a rest (no new waves, a repair kit if hurt), so pressure rises and falls.
+const SV_PHASES = [
+  { at: 0, every: 2.8, air: 8, bul: 30, mix: { dive: 3, sweep: 2, chase: 1 } },
+  { at: 60, every: 2.3, air: 12, bul: 45, mix: { dive: 2, sweep: 2, chase: 1, strafe: 1, pfeil: 2 } },
+  { at: 120, every: 2.0, air: 16, bul: 60, two: 0.25, mix: { dive: 2, sweep: 1, strafe: 1, pfeil: 2, heavy: 1, leader: 2 }, enc: 'anvil', encAt: 135 },
+  { at: 180, every: 1.7, air: 20, bul: 70, two: 0.5, mix: { dive: 2, sweep: 2, strafe: 1, pfeil: 2, heavy: 1, leader: 2, kolibri: 1, chase: 1 } },
+  { at: 240, every: 1.4, air: 22, bul: 80, two: 0.7, mix: { dive: 2, sweep: 2, strafe: 2, pfeil: 3, heavy: 2, leader: 2, kolibri: 1, chase: 1 } }
+];
+const SV_REST = 6;
+// The level-up cards (three offered, each up to max times). apply(s) changes run.survival; ok() says whether it can still be offered.
+const SV_CARDS = {
+  hp: { ic: '+', c: '#ff7a6a', name: 'Hull', d: 'Max HP +20', max: 5, apply: s => { s.max += 20; s.hp = Math.min(s.max, s.hp + 20); } },
+  armor: { ic: '#', c: '#c9d2dc', name: 'Armour', d: 'Damage taken -12%', max: 4, apply: s => { s.armor = Math.min(0.5, s.armor + 0.12); } },
+  regen: { ic: '~', c: '#8af0a0', name: 'Field repair', d: '+1 HP every 3 s', max: 3, apply: s => { s.regen++; } },
+  dmg: { ic: '*', c: '#ffd860', name: 'Firepower', d: 'Damage +15%', max: 5, apply: s => { s.dmg += 0.15; } },
+  rate: { ic: '>', c: '#a8f6dc', name: 'Gun speed', d: 'Fire rate +12%', max: 4, apply: s => { s.rate += 0.12; } },
+  magnet: { ic: 'o', c: '#f4d050', name: 'Magnet', d: 'Pulls medals in', max: 3, apply: s => { s.magnet++; } },
+  laser: { ic: '|', c: '#4ccfae', name: 'Capacitor', d: 'Laser charges 35% faster', max: 3, apply: s => { s.lchg += 0.35; } },
+  talon: { ic: 'v', c: '#a8f6dc', name: 'Talon', d: 'A wing drone', max: 2, ok: () => !!player && player.drones < 2, apply: () => { const p = player, d = p.dr[p.drones]; d.x = p.x; d.y = p.y; p.drones++; sfx('drone'); } },
+  nova: { ic: 'x', c: '#bba4ff', name: 'Nova', d: '+1 Nova bomb', max: 9, ok: () => run.bombs < 6, apply: () => { run.bombs++; } }
+};
+const laserBtn = document.getElementById('laserBtn');
+let svSq = 0; // while a survival wave is made: its squadron's id (E tags what it makes)
+const svOn = () => !!run.survival;
+function svNew() {
+  return { hp: SV.HP, max: SV.HP, xp: 0, lv: 1, need: SV.NEED0, t: 0, cd: 120, ph: 0, encDone: false, restKit: -1, pick: null, cards: {}, laser: 0,
+    armor: 0, regen: 0, dmg: 1, rate: 1, magnet: 0, lchg: 1, hitF: -999, sqN: 0, sqs: {}, end: null,
+    tele: { dmg: [0, 0, 0, 0, 0, 0], crit: 0, kits: 0, hits: 0, sq: 0, picks: [], wpn: {}, lasers: 0 } };
+}
+function startSurvival() {
+  if (settings.svWide === false) vfOff(); else vfSetup();
+  SV.arm = true; try { startEnigma(1, false); } finally { SV.arm = false; }
+  run.lives = 0; showMsg('SURVIVAL', 'HOLD OUT FOR 5:00' + (VF.on ? '' : '  (224)'), 200);
+}
+function svPhase(s) { let k = 0; for (let i = 0; i < SV_PHASES.length; i++) if (s.t >= SV_PHASES[i].at * 60) k = i; return k; }
+function svAirUp() { let n = 0; for (const e of world.enemies) if (!e.ground && !e.dead && !e.dying && !e.crash && !e.big && e.type !== 'pod' && e.type !== 'missile' && e.type !== 'boss') n++; return n; }
+/* one step of the mode (update, after the director): the clock, the scroll towards the boss at 5:00, the waves, regeneration, the magnet, the laser meter */
+function svTick() {
+  const s = run.survival; if (!s || app.results || app.state !== 'play') return;
+  const p = player, alive = p && !p.dead && !(p.fly > 0);
+  if (!alive && !(p && p.fly > 0)) return;
+  s.t++;
+  const S = run.sortie, cvOver = !world.carrier || world.carrier.over;
+  if (!world.bossSpawned && S && S.bossAt != null && cvOver) { /* the ground reaches the boss's trigger at 5:00 (the director's own rule spawns it there) */
+    const trig = (S.bossAt + Math.ceil(XH / CH) + world.stageBaseP) * CH, left = Math.max(60, SV.T - s.t);
+    world.scrollTarget = clamp((trig - world.scroll) / left, 0.1, 1.2);
+  }
+  if (alive) {
+    if (s.hp < 25) s.tele.crit++; s.tele.wpn[p.wpn] = (s.tele.wpn[p.wpn] || 0) + 1;
+    if (s.regen && s.t % 180 === 0 && s.hp < s.max) s.hp = Math.min(s.max, s.hp + s.regen);
+    s.laser = Math.min(100, s.laser + SV.LASER_T * s.lchg);
+    { const R = SV.PULL + 22 * s.magnet; for (const it of world.items) if (it.kind === 'M') { const dx = p.x - it.x, dy = p.y - it.y, d = Math.hypot(dx, dy); if (d < R && d > 1) { const v = Math.min(d, 2.6); it.x += dx / d * v; it.y += dy / d * v; } } }
+    if (s.hp < 50 && gf % (s.hp < 25 ? 4 : 9) === 0) fx(() => darkSmoke(p.x + rnd(-2, 2), p.y + 8, 0.6));
+  }
+  for (const k in s.sqs) if (gf - s.sqs[k].at > 1800) delete s.sqs[k]; /* (a squadron that got away no longer counts) */
+  if (world.bossSpawned || world.enc || (world.carrier && !world.carrier.over)) return;
+  const i = svPhase(s), P = SV_PHASES[i], end = (SV_PHASES[i + 1] ? SV_PHASES[i + 1].at : SV.T / 60) * 60, rest = s.t >= end - SV_REST * 60;
+  if (rest) { /* the rest: no new waves; once a phase a repair kit when hurt */
+    if (s.restKit !== i && s.hp < s.max) { s.restKit = i; svDropKit(vfX0() + rnd(40, SW - 40), -10); }
+    return;
+  }
+  if (P.enc && !s.encDone && s.t >= P.encAt * 60) { s.encDone = true; if (encStart(P.enc)) return; }
+  if (--s.cd > 0) return;
+  if (svAirUp() >= P.air || world.ebul.length >= P.bul) { s.cd = 20; return; }
+  let tot = 0; for (const k in P.mix) tot += P.mix[k];
+  for (let n = P.two && Math.random() < P.two ? 2 : 1; n > 0; n--) {
+    let r = Math.random() * tot, kind = 'dive'; for (const k in P.mix) { r -= P.mix[k]; if (r < 0) { kind = k; break; } }
+    svWave(kind, i);
+  }
+  s.cd = Math.round(P.every * 60 * rnd(0.8, 1.2));
+}
+/* one wave; a wave of SV.SQ_MIN planes or more is a squadron: shot down whole, it drops medals where its last plane fell */
+function svWave(kind, ph) {
+  const s = run.survival, id = ++s.sqN; let need = 0;
+  const l0 = world.later.length; svSq = id;
+  try {
+    if (kind === 'dive') { need = ph >= 2 && Math.random() < 0.5 ? 5 : 3; vfInView(() => waveDive(need)); }
+    else if (kind === 'sweep') { need = 5; vfInView(() => waveSweep()); }
+    else if (kind === 'strafe') { need = 4; vfInView(() => waveStrafe()); }
+    else if (kind === 'chase') { need = 2 + (run.loop >= 1 ? 1 : 0); vfInView(waveChase); }
+    else if (kind === 'leader') { need = 5; vfInView(() => waveLeader()); }
+    else if (kind === 'pfeil') { const wm = ph >= 3 && Math.random() < 0.5 ? 2 : 0; need = 1 + wm; wavePfeil(wm); }
+    else if (kind === 'heavy') { need = 1; waveHeavy(vfX0() + rnd(40, SW - 40), Math.random() < 0.5 ? { holdY: H * 0.26, holdT: 360 } : undefined); }
+    else if (kind === 'kolibri') { need = 2; waveKolibri(); }
+  } finally { svSq = 0; }
+  for (let k = l0; k < world.later.length; k++) { const it = world.later[k], f = it.fn; it.fn = () => { svSq = id; try { f(); } finally { svSq = 0; } }; }
+  if (need >= SV.SQ_MIN) s.sqs[id] = { need, k: 0, at: gf };
+}
+function svSqKill(e) { /* startCrash and killE: a squadron's plane is down */
+  if (!svOn() || e.svk) return; e.svk = 1;
+  if (e.type === 'heavy' && Math.random() < 0.5) svDropKit(e.x, e.y); /* (half the Hammers carry a repair kit) */
+  const s = run.survival, q = e.sq && s.sqs[e.sq]; if (!q) return;
+  if (++q.k >= q.need) { delete s.sqs[e.sq]; s.tele.sq++; dropMedals(e.x, e.y, q.need); sfx('power'); world.parts.push({ kind: 'mul', layer: 'a', x: e.x, y: e.y - 14, vx: 0, vy: -0.4, life: 50, max: 50, text: 'SQUADRON' }); }
+}
+function svDropKit(x, y) { world.items.push({ kind: 'R', x: clamp(x, 10, W - 10), y, t: 0, vy: -0.8 }); }
+function svKit(it) { const s = run.survival; s.tele.kits++; const h = Math.min(SV.HEAL, s.max - s.hp); s.hp += SV.HEAL; s.hp = Math.min(s.max, s.hp); sfx('power'); haptic('power'); world.parts.push({ kind: 'mul', layer: 'a', x: it.x, y: it.y - 10, vx: 0, vy: -0.4, life: 40, max: 40, text: '+' + Math.round(h) + ' HP' }); }
+/* die(cause): in Survival a hit costs HP; true when the ship lives on (die stops there), false when the HP is gone (the real death, no continue) */
+function svHit(cause) {
+  const s = run.survival, p = player, c = String(cause || ''), k = c.startsWith('shot:') ? c.slice(5) : c.startsWith('ram:') ? (ENT[c.slice(4)] && ENT[c.slice(4)].stats && ENT[c.slice(4)].stats.hw > 14 ? 'ramBig' : 'ram') : c;
+  const d = Math.round((SV.DMG[k] || 12) * (1 - s.armor));
+  s.hp -= d; s.hitF = gf; s.tele.hits++; s.tele.dmg[Math.min(5, (s.t / 3600) | 0)] += d;
+  if (run.medalT > 0) endChain(); run.medalMul = 1; run.medalT = 0; /* a hit breaks the medal chain */
+  feel.shake = Math.max(feel.shake, 5); feel.hitStop = Math.max(feel.hitStop, 2); haptic('big');
+  if (s.hp > 0) {
+    p.inv = SV.INV; sfx('hitm');
+    fx(() => { for (let i = 0; i < 12; i++) { const a = Math.random() * TAU, v = rnd(0.6, 2); world.parts.push({ kind: 'spark', layer: 'a', x: p.x, y: p.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 14, max: 14, col: i & 1 ? '#ffd860' : '#ff8a60' }); } });
+    return true;
+  }
+  s.hp = 0; run.lives = 0; return false;
+}
+function svMedal() { /* a medal collected: XP (more in a chain), laser charge, perhaps a level-up */
+  const s = run.survival;
+  s.xp += 1 + Math.min(SV.CHAIN_XP_MAX, run.medalMul - 1) * SV.CHAIN_XP; s.laser = Math.min(100, s.laser + SV.LASER_MEDAL * s.lchg);
+  if (s.xp >= s.need && !s.pick) { s.xp -= s.need; s.lv++; s.need += SV.NEED_STEP; s.pick = svOffer(); }
+}
+function svOffer() {
+  const s = run.survival, pool = Object.keys(SV_CARDS).filter(k => (s.cards[k] || 0) < SV_CARDS[k].max && (!SV_CARDS[k].ok || SV_CARDS[k].ok())), out = [];
+  while (out.length < 3 && pool.length) out.push(pool.splice((Math.random() * pool.length) | 0, 1)[0]);
+  return out.length ? out : null;
+}
+function svChoose(i) {
+  const s = run.survival; if (!s || !s.pick || !s.pick[i]) return;
+  const k = s.pick[i]; s.cards[k] = (s.cards[k] || 0) + 1; SV_CARDS[k].apply(s); s.tele.picks.push(k); s.pick = null;
+  document.getElementById('svAsk').classList.remove('open'); sfx('power'); haptic('power');
+}
+let svAskT = 0;
+function svPickShow() { /* the level-up cards: the game waits (update returns) until one is picked */
+  const dlg = document.getElementById('svAsk'); if (dlg.classList.contains('open')) return;
+  const s = run.survival, box = document.getElementById('svCards'); box.innerHTML = '';
+  document.getElementById('svTitle').textContent = 'Level ' + s.lv;
+  s.pick.forEach((k, i) => { const C = SV_CARDS[k], b = document.createElement('button'); b.type = 'button'; b.disabled = true;
+    b.innerHTML = '<span class="ic" style="--c:' + C.c + '">' + C.ic + '</span><span>' + C.name + ((s.cards[k] || 0) ? ' ' + (s.cards[k] + 1) : '') + '<small>' + C.d + '</small></span>';
+    b.addEventListener('click', () => svChoose(i)); box.appendChild(b); });
+  dlg.classList.add('open'); drag = null; for (const k in keys) keys[k] = false; sfx('extend');
+  clearTimeout(svAskT); svAskT = setTimeout(() => { for (const b of box.querySelectorAll('button')) b.disabled = false; const f = box.querySelector('button'); if (f && !TOUCH_HUD) f.focus(); }, 400); /* (no pick by a finger or key already down) */
+}
+function svLaser() { /* the laser in Survival: a full meter and a press (the Laser button, C or Shift) */
+  const s = run.survival; if (!s || s.laser < 100 || !canSteer() || beam || overheatT > 0) return;
+  s.laser = 0; s.tele.lasers++; fireBeam(1);
+}
+function svFinish(won) { /* the run is over: a line in the mode's own record (never another mode's) */
+  const s = run.survival; if (!s || s.end) return; s.end = won ? 'won' : 'lost';
+  const R = store.getJSON(KEY.survival, {}) || {}, best = Math.max(R.best || 0, s.t);
+  store.setJSON(KEY.survival, { runs: (R.runs || 0) + 1, wins: (R.wins || 0) + (won ? 1 : 0), best, last: { won, t: s.t, lv: s.lv, w: VF.on ? 448 : 224, medals: run.stats.medals, kills: run.stats.kills, tele: s.tele } });
+}
+const svClock = f => { const sec = Math.max(0, Math.ceil(f / 60)); return ((sec / 60) | 0) + ':' + String(sec % 60).padStart(2, '0'); };
+function svHUD(ty) { /* the HP bar, the XP strip and the level, the clock; at 448 the markers at the screen's sides */
+  const s = run.survival, boss = app.state !== 'over' && world.enemies.some(e => e.big && !e.dying && !e.barHide && (e.y > -20 || e.type === 'boss')) /* (as the boss bar: then the bars sit below its plate) */, y = ty + (boss ? 34 : 16), x = 4, w = 100, hot = gf - s.hitF < 12;
+  ctx.fillStyle = OUT; ctx.fillRect(x - 1, y - 1, w + 2, 7);
+  ctx.fillStyle = '#2a2440'; ctx.fillRect(x, y, w, 5);
+  const f = Math.max(0, s.hp / s.max), col = hot ? '#ffffff' : s.hp < 25 ? ((gf >> 3) & 1 ? '#ff4a3a' : '#a82a26') : s.hp < 50 ? '#f4a040' : '#6ad86a';
+  ctx.fillStyle = col; ctx.fillRect(x, y, Math.round(w * f), 5); ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(x, y, Math.round(w * f), 1);
+  ctx.fillStyle = OUT; for (let v = 10; v < s.max; v += 10) ctx.fillRect(x + Math.round(w * v / s.max), y, 1, 5);
+  ctx.fillStyle = OUT; ctx.fillRect(x - 1, y + 6, w + 2, 3); ctx.fillStyle = '#4a3a14'; ctx.fillRect(x, y + 7, w, 1); ctx.fillStyle = '#f4d050'; ctx.fillRect(x, y + 7, Math.round(w * Math.min(1, s.xp / s.need)), 1);
+  textS(Math.ceil(s.hp) + '', x + w + 4, y - 1, hot ? '#ffffff' : col, 1, 'left');
+  textS('LV' + s.lv, x + w + 4, y + 6, '#fff0a0', 1, 'left');
+  const left = SV.T - s.t; textS(world.bossSpawned ? 'BOSS' : svClock(left), x + w + 26, y - 1, left < 600 && !world.bossSpawned ? '#ff8a60' : '#ffffff', 2, 'left'); /* (beside the HP, clear of the phone's menu button) */
+  if (!TOUCH_HUD && s.laser >= 100 && !beam) textS('C LASER', x + w + 26, y + 12, (gf >> 3) & 1 ? '#e8fff6' : '#4ccfae', 1, 'left');
+  { const pct = Math.floor(s.laser); if (app.svLz !== pct) { app.svLz = pct; laserBtn.style.setProperty('--fill', pct); laserBtn.classList.toggle('ready', pct >= 100); } }
+  if (VF.on) { const c = vfCam(); for (const e of world.enemies) { if (e.ground || e.dead || e.dying || e.crash || e.type === 'pod' || e.y < -20 || e.y > HFULL) continue; /* the screen's sides: what flies in the hidden part of the world */
+    const L = e.x < c - 2, Rr = e.x > c + SW + 2; if (!L && !Rr) continue; const dist = L ? c - e.x : e.x - c - SW; if (dist > 160) continue;
+    const yy = Math.round(clamp(e.y - SAFE_T, 30, HFULL - SAFE_T - 30)), xx = L ? 1 : SW - 4, a = dist < 60 ? '#ff6a4a' : '#b85a3a';
+    ctx.fillStyle = OUT; ctx.fillRect(xx - 1, yy - 3, 5, 7); ctx.fillStyle = a; if (L) { ctx.fillRect(xx, yy, 1, 1); ctx.fillRect(xx + 1, yy - 1, 1, 3); ctx.fillRect(xx + 2, yy - 2, 1, 5); } else { ctx.fillRect(xx + 2, yy, 1, 1); ctx.fillRect(xx + 1, yy - 1, 1, 3); ctx.fillRect(xx, yy - 2, 1, 5); } } }
+}
+function svDrawKit(it) { /* the repair kit: a white case with a red cross, a pulse so it reads apart from medals and pods */
+  const x = Math.round(it.x), y = Math.round(it.y), pl = (it.t >> 3) & 1;
+  ctx.fillStyle = OUT; ctx.fillRect(x - 5, y - 5, 11, 11);
+  ctx.fillStyle = pl ? '#ffffff' : '#e8e0d0'; ctx.fillRect(x - 4, y - 4, 9, 9);
+  ctx.fillStyle = '#d8322a'; ctx.fillRect(x - 1, y - 3, 3, 7); ctx.fillRect(x - 3, y - 1, 7, 3);
+}
+function svOverDraw() { /* the game over screen: what the run reached */
+  const s = run.survival; if (!s) return;
+  textS(s.end === 'won' ? 'SURVIVED' : 'SHOT DOWN AT ' + svClock(s.t), SW / 2, 120, '#fff0a0', 1, 'center');
+  textS('LEVEL ' + s.lv + '   MEDALS ' + run.stats.medals + '   SQUADRONS ' + s.tele.sq, SW / 2, 132, '#c9bcf0', 1, 'center');
+}
 /* ================= fortress: the Fortress Run, the game's side (its rules are in tools/fortress.js) =================
    A separate mode (docs/fortress-run-assessment.md), reached from Settings > Fortress Run at the title (on every build since 1.2.6.78). Its state is
    its own (KEY.fortress, read through Fortress.validate) and it never reads or writes another mode's data.
@@ -14208,6 +14429,7 @@ document.getElementById('fortAsk').addEventListener('pointerdown', e => e.stopPr
 // continues, weapon and drones carried over; after the last level (6) came the congratulations (finishResults), then the title.
 const ENIGMA_NEXT = [2, 3, 4, 5, 6, 0];
 function endEnigmaLevel() {
+  if (run.survival) { svFinish(true); stopMusic(); clearResume(); toTitle(); return; } /* Survival: the boss is down, the run is won */
   if (VF.on) { stopMusic(); clearResume(); toTitle(); return; } /* the Vogelfrei demo is one level */
   if (run.sortie && run.sortie.daily) { const d = run.sortie.daily, info = { date: d.date, kit: d.kit, sub: d.sub | 0, cv: d.v, twist: d.twist || 'none', flavour: d.flavour || 'plain', tod: d.tod || 'day', dials: ((run.sortie.compose && run.sortie.compose.dialNames) || []).join('+'), diff: run.diff, score: run.score, dur: rrSec(run.frames) }; stopMusic(); toTitle(); askRating(d.picked ? null : info); return; } /* (a picked level is not rated: the rating is the day's own, one per date) */ // a Daily Sortie is one level: after its results, the title, then the rating
   const lv = run.sortie ? run.sortie.level : app.enigmaLast || 1, nx = ENIGMA_NEXT[lv - 1];
@@ -14731,7 +14953,7 @@ function drawFlyby() {
     ctx.drawImage(s.c, Math.round(x - s.w * k / 2), Math.round(y - s.h * k / 2), Math.round(s.w * k), Math.round(s.h * k));
   }
 }
-function gameOver() { if (fortressOn()) fortressEnd('lost'); clearResume(); rrSend('over'); saveEndless(); app.state = 'over'; app.overT = 0; saveHi(); stopMusic(); cutSfx(); startFlyby(); jingle([[64, 4], [63, 4], [59, 4], [56, 4], [57, 16]], 0.12); if (actx && musicBus) { const tj = actx.currentTime + 0.05; mBass(33, tj, 2.4); for (const c of CHORD.m) mLead(57 + c, tj + 1.92, 1.9, 'brass'); mKick(tj + 1.92); } if (lbEligible()) setTimeout(() => { if (app.state === 'over') openLB('submit'); }, 1300); }
+function gameOver() { if (fortressOn()) fortressEnd('lost'); if (run.survival) svFinish(false); clearResume(); rrSend('over'); saveEndless(); app.state = 'over'; app.overT = 0; saveHi(); stopMusic(); cutSfx(); startFlyby(); jingle([[64, 4], [63, 4], [59, 4], [56, 4], [57, 16]], 0.12); if (actx && musicBus) { const tj = actx.currentTime + 0.05; mBass(33, tj, 2.4); for (const c of CHORD.m) mLead(57 + c, tj + 1.92, 1.9, 'brass'); mKick(tj + 1.92); } if (lbEligible()) setTimeout(() => { if (app.state === 'over') openLB('submit'); }, 1300); }
 // ---------------- leaderboard ----------------
 const LB_URL = String(window.STARFALL_LEADERBOARD || '').trim().replace(/\/+$/, '');
 // Local/test builds never post scores to the live board (reading it is fine).
@@ -14930,7 +15152,7 @@ for (const [id, key] of [['lbPlat', 'plat'], ['lbDiffSeg', 'diff'], ['lbPeriod',
 lbEl('lbPanel').addEventListener('pointerdown', e => { app.lbDown = true; e.stopPropagation(); });
 lbEl('lbPanel').addEventListener('click', e => { if (e.detail > 0 && !app.lbDown) { e.stopPropagation(); e.preventDefault(); } }, true); // same ghost-click guard as #diffAsk
 
-function toTitle() { vfOff(); abortEnding(); run.enigma = 0; setLook(0); app.shipPick = false; clearResume(); if (app.state === 'play') rrSend('quit'); app.rr = null; if (app.tut) { app.tut = null; world.quiet = false; } SCROLL = SCROLL0; world.scrollTarget = SCROLL; app.results = null; props.length = 0; towerRows.clear(); towerCells.clear(); app.state = 'title'; world.enemies = []; world.ebul = []; world.shots = []; world.items = []; world.parts = []; world.decals = []; world.later = []; world.collect = null; app.msg = null; app.cont = 0; player = null;
+function toTitle() { vfOff(); run.survival = null; document.getElementById('svAsk').classList.remove('open'); abortEnding(); run.enigma = 0; setLook(0); app.shipPick = false; clearResume(); if (app.state === 'play') rrSend('quit'); app.rr = null; if (app.tut) { app.tut = null; world.quiet = false; } SCROLL = SCROLL0; world.scrollTarget = SCROLL; app.results = null; props.length = 0; towerRows.clear(); towerCells.clear(); app.state = 'title'; world.enemies = []; world.ebul = []; world.shots = []; world.items = []; world.parts = []; world.decals = []; world.later = []; world.collect = null; app.msg = null; app.cont = 0; player = null;
   if (run.sortie) { run.sortie = null; world.chunks = new Map(); world.chunkInfo = new Map(); world.chunkJobs = []; world.genP = -Math.floor((-Math.floor(world.scroll) + H) / CH) - 2; } setEnigmaArt(false); if (app.retroNext) { app.retroNext = false; openDiff('retro', 1); } fortressAtTitle(); } // (fortressAtTitle: the player's own difficulty back, and the hub after a Fortress Run sortie) the title keeps scrolling: rebuild it without the sortie (app.retroNext: the ending's Retro Run button asked for its picker)
 function doContinue() {
   if (app.cont <= 0 || !player) return;
@@ -14956,6 +15178,7 @@ function saveResume() {
   if (run.gameOverPending || app.cont > 0) { if (run.conts >= maxCont()) return; cn = run.conts + 1; lv = DIFF.lives[run.diff]; } // at the continue prompt: resuming spends a continue
   const r = { v: VERSION, at: Date.now(), stage: st, theme, endless: run.endless, diff: run.diff, runStart: run.start, conts: cn, credits: app.credits + (cn - run.conts), frames: run.frames,
     score: mark.score, nextExtend: mark.nextExtend, extendsGot: mark.extendsGot, camp: mark.camp, lives: lv, bombs: run.bombs, wpn: player.wpn, lvl: player.lvl, sup: player.sup || 0, supT: player.supT || 0, twoP: run.twoP, enigma: run.enigma, sortie: run.sortie ? sortieRef(run.sortie) : null, lvn: 2, ranked: run.ranked, retro: run.retro };
+  if (run.survival) r.surv = 1; /* (a Survival run: resumeRun makes run.survival before the level is rebuilt; the snapshot puts its state back) */
   if (VF.on) r.vf = 1; /* (a wide run: resumeRun turns the wide world on before the level is rebuilt) */
   if (app.snap && !app.snap.vf === !VF.on && app.snap.stage === run.stage && app.snap.seed === run.seed && st === run.stage && !run.gameOverPending && !(app.cont > 0) && !app.results && !app.congrats) { r.snap = app.snap.text; r.sv = VERSION; r.snapScore = app.snap.score; }
   store.setJSON(KEY.resume, r);
@@ -15103,7 +15326,7 @@ function resumeRun(r) {
   if (r.vf) vfSetup(); else vfOff(); /* a Vogelfrei run comes back in the wide world (the ground plan is generated 448 wide again) */ // (a Daily Sortie of another composer version can't be made again: no resume)
   const lp = r.sortie && !r.sortie.daily && r.sortie.seed >= CAMP_SEED && r.sortie.seed < CAMP_SEED + 100 ? r.sortie.seed - CAMP_SEED : 0; // (the loop is in the level's seed)
   SCROLL = scrollFor(r.sortie && r.sortie.daily);
-  newGame(lp); run.loops = lp; run.enigma = r.enigma || 0; setLook(run.enigma); // a resumed run keeps its look
+  SV.arm = !!r.surv; try { newGame(lp); } finally { SV.arm = false; } run.loops = lp; run.enigma = r.enigma || 0; setLook(run.enigma); // a resumed run keeps its look
   if (r.sortie && r.sortie.level >= 1 && r.sortie.level <= ENIGMA_N) { run.sortie = sortieOf(r.sortie); campSeed(r.sortie.level, lp, run.sortie.daily ? run.sortie.seed : undefined); } // an Enigma Run level is rebuilt from {level, seed}; its stream starts as the level's does (a snapshot below puts the saved one back)
   setEnigmaArt(!!run.sortie); run.ranked = !!r.ranked; run.retro = !!r.retro;
   if (fortressOn()) fortressResumed();
@@ -15193,6 +15416,7 @@ const ENIG_BOX = { truck: [6, 11], acar: [5.5, 10], moto: [4.5, 6.5], staff: [5,
 function E(type, o) {
   const e = Object.assign({ type, x: 0, y: 0, t: 0, hp: 1, hw: 6, hh: 6, score: 100, hit: 0, ground: false, big: false, mt: 0, rad: 10 }, baseStats(type), o);
   if (run.sortie) { const b = ENIG_BOX[type]; if (b) { e.hw = b[0]; e.hh = b[1]; } }
+  if (svSq) e.sq = svSq; // (Survival: the squadron a survival wave's plane belongs to)
   if (encTag) { e.enc = encTag.id; e.encEv = encTag.ev; if (encTag.own === false) e.encOwn = false; } // made by an encounter's event (encDispatch; encEv: its index)
   if (ttDir) ttGhost(e); // (the Campaign's timetable keeps a ghost of what its director makes)
   if (run.sortie) rsSeed(e);
@@ -15500,7 +15724,7 @@ function directorInner() {
     else spawnGround(b);
     world.groundCd = (1 / Math.max(0.4, dens)) * ({ factory: 46, sea: 95, coastUp: 75, coastDown: 75, country: 66, forest: 70, base: 54, bossland: 90, fortline: 50, castle: 70, city: 48 }[b] || 70) - Math.min(16, run.loop * 8);
   }
-  if (!encHeld('air') && --world.waveCd <= 0) { ttSeed(2); if (!ttOn() || ttAirUp() < TT_AIR[settings.diff]) spawnWave(b, big); world.waveCd = (big ? 200 : Math.max(48, 115 - run.loop * 16)) * (zone === 'air' ? 0.6 : 1) / Math.max(0.4, dens); }
+  if (!encHeld('air') && !svOn() && --world.waveCd <= 0) { ttSeed(2); if (!ttOn() || ttAirUp() < TT_AIR[settings.diff]) spawnWave(b, big); world.waveCd = (big ? 200 : Math.max(48, 115 - run.loop * 16)) * (zone === 'air' ? 0.6 : 1) / Math.max(0.4, dens); }
   if (!encHeld('pod') && --world.podCd <= 0 && !big) { ttSeed(3); world.enemies.push(E('pod', { x: rnd(30, W - 30), y: -16 })); world.podCd = rnd(520, 700); }
 }
 function mkFighter(x, y, h, v, o) {
@@ -19559,7 +19783,7 @@ function pbAir(p, k) { // the ship's own live shots of one kind, drone fire left
   for (const s of world.shots) if (s.k === k && !s.drone && !s.flank && !s.dead && (s.o || 1) === o) n++;
   return n;
 }
-const fcd = base => settings.fire === 100 ? base : Math.max(1, Math.round(base * 100 / settings.fire)); // a cooldown at the chosen gun speed
+const fcd = base => { const r = run.survival ? run.survival.rate : 1; return settings.fire === 100 && r === 1 ? base : Math.max(1, Math.round(base * 100 / settings.fire / r)); }; // (Survival: the Gun speed card) // a cooldown at the chosen gun speed
 function pbCd(p, base, k, per) { // the cooldown for one volley of `per` shots of kind k
   base = fcd(base);
   if (!settings.pb) return base;
@@ -20064,7 +20288,8 @@ function updPlayer() {
   p.x += dx * 2.6 + world.windX + world.gustX; p.y += dy * 2.6;
   p.x = clamp(p.x, 8, W - 8); p.y = clamp(p.y, 18, H - 14); vfHold(p);
   const moved = Math.abs(p.x - p.lx) + Math.abs(p.y - (p.ly ?? p.y));
-  if (moved < 0.5 && !app.results) {
+  if (run.survival) p.charge = 0; // (Survival: the laser is fired from its meter, svLaser)
+  else if (moved < 0.5 && !app.results) {
     const b0 = p.charge || 0; p.charge = overheatT > 0 ? 0 : Math.min(100, b0 + 1.8);
     for (const th of [100]) if (b0 < th && p.charge >= th) { tone(520 + th * 9, 0.09, 'triangle', 0.06); tone(1040 + th * 18, 0.06, 'sine', 0.03); haptic(th === 100 ? 'medalBig' : 'medal'); }
   } else { if ((p.charge || 0) >= 100) fireBeam(1); p.charge = 0; }
@@ -20112,6 +20337,7 @@ function drawRebirth(p) {
   ctx.globalAlpha = 1;
 }
 function die(cause) {
+  if (svOn() && svHit(cause)) return; // Survival: a hit costs HP; only the last one is a death (svHit)
   const p = player; rrDeath(cause || '?'); if (app.glows) app.glows = app.glows.filter(g => g.who !== 1);
   ASH.die(p.x, p.y);
   p.dead = RB_TOTAL; p.rbMode = 0; p.dx = p.x; p.dy = p.y; run.stats.deaths++; bossHit = true; p.charge = 0; beam = null; feel.hitStop = 6; boom(p.x, p.y, 30); feel.shake = 12; feel.flashFx = 5; sfx('die'); haptic('die');
@@ -20261,6 +20487,7 @@ function bomb(q) { // q: player 2's ship, or nothing for player 1
 // at the moment they always did, so a 1UP comes exactly when it used to.
 function addScore(v) { run.score += v; if (scorer === 2) run.score2 += v; if (run.score > hi && run.ranked) hi = run.score; } // only a Campaign run (started with START) counts toward the best; practice and Retro Run do not
 function checkExtend() {
+  if (svOn()) return; // (Survival: HP, no extra lives)
   // after the first two score extends, each gap is 1.5x the one before
   if (run.score >= run.nextExtend) { if (scorer === 2 && p2) { if (run.lives2 < LIFE_CAP) run.lives2++; } else if (run.lives < LIFE_CAP) run.lives++; run.extendsGot++; run.nextExtend += Math.round(DIFF.ext[settings.diff][1] * Math.pow(1.5, Math.max(0, run.extendsGot - 1))); sfx('extend'); haptic('extend'); const who = scorer === 2 && p2 ? p2 : player; if (who) label(who.x, who.y - 14, '1UP'); }
 }
@@ -20278,6 +20505,7 @@ function popTurretE(e) {
 }
 function bailOut(x, y, n) { for (let i = 0; i < n; i++) chutes.push({ x: x + rnd(-8, 8), y: y + rnd(-6, 6), t: -i * 12, life: (rnd(200, 260)) | 0, ph: Math.random() * 6 }); }
 function startCrash(e) {
+  svSqKill(e);
   if (e.seenC && !e.kc) { e.kc = true; run.stats.kills++; }
   if (Math.random() < 0.05) bailOut(e.x, e.y, 1);
   e.crash = true; e.ct = 0; e.hit = 3; e.counted = true; e.fireAt = -1; e.strafe = false; e.homeT = 0; e.turn = 0;
@@ -20288,6 +20516,7 @@ function startCrash(e) {
 }
 function damage(e, d) {
   if (e.dying || e.dead) return;
+  if (run.survival) d *= run.survival.dmg; // (Survival: the Firepower card)
   if (e.type === 'camo' || e.untarget) return;
   if (e.type === 'protoDuel' && e.castle) { /* the castle's prototype: it cannot be killed; down to a tenth it flees (no points), and it comes back whole later */
     if (e.flee) return; e.hit = 3; e.hp -= d; run.stats.hits++;
@@ -20531,7 +20760,7 @@ function wreckDefault(e) {
 }
 function kill(e) { return fate(e, 'fs', () => killE(e)); } // (the Campaign: on the enemy's fate stream)
 function killE(e) {
-  const T = ENT[e.type];
+  const T = ENT[e.type]; svSqKill(e);
   ASH.kill(e.x, e.y, e); // (ash mode: looks only, queued for drawing)
   if (T.revenge && !T.turret) revenge(e.x, e.y, T.revenge); // (a turret's revenge burst came when it was shot off: popTurret)
   if (e.seenC && !e.kc) { e.kc = true; run.stats.kills++; }
@@ -20574,7 +20803,7 @@ function targetPos(e) {
 }
 
 // menus: the D-pad moves between buttons, A presses, B goes back; on the name entry, the D-pad picks letters arcade-style
-function openDialog() { for (const id of ['credits', 'lbPanel', 'howto', 'settings', 'pauseMenu', 'diffAsk', 'resumeAsk', 'rateAsk', 'installAsk', 'fortAsk']) { const el = document.getElementById(id); if (el && el.classList.contains('open')) return el; } const tb = document.getElementById('tutBtns'); return tb && tb.classList.contains('on') && app.tut ? tb : null; } // (the tutorial's own difficulty buttons count as a dialog)
+function openDialog() { for (const id of ['credits', 'lbPanel', 'howto', 'settings', 'pauseMenu', 'diffAsk', 'resumeAsk', 'rateAsk', 'installAsk', 'fortAsk', 'svAsk']) { const el = document.getElementById(id); if (el && el.classList.contains('open')) return el; } const tb = document.getElementById('tutBtns'); return tb && tb.classList.contains('on') && app.tut ? tb : null; } // (the tutorial's own difficulty buttons count as a dialog)
 // Menus by keyboard and controller: the highlight (the focus) starts on the saved difficulty / Resume, the arrows and the D-pad move it to the nearest button in that direction, Enter / Space / A press it
 const menuItems = dlg => [...dlg.querySelectorAll('button, input')].filter(el => el.offsetParent !== null && !el.disabled);
 function menuDefault(dlg) {
@@ -20687,6 +20916,7 @@ function update() {
   gf++;
   pollPad();
   if (app.state === 'play' && app.paused) return;
+  if (app.state === 'play' && run.survival && run.survival.pick) { svPickShow(); return; } // (Survival: the level-up cards wait for a pick)
   if (app.ending) { updEnding(); return; } // (the ending scene: the world is frozen under it)
   if (!(app.state === 'play' && app.cont > 0)) { world.scrollV += (world.scrollTarget - world.scrollV) * 0.03; world.scroll += world.scrollV; } if (world.sceneStop != null && world.scroll >= world.sceneStop - 12) { world.sceneStop = null; world.scrollTarget = 0; world.scrollV = Math.min(world.scrollV, 0.3); } /* (a land ending's scene in a zone of the city's generated arena: the ground stops when the zone fills the screen) */ arenaHold(); // the battle holds still on the continue screen
   ensureChunks();
@@ -20738,6 +20968,7 @@ function update() {
 
   updFlyby();
   director();
+  if (run.survival && app.state === 'play') svTick(); // (Survival: its clock, scroll and waves)
   frenzyTick();
   rkOrbTick();
   for (let i = world.later.length - 1; i >= 0; i--) if (world.later[i].at <= gf) { const it = world.later[i]; world.later.splice(i, 1); if (it.rs === undefined) { it.fn(); continue; } const nL = world.later.length; rsRun(it, 'rs', it.fn); for (let k = nL; k < world.later.length; k++) { const q = world.later[k]; if (q.rs === undefined) q.rs = q.rs0 = rsHash(it.rs, 0x200 + k - nL); } } // (the Campaign: a delayed call runs on its own stream, and what it leaves for later gets one seeded by it)
@@ -20906,7 +21137,7 @@ function update() {
       if (it.flee <= 0) { it.dead = true; for (let i = 0; i < 10; i++) world.parts.push({ kind: 'spark', layer: 'a', x: it.x, y: it.y, vx: rnd(-1, 1), vy: rnd(-1.5, 0), life: 18, max: 18, col: '#bba4ff' }); label(it.x, it.y - 10, 'ESCAPED'); sfx('medalLost'); }
       continue;
     }
-    if (it.kind === 'M' || it.kind === 'A') { it.t++; it.vy = Math.min(it.vy + 0.08, world.scrollV + 0.15); it.y += it.vy; continue; }
+    if (it.kind === 'M' || it.kind === 'A' || it.kind === 'R') { it.t++; it.vy = Math.min(it.vy + 0.08, world.scrollV + 0.15); it.y += it.vy; continue; }
     it.t++; it.y += 0.45; it.x += Math.sin(it.t * 0.05) * 0.7;
     it.x = clamp(it.x, 7, W - 7);
     if (it.kind === 'W' && !it.fixed && it.t % 110 === 0) it.w = { S: 'L', L: 'H', H: run.stage >= 3 ? 'A' : 'S', A: 'S' }[it.w] || 'S';
@@ -20942,6 +21173,7 @@ function update() {
       const it = world.items[i];
       if (it.kind === 'S') { if ((it.x - p.x) ** 2 + (it.y - p.y) ** 2 < 150) { addScore(10); checkExtend(); if (gf % 3 === 0) tone(1400 + (gf % 9) * 90, 0.04, 'triangle', 0.03); world.items.splice(i, 1); } continue; }
       if (!(it.flee !== undefined && it.t < 30) && (it.x - p.x) ** 2 + (it.y - p.y) ** 2 < (it.kind === 'M' || it.kind === 'A' ? 260 : 210)) {
+        if (it.kind === 'R') { svKit(it); world.items.splice(i, 1); continue; } // (Survival: a repair kit)
         if (it.kind === 'A') {
           addScore(20000); run.stats.artifact = true; if (!app.tut) arts.add(world.curTheme); store.setJSON(KEY.arts, [...arts]);
           label(it.x, it.y - 8, arts.size >= 6 ? 'SWAN UNLOCKED' : 'ARTIFACT 20000'); if (arts.size >= 6) award('snow'); sfx('extend'); haptic('drone'); checkExtend(); world.items.splice(i, 1); continue;
@@ -20950,7 +21182,7 @@ function update() {
           run.medalMul = run.medalT > 0 ? run.medalMul + 1 : 1; run.medalT = MEDAL_WIN;
           run.stats.maxMul = Math.max(run.stats.maxMul || 1, run.medalMul); noteChain(); const v = MEDAL_BASE * run.medalMul; addScore(v); label(it.x, it.y - 6, String(v));
           if (run.medalMul > 1) world.parts.push({ kind: 'mul', layer: 'a', x: it.x, y: it.y - 16, vx: 0, vy: -0.45, life: 40, max: 40, text: 'x' + run.medalMul });
-          run.stats.medals++; app.medalPop = 8; medalSfx(run.medalMul - 1); haptic(run.medalMul >= 6 ? 'medalBig' : 'medal');
+          run.stats.medals++; if (run.survival) svMedal(); app.medalPop = 8; medalSfx(run.medalMul - 1); haptic(run.medalMul >= 6 ? 'medalBig' : 'medal');
           checkExtend(); world.items.splice(i, 1); continue;
         }
         if (it.kind === 'T') {
@@ -20974,12 +21206,13 @@ function update() {
     }
     if (p.inv === 0) {
       let hit = false;
-      for (const b of world.ebul) { if (b.kind === 'mortar' || b.kind === 'zone') continue; if ((b.x - p.x) ** 2 + (b.y - p.y) ** 2 < ((b.kind === 'mega' ? 5 : b.r) + 1.6) ** 2) { hit = 'shot:' + (b.kind || 'b'); break; } }
+      let hitB = null;
+      for (const b of world.ebul) { if (b.kind === 'mortar' || b.kind === 'zone') continue; if ((b.x - p.x) ** 2 + (b.y - p.y) ** 2 < ((b.kind === 'mega' ? 5 : b.r) + 1.6) ** 2) { hit = 'shot:' + (b.kind || 'b'); hitB = b; break; } }
       if (!hit) for (const e of world.enemies) {
         if (e.ground || e.surface || e.dead || e.dying || e.crash || e.ghost) continue;
         if (Math.abs(e.x - p.x) < e.hw * 0.75 + 2 && Math.abs(e.y - p.y) < e.hh * 0.75 + 2) { hit = 'ram:' + (e.type || '?'); if (!e.big) damage(e, 5); break; }
       }
-      if (hit) die(hit);
+      if (hit) { die(hit); if (hitB && run.survival && !player.dead) hitB.dead = true; } // (Survival: the bullet that hit is spent)
     }
   }
   if (run.medalT > 0 && !app.results && --run.medalT === 0) { endChain(); run.medalMul = 1; }
@@ -22775,6 +23008,7 @@ function drawItem(it) {
     return;
   }
   if (it.kind === 'M' || it.kind === 'A') return drawMedal(it);
+  if (it.kind === 'R') return svDrawKit(it);
   if (RETRO.on && it.kind !== 'T') return retroItem(it);
   // shape tells what it is (lettered orb: weapon, ringed ball: Nova, drone: Talon), colour tells which weapon
   const x = Math.round(it.x), y = Math.round(it.y), pulse = Math.sin(it.t * 0.2);
@@ -23059,6 +23293,7 @@ function drawHUDBody(H) {
       textS(String(v), cx + 12, ty, hot ? '#ffffff' : '#fff0a0', 2, 'left', hot ? '#fff0a0' : '#d0a020');
     }
   }
+  if (run.survival) svHUD(ty);
   if (p2) { // player 2's corner mirrors player 1's: weapon, Nova bombs and lives, right-aligned at the bottom
     const w2 = WPN[p2.wpn] || WPN.S;
     weaponName(w2.name, W - 4, H - 43, w2, true);
@@ -23386,6 +23621,7 @@ function renderMain() {
         textS('TEAM ' + pad(run.score, 8), W / 2, gy, '#ffffff', 1, 'center'); scoreStrip(gy + 12, 16, a, run.score2);
         textS(a > run.score2 ? '1P LEADS' : run.score2 > a ? '2P LEADS' : 'TIE', W / 2, gy + 24, '#a8f6dc', 1, 'center', '#4ccfae'); gy += 24;
       } else textS('SCORE ' + pad(run.score, 8), W / 2, gy, '#ffffff', 1, 'center');
+      if (run.survival) svOverDraw();
       if (run.score >= hi && run.score > 0) textS('NEW HIGH SCORE', W / 2, gy + 12, '#fff0a0', 1, 'center', '#f4d050');
     }
     drawFlybyOverlay();
@@ -23397,7 +23633,7 @@ function renderMain() {
 }
 
 setInterval(() => setSoundLabel(), 500);
-function syncBody() { if (app.lastBodyState !== app.state) { document.body.dataset.state = app.state; app.lastBodyState = app.state; } const rv = app.results || app.congrats || app.ending ? '1' : ''; if (document.body.dataset.results !== rv) document.body.dataset.results = rv; }
+function syncBody() { if (app.lastBodyState !== app.state) { document.body.dataset.state = app.state; app.lastBodyState = app.state; } const rv = app.results || app.congrats || app.ending ? '1' : ''; if (document.body.dataset.results !== rv) document.body.dataset.results = rv; const sv = run.survival ? '1' : ''; if (document.body.dataset.surv !== sv) document.body.dataset.surv = sv; }
 
 /* ================= input ================= */
 const pauseBtn = document.getElementById('pauseBtn');
@@ -23544,7 +23780,7 @@ for (const b of document.querySelectorAll('#sRumble button')) b.setAttribute('ar
   const pb = document.getElementById('sPower'); pb.setAttribute('aria-pressed', String(!!settings.power)); pb.textContent = settings.power ? 'On' : 'Off';
   const ab = document.getElementById('sAsh'); ab.setAttribute('aria-pressed', String(!!settings.ash)); ab.textContent = settings.ash ? 'On' : 'Off';
   document.getElementById('sAshLook').textContent = ASH_LOOKS[settings.ashLook] || ASH_LOOKS.arcade; document.getElementById('sAshLookRow').hidden = !settings.ash;
-  document.getElementById('sFortRow').hidden = app.state !== 'title'; document.getElementById('sVogelRow').hidden = app.state !== 'title'; /* (the Vogelfrei demo too) */ /* (the Fortress Run: at the title, as the Daily Sortie) */ const dr = document.getElementById('sDailyRow'); dr.hidden = app.state !== 'title'; if (!dr.hidden) document.getElementById('sDailyKit').textContent = '(' + dailyToday().kit.toUpperCase() + ')'; // only at the title: a Daily Sortie starts from there
+  document.getElementById('sFortRow').hidden = app.state !== 'title'; document.getElementById('sVogelRow').hidden = app.state !== 'title'; /* (the Vogelfrei demo too) */ document.getElementById('sSurvRow').hidden = app.state !== 'title'; document.getElementById('sSurvW').textContent = settings.svWide === false ? '224' : '448'; /* (Survival, and its world width) */ /* (the Fortress Run: at the title, as the Daily Sortie) */ const dr = document.getElementById('sDailyRow'); dr.hidden = app.state !== 'title'; if (!dr.hidden) document.getElementById('sDailyKit').textContent = '(' + dailyToday().kit.toUpperCase() + ')'; // only at the title: a Daily Sortie starts from there
 }
 function buildHelp() {
   const box = document.getElementById('helpBox'); if (!box || box.dataset.built) return; box.dataset.built = '1';
@@ -23745,6 +23981,8 @@ document.getElementById('sPower').addEventListener('click', () => { settings.pow
 document.getElementById('sAsh').addEventListener('click', () => { settings.ash = !settings.ash; syncSettingsUI(); saveSettings(); });
 document.getElementById('sAshLook').addEventListener('click', () => { const k = Object.keys(ASH_LOOKS); settings.ashLook = k[(k.indexOf(settings.ashLook) + 1) % k.length]; syncSettingsUI(); saveSettings(); });
 document.getElementById('sDaily').addEventListener('click', () => { if (app.state !== 'title') return; setPanel.classList.remove('open'); saveSettings(); showPauseMenu(false); openDaily(); });
+document.getElementById('sSurv').addEventListener('click', () => { if (app.state !== 'title') return; setPanel.classList.remove('open'); saveSettings(); showPauseMenu(false); startSurvival(); }); /* Survival (docs/survival-plan.md) */
+document.getElementById('sSurvW').addEventListener('click', () => { settings.svWide = settings.svWide === false; saveSettings(); sfx('tick'); document.getElementById('sSurvW').textContent = settings.svWide === false ? '224' : '448'; }); /* its world: 448 (the Vogelfrei camera) or 224 */
 document.getElementById('sVogel').addEventListener('click', () => { if (app.state !== 'title') return; setPanel.classList.remove('open'); saveSettings(); showPauseMenu(false); startVogelfrei(); }); /* the Vogelfrei demo: a Campaign level in a world twice as wide as the screen (startVogelfrei) */
 document.getElementById('sFort').addEventListener('click', () => { if (app.state !== 'title') return; setPanel.classList.remove('open'); saveSettings(); showPauseMenu(false); openFortress(); });
 function rangeFill(r) { r.style.setProperty('--v', (r.min ? (r.value - r.min) / (r.max - r.min) * 100 : r.value) + '%'); } // the pixel bar fills up to the handle
@@ -23801,6 +24039,7 @@ addEventListener('keydown', e => {
   if (app.results || app.congrats) { if (go) skipResults(); return; }
   if (app.cont > 0) { if (go) doContinue(); return; }
   if (k === 'x' || k === ' ') bomb();
+  if ((k === 'c' || k === 'shift') && run.survival) svLaser(); // (Survival: the laser)
   if (k === 'p' || k === 'escape') togglePause();
 });
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
@@ -23850,7 +24089,9 @@ onCv('pointermove', e => {
 const endDrag = e => { if (drag && e.pointerId === drag.id) drag = null; };
 onCv('pointerup', endDrag);
 onCv('pointercancel', endDrag);
-for (const b of [pauseBtn, soundBtn, bombBtn]) b.addEventListener('pointerdown', e => e.stopPropagation());
+for (const b of [pauseBtn, soundBtn, bombBtn, laserBtn]) b.addEventListener('pointerdown', e => e.stopPropagation());
+laserBtn.addEventListener('pointerdown', e => { e.preventDefault(); audio(); svLaser(); }); /* (Survival: the laser) */
+document.getElementById('svAsk').addEventListener('pointerdown', e => e.stopPropagation());
 setInterval(setPauseIcon, 300);
 bombBtn.addEventListener('pointerdown', e => { e.preventDefault(); audio(); if (app.results || app.congrats) skipResults(); else if (app.cont > 0) doContinue(); else bomb(); });
 bombBtn.addEventListener('click', e => { if (e.detail === 0) bomb(); });
