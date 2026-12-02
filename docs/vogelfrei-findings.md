@@ -44,7 +44,7 @@ Levels 1, 3, 4 and 6 were each flown from start to boss at 448, by fast-forwardi
 - A boss placed at `W / 2`.
 - The HUD, messages and menus.
 
-**What needs a decision or work, level by level:**
+**What needs a decision or work, level by level** (the plan for all of it: `docs/vogelfrei-plan.md`):
 1. **Boss arenas.** Anything placed at a fixed x (112, rails at 55/169, the castle) or built 224 wide stays in the left half. Each arena needs centring at 224 or rebuilding at 448. This is the largest item: one boss at a time.
 2. **Waves arriving off screen.** With the proportional camera half the world is out of view, so a wave can arrive and leave unseen. The frenzy's waves already come at the screen (`vfInView`: built as at 224 and moved by the camera; their planes use the screen's sides), and nothing beyond the screen's sides can be hit. The director's own waves still spread across the world: after playtesting, the same treatment for some or all of them is a design decision.
 3. **The generator's 224-only builders:** level 2's desert (`sandSea`) and level 5's gorge. Each needs its width opened up in `tools/citygen.js`, with the Node tests guarding the 224 output.
