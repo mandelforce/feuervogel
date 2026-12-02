@@ -206,6 +206,16 @@ node tests/drilling.mjs             # prints only failures and the number that p
 node tests/drilling.mjs --verbose   # also print every check that passes, with its measured values
 ```
 
+## Survival test (run by hand)
+
+`survival.mjs` checks the Survival mode (Settings > Survival): the entry at the title and the 448/224 width button; the start (HP 100, level 1, the wide world, unranked, no lives, one player); a hit costs HP (invulnerability, weapon and Talons kept) and HP 0 is game over with no continue and a lost run in `feuervogel-survival`; medals as XP, the level-up dialog (3 buttons enabled after about 400 ms, the clock stands, a real click applies a card); squadrons (a whole wave shot down drops one medal per plane, a partly destroyed one none); the repair kit; the laser (no charge by holding still, C fires only at a full meter); 3,000 steps of flight; resume in the wide world; the boss at about 5:00; the 224 option; and nothing left behind in the Campaign afterwards. It takes about 20 seconds.
+
+```
+python3 -m http.server 8000   # in another terminal
+node tests/survival.mjs             # prints only failures and the number that passed
+node tests/survival.mjs --verbose   # also print every check that passes, with its measured values
+```
+
 ## Büchse test (run by hand)
 
 `buechse.mjs` checks the Enigma Run's Büchse (the long-range marksman tank): its cycle runs track, aim, lock, rest in that order, with 36 ticks of aim and 18 of lock; it halts in its lock and its aim stays frozen there; it fires one shell a cycle, from the muzzle, down the locked line, at twice the enemy shell speed. Where it aims: on Veteran at the ship (a ship that holds still is hit, one that moves off at the lock is missed), on Ace a little ahead of a moving ship. Its turret takes many ordinary hits, an untouched one outlives a Nova and the next hits pop it, a full laser pops it at once (a weak laser frame does not); a turret popped in the lock ends the cycle (no shot, the tank drives on). The muzzle spot it fires from matches the drawn bore at all 16 turret headings. Its side emplacements: two in levels 2 to 6, none in level 1, at the screen's edges, 520 rows apart and 420 from the tank pits, the same each time. No animals on the big guns: level 1's tank pits keep clear of its paddocks with cows, and cows and sheep put on a Drilling and a Büchse walk off them. Animals and water: deer bolting towards the sea and sheep and cows grazing at the shore stay out of it, and a sheep put in the water drowns. Flown through by the bot on level 3, a Büchse comes up dug in at an edge, lying across the screen, aims and fires.

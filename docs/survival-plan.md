@@ -1,14 +1,14 @@
 # Feuervogel Survival: plan for v0.1
 
-Status: Phase 2 plan (owner's brief: "Feuervogel: Survival Mode", December 2026). Nothing is built yet.
+Status: v0.1 built (build 1.2.6.86): milestones 1 to 3 and most of 4. Owner's brief: "Feuervogel: Survival Mode", December 2026.
 
 ## Decided by the owner
 
 | # | Question | Decision |
 |---|---|---|
 | 1 | World width | 448 by default, with a 224 toggle on the mode's menu so both can be playtested on a phone. |
-| 2 | XP | XP comes from collecting **medals**. Whether planes drop medals is still open (section 4). |
-| 3 | Charged laser | Gets its own charging and firing in this mode (open, section 5). |
+| 2 | XP | XP comes from collecting **medals**. Planes drop medals only when a whole squadron is shot down, otherwise nothing (owner). |
+| 3 | Charged laser | A meter filled by time and medals, fired by a button (section 5, option A). |
 | 4 | Entry | Settings > Survival at the title, on every build, unranked (like the Fortress Run). |
 | 5 | Scenario | Level 1 (Islands) first. It is also the only level flown end to end at 448. |
 
@@ -56,7 +56,7 @@ Status: Phase 2 plan (owner's brief: "Feuervogel: Survival Mode", December 2026)
 - **Edge markers** (448 only): small chevrons on the screen's left and right edges for air enemies in the hidden part of the world, brighter when close.
 - **Damage feedback:** sparks, a short flash and invulnerability for 45 frames, blinking ship. Smoke from the engine below 50 HP, heavier below 25 HP.
 
-## 4. Open: should planes drop medals?
+## 4. Planes and medals (decided: a whole squadron only)
 
 Today only ground targets drop medals (the `medals` values on air types are not read). Options:
 
@@ -70,7 +70,7 @@ With any option, the chain stays: medals collected within 4 s of each other mult
 
 Implementation: one table `SV_MEDALS` (type → medals, wave bonus), so A, B and C are one constant apart and can be playtested.
 
-## 5. Open: the laser in Survival
+## 5. The laser in Survival (decided: option A)
 
 Today the laser charges while the ship **holds still** for about 0.9 s and fires when it moves. Survival makes movement the main activity, so holding still is a trap.
 
@@ -104,3 +104,15 @@ Each milestone is pushed so the owner can playtest it on a phone.
 - **Performance:** at 448 a frame was measured at about +55 % to draw (headless) before any extra enemies. Collision is shots × enemies, so the caps above are deliberate. Measure on a phone at milestone 2.
 - **Invisible pressure at 448:** mitigated by the screen-side spawning rule and the edge markers. This is the main thing the toggle test answers.
 - **Global state:** every survival rule sits behind `svOn()`. The Campaign, Enigma, Daily, Fortress and Vogelfrei tests must stay green.
+
+## 9. What v0.1 built, and how it differs from the plan
+
+- **Built:** the entry and width toggle, HP via `die`, repair kits, medals as XP with the chain bonus, squadron medals only (a wave of 3 or more, shot down whole), 9 cards (Hull, Armour, Field repair, Firepower, Gun speed, Magnet, Capacitor, Talon, Nova), the laser meter and button, the five phases with rests and caps, the Anvil at 2:15, the boss at 5:00 by steering the scroll, edge markers at 448, the HUD, resume, the mode's record with telemetry, and `tests/survival.mjs` (35 checks).
+- **Changed from the plan:**
+  - The card "Move speed" became **Armour**. A drag moves the ship 1:1 with the finger, so speed did nothing on a phone.
+  - **Level 1 is 159 s long** at the normal scroll, so the scroll is steered (about 0.2 instead of 0.4 after the carrier) to reach the boss at 5:00.
+  - **XP pace:** 5 medals to level 2, 3 more for each level after it, and a base medal pull of 18 px. A bot that chases medals reached level 12 to 17 by 5:00.
+  - **Kits:** half the Hammers carry one, plus one per rest when hurt. With every Hammer carrying one, a bot collected 17 in a run.
+  - **Weapon pods** are unchanged. A pod cycles its weapon every 110 frames, so the player already chooses by timing.
+- **Not yet:** an extraction after the boss (the boss must be shot down to win), two players, bottom spawns, airbase alarm scripting beyond what level 1 already does, a measurement on a real phone.
+- **Bot numbers** (a medal-chasing bot, not a human): damage per minute about 40 to 120. At 224 it reached the boss; at 448 it was shot down at 1:48. The phone playtest decides 224 vs 448.
