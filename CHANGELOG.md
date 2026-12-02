@@ -1,6 +1,13 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Vogelfrei groundwork for every level (build 1.2.6.85; owner: "Go with your suggestions, A for camera, start groundwork"; the plan: `docs/vogelfrei-plan.md`). The 224 game is unchanged.
+  - **Attackers come at you, targets stay in the world** (owner's pick). The director's dives, sweeps, strafes, chases and leader formations come at the screen, as the frenzy's do: in `spawnWave`, the encounters' verbs and the carrier's opening. Kolibri and Pfeil come in and leave by the screen's sides. Bombers, heavies, pods, ground and sea units and pickups stay where the world puts them.
+  - **Nothing fires from beyond the screen's sides** (`eshot`, `mortarShot`), as nothing there can be hit.
+  - **Two players: rule A.** The camera follows the ships' midpoint and both ships are held on the screen.
+  - **Resume:** a wide run saves and resumes like any run. The record and snapshot are marked `vf`, and resuming turns the wide world on before the level is rebuilt.
+  - **The screen's centre** (`SCX()`, `vfX0()`) for the sound panning, the building and tower lean, the light vignettes and the Sower's lanes. `AX(x)` moves a place in an arena laid out for 224 to the middle of the wide world, for the boss arenas to come.
+  - `tests/vogelfrei.mjs`: resume and two players added (17 checks).
 - Vogelfrei demo: the frenzy comes at the screen again (build 1.2.6.84; owner: "the frenzy moment feels less dramatic now, are there less planes spawning?"). As many planes spawned as before, but placed across the 448 px world, so about one in five was never seen.
   - **The frenzy's waves** (dives, sweeps, strafes, chases) are now built as at 224 and moved to the screen's window, their later planes too. The planes turn back, fire their strafing pass and leave by the screen's sides (`e.view`).
   - **Nothing beyond the screen's sides can be hit,** as nothing above its top edge could already. The shots fly on into the wide world and used to bring down planes before they came into view.

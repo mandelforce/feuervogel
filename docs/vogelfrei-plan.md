@@ -45,6 +45,19 @@ With the offset, most arenas are a centring job plus a fill for each side. Only 
 - ground placements in world space, so the wider ground is worth exploring;
 - or the original games' mix.
 
+### Groundwork status (build 1.2.6.85)
+
+| # | Status | What was done |
+|---|---|---|
+| G1 | Done for the shared code | Sound panning, the building and tower lean (`drawBlock`, `towerTop`, `keepTop`), the haze/autumn/winter light vignettes, the Sower's lanes, and the Kolibri and Pfeil interceptors (their edges are the screen's) use the screen, through `SCX()` and `vfX0()`. The boss-specific uses are left for each arena (section 3): the Shadow Wing at `W / 2`, the Night Hammer's red zones, the wolfpack's spots, the castle's units at 112, the sky fortress's launches. Menus, the title, the tutorial and the results screens always run at 224. |
+| G2 | Done (the helper) | `AX(x)` is in; each arena uses it as it lands. The two-band ground fill is written with the first arena that needs it (level 3). |
+| G3 | Done | `eshot` and `mortarShot` hold fire from beyond the screen's sides (`vfOffScreen`). Nothing there can be hit either (build 1.2.6.84). |
+| G4 | Done | Owner: "attackers come at you, targets stay in the world". Dives, sweeps, strafes, chases and leader formations come at the screen: in `spawnWave`, the encounters' verbs and the carrier's opening. Kolibri and Pfeil come in from the screen's sides. Bombers, heavies, pods, ground and sea units and pickups stay in the world. |
+| G5 | Done | A wide run saves a resume record and a snapshot marked `vf`. Resuming turns the wide world on before the level is rebuilt. A wide snapshot never goes into a 224 run, nor the other way. |
+| G6 | Done | Owner: rule A. The camera follows the ships' midpoint and both are held on the screen (`vfHold`). With one ship it is the same camera as before. |
+| G7 | Measured headless only | See the numbers in `docs/vogelfrei-findings.md`. A real phone is still needed. |
+| G8 | Started | `tests/vogelfrei.mjs`: resume and two players added (17 checks). The fly-through per level comes with each level. |
+
 ## 3. Level by level
 
 | Level | Boss and arena | What it needs | Size |
@@ -135,8 +148,8 @@ The owner can playtest each level as soon as it lands.
 ## 8. Decisions for the owner
 
 1. **How Vogelfrei ships when it's done.** Decided (owner: "it's its own mode"): its own mode, like the Retro Run. A 448 world, its own leaderboard, and the 224 Campaign as it is.
-2. **The director's waves** (G4): view-relative, world-spread, or a mix.
-3. **Two players** (G6): follow the midpoint, or hold both on one screen.
+2. **The director's waves** (G4). Decided: attackers come at the screen, targets stay in the world.
+3. **Two players** (G6). Decided: rule A, the camera on the midpoint with both ships held on the screen.
 4. **After playtesting:**
    - Should the castle be widened?
    - Should the wolf trains be spread apart?

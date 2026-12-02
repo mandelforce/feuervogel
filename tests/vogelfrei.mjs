@@ -8,10 +8,11 @@
 //   2. the camera: the ship at the left edge shows the far left, in the middle the middle, at the right edge the far right; the drawn frame is the
 //      wide world's window (a pixel of the screen is the world canvas's pixel at the camera's offset).
 //   3. steering: a drag on the screen moves the ship in the wide world, past the screen's old right edge.
-//   4. flying: a stretch of the level without an error; enemies use the whole width; no resume record or snapshot is written; the frenzy's waves
+//   4. flying: a stretch of the level without an error; enemies use the whole width; the run saves a resume record marked as wide, and a reloaded
+//      page resumes it in the wide world where it was; the frenzy's waves
 //      (the super weapon) start at the screen, not across the wide world.
 //   5. the end: the boss falls, the level ends at the title, everything back at 224 (the world, the camera, the drawing); no resume record.
-//   6. Pause > Quit ends the demo the same way.
+//   6. Pause > Quit ends the demo the same way. 6b: two players: the camera on their midpoint, both ships held on the screen.
 //   7. nothing left behind: the Campaign started afterwards is 224 wide, its plan too.
 import { chromium } from 'playwright';
 const PAGE = process.env.STARFALL_URL || 'http://localhost:8000/';
@@ -63,8 +64,14 @@ let maxX = 0, thrown = null;
 for (let k = 0; k < 10; k++) { const r = await J(`(() => { try { ${STEP(300, true)}; } catch (e) { return JSON.stringify({ err: e.message }); } return JSON.stringify({ x: Math.max(0, ...world.enemies.filter(e => !e.ground).map(e => e.x)) }); })()`); if (r.err) { thrown = r.err; break; } maxX = Math.max(maxX, r.x); }
 ok(!thrown, `3000 steps of the level without an error${thrown ? ': ' + thrown : ''}`);
 ok(maxX > 260, `enemies fly in the whole width (an air enemy as far as x ${Math.round(maxX)})`);
-await peek('(saveResume(), snapNow(), 0)');
-ok(!(await peek("localStorage.getItem('starfall-resume')")) && !(await peek('app.snap')), 'no resume record and no snapshot of the demo');
+await peek('(snapNow(), saveResume(), 0)');
+const R0 = await J(`JSON.stringify({ x: Math.round(player.x), scroll: Math.round(world.scroll), score: run.score, rec: JSON.parse(localStorage.getItem('starfall-resume') || 'null') })`);
+ok(R0.rec && R0.rec.vf === 1 && !!R0.rec.snap, `the wide run writes a resume record, with its snapshot, marked as wide (vf ${R0.rec && R0.rec.vf})`);
+/* a reloaded page starts at 224; resuming the record brings the wide world back, exactly where it was */
+await page.reload(); await page.waitForFunction(() => typeof window.__sf === 'function' && window.__sf('!app.booting'), null, { polling: 100, timeout: 60000 });
+const R1 = await J(`(() => { const w0 = W, r = loadResume(); if (!r) return JSON.stringify({ none: 1 }); resumeRun(r); return JSON.stringify({ w0, on: VF.on, W, state: app.state, planW: run.sortie && run.sortie.plan && run.sortie.plan.W, ranked: run.ranked, x: Math.round(player.x), scroll: Math.round(world.scroll), score: run.score }); })()`);
+ok(R1.w0 === 224 && R1.on && R1.W === 448 && R1.planW === 448 && !R1.ranked && R1.x === R0.x && Math.abs(R1.scroll - R0.scroll) <= 8 && R1.score === R0.score, `a reloaded page resumes it in the wide world, where it was (the scroll within a few frames, as at 224) (${JSON.stringify(R1)}; saved x ${R0.x}, scroll ${R0.scroll})`);
+await peek('(app.resumeT = 0, 0)');
 
 // ---------- 4b. the frenzy comes at the screen ----------
 /* the ship at the right of the world, the super weapon held: every frenzy plane starts in the screen's window (or just past its sides), none at the world's far left */
@@ -93,6 +100,13 @@ await peek('(startVogelfrei(), 0)'); await peek(STEP(200));
 await peek('(toTitle(), 0)');
 const Q = await J('JSON.stringify({ on: VF.on, W, state: app.state })');
 ok(!Q.on && Q.W === 224 && Q.state === 'title', `quitting ends the demo at 224 (${JSON.stringify(Q)})`);
+
+// ---------- 6b. two players: the camera on their midpoint, both held on the screen ----------
+const P2 = await J(`(() => { settings.p2 = 'pad'; startVogelfrei(); if (!p2) setP2(); const out = [];
+    for (const [a, b] of [[40, 420], [120, 300], [400, 430]]) { player.x = a; p2.x = b; for (let i = 0; i < 4; i++) { player.inv = p2.inv = 999; update(); }
+      const c = vfCam(), m = (player.x + p2.x) / 2; out.push({ c, want: Math.round(clamp((m - 8) / (VF.W - 16), 0, 1) * (VF.W - SW)), a: Math.round(player.x - c), b: Math.round(p2.x - c) }); }
+    const r = { two: !!p2, out }; toTitle(); settings.p2 = 'off'; p2 = null; return JSON.stringify(r); })()`);
+ok(P2.two && P2.out.every(o => o.c === o.want && o.a >= 8 && o.a <= 216 && o.b >= 8 && o.b <= 216), `two players: the camera follows their midpoint and holds both on the screen (${JSON.stringify(P2.out)})`);
 
 // ---------- 7. nothing left behind ----------
 const C = await J('(() => { startEnigma(1, true); for (let i = 0; i < 120; i++) update(); render(); const r = { W, on: VF.on, planW: run.sortie.plan.W, ranked: run.ranked }; toTitle(); return JSON.stringify(r); })()');

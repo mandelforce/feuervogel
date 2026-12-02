@@ -4,7 +4,7 @@ Owner, after playtesting the demo page (`tools/widescroll.html`): "proportional 
 
 **The demo:** Settings > Vogelfrei demo > Open, at the title, on every build. It flies Campaign level 1 in a world 448 px wide, twice the screen, behind the unchanged 224 px playfield. The screen slides sideways with the ship by the proportional camera: with the ship at the left edge you see the far left of the world, in the middle the middle.
 
-It is a demo, not a mode. It runs as a practice run, so it is unranked and sends no play data. It writes no resume save, ends after its level, and leaves nothing at 448 behind. `tests/vogelfrei.mjs` checks all of that.
+It will become its own mode (owner); for now it is a demo. It runs as a practice run, so it is unranked and sends no play data. It saves and resumes like any run, ends after its level, and leaves nothing at 448 behind. `tests/vogelfrei.mjs` checks all of that.
 
 ## How it works
 
@@ -22,7 +22,7 @@ It is a demo, not a mode. It runs as a practice run, so it is unranked and sends
 - **The end.**
   - `endEnigmaLevel` ends the demo at the title.
   - `toTitle` calls `vfOff()`, which puts `W` back at 224 and clears the terrain caches.
-  - `saveResume` and `snapNow` do nothing while the demo runs.
+  - A wide run's resume record and snapshot are marked `vf`; resuming one turns the wide world on first.
 
 ## What a full level showed
 
@@ -46,15 +46,15 @@ Levels 1, 3, 4 and 6 were each flown from start to boss at 448, by fast-forwardi
 
 **What needs a decision or work, level by level** (the plan for all of it: `docs/vogelfrei-plan.md`):
 1. **Boss arenas.** Anything placed at a fixed x (112, rails at 55/169, the castle) or built 224 wide stays in the left half. Each arena needs centring at 224 or rebuilding at 448. This is the largest item: one boss at a time.
-2. **Waves arriving off screen.** With the proportional camera half the world is out of view, so a wave can arrive and leave unseen. The frenzy's waves already come at the screen (`vfInView`: built as at 224 and moved by the camera; their planes use the screen's sides), and nothing beyond the screen's sides can be hit. The director's own waves still spread across the world: after playtesting, the same treatment for some or all of them is a design decision.
+2. **Waves arriving off screen.** Done (build 1.2.6.85, owner: attackers come at you, targets stay in the world). The frenzy's and the director's attack waves come at the screen (`vfInView`), Kolibri and Pfeil use the screen's sides, and nothing beyond the screen's sides can be hit or fires. Bombers, heavies, ground and sea units and pickups stay in the world.
 3. **The generator's 224-only builders:** level 2's desert (`sandSea`) and level 5's gorge. Each needs its width opened up in `tools/citygen.js`, with the Node tests guarding the 224 output.
-4. **Resume.** A wide run cannot be saved yet. The snapshot would need the width, and restoring it the world canvas.
-5. **Two players.** Both ships share one camera, which follows player 1. Player 2 can fly off screen. It needs a rule (follow the midpoint, or hold the two together).
+4. **Resume.** Done (build 1.2.6.85): the record and snapshot carry `vf`, and resuming rebuilds the level in the wide world.
+5. **Two players.** Done (build 1.2.6.85, owner's rule A): the camera follows the ships' midpoint and both are held on the screen.
 6. **Performance.** The ground is painted twice as wide, which is the known cost on phones. This needs measuring on a real phone before more levels go wide; a headless desktop is not a phone.
 
 ## The tests
 
-`tests/vogelfrei.mjs` (15 checks, in CI with the other browser tests):
+`tests/vogelfrei.mjs` (17 checks, in CI with the other browser tests):
 - the entry, at the title only;
 - level 1, unranked, the plan 448 wide, the canvas 224;
 - the camera at the left edge, the middle and the right edge;
@@ -62,7 +62,8 @@ Levels 1, 3, 4 and 6 were each flown from start to boss at 448, by fast-forwardi
 - a drag past the old right edge;
 - 3,000 steps without an error, with enemies across the width;
 - the frenzy's planes starting at the screen;
-- no resume record or snapshot;
+- a resume record marked as wide, resumed by a reloaded page in the wide world;
+- two players: the camera on their midpoint, both ships on the screen;
 - the end at the title, back at 224;
 - quitting;
 - the Campaign afterwards at 224.

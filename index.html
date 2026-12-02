@@ -7184,7 +7184,7 @@ function rsRun(o, k, fn) { const po = rsObj, pk = rsKey; rsObj = o; rsKey = k; t
 const onStream = (on, fn) => function (...a) { const was = simOn; simOn = on; try { return fn.apply(this, a); } finally { simOn = was; } };
 // fx(): run a visual-effect block on the free stream. Used where an effect only runs when lowFX is off (a speed setting that differs between devices).
 const fx = fn => onStream(false, fn)();
-const VERSION = '1.2.6.84'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
+const VERSION = '1.2.6.85'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
 const FRAME2 = document.documentElement.classList.contains('standalone') ? 0 : 12; // the 6px frame on both sides (none in the Home Screen app)
 /* W: the width of the world the game is flown in; SW: the screen's (the canvas, the HUD, the menus). They are the same 224, except in the Vogelfrei demo
    (VF, Settings > Vogelfrei demo), whose world is twice as wide: W is 448 while it runs, and the screen shows a 224 px window of it (vfCam). */
@@ -11665,7 +11665,7 @@ function cutSfx(fade = 0.08) {
   sfxBus = actx.createGain(); sfxBus.gain.value = sfxBase(); sfxBus.connect(master);
   if (chipSrc) { try { chipSrc.stop(t + fade); } catch (e) {} chipSrc = null; }
 }
-function setPos(x, y) { SPOS = { pan: clamp((x - W / 2) / (W / 2), -1, 1) * 0.75, v: 0.5 + 0.5 * clamp(y / (H * 0.75), 0, 1), far: y < H * 0.28 }; }
+function setPos(x, y) { SPOS = { pan: clamp((x - SCX()) / (SW / 2), -1, 1) * 0.75, v: 0.5 + 0.5 * clamp(y / (H * 0.75), 0, 1), far: y < H * 0.28 }; }
 function tone(f, d, type = 'square', v = 0.05, f2) {
   if (muted || !actx) return;
   if (RSND()) return chipTone(f, d, type, v, f2); // Retro Run: chip-style
@@ -13772,18 +13772,26 @@ function startEnigma(level, ranked, loops) { // ranked: the Campaign proper (STA
    One Campaign level flown in a world twice as wide as the screen (VF.W = 448 behind the 224 px screen), the screen sliding sideways with the ship
    (the proportional camera, owner's pick after playtesting tools/widescroll.html). The simulation runs with W = VF.W, so the ground, the spawns and
    the bounds are the wide world's; render draws the world on VF.cv and shows a window of it, then the HUD at the screen's width (renderMain).
-   The level's ground plan is generated at VF.W (the CityGen.generate hook below). A practice run: unranked, no play data, no resume save; it ends
-   after its level (endEnigmaLevel) and toTitle puts everything back at 224. A demo, not a mode: what the wide world breaks is listed in
+   The level's ground plan is generated at VF.W (the CityGen.generate hook below). A practice run: unranked, no play data; it is saved and resumed
+   like any run (the record's vf, the snapshot's vf), ends after its level (endEnigmaLevel) and toTitle puts everything back at 224. A demo, not a mode: what the wide world breaks is listed in
    docs/vogelfrei-findings.md. */
 const VF = { on: false, W: 448, level: 1, cv: null, x: null, main: null, cam: 0 };
 /* the proportional camera: the ship's place across the world, mapped onto the window's travel (at the left edge the view is at the far left) */
-function vfCam() { const q = player && !player.dead ? player : null; if (!q) return VF.cam; return Math.round(clamp((q.x - 8) / (VF.W - 16), 0, 1) * (VF.W - SW)); }
-function startVogelfrei() {
+function SCX() { if (!VF.on) return W / 2; if (VF.scxF !== gf) { VF.scxF = gf; VF.scx = vfCam() + SW / 2; } return VF.scx; } // (once a frame: drawBlock asks for every building)
+// AX(x): a place in an arena laid out for the 224 world, in this world (docs/vogelfrei-plan.md section 1): the same at 224, the middle 224 px at 448.
+function AX(x) { return x + (W - SW) / 2; }
+// The camera (owner: proportional, and for two players rule A): it follows the ships' midpoint (one ship: that ship), the midpoint's place across the
+// world mapped onto the window's travel. With two ships both are held on the screen (vfHold): the screen's edge stops a ship that would leave it.
+function vfX0() { return VF.on ? vfCam() : 0; } // the screen's left edge in world x (0 without the demo)
+function vfShips() { return [player, p2].filter(q => q && !q.dead && !q.out); }
+function vfCam() { const a = player && !player.dead && !player.out ? player : null, b = p2 && !p2.dead && !p2.out ? p2 : null; if (!a && !b) return VF.cam; const m = a && b ? (a.x + b.x) / 2 : (a || b).x; return Math.round(clamp((m - 8) / (VF.W - 16), 0, 1) * (VF.W - SW)); }
+function vfHold(q) { if (!VF.on || !p2 || vfShips().length < 2) return; const c = vfCam(); q.x = clamp(q.x, c + 8, c + SW - 8); }
+function vfSetup() { /* the wide world on: its canvas, W; a level started or resumed after this is built 448 wide */
   if (!VF.cv) { VF.cv = document.createElement('canvas'); VF.x = VF.cv.getContext('2d', CTX_OPT); }
   VF.cv.width = VF.W; VF.cv.height = H; VF.x.imageSmoothingEnabled = false;
-  VF.on = true; W = VF.W; VF.cam = (VF.W - SW) >> 1;
-  resetTerrainState(); startEnigma(VF.level, false);
+  VF.on = true; W = VF.W; VF.cam = (VF.W - SW) >> 1; resetTerrainState();
 }
+function startVogelfrei() { vfSetup(); startEnigma(VF.level, false); }
 function vfOff() { if (!VF.on) return; VF.on = false; W = SW; VF.cam = 0; VF.main = null; resetTerrainState(); }
 { const gen = CityGen.generate; CityGen.generate = o => VF.on && o ? gen(Object.assign({}, o, { params: Object.assign({}, o.params, { W: VF.W }) })) : gen(o); } /* (a level's ground plan at the wide world's width) */
 const BOSS_TRY = new URLSearchParams(location.search).get('boss');
@@ -14200,7 +14208,7 @@ document.getElementById('fortAsk').addEventListener('pointerdown', e => e.stopPr
 // continues, weapon and drones carried over; after the last level (6) came the congratulations (finishResults), then the title.
 const ENIGMA_NEXT = [2, 3, 4, 5, 6, 0];
 function endEnigmaLevel() {
-  if (VF.on) { stopMusic(); toTitle(); return; } /* the Vogelfrei demo is one level */
+  if (VF.on) { stopMusic(); clearResume(); toTitle(); return; } /* the Vogelfrei demo is one level */
   if (run.sortie && run.sortie.daily) { const d = run.sortie.daily, info = { date: d.date, kit: d.kit, sub: d.sub | 0, cv: d.v, twist: d.twist || 'none', flavour: d.flavour || 'plain', tod: d.tod || 'day', dials: ((run.sortie.compose && run.sortie.compose.dialNames) || []).join('+'), diff: run.diff, score: run.score, dur: rrSec(run.frames) }; stopMusic(); toTitle(); askRating(d.picked ? null : info); return; } /* (a picked level is not rated: the rating is the day's own, one per date) */ // a Daily Sortie is one level: after its results, the title, then the rating
   const lv = run.sortie ? run.sortie.level : app.enigmaLast || 1, nx = ENIGMA_NEXT[lv - 1];
   if (nx && run.sortie) {
@@ -14939,7 +14947,6 @@ function doContinue() {
 
 function markStage() { app.snap = null; app.stageMark = { score: run.score, nextExtend: run.nextExtend, extendsGot: run.extendsGot, camp: Object.assign({}, run.camp) }; rrStage(); }
 function saveResume() {
-  if (VF.on) return; /* (the Vogelfrei demo is not resumed: a reloaded page is back at 224) */
   if (app.state !== 'play' || app.tut || !player || !app.stageMark || app.ending) return;
   let st = run.stage, theme = world.curTheme, mark = app.stageMark, lv = run.lives, cn = run.conts;
   if ((app.results || app.congrats) && !run.sortie) { // the stage is already cleared: pick up at the next one with the bonus banked
@@ -14949,12 +14956,12 @@ function saveResume() {
   if (run.gameOverPending || app.cont > 0) { if (run.conts >= maxCont()) return; cn = run.conts + 1; lv = DIFF.lives[run.diff]; } // at the continue prompt: resuming spends a continue
   const r = { v: VERSION, at: Date.now(), stage: st, theme, endless: run.endless, diff: run.diff, runStart: run.start, conts: cn, credits: app.credits + (cn - run.conts), frames: run.frames,
     score: mark.score, nextExtend: mark.nextExtend, extendsGot: mark.extendsGot, camp: mark.camp, lives: lv, bombs: run.bombs, wpn: player.wpn, lvl: player.lvl, sup: player.sup || 0, supT: player.supT || 0, twoP: run.twoP, enigma: run.enigma, sortie: run.sortie ? sortieRef(run.sortie) : null, lvn: 2, ranked: run.ranked, retro: run.retro };
-  if (app.snap && app.snap.stage === run.stage && app.snap.seed === run.seed && st === run.stage && !run.gameOverPending && !(app.cont > 0) && !app.results && !app.congrats) { r.snap = app.snap.text; r.sv = VERSION; r.snapScore = app.snap.score; }
+  if (VF.on) r.vf = 1; /* (a wide run: resumeRun turns the wide world on before the level is rebuilt) */
+  if (app.snap && !app.snap.vf === !VF.on && app.snap.stage === run.stage && app.snap.seed === run.seed && st === run.stage && !run.gameOverPending && !(app.cont > 0) && !app.results && !app.congrats) { r.snap = app.snap.text; r.sv = VERSION; r.snapScore = app.snap.score; }
   store.setJSON(KEY.resume, r);
 }
 function snapNow() { // keep the newest snapshot the game can write down (the one before it stays if this moment can't be)
-  if (VF.on) return;
-  const text = takeSnapshot(); if (text) app.snap = { text, stage: run.stage, seed: run.seed, score: run.score, gf };
+  const text = takeSnapshot(); if (text) app.snap = { text, stage: run.stage, seed: run.seed, score: run.score, gf, vf: VF.on ? 1 : 0 }; /* (vf: a wide run's snapshot is never put into a 224 run, nor the other way) */
 }
 function clearResume() { app.snap = null; store.remove(KEY.resume); }
 // A save from an earlier build still resumes: the record only holds numbers the game rebuilds the stage from, and a hidden 4th version part is a fix, not a format change.
@@ -15092,7 +15099,8 @@ function resumeRun(r) {
   clearResume(); closeAllPanels();
   if (app.tut) { app.tut = null; world.quiet = false; }
   run.endless = !!r.endless; settings.diff = r.diff;
-  if (r.sortie && r.sortie.daily && r.sortie.daily.v !== SortieCompose.VERSION) return; // (a Daily Sortie of another composer version can't be made again: no resume)
+  if (r.sortie && r.sortie.daily && r.sortie.daily.v !== SortieCompose.VERSION) return;
+  if (r.vf) vfSetup(); else vfOff(); /* a Vogelfrei run comes back in the wide world (the ground plan is generated 448 wide again) */ // (a Daily Sortie of another composer version can't be made again: no resume)
   const lp = r.sortie && !r.sortie.daily && r.sortie.seed >= CAMP_SEED && r.sortie.seed < CAMP_SEED + 100 ? r.sortie.seed - CAMP_SEED : 0; // (the loop is in the level's seed)
   SCROLL = scrollFor(r.sortie && r.sortie.daily);
   newGame(lp); run.loops = lp; run.enigma = r.enigma || 0; setLook(run.enigma); // a resumed run keeps its look
@@ -15156,8 +15164,9 @@ function lightShip(i) { const a = player, b = p2; if (!b || b.dead) return a; if
 function aim(x, y) { const t = nearShip(x, y); return Math.atan2(t.y - y, t.x - x); }
 function bspeed() { return (1.2 + Math.min(run.loop, rankFor(6)) * 0.18) * DIFF.bs[settings.diff]; } /* (the rank's share is capped at the first pass's last level, so a loop's bullets are no faster than the end of the first pass) */
 function eshotPos(x, y) { setPos(x, y); }
+function vfOffScreen(x) { if (!VF.on) return false; const c = vfCam(); return x < c - 4 || x > c + SW + 4; } // the Vogelfrei demo: beyond the screen's sides, which hold their fire as the top edge does
 function eshot(x, y, a, sp, kind = 's') {
-  if (world.ebul.length > 420 || feel.bombFx > 20) return;
+  if (world.ebul.length > 420 || feel.bombFx > 20 || vfOffScreen(x)) return;
   const rk = rookieRun(); if (rk && kind !== 'amine' && kind !== 'zone' && encBullets() >= RK.cap) return; // (Rookie: never more than RK.cap bullets at once)
   const sk = rk ? (kind === 'shell' ? 0 : RK.skip) : DIFF.skip[settings.diff]; // (Rookie: a flak gun's single shell is never left out; it fires less often instead)
   if (sk && kind !== 'flak' && kind !== 'mega' && kind !== 'rocket' && (rsObj && rsObj.rs0 !== undefined ? (rsObj.sn = (rsObj.sn | 0) + 1) : ++eshotN) % sk === 0) return; // (the Campaign: counted per enemy, so shooting one doesn't change which of another's shots are left out)
@@ -15344,9 +15353,12 @@ function frenzyTick() {
 // The Vogelfrei demo: a frenzy wave comes at the screen, not somewhere in the wide world. It is built as at 224 (W = SW) and moved by the camera at the time
 // it was called, the planes that join it later too, so the formation arrives whole: dives over the view, sweeps and strafes in from the screen's edges.
 // Its planes are marked (view): they turn back, fire their strafing pass and leave by the screen's sides, not the world's (the fighter's update).
+// The director's attackers use it too (owner: "attackers come at you, targets stay in the world"): dives, sweeps, strafes, chases and leader formations, in
+// spawnWave, the encounters' verbs and the carrier's opening. Bombers, heavies, pods, ground and sea units stay where the world puts them.
+// SCX(): the screen's centre in world x (the world's centre without the demo).
 function vfInView(fn) {
-  if (!VF.on) return fn();
-  const cam = vfCam(), l0 = world.later.length, at224 = f => { const m = world.enemies.length; W = SW; try { f(); } finally { W = VF.W; } for (let k = m; k < world.enemies.length; k++) { world.enemies[k].x += cam; world.enemies[k].view = 1; } };
+  if (!VF.on || VF.inView) return fn(); /* (already inside one: the outer call moves it) */
+  const cam = vfCam(), l0 = world.later.length, at224 = f => { const m = world.enemies.length; W = SW; VF.inView = true; try { f(); } finally { W = VF.W; VF.inView = false; } for (let k = m; k < world.enemies.length; k++) { world.enemies[k].x += cam; world.enemies[k].view = 1; } };
   at224(fn);
   for (let k = l0; k < world.later.length; k++) { const it = world.later[k], f = it.fn; it.fn = () => at224(f); }
 }
@@ -15591,17 +15603,14 @@ function waveLeader(cx0) {
   for (const [ox, oy] of [[-18, -14], [18, -14], [-36, -28], [36, -28]]) world.enemies.push(mkFighter(cx + ox, -14 + oy, PI / 2, 1.45, { lead: L, ox, oy, fireAt: (rnd(30, 70)) | 0 }));
 }
 function spawnWave(b, big) {
-  if (big) { waveDive(3); return; }
+  if (big) { vfInView(() => waveDive(3)); return; }
   const r = Math.random();
   if (run.sortie && run.sortie.level >= 3 && r >= 0.2 && r < 0.26 && count('pfeil') === 0) { const lv = run.sortie.level; wavePfeil(lv >= 4 && Math.random() < 0.5 ? ((lv >= 5 || run.loop >= 1) && Math.random() < 0.5 ? 4 : 2) : 0); return; } // (the Pfeil, level 3 on; from level 4 sometimes with 2 wingmen, from level 5 or a later loop sometimes with 4, never two groups at once. Never in levels 1 and 2 (owner))
   if (avail('heavy') && r < 0.1 && count('heavy') < 1) { waveHeavy(); return; }
-  if (avail('leader') && r >= 0.1 && r < 0.2 && !(ttDir ? ttCount('@leader') > 0 : world.enemies.some(e => e.leader && !e.dead))) { waveLeader(); return; }
+  if (avail('leader') && r >= 0.1 && r < 0.2 && !(ttDir ? ttCount('@leader') > 0 : world.enemies.some(e => e.leader && !e.dead))) { vfInView(() => waveLeader()); return; }
   const bomberOK = (b === 'country' || b === 'base' || b === 'forest') && count('bomber') < 1 + (run.loop >= 1 ? 1 : 0);
   if (bomberOK && r < 0.16) waveBomber();
-  else if (r < 0.38) waveDive();
-  else if (r < 0.6) waveSweep();
-  else if (r < 0.8) waveStrafe();
-  else waveChase();
+  else vfInView(() => { if (r < 0.38) waveDive(); else if (r < 0.6) waveSweep(); else if (r < 0.8) waveStrafe(); else waveChase(); });
 }
 // ---------- Encounter director (docs/encounter-director-plan.md): authored compositions of existing enemies on a frame clock ----------
 // An encounter's events (ev, sorted by t, in frames) are dispatched in order by spawn verbs. What they create is tagged (e.enc) and its
@@ -15761,10 +15770,10 @@ function seaShip(v) { const wy = -34 - Math.floor(world.scroll), m = hpm(); if (
 }
 const ENC_VERB = {
   heavy: v => { waveHeavy(v.x * W, v.hold ? { holdY: v.hold * H, holdT: v.holdT } : undefined); return true; },
-  formation: v => { if (avail('leader')) waveLeader(v.x * W); else waveDive(5, v.x * W); return true; }, // a leader with wingmen from stage 4 (FEAT), a five-plane dive before
-  chase: () => { waveChase(); return true; },
+  formation: v => { vfInView(() => { if (avail('leader')) waveLeader(v.x * W); else waveDive(5, v.x * W); }); return true; }, // a leader with wingmen from stage 4 (FEAT), a five-plane dive before
+  chase: () => { vfInView(waveChase); return true; },
   bomber: v => { waveBomber(v.x * W); return true; },
-  dive: v => { waveDive(v.n || 5, v.x * W); return true; },
+  dive: v => { vfInView(() => waveDive(v.n || 5, v.x * W)); return true; },
   pod: v => { world.enemies.push(E('pod', { x: v.x * W, y: -16 })); return true; },
   flak: (v, E0) => { if (biomeAtSpawn() === 'bossland') return false; encFlakX = v.x ? [v.x[0] * W, v.x[1] * W] : null; // one gun, inside x (shares of W) where the ground allows (none: retried)
     if (v.x && E0.tries > (v.wait || 60) / 2) { const g = run.sortie ? null : world.enemies.find(e => e.enc === E0.id && e.type === 'flak' && !e.dead), gx = run.sortie ? E0.gunX : g && g.x; // its third has no ground: anywhere on the far side of the other gun, 70 px clear of it (still a lane). The Campaign: where the other gun was placed, shot or not (E0.gunX), as the timetable's
@@ -15777,10 +15786,10 @@ const ENC_VERB = {
   wing: () => { spawnWing(); return true; },
   ravenfly: () => { world.enemies.push(E('protoFly', { x: 70, y: H + 60, keep: true, up: true, ghost: true, untarget: true })); world.later.push({ at: gf + 20, fn: boostOutSfx }); return true; }, /* (the Raven's fly-by, as the Campaign's first pass) */
   ravenduel: () => { spawnProtoDuel(null, { hpK: 0.75, stay: 1500, mid: true }); return true; },
-  sweep: v => { world.enemies.push(mkFighter(v.side < 0 ? -12 : W + 12, 30, v.side < 0 ? 0.3 : PI - 0.3, 2, { turn: v.side < 0 ? 0.0065 : -0.0065 })); return true; }, // one plane of a sweep (as waveSweep), from side v.side
+  sweep: v => { vfInView(() => world.enemies.push(mkFighter(v.side < 0 ? -12 : W + 12, 30, v.side < 0 ? 0.3 : PI - 0.3, 2, { turn: v.side < 0 ? 0.0065 : -0.0065 }))); return true; }, // one plane of a sweep (as waveSweep), from side v.side
   ship: v => seaShip(v),
-  strafer: (v, E0) => { if (v.i === 0 || E0.side === undefined) E0.side = ttOn() ? (Math.random() < 0.5 ? -1 : 1) : player.x > W / 2 ? -1 : 1; const sd = E0.side; // one plane of a strafing run (as waveStrafe), from the side the ship is not on
-    world.enemies.push(mkFighter(sd < 0 ? -12 : W + 12, 28 + v.i * 18, sd < 0 ? 0.14 : PI - 0.14, 2.1, { strafe: true, fireAt: -1 })); return true; },
+  strafer: (v, E0) => { if (v.i === 0 || E0.side === undefined) E0.side = ttOn() ? (Math.random() < 0.5 ? -1 : 1) : player.x > SCX() ? -1 : 1; const sd = E0.side; // one plane of a strafing run (as waveStrafe), from the side the ship is not on
+    vfInView(() => world.enemies.push(mkFighter(sd < 0 ? -12 : W + 12, 28 + v.i * 18, sd < 0 ? 0.14 : PI - 0.14, 2.1, { strafe: true, fireAt: -1 }))); return true; },
   tankers: v => { const S = run.sortie, wy = -34 - Math.floor(world.scroll), rt = S ? routePick(S, wy) : null; if (!rt) return false; let n = 0; // a column of tankers (ftruck) on a route, rolling down it; none where there is no route (retried)
     for (let i = 0; i < (v.n || 2); i++) { const twy = wy - i * 30, wx = routeX(rt, twy); if (!routeOn(S, rt, twy) || !placeOK(wx, twy, 16) || !roadOK(wx, twy)) continue; const y2 = twy + 220;
       world.enemies.push(G('ftruck', wx, twy, { hd: PI / 2, patrol: [[wx, twy], [routeX(rt, y2), y2]], pi: 1 })); n++; }
@@ -15937,7 +15946,7 @@ function sowerTick(sc) {
   if (world.enc && (world.enc.id === 'valleyconvoy' || world.enc.id === 'cliffbattery')) { if (z.cd < 300) z.cd = 300; return; } /* (level 4's first loop: no Sower comes while the Cliff Battery or the valley convoy is on) */
   if (ttOn() ? !!(world.enc && world.enc.id === 'wing' && world.enc.st !== 'rest') : world.enemies.some(w => w.type === 'wing' && !w.dead) || (world.enc && world.enc.id === 'ravenmid')) { if (z.cd < 60) z.cd = 60; return; } // the Shadow Wing and the Sower never share the screen
   if (biomeAtSpawn() !== 'forest') { if (z.cd < SOWER.first) z.cd = SOWER.first; return; }
-  if (--z.cd <= 0) { const hp = SOWER.hp * (1 + 0.3 * run.loop) * DIFF.hp[settings.diff] * (settings.diff === 0 ? 1.5 : 1), side = ttOn() ? (z.n % 2 ? W / 2 - SOWER.laneX : W / 2 + SOWER.laneX) : player && !player.dead && player.x < W / 2 ? W / 2 + SOWER.laneX : W / 2 - SOWER.laneX; // (the Campaign: right, then left)
+  if (--z.cd <= 0) { const hp = SOWER.hp * (1 + 0.3 * run.loop) * DIFF.hp[settings.diff] * (settings.diff === 0 ? 1.5 : 1), side = ttOn() ? (z.n % 2 ? SCX() - SOWER.laneX : SCX() + SOWER.laneX) : player && !player.dead && player.x < SCX() ? SCX() + SOWER.laneX : SCX() - SOWER.laneX; // (the Campaign: right, then left)
     world.enemies.push(E('sower', { x: side, y: H + 50, side, hp, maxhp: hp, big: true, air: true, up: true })); /* (up: kept while it is still below the screen) */ z.n++; sfx('drone'); z.cd = SOWER.gap; }
 }
 // Level 5 (owner: submarines break through the ice): at each of the frozen sea's break places (plan.iceBreaks), once it is high on the screen,
@@ -16238,14 +16247,14 @@ function carrierTick() {
   if (t < CV.T1 + 60) world.scrollV = world.scrollTarget = C.vy + 0.15; else if (t === CV.T1 + 60) world.scrollTarget = SCROLL;
   if (!C.gone && C.y + CV.BOW * C.s > H + 24) C.gone = true;
   if (!C.gone) carrierWake(C);
-  for (const [st, what, x] of CV.SCENE) if (what === 'pt') { if (t >= st && t < st + 90 && !(C.ptDone || (C.ptDone = [])).includes(st) && seaShip({ kind: 'pt', x })) C.ptDone.push(st); } else if (t === st) { if (what === 'v') waveDive(5, W * x, 1.3); else if (what === 'lead') waveLeader(W * x); else if (what === 'sweep') waveSweep(x); } // the pause after the take-off is filled (owner): two V's straight down, a leader formation, a sweep from each side and two PT boats
+  for (const [st, what, x] of CV.SCENE) if (what === 'pt') { if (t >= st && t < st + 90 && !(C.ptDone || (C.ptDone = [])).includes(st) && seaShip({ kind: 'pt', x })) C.ptDone.push(st); } else if (t === st) vfInView(() => { if (what === 'v') waveDive(5, W * x, 1.3); else if (what === 'lead') waveLeader(W * x); else if (what === 'sweep') waveSweep(x); }); // the pause after the take-off is filled (owner): two V's straight down, a leader formation, a sweep from each side and two PT boats
   if (t >= C.nextL && t < CV.T1 + CV.PURSUIT && C.launched < CV.LAUNCHES[settings.diff]) { // only CV.LAUNCHES fighters follow the Feuervogel (by difficulty; few: easier for new players)
     const chasers = world.enemies.filter(e => (e.chase || e.type === 'cfighter') && !e.dead).length, cap = (settings.diff === 0 ? 2 : 3) + run.loop;
     C.nextL = t + CV.GAP; // the second (Veteran, Ace) rolls GAP frames after the first, on the other catapult
     if (ttOn() || chasers < cap) { // (the Campaign's timetable launches on time: LAUNCHES stays under the cap anyway)
       const [bx, by] = carrierXY(C, 0, CV.CAT1);
       if (!C.gone && by < H - 30 && C.parked > 0) { const tu = CV.CATS[C.cat++ % 2], [u0, v0] = CV.PARKED[CV.PARKED.length - C.parked--]; world.enemies.push(G('cfighter', 0, 0, { u: u0, v: v0, u0, v0, tu, vv: 0, untarget: true, up: true })); sfx('whistle'); } // (the parked plane itself rolls off: nothing appears on the deck; up: kept while its parking spot is still below the bottom edge)
-      else { const fx0 = rnd(40, W - 40), fa = (rnd(30, 80)) | 0; world.enemies.push(mkFighter(fx0, H + 20, -PI / 2, 2.2, { homeT: 150, fireAt: rookieRun() ? -1 : fa, boom: false, chase: true })); }
+      else vfInView(() => { const fx0 = rnd(40, W - 40), fa = (rnd(30, 80)) | 0; world.enemies.push(mkFighter(fx0, H + 20, -PI / 2, 2.2, { homeT: 150, fireAt: rookieRun() ? -1 : fa, boom: false, chase: true })); });
       C.launched++;
     }
   }
@@ -16714,9 +16723,9 @@ BOSS.castle = { warn: 'THE CASTLE GUNS AWAKEN', score: 40000, blastArea: [50, 60
   { k: 'main', ox: -32, oy: -32, hp: 75, hw: 9, hh: 9 }, { k: 'main', ox: 32, oy: -32, hp: 75, hw: 9, hh: 9 }, { k: 'main', ox: -32, oy: 32, hp: 75, hw: 9, hh: 9 }, { k: 'main', ox: 32, oy: 32, hp: 75, hw: 9, hh: 9 },
   { k: 'aa', tw: [-13, -12], ox: 0, oy: 0, hp: 55 }, { k: 'aa', tw: [13, -12], ox: 0, oy: 0, hp: 55 }, { k: 'rocket', tw: [0, 15], ox: 0, oy: 0, hp: 65, hw: 7, hh: 7 },
   { k: 'core', tw: [0, 0], ox: 0, oy: 0, hp: 170, hw: 18, hh: 18 }] };
-function towerTop(e) { const th = e.towerH ?? 70, by = e.y - 170; return [(e.x - W / 2) * th / 200, -th * 0.55 + (by - H * 0.6) * th / 400]; }
+function towerTop(e) { const th = e.towerH ?? 70, by = e.y - 170; return [(e.x - SCX()) * th / 200, -th * 0.55 + (by - H * 0.6) * th / 400]; }
 function placeTowerParts(e) { const [tx, ty] = towerTop(e); for (const p of e.parts) if (p.tw) { p.ox = tx + p.tw[0]; p.oy = -170 + ty + p.tw[1]; } }
-function keepTop(e) { const th = e.towerH ?? 70; return [(e.x - W / 2) * th / 200, -th * 0.55 + (e.y - H * 0.6) * th / 400]; }
+function keepTop(e) { const th = e.towerH ?? 70; return [(e.x - SCX()) * th / 200, -th * 0.55 + (e.y - H * 0.6) * th / 400]; }
 function placeKeepParts(e) { const [tx, ty] = keepTop(e); for (const p of e.parts) if (p.tw) { p.ox = tx + p.tw[0]; p.oy = ty + p.tw[1]; } }
 function drawKeepTower(e) {
   const th = e.towerH ?? 70, bx = e.x, by = e.y, r = 24; if (by < -140 || by > H + 60) return;
@@ -16975,7 +16984,7 @@ function spawnBoss() {
   world.enemies.push(bossE);
 }
 function mortarShot(x, y, off = 0) {
-  if (!hasT()) return;
+  if (!hasT() || vfOffScreen(x)) return;
   const t = nearShip(x, y), tx = t.x + off + rnd(-10, 10), ty = t.y + rnd(-10, 10), life = 80;
   world.ebul.push({ x, y, sx: x, sy: y, tx, ty, vx: 0, vy: 0, r: 0, kind: 'mortar', life, max: life, a: 0 });
 }
@@ -18581,21 +18590,22 @@ const KOLIBRI = {
   tele: 18, burst: 2, gap: 6, hold: 60, atkCd: 150, atkN: 3, life: 1200 // the ambush: warning frames, shots (one more on Hard or a later loop), frames apart; from the hunt after `hold` frames lined up, atkCd apart; atkN ambushes or life frames, then it leaves
 };
 function kolibriTick(e) {
+  const X0 = vfX0(), X1 = X0 + (VF.on ? SW : W), XM = (X0 + X1) / 2; // its sides: the screen's (the Vogelfrei demo: the camera's window; without it the world's)
   const P = KOLIBRI, q = nearShip(e.x, e.y), live = hasT(), R = ([a, b]) => rnd(a, b);
   if (e.st === undefined) { // it comes in as it comes back: from its side, off the screen, never down through the guns
-    Object.assign(e, { st: 'hide', sT: 0, hideT: R(P.enterT) | 0, first: 1, vx: 0, vy: 0, face: PI / 2, exp: 0, dcd: 0, acd: 90, atk: 0, good: 0, reT: 0, hp0: e.hp, snapCd: 0, side: e.side || (e.x < W / 2 ? -1 : 1) });
-    e.hideT += e.delay || 0; e.x = e.side < 0 ? -40 : W + 40; e.y = 40; e.face = e.side < 0 ? 0 : PI;
+    Object.assign(e, { st: 'hide', sT: 0, hideT: R(P.enterT) | 0, first: 1, vx: 0, vy: 0, face: PI / 2, exp: 0, dcd: 0, acd: 90, atk: 0, good: 0, reT: 0, hp0: e.hp, snapCd: 0, side: e.side || (e.x < XM ? -1 : 1) });
+    e.hideT += e.delay || 0; e.x = e.side < 0 ? X0 - 40 : X1 + 40; e.y = 40; e.face = e.side < 0 ? 0 : PI;
   }
-  const go = st => { e.st = st; e.sT = 0; }, goOut = (d = e.x < W / 2 ? -1 : 1) => { e.od = d; go('out'); };
+  const go = st => { e.st = st; e.sT = 0; }, goOut = (d = e.x < XM ? -1 : 1) => { e.od = d; go('out'); };
   e.sT++; if (e.dcd > 0) e.dcd--; if (e.acd > 0) e.acd--; if (e.snapCd > 0) e.snapCd--;
   if (e.wing && e.wing.tick !== gf) { e.wing.tick = gf; kolibriWingTick(e.wing); } // a formation's turns, once a frame
   const g = e.wing && !e.wing.solo ? e.wing : null;
   const hurt = e.hp0 - e.hp; e.hp0 = e.hp;
-  const onScr = e.x > 8 && e.x < W - 8 && e.y > 8, ships = liveShips().filter(s => !s.dead);
+  const onScr = e.x > X0 + 8 && e.x < X1 - 8 && e.y > 8, ships = liveShips().filter(s => !s.dead);
   let inCol = false, locked = false;
   for (const s of ships) { if (e.y < s.y - 4 && s.y - e.y < H * 0.6 && Math.abs(e.x - s.x) < P.col) inCol = true; if (s.wpn === 'A' && s.arcLock === e) locked = true; }
   e.exp = Math.max(0, e.exp + (inCol ? P.expUp : -P.expDown) + hurt * P.expHit);
-  if (e.st !== 'leave' && e.st !== 'aim' && e.st !== 'dodge' && (!live || (g ? g.leave : e.atk >= P.atkN || e.t > P.life))) { if (e.st === 'hide') { e.dead = true; return; } e.od = e.x < W / 2 ? -1 : 1; go('leave'); }
+  if (e.st !== 'leave' && e.st !== 'aim' && e.st !== 'dodge' && (!live || (g ? g.leave : e.atk >= P.atkN || e.t > P.life))) { if (e.st === 'hide') { e.dead = true; return; } e.od = e.x < XM ? -1 : 1; go('leave'); }
   const free = e.st === 'hunt' || e.st === 'flank', kill = live && (q.charge || 0) >= P.killCharge && e.st !== 'leave';
   if (kill && !e.kill) { e.kx = R(P.killX); e.ky = R(P.killY); e.acd = 0; } e.kill = kill; // the charging ship is a sitting target
   // threats, most urgent first: a Seeker about to hit, the Arc's bolt, too long in the line of fire
@@ -18603,19 +18613,19 @@ function kolibriTick(e) {
     if (s.dead || s.k !== 'h' || s.y <= e.y) continue;
     const dx = e.x - s.x, dy = e.y - s.y;
     if (dx * dx + dy * dy < P.dodgeR * P.dodgeR && Math.abs(angDiff(Math.atan2(s.vy, s.vx), Math.atan2(dy, dx))) < P.dodgeCone) {
-      const l = Math.hypot(s.vx, s.vy) || 1; let px = -s.vy / l, py = s.vx / l; if (dx * px + dy * py < 0) { px = -px; py = -py; } if ((px < 0 ? e.x : W - e.x) < 40) { px = -px; py = -py; } // across its path, away from its line (unless an edge is close),
+      const l = Math.hypot(s.vx, s.vy) || 1; let px = -s.vy / l, py = s.vx / l; if (dx * px + dy * py < 0) { px = -px; py = -py; } if ((px < 0 ? e.x - X0 : X1 - e.x) < 40) { px = -px; py = -py; } // across its path, away from its line (unless an edge is close),
       px -= s.vx / l * P.dodgeBack; py -= s.vy / l * P.dodgeBack; const m = Math.hypot(px, py); // and back past it: a Seeker only sees what is ahead of it
       e.bx = px / m * P.dodgeSp; e.by = py / m * P.dodgeSp; e.bT = P.dodgeT; e.dcd = P.dodgeCd; go('dodge'); break;
     }
   }
   if (locked && onScr && (e.st === 'hunt' || e.st === 'flank')) {
     const d = e.x === q.x ? e.side : Math.sign(e.x - q.x); e.exp += P.expArc;
-    if (e.dcd > 0 || (d < 0 ? e.x : W - e.x) < 40) goOut(e.dcd > 0 ? undefined : d); // locked again, or pinned at an edge: off the screen
+    if (e.dcd > 0 || (d < 0 ? e.x - X0 : X1 - e.x) < 40) goOut(e.dcd > 0 ? undefined : d); // locked again, or pinned at an edge: off the screen
     else { e.bx = d * P.frightSp; e.by = -0.6; e.bT = P.frightT; e.dcd = P.dodgeCd; e.side = d; go('dodge'); }
   }
   if (hurt > 0 && onScr && e.snapCd <= 0 && (e.st === 'hunt' || e.st === 'flank')) { // hit: sometimes it snaps out of the guns at once
     e.snapCd = P.snapCd;
-    if (Math.random() < P.snapP) { const d = Math.sign(e.x - q.x) || e.side; if ((d < 0 ? e.x : W - e.x) < 40) goOut(d); else { e.bx = d * P.snapSp; e.by = -0.8; e.bT = P.snapT; e.side = d; go('dodge'); } }
+    if (Math.random() < P.snapP) { const d = Math.sign(e.x - q.x) || e.side; if ((d < 0 ? e.x - X0 : X1 - e.x) < 40) goOut(d); else { e.bx = d * P.snapSp; e.by = -0.8; e.bT = P.snapT; e.side = d; go('dodge'); } }
   }
   if (e.exp >= P.expMax && (e.st === 'hunt' || e.st === 'flank')) goOut();
   const canAim = () => live && onScr && e.y < H - 60 && (!g || g.turn === e) && world.enemies.every(o => o === e || o.type !== 'kolibri' || o.dead || o.st !== 'aim'); // the pair never ambushes at once
@@ -18626,11 +18636,11 @@ function kolibriTick(e) {
     if (--e.reT <= 0) { e.reT = R(P.regoal) | 0; e.oy = R(arc ? P.arcBand : P.band); e.ox = R(arc ? P.arcOff : P.off); if (!arc && !g && Math.random() < 0.4) e.side = -e.side; }
     if (g) { if (e.lane < 2) { if (!arc && !kill) e.side = e.lane ? 1 : -1; e.oy = Math.min(e.oy, KWING.lowUp); } else { e.oy = Math.max(e.oy, KWING.highUp); e.ox = Math.min(e.ox, 40); } } // a formation member keeps its lane: left and right low, or high
     if (arc) { const A = ARC_LV[wl(q)] || ARC_LV[1]; e.side = Math.sign(e.x - q.x) || e.side; e.ox = Math.max(e.ox, A.cone + (e.oy - 12) * A.slope + P.arcMargin); sp = P.arcCruise; } // stays on its side of the cone; pinned at the edge, the Arc gets it or it leaves
-    if (kill) { e.side = Math.sign(e.x - q.x) || e.side; if ((e.side < 0 ? q.x : W - q.x) < e.kx + 24) e.side = -e.side; } // its side of the ship, if there is room
+    if (kill) { e.side = Math.sign(e.x - q.x) || e.side; if ((e.side < 0 ? q.x - X0 : X1 - q.x) < e.kx + 24) e.side = -e.side; } // its side of the ship, if there is room
     const lined = g && (g.next === e || g.turn === e); // its turn is coming: it peels off to its attack spot, for the player to see
-    gx = clamp(q.x + e.side * (kill ? Math.max(e.kx, arc ? e.ox : 0) : lined ? Math.max(e.fx, arc ? e.ox : 0) : e.ox), 24, W - 24); gy = clamp(q.y - (kill ? e.ky : lined ? e.fy : e.oy), 24, q.y - P.minUp);
-    if (g) { for (const o of g.m) if (o !== e) { const dx = gx - o.x, dy = gy - o.y, d = Math.hypot(dx, dy); if (d < KWING.sep) { const k = (KWING.sep - d) / (d || 1); gx += dx * k; gy += dy * k; } } gx = clamp(gx, 24, W - 24); gy = clamp(gy, 24, q.y - P.minUp); } // kept apart
-    if (!kill && !arc && !lined && Math.abs(gx - q.x) < e.ox * 0.6) { e.side = -e.side; gx = clamp(q.x + e.side * e.ox, 24, W - 24); } // no room on this side
+    gx = clamp(q.x + e.side * (kill ? Math.max(e.kx, arc ? e.ox : 0) : lined ? Math.max(e.fx, arc ? e.ox : 0) : e.ox), X0 + 24, X1 - 24); gy = clamp(q.y - (kill ? e.ky : lined ? e.fy : e.oy), 24, q.y - P.minUp);
+    if (g) { for (const o of g.m) if (o !== e) { const dx = gx - o.x, dy = gy - o.y, d = Math.hypot(dx, dy); if (d < KWING.sep) { const k = (KWING.sep - d) / (d || 1); gx += dx * k; gy += dy * k; } } gx = clamp(gx, X0 + 24, X1 - 24); gy = clamp(gy, 24, q.y - P.minUp); } // kept apart
+    if (!kill && !arc && !lined && Math.abs(gx - q.x) < e.ox * 0.6) { e.side = -e.side; gx = clamp(q.x + e.side * e.ox, X0 + 24, X1 - 24); } // no room on this side
     e.good = onScr && Math.abs(angDiff(e.face, aim(e.x, e.y))) < 0.2 && Math.hypot(gx - e.x, gy - e.y) < 30 ? e.good + 1 : 0;
     if ((e.good >= P.hold || ((kill || lined) && e.good >= 4)) && (g || e.acd <= 0) && canAim()) go('aim');
   } else if (e.st === 'dodge') {
@@ -18638,19 +18648,19 @@ function kolibriTick(e) {
     e.vx += clamp(e.bx * k - e.vx, -P.dodgeAcc, P.dodgeAcc); e.vy += clamp(e.by * k - e.vy, -P.dodgeAcc, P.dodgeAcc);
     if (--e.bT <= 0) { e.reT = 0; if (e.exp >= P.expMax) goOut(); else go('hunt'); }
   } else if (e.st === 'out') {
-    gx = e.od < 0 ? -80 : W + 80; gy = Math.min(e.y, q.y - P.minUp); sp = P.outSp; acc = 0.25;
-    if (e.x < -40 || e.x > W + 40) { e.hideT = R(P.hide) | 0; e.exitY = e.y; e.vx = e.vy = 0; e.exp = 0; go('hide'); }
+    gx = e.od < 0 ? X0 - 80 : X1 + 80; gy = Math.min(e.y, q.y - P.minUp); sp = P.outSp; acc = 0.25;
+    if (e.x < X0 - 40 || e.x > X1 + 40) { e.hideT = R(P.hide) | 0; e.exitY = e.y; e.vx = e.vy = 0; e.exp = 0; go('hide'); }
   } else if (e.st === 'hide') {
     steer = false;
     if (e.sT >= Math.min(kill ? 10 : e.hideT, P.hideMax)) {
       let from = e.first ? e.side : Math.random() < P.same ? e.od : -e.od, y = q.y - (g ? (e.lane === 2 ? R([KWING.highUp, KWING.highUp + 40]) : R([40, KWING.lowUp])) : R(P.reH)); // a formation comes in at its lanes' heights
-      if ((from < 0 ? q.x : W - q.x) < P.flankX[1] + 30) from = -from; // no room beside the ship on that side: the other side
+      if ((from < 0 ? q.x - X0 : X1 - q.x) < P.flankX[1] + 30) from = -from; // no room beside the ship on that side: the other side
       if (Math.abs(y - e.exitY) < P.reGap) y = e.exitY + (y < e.exitY ? -P.reGap : P.reGap);
-      e.x = from < 0 ? -40 : W + 40; e.y = clamp(y, 30, q.y - P.minUp); e.vx = -from * P.flankSp; e.vy = 0;
+      e.x = from < 0 ? X0 - 40 : X1 + 40; e.y = clamp(y, 30, q.y - P.minUp); e.vx = -from * P.flankSp; e.vy = 0;
       e.side = from; e.fx = R(P.flankX); e.fy = R(P.flankY); go('flank');
     }
   } else if (e.st === 'flank') {
-    gx = clamp(q.x + e.side * (kill ? e.kx : e.fx), 24, W - 24); gy = clamp(q.y - (kill ? e.ky : e.fy), 24, q.y - P.minUp); sp = P.flankSp; acc = 0.2;
+    gx = clamp(q.x + e.side * (kill ? e.kx : e.fx), X0 + 24, X1 - 24); gy = clamp(q.y - (kill ? e.ky : e.fy), 24, q.y - P.minUp); sp = P.flankSp; acc = 0.2;
     const there = Math.hypot(gx - e.x, gy - e.y) < 20 || e.sT > P.flankMax;
     if (there && e.first && !kill) { e.first = 0; e.reT = 0; go('hunt'); } // its first arrival hunts first, so the player sees it before it shoots
     else if (there && (g || e.acd <= 0) && canAim()) { e.first = 0; go('aim'); }
@@ -18662,8 +18672,8 @@ function kolibriTick(e) {
     if (k >= 0 && k % P.gap === 0 && k / P.gap < n && live && onScr && e.y < H - 60) { const nx = e.x + Math.cos(e.face) * 15, ny = e.y + Math.sin(e.face) * 15; eshot(nx, ny, e.face, bspeed()); sfx('gun'); }
     if (k >= (n - 1) * P.gap + 10) { e.atk++; e.acd = P.atkCd; e.good = 0; e.reT = 0; e.lastAtk = gf; if (g) { g.turn = null; g.atk++; g.wait = rnd(KWING.gap[0], KWING.gap[1]) * (e.kill ? 0.5 : 1) | 0; } if (e.exp >= P.expMax * 0.6) goOut(); else go('hunt'); }
   } else if (e.st === 'leave') {
-    gx = e.od < 0 ? -90 : W + 90; gy = e.y + 60; sp = 2.8; acc = 0.2;
-    if (e.x < -40 || e.x > W + 40 || e.y > H + 40) { e.dead = true; return; }
+    gx = e.od < 0 ? X0 - 90 : X1 + 90; gy = e.y + 60; sp = 2.8; acc = 0.2;
+    if (e.x < X0 - 40 || e.x > X1 + 40 || e.y > H + 40) { e.dead = true; return; }
   }
   if (steer) { // toward the spot, slowing as it arrives, the turn of the flight path capped by acc
     const dx = gx - e.x, dy = gy - e.y, d = Math.hypot(dx, dy) || 1, want = Math.min(sp, d / 10);
@@ -18675,7 +18685,7 @@ function kolibriTick(e) {
     const k = KWING.push * (1 - d / KWING.sep) / (d || 1); e.vx += (dx || e.side) * k; e.vy += dy * k;
   }
   if (e.st !== 'hide') { e.x += e.vx; e.y += e.vy; }
-  if ((e.st === 'hunt' || e.st === 'aim' || e.st === 'dodge') && e.x > 0 && e.x < W) { const cx = clamp(e.x, 12, W - 12); if (cx !== e.x) { e.x = cx; e.vx = 0; } } // the screen's edge holds outside the deliberate exits
+  if ((e.st === 'hunt' || e.st === 'aim' || e.st === 'dodge') && e.x > X0 && e.x < X1) { const cx = clamp(e.x, X0 + 12, X1 - 12); if (cx !== e.x) { e.x = cx; e.vx = 0; } } // the screen's edge holds outside the deliberate exits
   if (e.st !== 'aim') e.face += clamp(angDiff(e.face, aim(e.x, e.y)), -P.turn, P.turn);
   if (gf % 3 === 0 && e.st !== 'hide') world.parts.push({ kind: 'trail', layer: 'a', x: e.x - Math.cos(e.face) * 17, y: e.y - Math.sin(e.face) * 17, vx: 0, vy: -0.05, life: 24, max: 24 });
 }
@@ -18699,6 +18709,7 @@ function waveKolibriWing(n) {
   for (let i = 0; i < n; i++) { const e = E('kolibri', { side: i < 2 ? (i ? 1 : -1) : (Math.random() < 0.5 ? -1 : 1), wing: g, lane: i, delay: i * rnd(KWING.enterGap[0], KWING.enterGap[1]) | 0 }); g.m.push(e); world.enemies.push(e); }
 }
 function kolibriWingTick(g) {
+  const X0 = vfX0(), X1 = X0 + (VF.on ? SW : W), XM = (X0 + X1) / 2; // its sides: the screen's (the Vogelfrei demo: the camera's window; without it the world's)
   g.m = g.m.filter(o => !o.dead && !o.dying);
   if (g.solo) return;
   if (g.turn && !g.m.includes(g.turn)) { g.turn = null; g.wait = KWING.afterKill; }
@@ -18710,7 +18721,7 @@ function kolibriWingTick(g) {
   if (g.next) { if (--g.lineT <= 0) { g.turn = g.next; g.next = null; g.turnT = 0; } return; }
   if (--g.wait > 0) return;
   let best = null; // the one that has waited longest, flying on the screen
-  for (const o of g.m) if ((o.st === 'hunt' || o.st === 'flank') && o.x > 8 && o.x < W - 8 && (!best || (o.lastAtk || 0) < (best.lastAtk || 0))) best = o;
+  for (const o of g.m) if ((o.st === 'hunt' || o.st === 'flank') && o.x > X0 + 8 && o.x < X1 - 8 && (!best || (o.lastAtk || 0) < (best.lastAtk || 0))) best = o;
   if (!best) { g.wait = 10; return; }
   g.next = best; g.lineT = rnd(KWING.lineUp[0], KWING.lineUp[1]) * (g.m.some(o => o.kill) ? 0.5 : 1) | 0; best.fx = rnd(KOLIBRI.flankX[0], KOLIBRI.flankX[1]); best.fy = rnd(KOLIBRI.flankY[0], KOLIBRI.flankY[1]);
 }
@@ -18746,12 +18757,13 @@ function pfeilGroup(g) { // once a frame: the dead leave, a shot down leader is 
   let i = 0; for (const o of g.m) if (o !== g.lead) o.slot = PFEIL_SLOTS[i++];
 }
 function pfeilAimTurn(e, q, aimA) { // the side of an aimed circle, or 0: flown ahead in its head (the ship where it is), a circle that lines the nose up with the ship in firing range without leaving the screen far
+  const X0 = vfX0(), X1 = X0 + (VF.on ? SW : W); // its sides: the screen's (as kolibriTick's)
   const P = PFEIL, d = angDiff(e.h, aimA); if (Math.abs(d) < 0.4) return 0;
   for (const sd of [Math.sign(d), -Math.sign(d)]) {
     let x = e.x, y = e.y, h = e.h;
     for (let k = 0; k < 160; k++) {
       h += sd * P.turn; x += Math.cos(h) * P.cruise; y += Math.sin(h) * P.cruise;
-      if (x < -25 || x > W + 25 || y < -25 || y > H * P.floor) break;
+      if (x < X0 - 25 || x > X1 + 25 || y < -25 || y > H * P.floor) break;
       const ddx = q.x - x, ddy = q.y - y, dist = Math.hypot(ddx, ddy);
       if (dist < P.rMin + 25) break;
       if (Math.abs(angDiff(h, Math.atan2(ddy, ddx))) < 0.1) { if (dist <= P.rMax) return sd; break; }
@@ -18760,8 +18772,9 @@ function pfeilAimTurn(e, q, aimA) { // the side of an aimed circle, or 0: flown 
   return 0;
 }
 function rayHitsScreen(x, y, h) { // does a plane at (x, y) flying straight on along h cross the middle of the play area (the middle 60 % across, from the top down to 45 % of the height)?
+  const X0 = vfX0(), X1 = X0 + (VF.on ? SW : W), XM = (X0 + X1) / 2; // its sides: the screen's (the Vogelfrei demo: the camera's window; without it the world's)
   const dx = Math.cos(h), dy = Math.sin(h); let t0 = 0, t1 = 1e9;
-  for (const [p, d, a, b] of [[x, dx, W * 0.2, W * 0.8], [y, dy, H * 0.08, H * 0.45]]) {
+  for (const [p, d, a, b] of [[x, dx, X0 + (X1 - X0) * 0.2, X0 + (X1 - X0) * 0.8], [y, dy, H * 0.08, H * 0.45]]) {
     if (Math.abs(d) < 1e-6) { if (p < a || p > b) return false; continue; }
     let ta = (a - p) / d, tb = (b - p) / d; if (ta > tb) { const t = ta; ta = tb; tb = t; }
     t0 = Math.max(t0, ta); t1 = Math.min(t1, tb);
@@ -18769,16 +18782,17 @@ function rayHitsScreen(x, y, h) { // does a plane at (x, y) flying straight on a
   return t0 <= t1;
 }
 function pfeilTick(e) {
+  const X0 = vfX0(), X1 = X0 + (VF.on ? SW : W), XM = (X0 + X1) / 2; // its sides: the screen's (as kolibriTick's)
   const P = PFEIL, live = hasT(), g = e.grp || null;
   if (e.st === undefined) { // it comes in from its side, off the screen, never down through the guns
-    const side = e.side || (e.x < W / 2 ? -1 : 1), up = rnd(-0.15, 0.5);
+    const side = e.side || (e.x < XM ? -1 : 1), up = rnd(-0.15, 0.5);
     Object.assign(e, { st: 'wait', side, mode: 'straight', modeT: 20, td: 1, ret: false, brk: false, tele: 0, bn: 0, bc: 0, acd: 70, vx: 0, vy: 0, waitT: rnd(P.enterT[0], P.enterT[1]) | 0, h: side < 0 ? up : PI - up });
-    e.x = side < 0 ? -40 : W + 40; e.y = rnd(40, 120); e.face = e.h;
+    e.x = side < 0 ? X0 - 40 : X1 + 40; e.y = rnd(40, 120); e.face = e.h;
   }
   if (g && g.tick !== gf) { g.tick = gf; pfeilGroup(g); }
   if (e.acd > 0) e.acd--;
   e.isLead = !!g && g.lead === e && g.m.length > 1; // (the yellow skin: a lone Pfeil, or the last of a formation, has none)
-  const q = nearShip(e.x, e.y), dq = Math.hypot(q.x - e.x, q.y - e.y), aimA = aim(e.x, e.y), onScr = e.x > 10 && e.x < W - 10 && e.y > -6;
+  const q = nearShip(e.x, e.y), dq = Math.hypot(q.x - e.x, q.y - e.y), aimA = aim(e.x, e.y), onScr = e.x > X0 + 10 && e.x < X1 - 10 && e.y > -6;
   if (e.fm && g && g.lead && g.lead !== e) { // a wingman: it flies to its slot beside and behind the leader like a plane of its own, with a top speed, a limit on how fast its velocity changes and its heading following its flight path, so it lags in a turn and closes up again, never jumps
     const L = g.lead; if (L.st === undefined) return;
     e.cs[0] += (e.slot[0] - e.cs[0]) * 0.025; e.cs[1] += (e.slot[1] - e.cs[1]) * 0.025; // (a new slot is reached slowly)
@@ -18794,17 +18808,17 @@ function pfeilTick(e) {
   } else {
     if (e.st === 'wait') { if (--e.waitT > 0) return; e.st = 'fly'; }
     let tgt = null; // an angle it turns for at the full turn rate, or null
-    const outside = e.x < -P.away || e.x > W + P.away || e.y < -P.away;
+    const outside = e.x < X0 - P.away || e.x > X1 + P.away || e.y < -P.away;
     if (!live) { e.ret = e.brk = false; }
     else {
       if (outside && !e.ret) { e.ret = true; e.brk = false; e.bd = undefined; e.tele = e.bn = 0; }
-      if (e.ret && e.x > 8 && e.x < W - 8 && e.y > 8) { e.ret = false; e.mode = 'straight'; e.modeT = rnd(P.leg[0] * 0.5, P.leg[1] * 0.5) | 0; }
+      if (e.ret && e.x > X0 + 8 && e.x < X1 - 8 && e.y > 8) { e.ret = false; e.mode = 'straight'; e.modeT = rnd(P.leg[0] * 0.5, P.leg[1] * 0.5) | 0; }
       if (!e.brk && ((dq < P.breakR && !e.tele && !e.bn) || dq < P.hard || (e.y > H * P.floor && Math.sin(e.h) > 0))) { e.brk = true; e.bd = undefined; e.tele = e.bn = 0; }
     }
-    const away = -PI / 2 + (e.x < W / 2 ? 1 : -1); /* (up and toward the middle: breaking away straight up would carry it off the top of the screen every time, and below a ship it must not flee off the bottom) */ // (always with some way up: below a ship it must not flee off the bottom of the screen)
+    const away = -PI / 2 + (e.x < XM ? 1 : -1); /* (up and toward the middle: breaking away straight up would carry it off the top of the screen every time, and below a ship it must not flee off the bottom) */ // (always with some way up: below a ship it must not flee off the bottom of the screen)
     if (e.brk && dq > P.breakR * 1.3 && e.y < H * P.floor - 20) { e.brk = false; e.mode = 'straight'; e.modeT = rnd(5, 25) | 0; } /* (clear of the ship: a short leg, then the next circle, aimed back at it when the geometry allows, else curving toward the middle) */
     let want = 0; /* the turn it wants this frame (rad/frame); the turn itself eases toward it (P.tacc), so a curve never starts or reverses in one frame */
-    if (e.brk) tgt = away; else if (e.ret && !rayHitsScreen(e.x, e.y, e.h)) tgt = Math.atan2(H * P.home - e.y, W / 2 - e.x); /* (back in: it turns only until its heading crosses the screen, then flies straight on; a plane turning for a point inside its own circle would orbit it) */
+    if (e.brk) tgt = away; else if (e.ret && !rayHitsScreen(e.x, e.y, e.h)) tgt = Math.atan2(H * P.home - e.y, XM - e.x); /* (back in: it turns only until its heading crosses the screen, then flies straight on; a plane turning for a point inside its own circle would orbit it) */
     if (tgt !== null) {
       const df = angDiff(e.h, tgt); let dir = Math.sign(df) || 1;
       if (e.bd === undefined) { /* the way it turns: breaking away, the side whose circle lies farther from the ship (it must not sweep past it); returning, the shorter way */
@@ -18817,7 +18831,7 @@ function pfeilTick(e) {
     }
     if (tgt === null && !e.tele && !e.bn) { // a straight leg, then a circle (an aimed one ends with the nose on the ship)
       if (e.mode === 'straight') {
-        if (!e.ret && (e.x + Math.cos(e.h) * P.cruise * P.look < -30 || e.x + Math.cos(e.h) * P.cruise * P.look > W + 30 || e.y + Math.sin(e.h) * P.cruise * P.look < -30) && e.modeT > 1) e.modeT = 1; /* (a straight leg that would carry it off the screen ends in time) */
+        if (!e.ret && (e.x + Math.cos(e.h) * P.cruise * P.look < X0 - 30 || e.x + Math.cos(e.h) * P.cruise * P.look > X1 + 30 || e.y + Math.sin(e.h) * P.cruise * P.look < -30) && e.modeT > 1) e.modeT = 1; /* (a straight leg that would carry it off the screen ends in time) */
         if (live && gf % 5 === 0 && e.acd < 40 && !e.ret && e.modeT > 1 && Math.random() < P.aimedP) { const t2 = pfeilAimTurn(e, q, aimA); if (t2) e.modeT = 1; } /* (the moment for an aimed circle comes and goes with where the ship is: it looks for it during the leg) */
         if (--e.modeT <= 0) {
           let td = 0, aimed = false; if (live && Math.random() < P.aimedP) td = pfeilAimTurn(e, q, aimA); if (td) aimed = true;
@@ -18936,11 +18950,11 @@ const ENT = {
     if (e.partner && (e.partner.dead || e.partner.dying)) { e.lane = undefined; e.partner = null; }
     e.ghost = e.st !== 'hold'; // it passes over the player while it climbs in from behind and away again (no ram: there is no warning)
     if (e.st === 'in') { e.y -= S0.climb; e.x += (e.side - e.x) * 0.02; if (e.y <= S0.y) { e.st = 'hold'; e.ht = 0; } }
-    else if (e.st === 'hold') { e.ht++; const paired = e.lane !== undefined, cx = paired ? W / 2 + e.lane * S0.laneX : W / 2, amp = paired ? (zig ? S0.pairA : S0.laneWeave) : S0.weave;
+    else if (e.st === 'hold') { e.ht++; const paired = e.lane !== undefined, cx = paired ? SCX() + e.lane * S0.laneX : SCX(), amp = paired ? (zig ? S0.pairA : S0.laneWeave) : S0.weave;
       const tx = zig ? cx + amp * zigTri(gf / S0.per) : cx + amp * Math.sin(e.ht * 0.011 + e.ph) + (paired ? 4 : 10) * Math.sin(e.ht * 0.031 + e.ph * 2), vx = zig ? clamp((tx - e.x) * 0.25, -S0.zigV, S0.zigV) : clamp((tx - e.x) * 0.04, -0.9, 0.9); e.x += vx; e.bank = clamp(vx, -0.9, 0.9); e.y += (S0.y + 8 * Math.sin(e.ht * 0.02 + (e.second ? 2 : 0)) - e.y) * 0.05;
       if (e.ht > 30 && e.ht % (rookieRun() ? S0.mineEvery * 2 : S0.mineEvery) === 0 && hasT() && world.ebul.length < 420) world.ebul.push({ x: e.x + rnd(-1, 1), y: e.y + 38, vx: 0, vy: S0.drift, r: 2, kind: 'amine', a: 0, life: S0.mineLife, max: S0.mineLife });
       if (e.ht > 60 && e.ht % S0.bombEvery === 0 && hasT() && world.ebul.length < 420) { world.ebul.push({ x: e.x, y: e.y + 8, vx: rnd(-0.35, 0.35), vy: 0.15, r: 3, kind: 'fbomb', a: PI / 2, fuse: (rnd(52, 80) | 0) }); sfx('whistle'); }
-      if (!e.second && !e.called && e.ht === S0.pairAfter) { e.called = true; e.lane = e.x < W / 2 ? -1 : 1; const sx = W / 2 - e.lane * S0.laneX, P2 = E('sower', { x: sx, y: H + 50, side: sx, hp: e.maxhp, maxhp: e.maxhp, big: true, air: true, up: true, second: true, lane: -e.lane, partner: e, hold: (e.hold || S0.hold) - S0.pairAfter, ph: e.ph + PI }); e.partner = P2; world.enemies.push(P2); sfx('drone'); }
+      if (!e.second && !e.called && e.ht === S0.pairAfter) { e.called = true; e.lane = e.x < SCX() ? -1 : 1; const sx = SCX() - e.lane * S0.laneX, P2 = E('sower', { x: sx, y: H + 50, side: sx, hp: e.maxhp, maxhp: e.maxhp, big: true, air: true, up: true, second: true, lane: -e.lane, partner: e, hold: (e.hold || S0.hold) - S0.pairAfter, ph: e.ph + PI }); e.partner = P2; world.enemies.push(P2); sfx('drone'); }
       if (e.ht >= (e.hold || S0.hold)) { e.st = 'out'; if (e.partner && e.partner.st === 'hold') e.partner.st = 'out'; } } // (a pair leaves together)
     else { e.y -= 1.1; e.bank = 0; if (e.y < -50) e.dead = true; }
     if (gf % 2 === 0) for (const ox of [-23, 23]) world.parts.push({ kind: 'trail', layer: 'a', x: e.x + ox, y: e.y + 10, vx: 0, vy: 0.3, life: 28, max: 28 });
@@ -20048,7 +20062,7 @@ function updPlayer() {
   const ks = sensOf('sensKey'); dx *= ks; dy *= ks;
   if (gpad) { const ps = sensOf('sensPad'); dx += gpad.dx * ps; dy += gpad.dy * ps; const m = Math.hypot(dx, dy), lim = Math.max(1, ks, ps); if (m > lim) { dx *= lim / m; dy *= lim / m; } }
   p.x += dx * 2.6 + world.windX + world.gustX; p.y += dy * 2.6;
-  p.x = clamp(p.x, 8, W - 8); p.y = clamp(p.y, 18, H - 14);
+  p.x = clamp(p.x, 8, W - 8); p.y = clamp(p.y, 18, H - 14); vfHold(p);
   const moved = Math.abs(p.x - p.lx) + Math.abs(p.y - (p.ly ?? p.y));
   if (moved < 0.5 && !app.results) {
     const b0 = p.charge || 0; p.charge = overheatT > 0 ? 0 : Math.min(100, b0 + 1.8);
@@ -20139,7 +20153,7 @@ function updP2() {
   const mode = p2Mode();
   if (mode === 'pad' && p2In) { let dx = p2In.dx, dy = p2In.dy; const m = Math.hypot(dx, dy); if (m > 1) { dx /= m; dy /= m; } const ps = sensOf('sensPad'); dx *= ps; dy *= ps; q.x += dx * 2.6 + world.windX + world.gustX; q.y += dy * 2.6; }
   else if (mode === 'mouse' && p2Mouse) { const vx = p2Mouse.x - q.x, vy = p2Mouse.y - q.y, d = Math.hypot(vx, vy); if (d > 0.5) { const sp = Math.min(d, 3 * sensOf('sensMouse')); q.x += vx / d * sp; q.y += vy / d * sp; } }
-  q.x = clamp(q.x, 8, W - 8); q.y = clamp(q.y, 18, H - 14);
+  q.x = clamp(q.x, 8, W - 8); q.y = clamp(q.y, 18, H - 14); vfHold(q);
   const moved = Math.abs(q.x - q.lx) + Math.abs(q.y - (q.ly ?? q.y)); // like player 1: hold still to charge the laser, move to fire it
   if (moved < 0.5 && !app.results && app.state === 'play' && !app.paused) {
     const b0 = q.charge; q.charge = q.over > 0 ? 0 : Math.min(100, b0 + 1.8);
@@ -22463,7 +22477,7 @@ function drawHazeLight() {
   const S = run.sortie, sc = Math.floor(world.scroll), t = run.frames;
   let g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(244,168,150,0.30)'); g.addColorStop(0.55, 'rgba(238,160,150,0.10)'); g.addColorStop(1, 'rgba(230,150,150,0.04)');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  g = ctx.createRadialGradient(W * 0.15, -H * 0.05, 0, W * 0.15, -H * 0.05, H * 0.8); g.addColorStop(0, 'rgba(255,190,120,0.30)'); g.addColorStop(0.5, 'rgba(255,160,100,0.10)'); g.addColorStop(1, 'rgba(255,150,90,0)');
+  g = ctx.createRadialGradient(vfX0() + SW * 0.15, -H * 0.05, 0, vfX0() + SW * 0.15, -H * 0.05, H * 0.8); g.addColorStop(0, 'rgba(255,190,120,0.30)'); g.addColorStop(0.5, 'rgba(255,160,100,0.10)'); g.addColorStop(1, 'rgba(255,150,90,0)');
   ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   const P = S.plan;
   if (P && P.fires && S.planFor === world.stageBaseP) {
@@ -22473,7 +22487,7 @@ function drawHazeLight() {
       ctx.globalAlpha = Math.max(0, Math.min(1, fl)); ctx.drawImage(hazeGlowSpr, f.x - rr, sy - rr, rr * 2, rr * 2); }
     ctx.globalAlpha = 1; }
   ctx.globalCompositeOperation = 'source-over';
-  const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.34, W / 2, H / 2, H * 0.78); v.addColorStop(0, 'rgba(40,16,24,0)'); v.addColorStop(1, 'rgba(40,16,24,0.20)'); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  const v = ctx.createRadialGradient(SCX(), H / 2, H * 0.34, SCX(), H / 2, H * 0.78); v.addColorStop(0, 'rgba(40,16,24,0)'); v.addColorStop(1, 'rgba(40,16,24,0.20)'); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
 }
 function drawDawn() { // a loop's level 2 (the morning): the low sun's glow from the upper left, over the ground and the planes (bullets, the ship's effects and the HUD are drawn after it)
   const g = ctx.createRadialGradient(0, 0, 0, 0, 0, H * 0.82); g.addColorStop(0, 'rgba(255,170,90,0.34)'); g.addColorStop(0.5, 'rgba(255,150,70,0.12)'); g.addColorStop(1, 'rgba(255,140,60,0)');
@@ -22575,7 +22589,7 @@ function drawAutumnLight() { /* level 4's first loop: the light changes along th
   const cx = W * (0.5 + 0.55 * k), cy = H * (-0.2 + 0.1 * k), r = H * (1.2 - 0.25 * k), a = 0.10 + 0.22 * k, gl = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
   const R = L(214, 255), G = L(226, 184), B = L(255, 90); gl.addColorStop(0, `rgba(${R},${G},${B},${a})`); gl.addColorStop(0.5, `rgba(${R},${G},${B},${a * 0.36})`); gl.addColorStop(1, `rgba(${R},${G},${B},0)`);
   ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = gl; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'source-over';
-  const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.32, W / 2, H / 2, H * 0.78); v.addColorStop(0, 'rgba(8,6,10,0)'); v.addColorStop(1, `rgba(8,6,10,${0.22 + 0.1 * k})`); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  const v = ctx.createRadialGradient(SCX(), H / 2, H * 0.32, SCX(), H / 2, H * 0.78); v.addColorStop(0, 'rgba(8,6,10,0)'); v.addColorStop(1, `rgba(8,6,10,${0.22 + 0.1 * k})`); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
 }
 /* Level 5's first loop (run.sortie.winter): a blizzard. SQUALL: the strength of the driving snow by stretch (blended between stretch middles by weatherAt), so it snows hard in parts of the level and eases in between.
    drawWinterLight: a grey-blue overcast over the ground and the planes (desaturated, a cool multiply tint, a pale veil from above, a light vignette); drawSquall: peaceful flakes floating slowly down with a gentle sway (a calm contrast to the action), few and low in
@@ -22586,7 +22600,7 @@ function drawWinterLight() {
   ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = 'rgba(128,128,128,0.45)'; ctx.fillRect(0, 0, W, H);
   ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgb(188,206,235)'; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'source-over';
   const v = ctx.createLinearGradient(0, 0, 0, H); v.addColorStop(0, 'rgba(178,204,255,0.12)'); v.addColorStop(1, 'rgba(178,204,255,0)'); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
-  const o = ctx.createRadialGradient(W / 2, H / 2, H * 0.32, W / 2, H / 2, H * 0.78); o.addColorStop(0, 'rgba(8,10,18,0)'); o.addColorStop(1, 'rgba(8,10,18,0.2)'); ctx.fillStyle = o; ctx.fillRect(0, 0, W, H);
+  const o = ctx.createRadialGradient(SCX(), H / 2, H * 0.32, SCX(), H / 2, H * 0.78); o.addColorStop(0, 'rgba(8,10,18,0)'); o.addColorStop(1, 'rgba(8,10,18,0.2)'); ctx.fillStyle = o; ctx.fillRect(0, 0, W, H);
 }
 function drawSquall() {
   if (lowFX) return; const s = squallAt(H / 2 - world.scroll); if (s < 0.03) return;
@@ -22654,7 +22668,7 @@ function polyFill(pts, col) {
 }
 const BRICKW = ['#4a2218', '#6e3424'], CONCW = ['#4a4c52', '#686a70'], TOWER_ROOFS = [['#3a3c42', '#4e5056', '#64666c', '#7e8086'], ['#26262a', '#32323a', '#40404a', '#54545e']];
 function drawBlock(cx, cy, w, d, h, wall, roof, seed, windows = true) {
-  const ox = (cx - W / 2) * h / 240, oy = (cy - H * 0.55) * h / 240;
+  const ox = (cx - SCX()) * h / 240, oy = (cy - H * 0.55) * h / 240;
   const x0 = cx - w / 2, x1 = cx + w / 2, y0 = cy - d / 2, y1 = cy + d / 2, sx = h * 0.5, sy = h * 0.35;
   ctx.globalAlpha = 0.3; polyFill([[x0, y0], [x1, y0], [x1 + sx, y0 + sy], [x1 + sx, y1 + sy], [x0 + sx, y1 + sy], [x0, y1]], '#0a0812'); ctx.globalAlpha = 1;
   const B = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], R = B.map(([a, b]) => [a + ox, b + oy]);
