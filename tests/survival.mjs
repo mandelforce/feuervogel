@@ -89,8 +89,8 @@ ok(T.t0 === T.t1 && T.pick, `the clock stands while the dialog is open (t ${T.t0
 const first = await J('JSON.stringify(run.survival.pick[0])');
 await page.click('#svCards button:nth-child(1)');
 await page.waitForTimeout(100);
-const C = await J(`(() => { const s = run.survival; return JSON.stringify({ open: document.getElementById('svAsk').classList.contains('open'), pick: s.pick, picks: s.tele.picks, cards: s.cards }); })()`);
-ok(!C.open && C.pick === null && C.picks.length === 1 && C.picks[0] === first && C.cards[first] === 1, `a click applies the first card (${first}), records it in tele.picks and closes the dialog (${JSON.stringify(C)})`);
+const C = await J(`(() => { const s = run.survival; return JSON.stringify({ open: document.getElementById('svAsk').classList.contains('open'), pick: s.pick, picks: s.tele.picks, cards: s.cards, guns: s.guns.map(g => g.w + g.L).join() }); })()`);
+ok(!C.open && C.pick === null && C.picks.length === 1 && C.picks[0] === first && (first[0] === 'g' ? C.guns !== 'S1' : C.cards[first] === 1), `a click applies the first card (${first}), records it in tele.picks and closes the dialog (${JSON.stringify(C)})`);
 const R = await J(`(() => { const s = run.survival, t0 = s.t; for (let i = 0; i < 60; i++) { player.inv = 999; update(); } return JSON.stringify({ t0, t1: s.t }); })()`);
 ok(R.t1 >= R.t0 + 55, `the game runs on after the pick (t ${R.t0} -> ${R.t1})`);
 
@@ -143,11 +143,12 @@ ok(!F.err && F.state === 'play' && F.t > 2500, `3,000 steps flown without an err
 ok(F.seen > 100 && F.max >= 3, `air enemies appear (up to ${F.max} at once, present in ${F.seen} steps)`);
 
 // ---------- 10. resume ----------
-const B = await J(`(() => { const s = run.survival; s.hp = 63; s.lv = 4; s.max = 120; snapNow(); saveResume(); return JSON.stringify({ hp: s.hp, lv: s.lv, t: s.t, surv: (JSON.parse(localStorage.getItem('starfall-resume')) || {}).surv }); })()`);
+const B = await J(`(() => { const s = run.survival; s.hp = 63; s.lv = 4; s.max = 120; s.guns = [{ w: 'S', L: 4, evo: false }, { w: 'H', L: 2, evo: false }]; s.cards = { dmg: 2 }; snapNow(); saveResume(); return JSON.stringify({ hp: s.hp, lv: s.lv, t: s.t, surv: (JSON.parse(localStorage.getItem('starfall-resume')) || {}).surv }); })()`);
 ok(B.surv === 1, `saveResume marks the run as Survival (surv ${B.surv})`);
 await page.reload(); await boot();
-const RS = await J(`(() => { const r = loadResume(); if (!r) return JSON.stringify({ none: true }); resumeRun(r); const s = run.survival; return JSON.stringify({ s: !!s, hp: s && s.hp, lv: s && s.lv, t: s && s.t, max: s && s.max, W, on: VF.on, level: run.sortie && run.sortie.level, state: app.state }); })()`);
+const RS = await J(`(() => { const r = loadResume(); if (!r) return JSON.stringify({ none: true }); resumeRun(r); const s = run.survival; return JSON.stringify({ s: !!s, hp: s && s.hp, lv: s && s.lv, t: s && s.t, max: s && s.max, guns: s && JSON.stringify(s.guns.map(g => ({ w: g.w, L: g.L, evo: g.evo }))), cards: s && JSON.stringify(s.cards), W, on: VF.on, level: run.sortie && run.sortie.level, state: app.state }); })()`);
 ok(RS.s && RS.hp === B.hp && RS.lv === B.lv && Math.abs(RS.t - B.t) <= 30 && RS.max === 120, `the resumed run has the same HP ${RS.hp}/${RS.max}, level ${RS.lv}, clock ${RS.t} (saved ${B.hp}, ${B.lv}, ${B.t})`);
+ok(RS.guns === JSON.stringify([{ w: 'S', L: 4, evo: false }, { w: 'H', L: 2, evo: false }]) && RS.cards === JSON.stringify({ dmg: 2 }), `the resumed run keeps its guns and cards (${RS.guns}, ${RS.cards})`);
 ok(RS.W === 448 && RS.on && RS.level === 1, `it comes back in the wide world, level 1 (W ${RS.W})`);
 await peek("(app.paused = false, app.resumeT = 0, 0)");
 await peek(STEP(120));
@@ -179,6 +180,84 @@ const E = await J(`(() => { toTitle(); const o = { surv: run.survival, W, on: VF
   return JSON.stringify(o); })()`);
 ok(E.surv === null && E.W === 224 && !E.on && !E.open, `after the title: run.survival null, W ${E.W}, no wide camera, no dialog`);
 ok(E.surv2 === null && E.W2 === 224 && E.dead > 0, `a Campaign afterwards has no Survival and a hit kills (dead ${E.dead})`);
+
+// ---------- 14. v0.2: guns, cards, evolution ----------
+await peek('(toTitle(), startSurvival(), 0)'); await peek(READY);
+const G0 = await J(`JSON.stringify({ guns: run.survival.guns, lvl: player.lvl, wpn: player.wpn, lvN: run.survival.lvN, evos: run.survival.evos })`);
+ok(G0.guns.length === 1 && G0.guns[0].w === 'S' && G0.guns[0].L === 1 && !G0.guns[0].evo && G0.lvl === 1 && G0.wpn === 'S' && G0.lvN === 1, `the ship starts at Scatter level 1 with one gun (${JSON.stringify(G0)})`);
+const GA = await J(`(() => { const s = run.survival; svApply('g:H'); const a = JSON.stringify(s.guns); svApply('g:S'); const b = s.guns[0].L; svApply('g:H'); const c = s.guns[1].L;
+  svApply('g:L'); const n3 = s.guns.length; svApply('g:A'); const n4 = s.guns.length; const hasA = s.guns.some(g => g.w === 'A'); return JSON.stringify({ a, b, c, n3, n4, hasA }); })()`);
+ok(JSON.parse(GA.a).length === 2 && JSON.parse(GA.a)[1].w === 'H' && JSON.parse(GA.a)[1].L === 1, `a gun card adds a gun at level 1 (${GA.a})`);
+ok(GA.b === 2 && GA.c === 2, `a gun card for a carried gun levels it (S ${GA.b}, H ${GA.c})`);
+ok(GA.n3 === 3 && GA.n4 === 3 && !GA.hasA, `at most 3 guns: a 4th gun card adds nothing (${GA.n4} guns, Arc ${GA.hasA})`);
+const OF = await J(`(() => { const s = run.survival; let noGun = 0, bad = 0; for (let i = 0; i < 200; i++) { const o = svOffer(); if (!o || o.length !== 3 || new Set(o).size !== 3) bad++; else if (!o.some(k => k[0] === 'g')) noGun++; } return JSON.stringify({ noGun, bad, ok: svCardsOK().map(c => c[0]).filter(k => k[0] === 'g') }); })()`);
+ok(OF.noGun === 0 && OF.bad === 0, `200 offers: always 3 distinct cards, always a gun card among them (${OF.noGun} without, ${OF.bad} malformed)`);
+ok(OF.ok.every(k => ['g:S', 'g:L', 'g:H'].includes(k)) && !OF.ok.includes('g:A'), `with 3 guns only those 3 are offered (${OF.ok.join(',')})`);
+const GM = await J(`(() => { const s = run.survival; for (let i = 0; i < 30; i++) svApply('g:S'); return JSON.stringify({ L: s.guns[0].L, evo: s.guns[0].evo, evos: s.evos, offer: svCardsOK().map(c => c[0]).includes('g:S') }); })()`);
+ok(GM.L === 10 && !GM.evo && GM.evos.length === 0 && !GM.offer, `a gun stops at level 10 and is no longer offered; no evolution without its partner (${JSON.stringify(GM)})`);
+const EV = await J(`(() => { const s = run.survival; for (let i = 0; i < 30; i++) svApply('g:H'); const o = { hs: s.guns.map(g => [g.w, g.L, g.evo]), evos: s.evos.slice() };
+  for (let i = 0; i < 5; i++) svFire(); o.shots = world.shots.length; o.offer = svCardsOK().map(c => c[0]).filter(k => k[0] === 'g'); return JSON.stringify(o); })()`);
+ok(EV.hs[0][2] === true && EV.hs[1][2] === true && EV.evos.length === 1 && EV.evos[0] === 'HORNISSE', `Scatter and Hornet at level 10 both evolve into HORNISSE (${JSON.stringify(EV.hs)}, ${EV.evos})`);
+ok(!EV.offer.includes('g:S') && !EV.offer.includes('g:H'), `evolved guns are no longer offered (${EV.offer})`);
+const EV2 = await J(`(() => { const s = run.survival; s.guns = [{ w: 'L', L: 10, evo: false }, { w: 'A', L: 9, evo: false }]; s.evos = []; svApply('g:A'); return JSON.stringify({ evo: s.guns.map(g => g.evo), evos: s.evos }); })()`);
+ok(EV2.evo.every(Boolean) && EV2.evos.length === 1 && EV2.evos[0] === 'GEWITTER', `Laser and Arc at level 10 evolve into GEWITTER (${JSON.stringify(EV2)})`);
+const EV3 = await J(`(() => { const s = run.survival; s.guns = [{ w: 'S', L: 10, evo: false }, { w: 'L', L: 10, evo: false }]; s.evos = []; svApply('g:S'); return JSON.stringify({ evo: s.guns.map(g => g.evo), evos: s.evos }); })()`);
+ok(EV3.evo.every(e => !e) && EV3.evos.length === 0, `two level-10 guns that are not partners do not evolve (${JSON.stringify(EV3)})`);
+
+// ---------- 15. v0.2: enemy health ----------
+const HK = await J(`(() => { const s = run.survival; const k = []; for (const T of [0, 1800, 3600, 18000, 36000]) { s.T = T; k.push(svHpK()); } s.T = 0; return JSON.stringify(k); })()`);
+ok(HK[0] === 1 && Math.abs(HK[2] - 1.145) < 0.001 && Math.abs(HK[3] - 2.225) < 0.001 && Math.abs(HK[4] - 4.7) < 0.001, `svHpK is 1 at 0:00, 1.145 at 1:00, 2.225 at 5:00, 4.7 at 10:00 (${HK.map(x => x.toFixed(3))})`);
+const EH = await J(`(() => { const s = run.survival; const mk = () => E('heavy', { x: 100, y: 50 });
+  s.T = 0; const a = mk().hp; s.T = 18000; const b = mk().hp; const bs = E('pod', { x: 100, y: 50 }).hp; const bb = bs;
+  const sv = run.survival; run.survival = null; const c = mk().hp; const pod0 = E('pod', { x: 100, y: 50 }).hp; run.survival = sv; s.T = 0;
+  return JSON.stringify({ a, b, c, bs, pod0 }); })()`);
+ok(EH.a === EH.c && Math.abs(EH.b / EH.c - 2.225) < 0.001, `an enemy made in Survival at 5:00 has 2.225x the health (${EH.c} -> ${EH.b}); at 0:00 the same as outside (${EH.a})`);
+ok(EH.bs === EH.pod0, `a weapon pod is not scaled (${EH.bs} vs ${EH.pod0})`);
+
+// ---------- 16. v0.2: damage numbers ----------
+await peek('(startSurvival(), 0)'); await peek(READY);
+const DN = await J(`(() => { const s = run.survival; s.cd = 1e9; player.inv = 999; SVN.length = 0; const e = E('heavy', { x: player.x, y: player.y - 60 }); world.enemies.push(e); const hp0 = e.hp;
+  damage(e, 2); const n1 = SVN.length, v1 = SVN[0] && SVN[0].v; damage(e, 1); const n2 = SVN.length, v2 = SVN[0] && SVN[0].v; e.dead = true; return JSON.stringify({ hp0, hp: e.hp, n1, v1, n2, v2, low: !!lowFX }); })()`);
+ok(DN.hp < DN.hp0 && (DN.low || (DN.n1 === 1 && DN.v1 > 0)), `hitting an enemy makes a damage number (${DN.n1}, value ${DN.v1}, hp ${DN.hp0} -> ${DN.hp}${DN.low ? ', lowFX' : ''})`);
+ok(DN.low || (DN.n2 === 1 && DN.v2 > DN.v1), `a second hit on the same enemy adds to its number instead of a new one (${DN.n2} number, ${DN.v1} -> ${DN.v2})`);
+const DC = await J(`(() => { const s = run.survival; SVN.length = 0; const e = E('heavy', { x: 100, y: 50 }); world.enemies.push(e); const a = e.hp; damage(e, 1); const h1 = a - e.hp; s.dmg = 2; const b = e.hp; damage(e, 1); const h2 = b - e.hp; s.dmg = 1; e.dead = true; return JSON.stringify({ h1, h2 }); })()`);
+ok(Math.abs(DC.h2 / DC.h1 - 2) < 0.01, `the Firepower factor multiplies damage (${DC.h1} -> ${DC.h2} at x2)`);
+
+// ---------- 17. v0.2: the supply crate ----------
+const CR = await J(`(() => { const s = run.survival; s.cd = 1e9; player.inv = 999; s.guns = [{ w: 'S', L: 1, evo: false }]; s.cards = {}; const n = svCrateRoll(); const rolls = [1, 3, 5].includes(n);
+  const lv0 = s.guns[0].L, c0 = Object.keys(s.cards).length; svCrateOpen(3); const o = { rolls, crate: s.crate && s.crate.slice(), nOrbs: s.crate && s.crate.length, lv0, lv1: s.guns[0].L, cards: Object.keys(s.cards).length - c0, tele: s.tele.crates, orbs: s.tele.orbs };
+  const t0 = s.t, gf0 = gf; for (let i = 0; i < 90; i++) update(); o.t0 = t0; o.t1 = s.t; o.held = !!s.crate; return JSON.stringify(o); })()`);
+ok(CR.rolls && CR.nOrbs === 3 && CR.tele === 1 && CR.orbs === 3, `a 3-orb crate draws 3 upgrades at once (${JSON.stringify(CR.crate)}, crates ${CR.tele}, orbs ${CR.orbs})`);
+ok(CR.lv1 > CR.lv0 || CR.cards > 0, `the orbs were applied immediately (Scatter ${CR.lv0} -> ${CR.lv1}, ${CR.cards} new cards)`);
+ok(CR.held && CR.t0 === CR.t1, `update() waits while the crate is open (t ${CR.t0} -> ${CR.t1})`);
+await page.waitForTimeout(100);
+const CS = await J(`JSON.stringify({ open: document.getElementById('svAsk').classList.contains('open'), btn: !!document.getElementById('svCollect') })`);
+ok(CS.open && CS.btn, `the crate dialog is up with a Collect button (${JSON.stringify(CS)})`);
+const CC = await J(`(() => { const s = run.survival; svCrateClose(); const t0 = s.t; for (let i = 0; i < 60; i++) { player.inv = 999; update(); } return JSON.stringify({ crate: s.crate, open: document.getElementById('svAsk').classList.contains('open'), t0, t1: s.t }); })()`);
+ok(CC.crate === null && !CC.open && CC.t1 >= CC.t0 + 55, `svCrateClose lets the game run on (t ${CC.t0} -> ${CC.t1})`);
+const CF = await J(`(() => { const s = run.survival; s.guns = [{ w: 'S', L: 10, evo: false }, { w: 'L', L: 10, evo: false }, { w: 'H', L: 10, evo: false }]; s.evos = []; for (const k in SV_CARDS) s.cards[k] = SV_CARDS[k].max; const x0 = s.xp; svCrateOpen(3); return JSON.stringify({ crate: s.crate, evo: s.guns.map(g => g.evo), xp: s.xp - x0, lv: s.lv }); })()`);
+ok(CF.crate === null || CF.crate.every(k => typeof k === 'string'), `a crate on an almost maxed build draws only real cards (${JSON.stringify(CF.crate)})`);
+await peek('(svCrateClose(), 0)');
+const BD = await J(`(() => { const s = run.survival; s.crate = null; s.crateAt = 0; const e = E('heavy', { x: 100, y: 60, kind: 'x' }); e.dying = 90; const sh = feel.shake; svBossDown(e); return JSON.stringify({ d0: e.svD0, shake: feel.shake, crateAt: s.crateAt, gf, orbs: s.bossOrbs }); })()`);
+ok(BD.d0 === 90 && BD.shake >= 18 && BD.crateAt > BD.gf && BD.crateAt <= BD.gf + 150 && [3, 5].includes(BD.orbs), `svBossDown sets svD0, a shake and a crate time within 2.5 s (${JSON.stringify(BD)})`);
+await peek('(run.survival.crateAt = 0, 0)');
+
+// ---------- 18. v0.2: level 2 ----------
+await peek('(startSurvival(), 0)'); await peek(READY);
+const L2 = await J(`(() => { const s = run.survival, p = player; s.guns = [{ w: 'S', L: 5, evo: false }, { w: 'H', L: 3, evo: false }]; s.max = 150; s.hp = 30; s.cards = { dmg: 1 }; s.T = 5000; s.t = 5000;
+  const g0 = JSON.stringify(s.guns), lv0 = s.lv, run0 = run.survival; run.score = 777; run.bombs = 4;
+  svLevelDone();
+  const s2 = run.survival; return JSON.stringify({ same: s2 === run0, g0, g1: JSON.stringify(s2.guns), lvN: s2.lvN, level: run.sortie && run.sortie.level, t: s2.t, T: s2.T, hp: s2.hp, hpExp: 30 + 50, lv: s2.lv, lv0, cards: JSON.stringify(s2.cards), score: run.score, bombs: run.bombs, lives: run.lives, pl: player.lvl, wpn: player.wpn, state: app.state, lvT: s2.tele.lvT }); })()`);
+ok(L2.lvN === 2 && L2.level === 2 && L2.t === 0 && L2.state === 'play', `svLevelDone starts level 2 (lvN ${L2.lvN}, level ${L2.level}, level clock ${L2.t})`);
+ok(L2.same && L2.g0 === L2.g1 && L2.lv === L2.lv0 && L2.cards === '{"dmg":1}', `level 2 keeps the same run: guns ${L2.g1}, LV ${L2.lv}, cards ${L2.cards}`);
+ok(L2.hp === L2.hpExp && L2.T === 5000, `HP is topped up by a third of the maximum (30 -> ${L2.hp}), the run clock goes on (${L2.T})`);
+ok(L2.score === 777 && L2.bombs === 4 && L2.lives === 0 && L2.pl === 1 && L2.lvT.length === 1, `score and bombs carry over, no lives, the ship's own tier is 1 again (score ${L2.score}, bombs ${L2.bombs}, tier ${L2.pl})`);
+await peek(READY); await peek(STEP(600));
+const L2b = await J(`JSON.stringify({ state: app.state, t: run.survival.t, lvN: run.survival.lvN, err: localStorage.getItem('starfall-lasterror') })`);
+ok(L2b.state === 'play' && L2b.t > 400 && L2b.lvN === 2, `level 2 flies 600 steps (t ${L2b.t})`);
+const L3 = await J(`(() => { const s = run.survival; s.hp = Math.min(s.hp, 10); svLevelDone(); return JSON.stringify({ state: app.state, end: s.end, rec: JSON.parse(localStorage.getItem('feuervogel-survival') || 'null') }); })()`);
+ok(L3.state === 'over' && L3.end === 'won' && L3.rec && L3.rec.last && L3.rec.last.won === true && L3.rec.last.level === 2, `finishing level 2 ends the run as a win with the record (${L3.state}, ${L3.end}, wins ${L3.rec && L3.rec.wins})`);
+await peek('(toTitle(), 0)');
 
 await browser.close();
 console.log(bad ? `${bad} Survival check(s) failed, ${passed} passed.` : `Survival checks pass (${passed}).`);
