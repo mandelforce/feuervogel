@@ -35,7 +35,7 @@ Levels 1, 3, 4 and 6 were each flown from start to boss at 448, by fast-forwardi
 | 4 The Iron Forest | Cliffs and forest fill 448 | Ravenhold castle at x 112; its ground (legacy castle code) is laid out for 224, the right half plain cobbles | Arena needs reworking |
 | 6 The Harbour City | Harbour and city fill 448 | Black Fortress on the airfield apron, which the generator still builds 224 wide | Arena needs reworking |
 | 2 Sea of Sand | Flown 9,000 frames at 448 without an error (ship immortal). The generator now builds the level 448 wide: the port with sea to its right (ships and rigs fill it), the desert strip in the middle with rock and sand either side, craters, mines and tufts across the width (`sandSea`) | Sand Colossus: not flown; the boss ground is the Campaign's hand-drawn `bossland` (`index.html`, rail at `RAILX`), laid out for 224 | Generator done; arena needs reworking |
-| 5 The Winter Line | Not flown: the generator cannot paint the pass into the gorge at 448 | | Generator work |
+| 5 The Winter Line | Flown 9,000 frames at 448 without an error (ship immortal). The generator now builds the level 448 wide: frozen sea, harbour and farmland fill it; the valley (road, village, lake, forest, pass) stands in the middle with snowy mountain either side, and the road swings back to the left 224 columns ahead of the throat (`winterLand`, `oxAt`) | Train boss: not flown; the throat's tunnel portals, the yard's tracks and the gorge (`GZ`, the arena) are still laid out at fixed x for 224, so the arena sits in the left half with rock wall to its right | Generator done; arena needs reworking |
 
 **What carries over without work:**
 - The generated ground.
@@ -47,7 +47,7 @@ Levels 1, 3, 4 and 6 were each flown from start to boss at 448, by fast-forwardi
 **What needs a decision or work, level by level** (the plan for all of it: `docs/vogelfrei-plan.md`):
 1. **Boss arenas.** Anything placed at a fixed x (112, rails at 55/169, the castle) or built 224 wide stays in the left half. Each arena needs centring at 224 or rebuilding at 448. This is the largest item: one boss at a time.
 2. **Waves arriving off screen.** Done (build 1.2.6.85, owner: attackers come at you, targets stay in the world). The frenzy's and the director's attack waves come at the screen (`vfInView`), Kolibri and Pfeil use the screen's sides, and nothing beyond the screen's sides can be hit or fires. Bombers, heavies, ground and sea units and pickups stay in the world.
-3. **The generator's 224-only builders:** level 2's desert (`sandSea`) and level 5's gorge. Each needs its width opened up in `tools/citygen.js`, with the Node tests guarding the 224 output.
+3. **The generator's 224-only builders:** level 2's desert (`sandSea`, done) and level 5's valley (`winterLand`, done up to the throat; the gorge finale still 224). Each needs its width opened up in `tools/citygen.js`, with the Node tests guarding the 224 output.
 4. **Resume.** Done (build 1.2.6.85): the record and snapshot carry `vf`, and resuming rebuilds the level in the wide world.
 5. **Two players.** Done (build 1.2.6.85, owner's rule A): the camera follows the ships' midpoint and both are held on the screen.
 6. **Performance.** The ground is painted twice as wide, which is the known cost on phones.
