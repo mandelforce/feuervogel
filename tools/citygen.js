@@ -518,15 +518,15 @@ function generate(opts) {
   // 169) run on to the plan's end, into the boss arena. Wagons stand on the sidings; the through lines stay clear for the game's trains.
   function railYard() {
     const RC = P.railCorridor, YP = P.yard; if (!RL || !(RC || YP)) return null;
-    const sr = RL.sr, X = o => sr < 0 ? o : W - 1 - o, line = () => new Float32Array(L).fill(NaN), lines = [];
+    const sr = RL.sr, sh = YP ? P.yardShift | 0 : 0 /* yardShift: the yard moved sideways into the middle of a world wider than the 224 px strip it is laid out for (0 and no change at 224) */, X = o => sr < 0 ? o + sh : W - 1 - o - sh, line = () => new Float32Array(L).fill(NaN), lines = [];
     const put = (xs, y, o) => { if (y >= 0 && y < L) xs[y] = X(o); };
     const run = (o, ya, yb) => { const xs = line(); for (let y = Math.max(0, ya); y <= Math.min(L - 1, yb); y++) put(xs, y, o); lines.push(xs); return xs; };
     const bend = (oa, ya, ob, yb, xs) => { xs = xs || line(); const n = yb - ya; for (let k = 0; k <= n; k++) put(xs, ya + k, oa + (ob - oa) * smooth(0, 1, k / n)); if (!lines.includes(xs)) lines.push(xs); return xs; }; // a curve between two parallel tracks
     const diag = (oa, ya, ob, yb) => { const xs = line(); for (let y = ya; y <= yb; y++) put(xs, y, oa + (ob - oa) * (y - ya) / (yb - ya)); lines.push(xs); return xs; }; // a ladder or crossover: straight at about 1 in 3.3
-    const out = { sr, signals: [], lamps: [], wagons: [], x0: Math.min(X(27), X(199)), x1: Math.max(X(27), X(199)) };
+    const out = { sr, sh, signals: [], lamps: [], wagons: [], x0: Math.min(X(27), X(199)), x1: Math.max(X(27), X(199)) };
     const yC0 = RC ? Math.round(L * RC.at[0]) : null, yA = YP ? Math.round(L * YP.at[0]) : null, yB = YP ? Math.min(L - 1, Math.round(L * YP.at[1])) : null;
     // the pair: from the main line on curves of about 1 in 3.5 (the far line first), then straight to the plan's end
-    const y0 = yC0 !== null ? yC0 - 200 : yA - 640, oM = sr < 0 ? RL.xA : W - 1 - RL.xA /* the main line's offset: 18, or further in with railShift */, pA = bend(oM, y0, 131, y0 + 520), pB = bend(oM, y0 + 150, 93, y0 + 520);
+    const y0 = yC0 !== null ? yC0 - 200 : yA - 640, oM = (sr < 0 ? RL.xA : W - 1 - RL.xA) - sh /* the main line's offset: 18, or further in with railShift (less the yard's shift: X puts it back) */, yS = y0 - sh * 3 /* a shifted yard: the pair swings in over a longer run */, pA = bend(oM, yS, 131, y0 + 520), pB = bend(oM, yS + 150, 93, y0 + 520);
     for (let y = y0 + 521; y < L; y++) { put(pA, y, 131); put(pB, y, 93); }
     out.pair = [X(93), X(131)]; out.y0 = y0;
     if (yC0 !== null) { // a signal gantry over the pair after the junction, and the corridor's lamps
@@ -970,7 +970,7 @@ function generate(opts) {
     { const [a, b] = R(-17, 47); for (let y = ST.y0; y <= ST.y1; y++) for (let x = a; x <= b; x++) if (inB(x, y) && Kr[idx(x, y)] === K.NONE) { Kr[idx(x, y)] = K.WORKS; Br[idx(x, y)] = -1; } }
     plan.civic.push({ label: 'Station', x0: R(-16, 62)[0], y0: ST.y0, w: R(-16, 62)[1] - R(-16, 62)[0], h: ST.y1 - ST.y0, group: g });
   } })();
-  (() => { if (!YD || YD.y0y == null) return; const g = ++grpN, sr = YD.sr, X = o => sr < 0 ? o : W - 1 - o; // the yard's buildings on the strip between the sidings and the road
+  (() => { if (!YD || YD.y0y == null) return; const g = ++grpN, sr = YD.sr, X = o => sr < 0 ? o + YD.sh : W - 1 - o - YD.sh; // the yard's buildings on the strip between the sidings and the road
     const rectK = (x0, y0, w, h) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) if (!inB(x, y) || Kr[idx(x, y)] !== K.WORKS) return false; return true; };
     const box = (o, y, w, h, label, style, roof) => { const x0 = Math.min(X(o), X(o + w - 1)); if (!rectK(x0, y, w, h)) return null; const it = addItem({ t: 'works', label, x0, y0: y, w, h, ori: 'v', style, roof, seed: h32(seed, 57000 + y), dmg: 0, group: g }); fill(x0, y, w, h, K.BLDG, it.id); return it; };
     YD.box = box(181, YD.y0y + 14, 13, 10, 'Signal box', 'flat', 2);
@@ -1480,7 +1480,7 @@ function generate(opts) {
     // yard, on the beach's dunes, on squares and in parks.
     if (P.searchlights) { const posts = [], open = new Uint8Array(64); for (const k of [K.TURF, K.MEADOW, K.PARK, K.PLAZA, K.WORKS, K.BEACH, K.FIELD, K.GARDEN, K.LOT, K.COURT]) open[k] = 1;
       const okAt = (x, y, r) => { for (let yy = Math.round(y - r); yy <= y + r; yy++) for (let xx = Math.round(x - r); xx <= x + r; xx++) if (!inB(xx, yy) || !open[Kr[idx(xx, yy)]]) return false; return true; };
-      if (AB) posts.push(...AB.posts); if (FO) posts.push({ x: FO.clearing.x + FO.clearing.side * 8, y: FO.clearing.y - 4 }); if (YD && YD.y0y != null) posts.push({ x: YD.sr < 0 ? 188 : W - 189, y: YD.y0y + 180 });
+      if (AB) posts.push(...AB.posts); if (FO) posts.push({ x: FO.clearing.x + FO.clearing.side * 8, y: FO.clearing.y - 4 }); if (YD && YD.y0y != null) posts.push({ x: YD.sr < 0 ? 188 + YD.sh : W - 189 - YD.sh, y: YD.y0y + 180 });
       if (CO && CO.mode === 'beach') for (const f of P.variant ? [0.15, 0.35, 0.5, 0.65, 0.85] : [0.2, 0.5, 0.8]) { const x = Math.round(W * f); for (let d = 4; d < CO.duneD + 6; d += 2) { const y = Math.round(CO.wfH + CO.hd * d); if (inB(x, y) && Kr[idx(x, y)] === K.BEACH && Br[idx(x, y)] === -13 && okAt(x, y, 3)) { posts.push({ x, y }); break; } } } // on the dunes behind the beach
       for (const sq of plan.squares) posts.push({ x: sq.x0 + sq.w / 2, y: sq.y0 + sq.h / 2 }); for (const pk of plan.parks) posts.push({ x: Math.round(plan.mx[(pk.ya + pk.yb) >> 1] + pk.s * 30), y: (pk.ya + pk.yb) >> 1 });
       const used = []; for (const pt of posts) { if (!okAt(pt.x, pt.y, 3) || used.some(u => Math.hypot(u.x - pt.x, u.y - pt.y) < (P.variant ? 50 : 70))) continue; used.push(pt);

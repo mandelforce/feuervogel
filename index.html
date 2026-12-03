@@ -1122,15 +1122,15 @@ function generate(opts) {
   // 169) run on to the plan's end, into the boss arena. Wagons stand on the sidings; the through lines stay clear for the game's trains.
   function railYard() {
     const RC = P.railCorridor, YP = P.yard; if (!RL || !(RC || YP)) return null;
-    const sr = RL.sr, X = o => sr < 0 ? o : W - 1 - o, line = () => new Float32Array(L).fill(NaN), lines = [];
+    const sr = RL.sr, sh = YP ? P.yardShift | 0 : 0 /* yardShift: the yard moved sideways into the middle of a world wider than the 224 px strip it is laid out for (0 and no change at 224) */, X = o => sr < 0 ? o + sh : W - 1 - o - sh, line = () => new Float32Array(L).fill(NaN), lines = [];
     const put = (xs, y, o) => { if (y >= 0 && y < L) xs[y] = X(o); };
     const run = (o, ya, yb) => { const xs = line(); for (let y = Math.max(0, ya); y <= Math.min(L - 1, yb); y++) put(xs, y, o); lines.push(xs); return xs; };
     const bend = (oa, ya, ob, yb, xs) => { xs = xs || line(); const n = yb - ya; for (let k = 0; k <= n; k++) put(xs, ya + k, oa + (ob - oa) * smooth(0, 1, k / n)); if (!lines.includes(xs)) lines.push(xs); return xs; }; // a curve between two parallel tracks
     const diag = (oa, ya, ob, yb) => { const xs = line(); for (let y = ya; y <= yb; y++) put(xs, y, oa + (ob - oa) * (y - ya) / (yb - ya)); lines.push(xs); return xs; }; // a ladder or crossover: straight at about 1 in 3.3
-    const out = { sr, signals: [], lamps: [], wagons: [], x0: Math.min(X(27), X(199)), x1: Math.max(X(27), X(199)) };
+    const out = { sr, sh, signals: [], lamps: [], wagons: [], x0: Math.min(X(27), X(199)), x1: Math.max(X(27), X(199)) };
     const yC0 = RC ? Math.round(L * RC.at[0]) : null, yA = YP ? Math.round(L * YP.at[0]) : null, yB = YP ? Math.min(L - 1, Math.round(L * YP.at[1])) : null;
     // the pair: from the main line on curves of about 1 in 3.5 (the far line first), then straight to the plan's end
-    const y0 = yC0 !== null ? yC0 - 200 : yA - 640, oM = sr < 0 ? RL.xA : W - 1 - RL.xA /* the main line's offset: 18, or further in with railShift */, pA = bend(oM, y0, 131, y0 + 520), pB = bend(oM, y0 + 150, 93, y0 + 520);
+    const y0 = yC0 !== null ? yC0 - 200 : yA - 640, oM = (sr < 0 ? RL.xA : W - 1 - RL.xA) - sh /* the main line's offset: 18, or further in with railShift (less the yard's shift: X puts it back) */, yS = y0 - sh * 3 /* a shifted yard: the pair swings in over a longer run */, pA = bend(oM, yS, 131, y0 + 520), pB = bend(oM, yS + 150, 93, y0 + 520);
     for (let y = y0 + 521; y < L; y++) { put(pA, y, 131); put(pB, y, 93); }
     out.pair = [X(93), X(131)]; out.y0 = y0;
     if (yC0 !== null) { // a signal gantry over the pair after the junction, and the corridor's lamps
@@ -1574,7 +1574,7 @@ function generate(opts) {
     { const [a, b] = R(-17, 47); for (let y = ST.y0; y <= ST.y1; y++) for (let x = a; x <= b; x++) if (inB(x, y) && Kr[idx(x, y)] === K.NONE) { Kr[idx(x, y)] = K.WORKS; Br[idx(x, y)] = -1; } }
     plan.civic.push({ label: 'Station', x0: R(-16, 62)[0], y0: ST.y0, w: R(-16, 62)[1] - R(-16, 62)[0], h: ST.y1 - ST.y0, group: g });
   } })();
-  (() => { if (!YD || YD.y0y == null) return; const g = ++grpN, sr = YD.sr, X = o => sr < 0 ? o : W - 1 - o; // the yard's buildings on the strip between the sidings and the road
+  (() => { if (!YD || YD.y0y == null) return; const g = ++grpN, sr = YD.sr, X = o => sr < 0 ? o + YD.sh : W - 1 - o - YD.sh; // the yard's buildings on the strip between the sidings and the road
     const rectK = (x0, y0, w, h) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) if (!inB(x, y) || Kr[idx(x, y)] !== K.WORKS) return false; return true; };
     const box = (o, y, w, h, label, style, roof) => { const x0 = Math.min(X(o), X(o + w - 1)); if (!rectK(x0, y, w, h)) return null; const it = addItem({ t: 'works', label, x0, y0: y, w, h, ori: 'v', style, roof, seed: h32(seed, 57000 + y), dmg: 0, group: g }); fill(x0, y, w, h, K.BLDG, it.id); return it; };
     YD.box = box(181, YD.y0y + 14, 13, 10, 'Signal box', 'flat', 2);
@@ -2084,7 +2084,7 @@ function generate(opts) {
     // yard, on the beach's dunes, on squares and in parks.
     if (P.searchlights) { const posts = [], open = new Uint8Array(64); for (const k of [K.TURF, K.MEADOW, K.PARK, K.PLAZA, K.WORKS, K.BEACH, K.FIELD, K.GARDEN, K.LOT, K.COURT]) open[k] = 1;
       const okAt = (x, y, r) => { for (let yy = Math.round(y - r); yy <= y + r; yy++) for (let xx = Math.round(x - r); xx <= x + r; xx++) if (!inB(xx, yy) || !open[Kr[idx(xx, yy)]]) return false; return true; };
-      if (AB) posts.push(...AB.posts); if (FO) posts.push({ x: FO.clearing.x + FO.clearing.side * 8, y: FO.clearing.y - 4 }); if (YD && YD.y0y != null) posts.push({ x: YD.sr < 0 ? 188 : W - 189, y: YD.y0y + 180 });
+      if (AB) posts.push(...AB.posts); if (FO) posts.push({ x: FO.clearing.x + FO.clearing.side * 8, y: FO.clearing.y - 4 }); if (YD && YD.y0y != null) posts.push({ x: YD.sr < 0 ? 188 + YD.sh : W - 189 - YD.sh, y: YD.y0y + 180 });
       if (CO && CO.mode === 'beach') for (const f of P.variant ? [0.15, 0.35, 0.5, 0.65, 0.85] : [0.2, 0.5, 0.8]) { const x = Math.round(W * f); for (let d = 4; d < CO.duneD + 6; d += 2) { const y = Math.round(CO.wfH + CO.hd * d); if (inB(x, y) && Kr[idx(x, y)] === K.BEACH && Br[idx(x, y)] === -13 && okAt(x, y, 3)) { posts.push({ x, y }); break; } } } // on the dunes behind the beach
       for (const sq of plan.squares) posts.push({ x: sq.x0 + sq.w / 2, y: sq.y0 + sq.h / 2 }); for (const pk of plan.parks) posts.push({ x: Math.round(plan.mx[(pk.ya + pk.yb) >> 1] + pk.s * 30), y: (pk.ya + pk.yb) >> 1 });
       const used = []; for (const pt of posts) { if (!okAt(pt.x, pt.y, 3) || used.some(u => Math.hypot(u.x - pt.x, u.y - pt.y) < (P.variant ? 50 : 70))) continue; used.push(pt);
@@ -10416,7 +10416,7 @@ function infoRails(b, th, river, rw, island, lake, q) {
   if (b === 'factory') rails.push(RAILX);
   const bossy = b === 'bossland' || (b === 'coastDown' && q < 0);
   if (bossy && th === 1) rails.push(...YARD_T.slice(1));
-  if ((bossy || (b === 'country' && q >= 33)) && th === 3) rails.push(BOSSRAIL - 19, BOSSRAIL + 19);
+  if ((bossy || (b === 'country' && q >= 33)) && th === 3) rails.push(AX(BOSSRAIL - 19), AX(BOSSRAIL + 19)); /* (the supergun's rails: in the middle of the wide world, AX is the identity at 224) */
   return { b, th, river, rw, island, lake, rail: rails.length ? rails[0] : null, rails, q };
 }
 // Enigma Run: the legacy biome name for a sortie template. The old director, placement and spawn code understand only these names (spec 15.1, 15.8 item 9).
@@ -10434,7 +10434,7 @@ function sortieInfo(S, p, c) {
   I = infoRails(b, S.theme, river, rw, island, null, c);
   if (S.arenaYard && !g) { I.yard = true; for (const r of YARD_T.slice(1)) if (!I.rails.includes(r)) I.rails.push(r); I.rail = I.rails[0]; } /* (the yard's tracks; its ground type is 'ryard', see classify) */
   if (S.straight && b === 'city' && !I.rails.includes(RAILX)) I.rails.push(RAILX); /* (the temperate old land: the railway runs on through the town, on its street column) */
-  if (!g && (S.arenaRails || S.arenaTracks)) I.rails.push(...(S.arenaRails || S.arenaTracks)); // level 3: the yard's outer tracks run on through the arena; a composed city that ends in its rail yard: the tracks only (arenaTracks: no trains, they use Math.random)
+  if (!g && S.theme === 3 && S.arenaRails) I.rails = I.rails.map(r => r === RAILX ? AX(RAILX) : r); /* (level 3's arena in the wide world: the old line beside the yard's tracks moves with them) */ if (!g && (S.arenaRails || S.arenaTracks)) I.rails.push(...(S.arenaRails || S.arenaTracks.map(AX))); // level 3: the yard's outer tracks run on through the arena; a composed city that ends in its rail yard: the tracks only (arenaTracks: no trains, they use Math.random)
   if (planned && !(S.arenaYard && !g)) { I.plan = true; I.rails = []; I.rail = null; } else if (planned) I.plan = true; /* (the city's generated yard keeps its eight tracks for the trains and the placement code) */ // painted and typed from the settlement plan, which lays its own railway (theme 5 has no legacy rail before it)
   if (m.size > 400) m.clear(); m.set(p, I); return I;
 }
@@ -11289,7 +11289,7 @@ function railEnds(p) { let v = railEndCache.get(p); if (!v) { v = railEndsC(p); 
 function railEndsC(p) {
   const I = info(p), out = [];
   if (I.th === 1 && I.b === 'bossland' && info(p - 1).b !== 'bossland' && !(run.sortie && run.sortie.level === 5)) { for (const r of YARD_T.slice(1)) out.push({ r, wy: -p * CH + CH - 7, up: false, main: false }); return out; }
-  if (I.th === 3 && I.b === 'country' && I.q === 33) { for (const r of [BOSSRAIL - 19, BOSSRAIL + 19]) out.push({ r, wy: -p * CH + CH - 7, up: false, main: false }); return out; }
+  if (I.th === 3 && I.b === 'country' && I.q === 33) { for (const r of [AX(BOSSRAIL - 19), AX(BOSSRAIL + 19)]) out.push({ r, wy: -p * CH + CH - 7, up: false, main: false }); return out; }
   if ((I.b !== 'coastUp' && I.b !== 'coastDown') || !I.rails.length) return out;
   for (const r of I.rails) {
     const up = I.b === 'coastUp', c = coastLine(r, p);
@@ -13398,6 +13398,7 @@ const ENIGMA_SEQ = [
 ];
 // The boss arena's rails besides the Campaign's (level 3: the marshalling yard's two outer tracks run on through the supergun's bossland).
 const ENIGMA_ARENA = { 3: { arenaRails: [55, 169] } };
+const arenaFor = level => ENIGMA_ARENA[level] && level === 3 ? { arenaRails: ENIGMA_ARENA[3].arenaRails.map(AX) } : ENIGMA_ARENA[level]; /* (level 3's outer tracks, in the middle of the wide world) */
 // Weather plans (spec 8), per level: the strength of each effect by segment, blended between segment middles. Level 3: low mist over the
 // farmland and among the forest's trees.
 const ENIGMA_WEATHER = { 3: { mist: { farmland: 0.6, forest_deciduous: 0.45 }, clouds: { low: { mist: 0.6, stratus: 0.4 }, high: 'cirrus' } } }; // clouds: the generator's cloud types for the low clouds (weights) and the high ones (owner: see-through, in the mist's mood)
@@ -13557,7 +13558,7 @@ function buildSortie(level, seed, C) { // C: a composed sortie (SortieCompose.co
     // isles: level 1, whose islands are a settlement plan (spec 17.4) up to the fortified beach, the legacy ground after it.
     gen: city ? 6 : level === 2 ? 2 : level === 3 ? 3 : level === 4 ? 4 : level === 5 ? 5 : 0, seq: one, isles: one, // levels 2 and 3: their own ground too (spec 18, 16.z)
     bossAt: C ? composedBossAt(C, segs, at) : city || level === 2 ? at + 5 : level === 3 || level === 4 ? at + 3 : level === 5 ? at + yardWait() : one ? segs[segs.length - 1].start + 1 : null, arcLen: C ? composedBossAt(C, segs, at) : city || level === 2 ? at + 5 : level === 3 || level === 4 ? at + 3 : level === 5 ? at + yardWait() : one ? segs[segs.length - 1].start + 1 : null, /* (a composed sortie: the kit's boss rule, C.boss; the Campaign: its level's) */ // level 3: the supergun 3 chunks into its arena, as in the Campaign
-    ...ENIGMA_ARENA[level], ...(C && C.arenaTracks ? { arenaTracks: C.arenaTracks } : null), ...(C && C.bossVar ? { bossVar: C.bossVar } : null), ...(C && C.ravenMid ? { ravenMid: true } : null), ...(C && C.castleRuin ? { castleRuin: true } : null), ...(C && C.cityArena ? { cityArena: C.cityArena } : null), ...(C && C.arenaYard ? { arenaYard: true } : null), ...(C && C.arenaLand ? { arenaLand: true } : null), ...(C && C.arenaSea ? { arenaSea: true, legacyTail: C.legacyTail | 0 } : null), ...(C && C.game.legacyGrid ? { straight: true } : null), /* (a kit whose plan ends in the old land: straight roads on the built-up grounds, plan 12.20) */ name: STAGE_NAMES[theme], rng: k => sortieHash((seed | 0) + ENIGMA_RNG[i] * 977, k), ud: city || (level >= 2 && level <= 5) ? sortieUD(segs, at) : null };
+    ...arenaFor(level), ...(C && C.arenaTracks ? { arenaTracks: C.arenaTracks } : null), ...(C && C.bossVar ? { bossVar: C.bossVar } : null), ...(C && C.ravenMid ? { ravenMid: true } : null), ...(C && C.castleRuin ? { castleRuin: true } : null), ...(C && C.cityArena ? { cityArena: C.cityArena } : null), ...(C && C.arenaYard ? { arenaYard: true } : null), ...(C && C.arenaLand ? { arenaLand: true } : null), ...(C && C.arenaSea ? { arenaSea: true, legacyTail: C.legacyTail | 0 } : null), ...(C && C.game.legacyGrid ? { straight: true } : null), /* (a kit whose plan ends in the old land: straight roads on the built-up grounds, plan 12.20) */ name: STAGE_NAMES[theme], rng: k => sortieHash((seed | 0) + ENIGMA_RNG[i] * 977, k), ud: city || (level >= 2 && level <= 5) ? sortieUD(segs, at) : null };
 }
 // Urbanisation U (0 open farmland .. 1 city centre) and damage D (0 .. 1) per sortie chunk (spec 15.2): each segment's value at its middle, linear
 // in between, so nothing changes abruptly at a segment border. Segments without their own U (industry, station) keep the U before them.
@@ -13690,6 +13691,7 @@ function sortiePlanLevel3(S) {
   const n = S.len, fr = t => { const g = S.segs.find(q => q.t === t); return [g.start / n, (g.start + g.n) / n]; }, y0w = -world.stageBaseP * CH + CH - 1;
   const params = { L: n * CH, road0: roadXl(y0w), industryAt: [fr('industrial_power'), fr('industrial_light')], powerAt: fr('industrial_power'), pylons: { to: fr('farmland')[1] },
     airbase: { at: fr('airbase_searchlight') }, forestAt: fr('forest_deciduous'), railCorridor: { at: fr('rail_corridor') }, yard: { at: [fr('station_marshalling')[0], 1] } };
+  if (W > SW) params.yardShift = (W - SW) / 2; /* (the wide world: the yard, whose tracks run on into the supergun's arena, lies in the middle, as the arena does) */
   if (S.variant > 0) { /* the first loop: the stretches moved, so the density and the damage follow them (the preset's curves are for the first pass's order); the rail a little further in, the beach a little deeper, more searchlight posts (params.variant) */
     const L3D = { beach_fortified: [0.12, 0.3], industrial_power: [0.5, 0.35], farmland: [0.06, 0.1], city_small: [0.58, 0.95], airbase_searchlight: [0.05, 0.3], forest_deciduous: [0.03, 0.3], industrial_light: [0.64, 0.3], rail_corridor: [0.1, 0.3], station_marshalling: [0.18, 0.4] }, dens = [], dmg = [];
     for (const g of S.segs) { const v = L3D[g.t] || [0.1, 0.3], f = (g.start + g.n / 2) / n; dens.push([f, v[0]]); dmg.push([f, v[1]]); }
@@ -17377,7 +17379,7 @@ function spawnBoss() {
   });
   if (app.state === 'play') playSong(def.song || 'boss', false);
   const sc = Math.floor(world.scroll);
-  const bossE = E('boss', { kind, x: def.x || W / 2, y: def.world ? -100 : def.y, surface: true, air: !!def.air, big: true, parts: ps, spin: 0, chargeT: 0, spot: 0, score: def.score * (run.loop + 1), onDead: bossDead });
+  const bossE = E('boss', { kind, x: kind === 'railgun' && def.x ? AX(def.x) /* (the supergun on its rails in the middle of the wide world) */ : def.x || W / 2, y: def.world ? -100 : def.y, surface: true, air: !!def.air, big: true, parts: ps, spin: 0, chargeT: 0, spot: 0, score: def.score * (run.loop + 1), onDead: bossDead });
   if (def.world) { bossE.world = true; bossE.wx = 112; bossE.wy = -sc - 80 - 1120; bossE.x = 112; bossE.y = bossE.wy + sc; bossE.gateWy = bossE.wy + 1120; bossE.hw = 42; bossE.hh = 42; }
   if (def.setup) def.setup(bossE, sc);
   world.enemies.push(bossE);
