@@ -518,15 +518,15 @@ function generate(opts) {
   // 169) run on to the plan's end, into the boss arena. Wagons stand on the sidings; the through lines stay clear for the game's trains.
   function railYard() {
     const RC = P.railCorridor, YP = P.yard; if (!RL || !(RC || YP)) return null;
-    const sr = RL.sr, X = o => sr < 0 ? o : W - 1 - o, line = () => new Float32Array(L).fill(NaN), lines = [];
+    const sr = RL.sr, sh = YP ? P.yardShift | 0 : 0 /* yardShift: the yard moved sideways into the middle of a world wider than the 224 px strip it is laid out for (0 and no change at 224) */, X = o => sr < 0 ? o + sh : W - 1 - o - sh, line = () => new Float32Array(L).fill(NaN), lines = [];
     const put = (xs, y, o) => { if (y >= 0 && y < L) xs[y] = X(o); };
     const run = (o, ya, yb) => { const xs = line(); for (let y = Math.max(0, ya); y <= Math.min(L - 1, yb); y++) put(xs, y, o); lines.push(xs); return xs; };
     const bend = (oa, ya, ob, yb, xs) => { xs = xs || line(); const n = yb - ya; for (let k = 0; k <= n; k++) put(xs, ya + k, oa + (ob - oa) * smooth(0, 1, k / n)); if (!lines.includes(xs)) lines.push(xs); return xs; }; // a curve between two parallel tracks
     const diag = (oa, ya, ob, yb) => { const xs = line(); for (let y = ya; y <= yb; y++) put(xs, y, oa + (ob - oa) * (y - ya) / (yb - ya)); lines.push(xs); return xs; }; // a ladder or crossover: straight at about 1 in 3.3
-    const out = { sr, signals: [], lamps: [], wagons: [], x0: Math.min(X(27), X(199)), x1: Math.max(X(27), X(199)) };
+    const out = { sr, sh, signals: [], lamps: [], wagons: [], x0: Math.min(X(27), X(199)), x1: Math.max(X(27), X(199)) };
     const yC0 = RC ? Math.round(L * RC.at[0]) : null, yA = YP ? Math.round(L * YP.at[0]) : null, yB = YP ? Math.min(L - 1, Math.round(L * YP.at[1])) : null;
     // the pair: from the main line on curves of about 1 in 3.5 (the far line first), then straight to the plan's end
-    const y0 = yC0 !== null ? yC0 - 200 : yA - 640, oM = sr < 0 ? RL.xA : W - 1 - RL.xA /* the main line's offset: 18, or further in with railShift */, pA = bend(oM, y0, 131, y0 + 520), pB = bend(oM, y0 + 150, 93, y0 + 520);
+    const y0 = yC0 !== null ? yC0 - 200 : yA - 640, oM = (sr < 0 ? RL.xA : W - 1 - RL.xA) - sh /* the main line's offset: 18, or further in with railShift (less the yard's shift: X puts it back) */, yS = y0 - sh * 3 /* a shifted yard: the pair swings in over a longer run */, pA = bend(oM, yS, 131, y0 + 520), pB = bend(oM, yS + 150, 93, y0 + 520);
     for (let y = y0 + 521; y < L; y++) { put(pA, y, 131); put(pB, y, 93); }
     out.pair = [X(93), X(131)]; out.y0 = y0;
     if (yC0 !== null) { // a signal gantry over the pair after the junction, and the corridor's lamps
@@ -970,7 +970,7 @@ function generate(opts) {
     { const [a, b] = R(-17, 47); for (let y = ST.y0; y <= ST.y1; y++) for (let x = a; x <= b; x++) if (inB(x, y) && Kr[idx(x, y)] === K.NONE) { Kr[idx(x, y)] = K.WORKS; Br[idx(x, y)] = -1; } }
     plan.civic.push({ label: 'Station', x0: R(-16, 62)[0], y0: ST.y0, w: R(-16, 62)[1] - R(-16, 62)[0], h: ST.y1 - ST.y0, group: g });
   } })();
-  (() => { if (!YD || YD.y0y == null) return; const g = ++grpN, sr = YD.sr, X = o => sr < 0 ? o : W - 1 - o; // the yard's buildings on the strip between the sidings and the road
+  (() => { if (!YD || YD.y0y == null) return; const g = ++grpN, sr = YD.sr, X = o => sr < 0 ? o + YD.sh : W - 1 - o - YD.sh; // the yard's buildings on the strip between the sidings and the road
     const rectK = (x0, y0, w, h) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) if (!inB(x, y) || Kr[idx(x, y)] !== K.WORKS) return false; return true; };
     const box = (o, y, w, h, label, style, roof) => { const x0 = Math.min(X(o), X(o + w - 1)); if (!rectK(x0, y, w, h)) return null; const it = addItem({ t: 'works', label, x0, y0: y, w, h, ori: 'v', style, roof, seed: h32(seed, 57000 + y), dmg: 0, group: g }); fill(x0, y, w, h, K.BLDG, it.id); return it; };
     YD.box = box(181, YD.y0y + 14, 13, 10, 'Signal box', 'flat', 2);
@@ -1480,7 +1480,7 @@ function generate(opts) {
     // yard, on the beach's dunes, on squares and in parks.
     if (P.searchlights) { const posts = [], open = new Uint8Array(64); for (const k of [K.TURF, K.MEADOW, K.PARK, K.PLAZA, K.WORKS, K.BEACH, K.FIELD, K.GARDEN, K.LOT, K.COURT]) open[k] = 1;
       const okAt = (x, y, r) => { for (let yy = Math.round(y - r); yy <= y + r; yy++) for (let xx = Math.round(x - r); xx <= x + r; xx++) if (!inB(xx, yy) || !open[Kr[idx(xx, yy)]]) return false; return true; };
-      if (AB) posts.push(...AB.posts); if (FO) posts.push({ x: FO.clearing.x + FO.clearing.side * 8, y: FO.clearing.y - 4 }); if (YD && YD.y0y != null) posts.push({ x: YD.sr < 0 ? 188 : W - 189, y: YD.y0y + 180 });
+      if (AB) posts.push(...AB.posts); if (FO) posts.push({ x: FO.clearing.x + FO.clearing.side * 8, y: FO.clearing.y - 4 }); if (YD && YD.y0y != null) posts.push({ x: YD.sr < 0 ? 188 + YD.sh : W - 189 - YD.sh, y: YD.y0y + 180 });
       if (CO && CO.mode === 'beach') for (const f of P.variant ? [0.15, 0.35, 0.5, 0.65, 0.85] : [0.2, 0.5, 0.8]) { const x = Math.round(W * f); for (let d = 4; d < CO.duneD + 6; d += 2) { const y = Math.round(CO.wfH + CO.hd * d); if (inB(x, y) && Kr[idx(x, y)] === K.BEACH && Br[idx(x, y)] === -13 && okAt(x, y, 3)) { posts.push({ x, y }); break; } } } // on the dunes behind the beach
       for (const sq of plan.squares) posts.push({ x: sq.x0 + sq.w / 2, y: sq.y0 + sq.h / 2 }); for (const pk of plan.parks) posts.push({ x: Math.round(plan.mx[(pk.ya + pk.yb) >> 1] + pk.s * 30), y: (pk.ya + pk.yb) >> 1 });
       const used = []; for (const pt of posts) { if (!okAt(pt.x, pt.y, 3) || used.some(u => Math.hypot(u.x - pt.x, u.y - pt.y) < (P.variant ? 50 : 70))) continue; used.push(pt);
@@ -4315,7 +4315,7 @@ function freezeSea(plan) {
 // Level 5's plan from its segments (preset winterLine): a village-preset town with a 'shore' coast and a side harbour in a bay, its density
 // low over the farmland, middling round the harbour and highest in the village (whose green sits at the peak).
 function winterLine(o) {
-  const P0 = Object.assign({}, PRESETS[o.preset] || PRESETS.winterLine, o.params || {}), CHp = P0.chunk || 64, segs = P0.segs, seed = o.seed | 0;
+  const P0 = Object.assign({}, PRESETS[o.preset] || PRESETS.winterLine, o.params || {}), CHp = P0.chunk || 64, segs = P0.segs, seed = o.seed | 0, W = P0.W || 224; /* (the wide world's 448: the town plan, the islets and the mountain land are each generated at the plan's width) */
   const k1 = segs.findIndex(g => g.t === 'farmland_winter'), low = segs.slice(0, k1 < 0 ? segs.length : k1 + 1), high = segs.slice(low.length); // the town plan up to the first farmland, the mountain land after it
   const L = low.reduce((a, g) => a + g.n, 0) * CHp, at = {}; { let y = 0; for (const g of low) { if (!at[g.t]) at[g.t] = [y, y + g.n * CHp]; y += g.n * CHp; } }
   const sea = at.open_sea_ice || [0, 192], hb = at.harbour_winter || [sea[1], sea[1] + 320], f = y => clamp(y / L, 0, 1);
@@ -4326,14 +4326,14 @@ function winterLine(o) {
   delete params.segs; delete params.builder;
   const A = withPerimeter({ seed, preset: 'villageWinter', params }); markSlotRoofs(A); calmWater(A); winterize(A);
   const nPre = (() => { let k = 0; while (k < segs.length && ISLE_OPEN.has(segs[k].t)) k++; return k; })(), Li = segs.slice(0, nPre).reduce((a2, g) => a2 + g.n, 0) * CHp; /* (an island opener, plan 12.22: islet bands in the frozen sea before the harbour; they take chunks of the open sea's own, so the length is the same) */
-  if (Li) { const fw = (A.shipLanes || []).filter(l => l.y0 < Li), fx0 = Math.min(...fw.map(l => l.x - l.w / 2)), fx1 = Math.max(...fw.map(l => l.x + l.w / 2)), pr = { segs: segs.slice(0, nPre).map(g => Object.assign({}, g)), climate: 'winter', opener: true }; if (fw.length) Object.assign(pr, { laneX: Math.round((fx0 + fx1) / 2), lane: Math.ceil(fx1 - fx0) + 8 });
+  if (Li) { const fw = (A.shipLanes || []).filter(l => l.y0 < Li), fx0 = Math.min(...fw.map(l => l.x - l.w / 2)), fx1 = Math.max(...fw.map(l => l.x + l.w / 2)), pr = { W, segs: segs.slice(0, nPre).map(g => Object.assign({}, g)), climate: 'winter', opener: true }; if (fw.length) Object.assign(pr, { laneX: Math.round((fx0 + fx1) / 2), lane: Math.ceil(fx1 - fx0) + 8 });
     const I = islands({ seed: h32(seed, 3), preset: 'islands', params: pr }); markSlotRoofs(I); calmWater(I); winterize(I);
     A.slots = A.slots.filter(q => !(q.kind === 'sub' && q.y < Li)); A.slots.forEach((q, i) => { q.id = i; }); A.iceBreaks = (A.iceBreaks || []).filter(q => q.y >= Li); if (A.iceSea) A.iceSea.holes = A.iceSea.holes.filter(q => q.y >= Li); /* (the U-boats' holes and breaks are among the open ice only) */
     overlayIsles(A, I, Li); }
   if (!high.length) { A.preset = o.preset || 'winterLine'; A.segs = segs.map(g => Object.assign({}, g)); return A; }
   const fin = P0.finale || null, Lr = high.reduce((a, g) => a + g.n, 0) * CHp, arenaOn = !!fin && fin !== 'depot' && fin !== 'railgorge' && fin !== 'airhead' && fin !== 'railend', depotRows = fin === 'depot' && P0.depotArena ? P0.depotArena * CHp : fin === 'railgorge' && P0.railArena ? P0.railArena * CHp : 0, Lb = Lr + (arenaOn ? (P0.arena || 16) * CHp : depotRows), feats = []; { let y = 0; for (const g of high) { const a0 = y / Lb, a1 = (y + g.n * CHp) / Lb; y += g.n * CHp; const kind = { village: 'village', lake_valley: 'lake', forest_conifer: 'forest', pass: 'pass', farmland_winter: 'throat' }[g.t] || 'plain'; feats.push(Object.assign({ kind, at0: kind === 'village' ? Math.max(a0, 60 / Lb) : a0, at1: a1, seg: g.t, basin: kind === 'pass' && !!P0.variant }, groundDials(g.p, WINTER_DIALS))); } } // (station and airbase are plain valley until their own ground is built)
   if (arenaOn) feats.push({ kind: 'arena', at0: Lr / Lb, at1: 1 }); // the finale reaches on past the level's end into the boss's arena
-  const B = winterLand({ seed: h32(seed, 5), preset: 'mountainVillage', params: { L: Lb, road0: A.mx[L - 1], rise: 80, features: feats, finale: fin, joinRoad: P0.joinRoad, harbourIce: P0.harbourIce, depotRows } }); markSlotRoofs(B);
+  const B = winterLand({ seed: h32(seed, 5), preset: 'mountainVillage', params: { W, L: Lb, road0: A.mx[L - 1], rise: 80, features: feats, finale: fin, joinRoad: P0.joinRoad, harbourIce: P0.harbourIce, depotRows } }); markSlotRoofs(B);
   for (let x = 0; x < A.W; x++) { const top = (L - 1) * A.W + x, n = 6 + Math.round(16 * vn(x * 0.045, 3.3)); if (A.K[top] !== K.FIELD) continue; for (let y = 0; y < n; y++) { const i = y * A.W + x; if (B.K[i] !== K.MEADOW || B.B[i] !== -1 || B.hgt[i] > 3) break; B.K[i] = K.FIELD; B.F[i] = A.F[top]; } } // the fields run on a little into the valley and end raggedly, not on a line
   const plan = stackPlans(A, B, o.preset || 'winterLine'); if (A.shore) { plan.shore = new Uint8Array(plan.W * plan.L).fill(255); plan.shore.set(A.shore); } plan.segs = segs.map(g => Object.assign({}, g)); if (fin === 'depot' || fin === 'railgorge' || fin === 'airhead' || fin === 'railend') plan.softRock = true; return plan;
 }
@@ -4361,14 +4361,15 @@ function winterLand(o) {
   const free = (x0, y0, w, h, m = 0) => { for (let y = y0 - m; y < y0 + h + m; y++) for (let x = x0 - m; x < x0 + w + m; x++) if (!inB(x, y) || reserved[idx(x, y)]) return false; return true; };
   // 1. the road along the valley floor (a tank route)
   const c0 = 96 + rnd(1) * 32, amp = 8 + rnd(2) * 12, fr = 0.006 + rnd(3) * 0.004, ph = rnd(4) * 6.283;
-  for (let y = 0; y < L; y++) { const m = clamp(c0 + amp * Math.sin(y * fr + ph), 70, W - 70); plan.mx[y] = P.road0 !== undefined ? lerp(P.road0, m, smooth(0, 160, y)) : m; }
+  const ox = Math.round((W - 224) / 2), thF0 = (P.features || []).find(F => F.kind === 'throat'), yT0 = thF0 ? Math.round(L * thF0.at0) + 24 : -1, oxAt = y => !ox ? 0 : thF0 ? ox * (1 - smooth(yT0 - 640, yT0 - 160, y)) : ox; /* (the valley's strip is laid out for 224 columns: in the wide world it stands in the middle, mountain either side, and swings back to the finale's columns ahead of the throat, where the yard, the tunnels and the gorge are placed at fixed x) */
+  for (let y = 0; y < L; y++) { const m = clamp(c0 + oxAt(y) + amp * Math.sin(y * fr + ph), 70 + oxAt(y), W - 70 - oxAt(y)); plan.mx[y] = P.road0 !== undefined ? lerp(P.road0, m, smooth(0, 160, y)) : m; }
   const feats = P.features || [], span = F => [Math.round(L * F.at0), Math.round(L * F.at1)], fs = k => feats.filter(F => F.kind === k).map(span), vil = feats.find(F => F.kind === 'village'), vs = vil ? span(vil) : null;
   const inF = (k, y, m = 80) => fs(k).reduce((a, [p, q]) => Math.max(a, smooth(p - m, p + 20, y) * (1 - smooth(q - 20, q + m, y))), 0); // how far row y is inside a feature of kind k (eased at its ends)
   const lk = fs('lake')[0] || null, sL = rnd(40) < 0.5 ? -1 : 1, th = fs('throat')[0] || null, yT = th ? th[0] + 24 : L; // the lake's side; the throat's spur, where the valley ends
   const yM = th ? yT + 384 : L; // the massif's north face, where the tunnels come out: 384 rows (6 chunks) of high mountain, with the glacier, between the depot and the boss's gorge
   if (lk) for (let y = 0; y < L; y++) plan.mx[y] = clamp(plan.mx[y] - sL * 26 * inF('lake', y, 120) * (P.joinRoad ? smooth(0, 160, y) : 1), 40, W - 40); // the road skirts the lake (P.joinRoad: swinging out only from the plan's first row on, so it still meets the road of the plan below when the lake is the first feature)
   const basF = feats.find(F => F.kind === 'pass' && F.basin), bas = basF ? span(basF) : null; // a loop's pass (P.variant): a wide basin with a base in it, the road straight through it
-  if (bas) { const m0 = 112 + (rnd(70) - 0.5) * 8; for (let y = 0; y < L; y++) plan.mx[y] = lerp(plan.mx[y], m0, inF('pass', y, 120)); }
+  if (bas) { const m0 = 112 + (rnd(70) - 0.5) * 8; for (let y = 0; y < L; y++) plan.mx[y] = lerp(plan.mx[y], m0 + oxAt(y), inF('pass', y, 120)); }
   const thF = (P.features || []).find(F => F.kind === 'throat'), yEnd = thF ? Math.round(L * thF.at0) + 24 - 152 : L, yRoad = thF ? yEnd - 12 : L; // the road ends in a depot at the foot of the throat's mountain (owner: no tunnel for the road): paved, then gravel, then a dirt track, then the turnaround
   const ar = { cls: 'arterial', axis: 'v', tank: true, pts: [], y0: 0, y1: yRoad - 1, id: 0 }; plan.streets.push(ar);
   const gv = { cls: 'lane', axis: 'v', pts: [], gravel: true, y0: yEnd - 125, y1: yEnd - 56, id: 1 }, dt = { cls: 'lane', axis: 'v', pts: [], dirt: true, y0: yEnd - 55, y1: yEnd + 16, id: 2 }; if (thF) plan.streets.push(gv, dt); // (the same carriageway, painted by its own streets: ids 1 and 2 only colour it; the tank route is the arterial)
@@ -4460,14 +4461,14 @@ function winterLand(o) {
     { const s = -sC, sy = Math.round(lerp(ya, yb, 0.2)), x0 = s > 0 ? side(1, sy, 5) : side(-1, sy, 5) - 17; if (free(x0, sy - 6, 18, 17)) { const it = addItem({ t: 'works', label: 'Sawmill', x0, y0: sy, w: 18, h: 11, ori: 'h', style: 'gable', roof: 2 }); rect(x0, sy, 18, 11, K.BLDG, it.id, flatten(x0, sy - 6, 18, 17, 4)); yard(s > 0 ? x0 - 1 : x0 + 18, sy + 5, -s, 0, K.ROAD); plan.stacks.push({ x: x0 + 3, y: sy + 9, big: false });
       for (let k = 0; k < 3; k++) { const hx = x0 + 3 + k * 6, hy = sy - 4; rect(hx - 2, hy - 2, 5, 4, K.WORKS, -1); plan.heaps.push({ x: hx, y: hy, r: 2.6, logs: true }); } A.sawmill = true; } }
     // the cable car: a valley station by the road, pylons up the slope, a mountain station near the crest with a flak post
-    { const s = -sC, yV = Math.round(lerp(ya, yb, 0.8)), xv = s > 0 ? side(1, yV + 4, 4) : side(-1, yV + 4, 4) - 9, yT = Math.min(L - 16, yV + 64), xT = s > 0 ? W - 20 : 8;
+    { const s = -sC, yV = Math.round(lerp(ya, yb, 0.8)), xv = s > 0 ? side(1, yV + 4, 4) : side(-1, yV + 4, 4) - 9, yT = Math.min(L - 16, yV + 64), xT = s > 0 ? W - 20 - Math.round(oxAt(yV)) : 8 + Math.round(oxAt(yV));
       if (free(xv, yV, 10, 8, 1) && free(xT, yT, 12, 9, 2)) { const vs2 = addItem({ t: 'works', label: 'Valley station', x0: xv, y0: yV, w: 10, h: 8, ori: 'h', style: 'gable', roof: 0 }); rect(xv, yV, 10, 8, K.BLDG, vs2.id, flatten(xv, yV, 10, 8, 3)); yard(s > 0 ? xv - 1 : xv + 10, yV + 4, -s, 0, K.ROAD);
         const ms = addItem({ t: 'works', label: 'Mountain station', x0: xT, y0: yT, w: 12, h: 9, ori: 'h', style: 'flat', roof: 3 }); rect(xT, yT, 12, 9, K.BLDG, ms.id, flatten(xT - 8, yT - 10, 28, 24, 4));
         const lx = xT + 6 - s * 12, ly = yT - 6; if (free(lx - 5, ly - 5, 11, 11)) { rect(lx - 5, ly - 5, 11, 11, K.LOT, -1); slot('flak', 'lot', lx, ly, 5); }
         const a = [xv + 5, yV + 4], b = [xT + 6, yT + 4], n = Math.max(2, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 22)), pyl = []; for (let k = 1; k < n; k++) pyl.push([Math.round(lerp(a[0], b[0], k / n)), Math.round(lerp(a[1], b[1], k / n))]);
         plan.cables.push({ x0: a[0], y0: a[1], x1: b[0], y1: b[1], pylons: pyl, cabins: [0.3 + rnd(22) * 0.1, 0.65 + rnd(23) * 0.1] }); A.cable = true; } }
     // the ski jump down the other slope: tower at the top, the in-run, the take-off, the landing hill widening with its distance lines, the outrun on the floor
-    for (let tryJ = 0; tryJ < 6 && !A.jump; tryJ++) { const s = vx(lerp(ya, yb, 0.65)) < W / 2 ? 1 : -1, yJ = Math.round(lerp(ya, yb, [0.66, 0.6, 0.72, 0.54, 0.78, 0.5][tryJ] + (rnd(21) - 0.5) * 0.04)), xo = side(s, yJ, 6), xl = Math.round(vx(yJ) + s * (fw(yJ) + 4)), xt = Math.round(vx(yJ) + s * (fw(yJ) + 34)), xtop = s > 0 ? W - 10 : 9;
+    for (let tryJ = 0; tryJ < 6 && !A.jump; tryJ++) { const s = vx(lerp(ya, yb, 0.65)) < W / 2 ? 1 : -1, yJ = Math.round(lerp(ya, yb, [0.66, 0.6, 0.72, 0.54, 0.78, 0.5][tryJ] + (rnd(21) - 0.5) * 0.04)), xo = side(s, yJ, 6), xl = Math.round(vx(yJ) + s * (fw(yJ) + 4)), xt = Math.round(vx(yJ) + s * (fw(yJ) + 34)), xtop = s > 0 ? W - 10 - Math.round(oxAt(yJ)) : 9 + Math.round(oxAt(yJ));
       let ok = s * (xtop - xt) > 12 && s * (xl - xo) > 6; for (let x = Math.min(xo, xtop); x <= Math.max(xo, xtop) && ok; x++) for (let d = -12; d <= 12; d++) if (!inB(x, yJ + d) || reserved[idx(x, yJ + d)]) ok = false;
       if (ok) { const hTop = H(xtop, yJ), hT = H(xt, yJ), J = { y: yJ, s, xo, xl, xt, xtop }, u0 = x => s * (x - xo), prof = x => { const u = u0(x); return u <= u0(xl) ? 1 : u <= u0(xt) ? lerp(1, hT, (u - u0(xl)) / (u0(xt) - u0(xl))) : lerp(hT + 2, hTop, (u - u0(xt)) / Math.max(1, u0(xtop) - u0(xt))); };
         for (let x = Math.min(xo, xtop); x <= Math.max(xo, xtop); x++) { const u = u0(x), hw = u < u0(xl) ? 9 : u <= u0(xt) ? lerp(9, 3, (u - u0(xl)) / (u0(xt) - u0(xl))) : 2; for (let d = -Math.ceil(hw); d <= hw; d++) { const i = idx(x, yJ + d); Kr[i] = K.PLAZA; Br[i] = u > u0(xt) ? -97 : -96; reserved[i] = 1; Hg[i] = prof(x); } }
