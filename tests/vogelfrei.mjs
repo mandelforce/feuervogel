@@ -13,6 +13,7 @@
 //      (the super weapon) start at the screen, not across the wide world.
 //   5. the end: the boss falls, the level ends at the title, everything back at 224 (the world, the camera, the drawing); no resume record.
 //   6. Pause > Quit ends the demo the same way. 6b: two players: the camera on their midpoint, both ships held on the screen.
+//   6c. level 3's arena: the supergun, its rails, the yard's outer tracks and the yard of the plan are the 224 layout moved into the middle at 448, as they were at 224.
 //   7. nothing left behind: the Campaign started afterwards is 224 wide, its plan too.
 import { chromium } from 'playwright';
 const PAGE = process.env.STARFALL_URL || 'http://localhost:8000/';
@@ -107,6 +108,16 @@ const P2 = await J(`(() => { settings.p2 = 'pad'; startVogelfrei(); if (!p2) set
       const c = vfCam(), m = (player.x + p2.x) / 2; out.push({ c, want: Math.round(clamp((m - 8) / (VF.W - 16), 0, 1) * (VF.W - SW)), a: Math.round(player.x - c), b: Math.round(p2.x - c) }); }
     const r = { two: !!p2, out }; toTitle(); settings.p2 = 'off'; p2 = null; return JSON.stringify(r); })()`);
 ok(P2.two && P2.out.every(o => o.c === o.want && o.a >= 8 && o.a <= 216 && o.b >= 8 && o.b <= 216), `two players: the camera follows their midpoint and holds both on the screen (${JSON.stringify(P2.out)})`);
+
+// ---------- 6c. level 3: the supergun's arena in the middle of the wide world ----------
+/* the arena's tracks, the supergun's rails and the boss itself at 448 are the 224 layout moved by 112, the yard's plan too; at 224 nothing moves */
+const ARENA = wide => J(`(() => { ${wide ? 'vfSetup();' : ''} startEnigma(3, false); const S = run.sortie, I = info(world.stageBaseP + S.len), rails = I.rails.slice().sort((a, b) => a - b);
+    spawnBoss(); const b = world.enemies.find(e => e.type === 'boss'); let err = null;
+    try { for (let i = 0; i < 600; i++) { if (app.state !== 'play') break; player.inv = 999; run.lives = 9; update(); } render(); } catch (e) { err = e.message; }
+    const r = { W, arenaRails: S.arenaRails, rails, kind: b.kind, bx: b.x, yardShift: S.plan.P && S.plan.P.yardShift || 0, pair: S.plan.yard && S.plan.yard.pair, err }; toTitle(); return JSON.stringify(r); })()`);
+const A4 = await ARENA(true), A2 = await ARENA(false);
+ok(A4.W === 448 && A4.kind === 'railgun' && A4.bx === 224 && A4.arenaRails.join() === '167,281' && A4.rails.join() === '130,167,205,243,281' && A4.pair.join() === '205,243' && !A4.err, `level 3 at 448: the supergun, its rails and the yard's outer tracks are in the middle (${JSON.stringify(A4)})`);
+ok(A2.W === 224 && A2.kind === 'railgun' && A2.bx === 112 && A2.arenaRails.join() === '55,169' && A2.rails.join() === '18,55,93,131,169' && A2.pair.join() === '93,131' && !A2.err && !A2.yardShift, `level 3 at 224 is as it was (${JSON.stringify(A2)})`);
 
 // ---------- 7. nothing left behind ----------
 const C = await J('(() => { startEnigma(1, true); for (let i = 0; i < 120; i++) update(); render(); const r = { W, on: VF.on, planW: run.sortie.plan.W, ranked: run.ranked }; toTitle(); return JSON.stringify(r); })()');
