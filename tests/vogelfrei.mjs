@@ -11,10 +11,10 @@
 //   4. flying: a stretch of the level without an error; enemies use the whole width; the run saves a resume record marked as wide, and a reloaded
 //      page resumes it in the wide world where it was; the frenzy's waves
 //      (the super weapon) start at the screen, not across the wide world.
-//   5. the end: the boss falls, the level ends at the title, everything back at 224 (the world, the camera, the drawing); no resume record.
+//   5. the run: level 1's boss falls and level 2 follows at 448; a demo started at level 6 (Settings' level picker) ends at the title after its boss, everything back at 224 (the world, the camera, the drawing); no resume record.
 //   6. Pause > Quit ends the demo the same way. 6b: two players: the camera on their midpoint, both ships held on the screen.
 //   6c. level 3's arena: the supergun, its rails, the yard's outer tracks and the yard of the plan are the 224 layout moved into the middle at 448, as they were at 224.
-//   6d. level 4's arena: Ravenhold, its gates, its wall guns and the road to it are the 224 layout moved into the middle at 448 (the forest at both sides has its own tanks and fighters); at 224 nothing moved.
+//   6d. level 4's arena: Ravenhold, its gates, its wall guns and the road to it are the 224 layout moved into the middle at 448 (the forest at both sides has its own tanks, on a dirt track each side, and fighters); at 224 nothing moved.
 //   6e. level 5's arena: the gorge, its tunnels and the boss trains' tracks are the 224 layout moved into the middle at 448 with mountains either side, as they were at 224.
 //   7. nothing left behind: the Campaign started afterwards is 224 wide, its plan too.
 import { chromium } from 'playwright';
@@ -37,6 +37,8 @@ const STEP = (n, sweep) => `(() => { for (let i = 0; i < ${n}; i++) { if (app.st
 // ---------- 1. the entry ----------
 await page.click('#menuBtn'); await page.waitForTimeout(200); await page.click('#pmSettings'); await page.waitForTimeout(200);
 ok(await page.isVisible('#sVogelRow'), 'Settings shows the Vogelfrei demo at the title');
+const LV = []; for (let i = 0; i < 6; i++) { await page.click('#sVogelLv'); LV.push(await page.textContent('#sVogelLv')); }
+ok(LV.join() === 'Level 2,Level 3,Level 4,Level 5,Level 6,Level 1' && (await J('JSON.stringify(settings.vfLevel)')) === 1, `the starting level cycles 1 to 6 and is kept in the settings (${LV.join()})`);
 await page.click('#sVogel'); await page.waitForTimeout(300);
 const S = await J(`JSON.stringify({ on: VF.on, W, SW, state: app.state, level: run.sortie && run.sortie.level, ranked: run.ranked, planW: run.sortie && run.sortie.plan && run.sortie.plan.W, cvw: cv.width, wcv: VF.cv.width, settings: setPanel.classList.contains('open') })`);
 ok(S.on && S.W === 448 && S.SW === 224 && S.state === 'play' && S.level === 1 && !S.ranked && !S.settings, `it starts level 1, unranked, the world 448 wide (${JSON.stringify(S)})`);
@@ -85,7 +87,17 @@ const FZ = await J(`(() => { const ft = frenzyTick, xs = []; frenzyTick = () => 
   player.sup = 0; const out = { n: xs.length, lo: Math.round(Math.min(...xs)), hi: Math.round(Math.max(...xs)) }; return JSON.stringify(out); })()`);
 ok(FZ.n >= 10 && FZ.lo >= -40 && FZ.hi <= 264, `the frenzy's planes start at the screen, not across the world (${FZ.n} planes, ${FZ.lo} to ${FZ.hi} px from the screen's left edge)`);
 
-// ---------- 5. the end ----------
+// ---------- 5. on to the next level, and the end ----------
+const BOSSKILL = `(() => { for (let i = 0; i < 300; i++) { if (app.state !== 'play') break; const bs = world.enemies.find(e => e.type === 'boss' && !e.dead);
+      if (player) { player.inv = 999; run.lives = 9; } if (bs && bs.y > 60 && !bs.dying) { bs.dead = true; bossDead(bs); } if ((app.results || app.congrats) && gf % 90 === 0) skipResults(); update(); }
+    return JSON.stringify({ state: app.state, on: VF.on, W, level: run.sortie && run.sortie.level, planW: run.sortie && run.sortie.plan && run.sortie.plan.W }); })()`;
+let nx = null;
+for (let k = 0; k < 120 && !nx; k++) { const r = await J(BOSSKILL); if (r.state !== 'play' || r.level !== 1) nx = r; }
+ok(nx && nx.state === 'play' && nx.level === 2 && nx.on && nx.W === 448 && nx.planW === 448, `level 1's boss falls and level 2 follows, 448 wide (${JSON.stringify(nx)})`);
+await peek("(settings.vfLevel = 6, toTitle(), startVogelfrei(), 0)");
+const ST6 = await J('JSON.stringify({ on: VF.on, W, level: run.sortie && run.sortie.level })');
+ok(ST6.on && ST6.W === 448 && ST6.level === 6, `the demo starts at the chosen level (${JSON.stringify(ST6)})`);
+await peek("(settings.vfLevel = 1, 0)");
 let end = null;
 for (let k = 0; k < 120 && !end; k++) {
   const r = await J(`(() => { for (let i = 0; i < 300; i++) { if (app.state !== 'play') break; const bs = world.enemies.find(e => e.type === 'boss' && !e.dead);
@@ -93,7 +105,7 @@ for (let k = 0; k < 120 && !end; k++) {
     return JSON.stringify({ state: app.state, on: VF.on }); })()`);
   if (r.state === 'title') end = r;
 }
-ok(end && !end.on, 'the boss falls and the level ends at the title');
+ok(end && !end.on, 'level 6\'s boss falls and the demo ends at the title');
 await page.waitForTimeout(200);
 const T = await J(`JSON.stringify({ W, cam: VF.cam, cvw: cv.width, resume: !!localStorage.getItem('starfall-resume') })`);
 ok(T.W === 224 && T.cam === 0 && T.cvw === 224 && !T.resume, `back at 224, no resume record (${JSON.stringify(T)})`);
@@ -123,13 +135,16 @@ ok(A2.W === 224 && A2.kind === 'railgun' && A2.bx === 112 && A2.arenaRails.join(
 // ---------- 6d. level 4: Ravenhold in the middle of the wide world ----------
 /* the castle, its gates, the wall guns and the cobbled road to it are the 224 layout moved by 112 at 448; the side bands get tanks and fighters of their own, at 224 nothing */
 const CASTLE = wide => J(`(() => { ${wide ? 'vfSetup();' : ''} startEnigma(4, false); const S = run.sortie;
-    spawnBoss(); const b = world.enemies.find(e => e.type === 'boss'); let err = null, flank = 0, tanks = 0, planes = 0, xs = [], lo = 1e9, hi = -1e9;
+    spawnBoss(); const b = world.enemies.find(e => e.type === 'boss'); let err = null, flank = 0, tanks = 0, planes = 0, xs = [], lo = 1e9, hi = -1e9, off = 0;
     try { for (let i = 0; i < 2400; i++) { if (app.state !== 'play') break; player.inv = 999; run.lives = 9; player.x = ${wide ? 224 : 112}; update();
-        if (i % 20 === 0) for (const e of world.enemies) { if (e.dead) continue; if (e.type === 'bunker' && e.keep) xs.push(Math.round(e.x)); if (${wide} && (e.x < 100 || e.x > 348)) { if (e.type === 'tank' || e.type === 'htank') tanks++; if (e.type === 'fighter') planes++; } } } render(); } catch (e) { err = e.message; }
-    const g2 = b.gate2, wallX = [Math.min(...xs), Math.max(...xs)], r = { W, kind: b.kind, bx: b.x, wx: b.wx, gate2: g2 && Math.round(g2.x), wallX, tanks: tanks > 0, planes: planes > 0, err }; toTitle(); return JSON.stringify(r); })()`);
+        if (i % 20 === 0) for (const e of world.enemies) { if (e.dead) continue; if (e.type === 'bunker' && e.keep) xs.push(Math.round(e.x)); if (${wide} && (e.x < 100 || e.x > 348)) { if (e.type === 'tank' || e.type === 'htank') { tanks++; if (e.flank && e.y > 0 && e.y < H) off = Math.max(off, Math.abs(e.wx - castleTrackX(e.wx < 224 ? -1 : 1, e.wy))); } if (e.type === 'fighter') planes++; } } } render(); } catch (e) { err = e.message; }
+    const tw = [], tt = []; for (let k = 0; k < 12; k++) { const wy = castleInfo().wy0 - 40 - k * 60; for (const sd of [-1, 1]) { const x = castleTrackX(sd, wy); tt.push(terrainType(x, wy)); tw.push(treeList(x, wy, 8).length); } }
+    const g2 = b.gate2, wallX = [Math.min(...xs), Math.max(...xs)], r = { W, kind: b.kind, bx: b.x, wx: b.wx, gate2: g2 && Math.round(g2.x), wallX, tanks: tanks > 0, planes: planes > 0, off: Math.round(off * 10) / 10, track: tt.filter(t => t === 'track').length, trees: tw.reduce((a, c) => a + c, 0), err }; toTitle(); return JSON.stringify(r); })()`);
 const K4 = await CASTLE(true), K2 = await CASTLE(false);
 ok(K4.W === 448 && K4.kind === 'castle' && K4.bx === 224 && K4.gate2 === 224 && K4.wallX.join() === '129,319' && !K4.err, `level 4 at 448: Ravenhold, its inner gate and its wall guns are in the middle (${JSON.stringify(K4)})`);
 ok(K4.tanks && K4.planes, `level 4 at 448: tanks and fighters come down the forest at both sides of the castle (${K4.tanks}, ${K4.planes})`);
+ok(K4.track === 24 && K4.trees === 0 && K4.off < 3, `level 4 at 448: a dirt track runs down each side, clear of trees, and the side tanks keep to it (track ${K4.track}/24, trees ${K4.trees}, off ${K4.off} px)`);
+ok(K2.track === 0, `level 4 at 224: no side tracks (${K2.track})`);
 ok(K2.W === 224 && K2.kind === 'castle' && K2.bx === 112 && K2.gate2 === 112 && K2.wallX.join() === '17,207' && !K2.err, `level 4 at 224 is as it was (${JSON.stringify(K2)})`);
 
 // ---------- 6e. level 5: the train boss's gorge in the middle of the wide world ----------

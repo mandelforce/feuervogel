@@ -575,7 +575,7 @@ body[data-results="1"] #bombBtn{display:none !important}
         <div class="row" id="sAshLookRow"><span>Ash look</span><span class="seg"><button type="button" id="sAshLook">Shard 1989</button></span></div>
         <div class="row" id="sFortRow" hidden><span>Fortress Run</span><span class="seg"><button type="button" id="sFort">Open</button></span></div>
         <div class="row" id="sDailyRow"><span>Daily Sortie <i id="sDailyKit" style="font-style:normal;color:#fff0a0"></i></span><span class="seg"><button type="button" id="sDaily">Play</button></span></div>
-        <div class="row" id="sVogelRow" hidden><span>Vogelfrei demo</span><span class="seg"><button type="button" id="sVogel">Open</button></span></div>
+        <div class="row" id="sVogelRow" hidden><span>Vogelfrei demo</span><span class="seg"><button type="button" id="sVogelLv" aria-label="Starting level">Level 1</button><button type="button" id="sVogel">Open</button></span></div>
         <div class="row" id="sSurvRow" hidden><span>Survival</span><span class="seg"><button type="button" id="sSurvW" aria-label="World width">448</button><button type="button" id="sSurv">Play</button></span></div>
         <details id="sSensRow"><summary>Sensitivity</summary>
           <div class="row"><label for="sSensMouse">Mouse</label><input type="range" id="sSensMouse" min="25" max="175" step="5"><output id="sSensMouseV"></output></div>
@@ -7221,7 +7221,7 @@ function rsRun(o, k, fn) { const po = rsObj, pk = rsKey; rsObj = o; rsKey = k; t
 const onStream = (on, fn) => function (...a) { const was = simOn; simOn = on; try { return fn.apply(this, a); } finally { simOn = was; } };
 // fx(): run a visual-effect block on the free stream. Used where an effect only runs when lowFX is off (a speed setting that differs between devices).
 const fx = fn => onStream(false, fn)();
-const VERSION = '1.2.6.88'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
+const VERSION = '1.2.6.89'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
 const FRAME2 = document.documentElement.classList.contains('standalone') ? 0 : 12; // the 6px frame on both sides (none in the Home Screen app)
 /* W: the width of the world the game is flown in; SW: the screen's (the canvas, the HUD, the menus). They are the same 224, except in the Vogelfrei demo
    (VF, Settings > Vogelfrei demo), whose world is twice as wide: W is 448 while it runs, and the screen shows a 224 px window of it (vfCam). */
@@ -11026,7 +11026,8 @@ function classify(wx, wy) {
   else if (b === 'factory') { const r = railHit(I, wx); if (r !== null) { CL.rail = r; tt = 'rail'; } else tt = factoryType(wx, wy); }
   else if (b === 'castle') {
     const cf = I.th === 4 ? castleInfo() : null;
-    if (!cf) tt = onRoad ? 'road' : 'grass';
+    if (W > SW && I.th === 4 && castleTrackD(wx, wy) < CTRACK_HW) tt = 'track'; /* (the wide world: a dirt track down the forest at each side of the castle, the flank tanks' road) */
+    else if (!cf) tt = onRoad ? 'road' : 'grass';
     else { const dIn = cf.wy0 - wy;
       if (run.sortie && run.sortie.autumn ? Math.abs(wx - AX(112)) <= croadHW(dIn) && dIn > SEAM.n : Math.abs(wx - AX(112)) <= 13 && dIn > 24) tt = 'croad'; /* (the first loop: the cobbled road starts after the blended seam and widens from the plan's 5 px to its 13 over 70 rows) */
       else if (onRoad && wy > cf.wyEnd - 8) tt = 'road';
@@ -11163,6 +11164,7 @@ function pixelColor(wx, wy, rx) {
   if (b === 'secret' && tt !== 'rail') return secretColor(wx, wy);
   if (b === 'fortline' && tt === 'mud') return fortColor(wx, wy, rx);
   if (b === 'castle' && tt === 'grass') { const n = hash(wx, wy); if (n > 0.985) return hexRGB(run.sortie && run.sortie.autumn ? (n > 0.993 ? '#c8962a' : '#a4541c') : n > 0.993 ? '#f4d050' : '#e8e0f0'); } /* (the first loop's autumn: fallen leaves instead of flowers) */
+  if (tt === 'track') { const d = castleTrackD(wx, wy), n = hash(wx * 5, wy * 3), rut = Math.abs(d - 2.5) < 0.8 && n < 0.8; return TRGB.dirt[d > CTRACK_HW - 1.2 ? (n < 0.5 ? 0 : 1) : rut ? 0 : pickI(4, 0.55 + (vnoise(wx * 0.2, wy * 0.2) - 0.5) * 0.6, wx, wy)]; } /* (the castle's side tracks: worn edges and two wheel ruts) */
   if (tt === 'croad') { const dx = Math.abs(wx - AX(112)), n = hash(wx * 3, wy * 5), cf2 = run.sortie && run.sortie.autumn ? castleInfo() : null; if (dx >= (cf2 ? croadHW(cf2.wy0 - wy) - 1 : 12)) return hexRGB(n < 0.5 ? '#3a3630' : '#4a443c'); const bx = (wx + ((wy >> 2) & 1) * 2) % 4, by = ((wy % 4) + 4) % 4; return hexRGB(bx === 0 || by === 0 ? '#4e4840' : n < 0.33 ? '#6e675c' : n < 0.66 ? '#7a7266' : '#857c6e'); }
   if (b === 'castle' && tt === 'field' && run.sortie && run.sortie.autumn) { const n = vnoise(wx * 0.09, wy * 0.09) - 0.5; return (((wy >> 1) % 3) < 1 ? TRGB.dirt : TRGB.grass)[pickI((((wy >> 1) % 3) < 1 ? 4 : 5), 0.5 + n * 0.5, wx, wy)]; } /* (the first loop's autumn: ploughed rows and stubble where the castle's fields are) */
   if (tt === 'bridge') tt = 'river';
@@ -11361,6 +11363,7 @@ function treeOk0(tt, tx, ty, h, th) {
   else if (tt === 'park') ok = h < 0.45;
   else if (tt === 'yard' && th === 5) ok = h < 0.1 && cityCell(tx, ty).kind !== 'square';
   if (!ok) return false;
+  if (W > SW && tt === 'grass' && th === 4 && castleTrackD(tx, ty) < CTRACK_HW + 7) ok = false; /* (no trees on or beside the castle's side tracks) */
   if (ok && ((tt === 'field' || tt === 'grass' || tt === 'mud') && inTent(tx, ty, 2))) ok = false;
   if (ok && (th < 4 && railDist(tx, ty) < 30 && inStation(tx, ty, 6))) ok = false;
   if (ok && (railDist(tx, ty) < 10)) ok = false;
@@ -13856,7 +13859,8 @@ function vfSetup() { /* the wide world on: its canvas, W; a level started or res
   VF.cv.width = VF.W; VF.cv.height = H; VF.x.imageSmoothingEnabled = false;
   VF.on = true; W = VF.W; VF.cam = (VF.W - SW) >> 1; resetTerrainState();
 }
-function startVogelfrei() { vfSetup(); startEnigma(VF.level, false); }
+function vfLevel() { const v = settings.vfLevel | 0; return v >= 1 && v <= 6 ? v : 1; } /* the level the demo starts at (Settings > Vogelfrei demo); it flies on through the levels after it, all 448 wide */
+function startVogelfrei() { VF.level = vfLevel(); vfSetup(); startEnigma(VF.level, false); }
 function vfOff() { if (!VF.on) return; VF.on = false; W = SW; VF.cam = 0; VF.main = null; resetTerrainState(); }
 { const gen = CityGen.generate; CityGen.generate = o => VF.on && o ? gen(Object.assign({}, o, { params: Object.assign({}, o.params, { W: VF.W }) })) : gen(o); } /* (a level's ground plan at the wide world's width) */
 const BOSS_TRY = new URLSearchParams(location.search).get('boss');
@@ -14680,7 +14684,8 @@ document.getElementById('fortAsk').addEventListener('pointerdown', e => e.stopPr
 const ENIGMA_NEXT = [2, 3, 4, 5, 6, 0];
 function endEnigmaLevel() {
   if (run.survival) { svLevelDone(); return; } /* Survival: the next level with the same build, or the run is complete */
-  if (VF.on) { stopMusic(); clearResume(); toTitle(); return; } /* the Vogelfrei demo is one level */
+  if (VF.on && !(run.sortie && ENIGMA_NEXT[run.sortie.level - 1])) { stopMusic(); clearResume(); toTitle(); return; } /* the Vogelfrei demo flies on from its starting level to level 6, then the title */
+  if (VF.on) vfSetup(); /* (the next level is built 448 wide again: a fresh camera and terrain state, as Survival's svLevelGo) */
   if (run.sortie && run.sortie.daily) { const d = run.sortie.daily, info = { date: d.date, kit: d.kit, sub: d.sub | 0, cv: d.v, twist: d.twist || 'none', flavour: d.flavour || 'plain', tod: d.tod || 'day', dials: ((run.sortie.compose && run.sortie.compose.dialNames) || []).join('+'), diff: run.diff, score: run.score, dur: rrSec(run.frames) }; stopMusic(); toTitle(); askRating(d.picked ? null : info); return; } /* (a picked level is not rated: the rating is the day's own, one per date) */ // a Daily Sortie is one level: after its results, the title, then the rating
   const lv = run.sortie ? run.sortie.level : app.enigmaLast || 1, nx = ENIGMA_NEXT[lv - 1];
   if (nx && run.sortie) {
@@ -18632,14 +18637,18 @@ function castleWindmill(e, p, px, py, others, sp) { /* the keep's windmills: 3 a
 /* The wide world (the Vogelfrei demo): the castle stands in the middle and the forest to each side of it, 112 px, has defenders of its own while the fight goes on: every 260 to 380 frames one group, in turn
    tanks (a pair, a heavy one now and then) rolling down a verge on the left, fighters (a formation with its leader) over the right, then the other way round. They start above the screen, as the director's do,
    and hold their fire off the screen like everything else (eshot). The draws are the boss's own, in its update, so a replay and the fixed seed see the same. Nothing at 224. */
+const CTRACK_HW = 6;
+function castleTrackX(side, wy) { const ox = (W - SW) / 2, c = side < 0 ? ox / 2 : W - ox / 2; return c + side * (10 * Math.sin(wy * 0.0041 + (side < 0 ? 1.3 : 4.1)) + 5 * Math.sin(wy * 0.0113 + (side < 0 ? 0.4 : 2.2))); } /* (the dirt tracks at the castle's two sides in the wide world, gently winding through the middle of each 112 px band) */
+function castleTrackD(wx, wy) { const ox = (W - SW) / 2; if (wx >= ox && wx < W - ox) return 99; const side = wx < ox ? -1 : 1; return Math.abs(wx - castleTrackX(side, wy)); }
 function castleFlanks(e) {
   if (!e.stage1 || e.dying || e.wheel || world.quiet) return;
   e.sideT = (e.sideT ?? 300) - 1; if (e.sideT > 0) return;
   e.sideT = 260 + ((Math.random() * 120) | 0);
-  const n = e.sideN = (e.sideN | 0) + 1, k = (n - 1) >> 1, ox = (W - SW) / 2, tanks = n % 2 === 1, side = (k % 2 === 0) === tanks ? -1 : 1, xs = () => { const d = rnd(26, ox - 26); return side < 0 ? d : W - d; };
+  const n = e.sideN = (e.sideN | 0) + 1, k = (n - 1) >> 1, ox = (W - SW) / 2, tanks = n % 2 === 1, side = (k % 2 === 0) === tanks ? -1 : 1;
   if (tanks) { const wy = -Math.floor(world.scroll) - 16, heavy = n % 4 === 3;
-    for (let i = 0; i < 2; i++) { const x = xs(), wy2 = wy - i * 34; if (!placeOK(x, wy2, 14)) continue; const heavyOne = heavy && i === 0;
-      world.enemies.push(G(heavyOne ? 'htank' : 'tank', x, wy2, tankStats({ road: false, hd: PI / 2, v: heavyOne ? 0.22 : 0.3, patrol: [[x + rnd(-14, 14), wy2 + 900]], pi: 0 }))); } }
+    for (let i = 0; i < 2; i++) { const wy2 = wy - i * 34, x = castleTrackX(side, wy2); if (!placeOK(x, wy2, 14)) continue; const heavyOne = heavy && i === 0, path = []; /* (in column down the track on that side, following its bends) */
+      for (let d = 40; d <= 1600; d += 40) path.push([castleTrackX(side, wy2 + d), wy2 + d]);
+      world.enemies.push(G(heavyOne ? 'htank' : 'tank', x, wy2, tankStats({ road: false, hd: PI / 2, v: heavyOne ? 0.22 : 0.3, patrol: path, pi: 0, flank: true }))); } }
   else if (count('fighter') < 8) { const d = rnd(46, ox - 14); waveLeader(side < 0 ? d : W - d); }
 }
 const BOSSMOVE = {
@@ -21998,7 +22007,9 @@ function drawRaven() {
   const y0 = Math.max(0, -top), y1 = Math.min(RV_H, H - top);
   if (y1 > y0) { const fl = castleSkin() ? castleFloorSkin(castleSkin()) : run.sortie && run.sortie.autumn ? SPR.ravenFloorRuin : castleRuinOn() ? SPR.ravenFloorRuinF : SPR.ravenFloor, ox = (W - SW) / 2; ctx.drawImage(fl, 0, y0, SW, y1 - y0, ox, top + y0, SW, y1 - y0); const t0 = Math.max(y0, RV_GATE - 910); if (y1 > t0) { ctx.fillStyle = 'rgba(10,10,22,0.1)'; ctx.fillRect(ox, top + t0, SW, y1 - t0); }
     if (ox > 0) for (const [m0, m1] of [[28, 56], [1404, 1426]]) { /* the wide world: the moat's water runs on through the forest on both sides (the image's own water, tiled; nothing else of the castle stands there) */
-      const a = Math.max(y0, m0), b = Math.min(y1, m1); if (b > a) for (let x = 0; x < ox; x += 56) { const w = Math.min(56, ox - x); ctx.drawImage(fl, 20, a, w, b - a, x, top + a, w, b - a); ctx.drawImage(fl, 140, a, w, b - a, ox + SW + x, top + a, w, b - a); } } }
+      const a = Math.max(y0, m0), b = Math.min(y1, m1); if (b > a) for (let x = 0; x < ox; x += 56) { const w = Math.min(56, ox - x); ctx.drawImage(fl, 20, a, w, b - a, x, top + a, w, b - a); ctx.drawImage(fl, 140, a, w, b - a, ox + SW + x, top + a, w, b - a); }
+        if (b > a) for (const sd of [-1, 1]) { const bx = Math.round(castleTrackX(sd, world.ravenGate - RV_GATE + (m0 + m1) / 2)) - CTRACK_HW - 2, bw = CTRACK_HW * 2 + 4; /* (a timber bridge where each side track crosses the moat) */
+          ctx.fillStyle = '#2a1c10'; ctx.fillRect(bx - 1, top + m0 - 2, bw + 2, m1 - m0 + 4); for (let yy = m0 - 1; yy < m1 + 1; yy += 3) { ctx.fillStyle = ((yy - m0) / 3 | 0) % 2 ? '#7a5a34' : '#8c6a40'; ctx.fillRect(bx, top + yy, bw, 2); } ctx.fillStyle = '#4a3420'; ctx.fillRect(bx, top + m0 - 2, 1, m1 - m0 + 4); ctx.fillRect(bx + bw - 1, top + m0 - 2, 1, m1 - m0 + 4); } } }
 }
 function drawMarkers() {
   const sc = Math.floor(world.scroll);
@@ -24072,7 +24083,7 @@ for (const b of document.querySelectorAll('#sRumble button')) b.setAttribute('ar
   const pb = document.getElementById('sPower'); pb.setAttribute('aria-pressed', String(!!settings.power)); pb.textContent = settings.power ? 'On' : 'Off';
   const ab = document.getElementById('sAsh'); ab.setAttribute('aria-pressed', String(!!settings.ash)); ab.textContent = settings.ash ? 'On' : 'Off';
   document.getElementById('sAshLook').textContent = ASH_LOOKS[settings.ashLook] || ASH_LOOKS.arcade; document.getElementById('sAshLookRow').hidden = !settings.ash;
-  document.getElementById('sFortRow').hidden = app.state !== 'title'; document.getElementById('sVogelRow').hidden = app.state !== 'title'; /* (the Vogelfrei demo too) */ document.getElementById('sSurvRow').hidden = app.state !== 'title'; document.getElementById('sSurvW').textContent = settings.svWide === false ? '224' : '448'; /* (Survival, and its world width) */ /* (the Fortress Run: at the title, as the Daily Sortie) */ const dr = document.getElementById('sDailyRow'); dr.hidden = app.state !== 'title'; if (!dr.hidden) document.getElementById('sDailyKit').textContent = '(' + dailyToday().kit.toUpperCase() + ')'; // only at the title: a Daily Sortie starts from there
+  document.getElementById('sFortRow').hidden = app.state !== 'title'; document.getElementById('sVogelRow').hidden = app.state !== 'title'; /* (the Vogelfrei demo too) */ document.getElementById('sSurvRow').hidden = app.state !== 'title'; document.getElementById('sSurvW').textContent = settings.svWide === false ? '224' : '448'; document.getElementById('sVogelLv').textContent = 'Level ' + vfLevel(); /* (Survival, and its world width) */ /* (the Fortress Run: at the title, as the Daily Sortie) */ const dr = document.getElementById('sDailyRow'); dr.hidden = app.state !== 'title'; if (!dr.hidden) document.getElementById('sDailyKit').textContent = '(' + dailyToday().kit.toUpperCase() + ')'; // only at the title: a Daily Sortie starts from there
 }
 function buildHelp() {
   const box = document.getElementById('helpBox'); if (!box || box.dataset.built) return; box.dataset.built = '1';
@@ -24275,7 +24286,7 @@ document.getElementById('sAshLook').addEventListener('click', () => { const k = 
 document.getElementById('sDaily').addEventListener('click', () => { if (app.state !== 'title') return; setPanel.classList.remove('open'); saveSettings(); showPauseMenu(false); openDaily(); });
 document.getElementById('sSurv').addEventListener('click', () => { if (app.state !== 'title') return; setPanel.classList.remove('open'); saveSettings(); showPauseMenu(false); startSurvival(); }); /* Survival (docs/survival-plan.md) */
 document.getElementById('sSurvW').addEventListener('click', () => { settings.svWide = settings.svWide === false; saveSettings(); sfx('tick'); document.getElementById('sSurvW').textContent = settings.svWide === false ? '224' : '448'; }); /* its world: 448 (the Vogelfrei camera) or 224 */
-document.getElementById('sVogel').addEventListener('click', () => { if (app.state !== 'title') return; setPanel.classList.remove('open'); saveSettings(); showPauseMenu(false); startVogelfrei(); }); /* the Vogelfrei demo: a Campaign level in a world twice as wide as the screen (startVogelfrei) */
+document.getElementById('sVogel').addEventListener('click', () => { if (app.state !== 'title') return; setPanel.classList.remove('open'); saveSettings(); showPauseMenu(false); startVogelfrei(); }); document.getElementById('sVogelLv').addEventListener('click', () => { settings.vfLevel = vfLevel() % 6 + 1; saveSettings(); sfx('tick'); document.getElementById('sVogelLv').textContent = 'Level ' + vfLevel(); }); /* the Vogelfrei demo: a Campaign level in a world twice as wide as the screen (startVogelfrei) */
 document.getElementById('sFort').addEventListener('click', () => { if (app.state !== 'title') return; setPanel.classList.remove('open'); saveSettings(); showPauseMenu(false); openFortress(); });
 function rangeFill(r) { r.style.setProperty('--v', (r.min ? (r.value - r.min) / (r.max - r.min) * 100 : r.value) + '%'); } // the pixel bar fills up to the handle
 for (const [id, k] of SENS_UI) document.getElementById(id).addEventListener('input', e => { settings[k] = +e.target.value; rangeFill(e.target); document.getElementById(id + 'V').textContent = e.target.value + '%'; });
