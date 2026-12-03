@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Vogelfrei: level 4's boss area (The Iron Forest, Ravenhold) is centred in the wide world: the castle, its guns, gates, squads, patrols and the prototype's fight, its floor image, the cobbled road to it and its farm move by 112 px at 448 (`AX()`), the forest fills both sides (the moat's water runs on through it), and during the fight tanks and fighter formations come down the side bands in turn (`castleFlanks`); the 224 game is unchanged.
 - Survival, v0.2: the run (build 1.2.6.87; owner: "better game balancing and game feel", a bigger hit area, the lowest weapon tier at the start, enemy health rising over time, builds from cards with synergies at level 10, damage numbers, a shake when a boss falls, level 2 after level 1 with the same build; design: `docs/survival-design.md`).
   - **Builds:** the ship starts with Scatter at level 1 and carries up to three guns, all firing. A gun card adds a gun or levels one up (1 to 10: the weapon's four tiers at levels 1, 3, 5 and 7, and +15 % damage a level). Cards are weighted towards the guns you carry, and at least one gun card comes in every draw while a gun can grow. Weapon pods burst into medals.
   - **Evolutions:** two matching guns at level 10 evolve together into the super weapon forms for the rest of the run: Scatter + Seekers = HORNISSE, Lance + Arc = GEWITTER. A banner, a flash, slow motion, a fanfare. A gun card names the pair it belongs to once you carry its partner.
