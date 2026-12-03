@@ -84,8 +84,8 @@ ok(D0.open && D0.n === 3 && D0.dis.every(Boolean), `update() opens the dialog wi
 await page.waitForTimeout(550);
 const D1 = await J(`JSON.stringify({ dis: [...document.querySelectorAll('#svCards button')].map(b => b.disabled) })`);
 ok(D1.dis.length === 3 && D1.dis.every(d => !d), 'after about 500 ms all 3 buttons are enabled');
-const T = await J(`(() => { const s = run.survival, t0 = s.t, gf0 = gf; for (let i = 0; i < 60; i++) update(); return JSON.stringify({ t0, t1: s.t, pick: !!s.pick }); })()`);
-ok(T.t0 === T.t1 && T.pick, `the clock stands while the dialog is open (t ${T.t0} -> ${T.t1})`);
+const T = await J(`(() => { const s = run.survival, t0 = s.t, x0 = player.x, y0 = player.y; keys.ArrowLeft = true; for (let i = 0; i < 60; i++) update(); keys.ArrowLeft = false; return JSON.stringify({ t0, t1: s.t, pick: !!s.pick, moved: player.x !== x0 || player.y !== y0, inv: player.inv > 0, slow: document.getElementById('svAsk').classList.contains('slow') }); })()`);
+ok(T.t1 - T.t0 === 15 && T.pick && !T.moved && T.inv && T.slow, `v0.6: behind the cards the world runs at a quarter (t ${T.t0} -> ${T.t1} in 60 steps), the ship holds still and can't be hit, the veil is light (${JSON.stringify(T)})`);
 const first = await J('JSON.stringify(run.survival.pick[0])');
 await page.click('#svCards button:nth-child(1)');
 await page.waitForTimeout(100);
@@ -271,8 +271,61 @@ const WF = await J(`(() => { const s = run.survival, w0 = SV_LEVEL[6].wide; SV_L
 ok(WF.vf === false && WF.W === 224 && WF.lvN === 6, `a level marked wide: false flies at 224 inside a wide run (${JSON.stringify(WF)})`);
 const L6 = await J(`(() => { const s = run.survival; svLevelDone(); return JSON.stringify({ lvN: s.lvN, level: run.sortie && run.sortie.level, vf: VF.on, err: localStorage.getItem('starfall-lasterror') }); })()`);
 ok(L6.lvN === 6 && L6.level === 6 && L6.vf === true && !L6.err, `after level 5 comes level 6, back in the wide world (${JSON.stringify(L6)})`);
-const LE = await J(`(() => { const s = run.survival; svLevelDone(); return JSON.stringify({ state: app.state, end: s.end, rec: JSON.parse(localStorage.getItem('feuervogel-survival') || 'null') }); })()`);
+const LE = await J(`(() => { const s = run.survival; svLevelDone(); svLoopGo(false); /* (v0.5: level 6 asks; land) */ return JSON.stringify({ state: app.state, end: s.end, rec: JSON.parse(localStorage.getItem('feuervogel-survival') || 'null') }); })()`);
 ok(LE.state === 'over' && LE.end === 'won' && LE.rec && LE.rec.last && LE.rec.last.won === true && LE.rec.last.level === 6, `finishing level 6 ends the run as a win with the record (${LE.state}, ${LE.end}, level ${LE.rec && LE.rec.last && LE.rec.last.level})`);
+await peek('(toTitle(), 0)');
+
+// ---------- v0.5: the second loop ----------
+/* level 6 of the first loop asks: land (the run is complete) or fly the Campaign's loop levels with the same build; the loop doubles medal XP,
+   every plane shot down fires back (popcorn half the time), and its level 6 ends the run as a win of loop 2 */
+await peek('(startSurvival(), 0)');
+const LP = await J(`(() => { const s = run.survival; s.lvN = 6; s.guns = [{ w: 'S', L: 7, evo: false }, { w: 'H', L: 5, evo: false }]; s.lv = 12; s.T = 31 * 3600; svLevelDone(); const ask = s.loopAsk; for (let i = 0; i < 3; i++) update();
+  const open = document.getElementById('svAsk').classList.contains('open'), nBtn = document.querySelectorAll('#svAsk button').length; svLoopGo(true);
+  const r = { ask, open, nBtn, loop: s.loop, lvN: s.lvN, level: run.sortie && run.sortie.level, loops: run.loops, W, vf: VF.on, guns: s.guns.map(g => g.w + g.L).join(), lv: s.lv, state: app.state, msg: '' };
+  const x0 = s.xp; run.medalMul = 1; s.need = 1e9; svMedal(); r.xp = +(s.xp - x0).toFixed(2);
+  for (let i = 0; i < 60; i++) { player.inv = 999; update(); }
+  const b0 = world.ebul.length; for (let i = 0; i < 50; i++) svRevenge({ x: player.x, y: Math.max(20, player.y - 110), pop: 0 }); r.rev = world.ebul.length - b0;
+  return JSON.stringify(r); })()`);
+ok(LP.ask && LP.open && LP.nBtn === 2, `after level 6 the run asks: land or fly the second loop (${JSON.stringify({ ask: LP.ask, open: LP.open, n: LP.nBtn })})`);
+ok(LP.loop === 1 && LP.lvN === 1 && LP.level === 1 && LP.loops === 1 && LP.W === 448 && LP.vf && LP.guns === 'S7,H5' && LP.lv === 12 && LP.state === 'play', `the second loop flies the Campaign's loop level 1 at 448 with the same build (${JSON.stringify(LP)})`);
+ok(LP.xp === 2 && LP.rev === 50, `in the loop a medal gives double XP and every plane shot down fires back (xp ${LP.xp}, ${LP.rev}/50)`);
+const LP2 = await J(`(() => { const s = run.survival; s.lvN = 6; svLevelDone(); return JSON.stringify({ ask: s.loopAsk, state: app.state, end: s.end, rec: JSON.parse(localStorage.getItem('feuervogel-survival') || 'null') }); })()`);
+ok(!LP2.ask && LP2.state === 'over' && LP2.end === 'won' && LP2.rec.last.loop === 1, `the loop's level 6 ends the run as a win of loop 2 (${JSON.stringify({ ask: LP2.ask, state: LP2.state, end: LP2.end, loop: LP2.rec.last.loop })})`);
+await peek('(toTitle(), startSurvival(), 0)');
+const LD = await J(`(() => { const s = run.survival; s.lvN = 6; svLevelDone(); svLoopGo(false); return JSON.stringify({ state: app.state, end: s.end, loop: s.loop, rec: JSON.parse(localStorage.getItem('feuervogel-survival') || 'null').last.loop }); })()`);
+ok(LD.state === 'over' && LD.end === 'won' && LD.loop === 0 && LD.rec === 0, `landing ends the run complete after the first loop (${JSON.stringify(LD)})`);
+await peek('(toTitle(), 0)');
+
+// ---------- v0.6: feel (small freezes, the shake setting, the run summary) ----------
+await peek('(startSurvival(), 0)');
+const FE = await J(`(() => { const s = run.survival, r = {}; feel.hitStop = 0;
+  s.sqs[77] = { need: 3, k: 2, at: gf }; const e = { x: 100, y: 100, sq: 77, type: 'fighter' }; svSqKill(e); r.sq = feel.hitStop; feel.hitStop = 0;
+  svSqKill({ x: 100, y: 100, elite: 1, type: 'heavy' }); r.elite = feel.hitStop; feel.hitStop = 0;
+  s.guns = [{ w: 'S', L: 10, evo: false }, { w: 'H', L: 10, evo: false }]; const ev = typeof svEvolve === 'function'; r.ev = ev;
+  const k0 = settings.shake; feel.shake = 4; settings.shake = 'full'; r.kFull = shakeK(); feel.shake = 12; r.kBig = shakeK(); settings.shake = 'low'; r.kLow = shakeK(); settings.shake = 'off'; r.kOff = shakeK(); settings.shake = k0;
+  svDmgW = 'S'; const t = E('heavy', { x: 50, y: 50, cd: 999 }); t.hp = t.maxhp = 5; world.enemies.push(t); damage(t, 3); svDmgW = 'H'; damage(t, 99); svDmgW = ''; r.gd = s.tele.gdmg;
+  run.medalMul = 7; svMedal(); r.chain = s.tele.chain; player.inv = 0; s.hp = 40; svHit('shot:b'); r.low = s.tele.low && s.tele.low[0];
+  return JSON.stringify(r); })()`);
+ok(FE.sq >= 3 && FE.elite >= 5, `small freezes: a whole squadron ${FE.sq} frames, an elite ${FE.elite}`);
+ok(FE.kFull === 0.5 && FE.kBig === 1 && FE.kLow === 0.4 && FE.kOff === 0, `the shake: in Survival small shakes are halved, big ones full; Low 0.4 of a big one, Off none (${FE.kFull}, ${FE.kBig}, ${FE.kLow}, ${FE.kOff})`);
+ok(FE.gd && Math.round(FE.gd.S) === 3 && Math.round(FE.gd.H) === 2 && FE.chain === 7 && FE.low > 0 && FE.low < 40, `the summary's tally: damage by gun without overkill (${JSON.stringify(FE.gd)}), best chain ${FE.chain}, closest call ${FE.low} HP`);
+await peek('(toTitle(), 0)');
+await page.click('#menuBtn'); await page.waitForTimeout(200); await page.click('#pmSettings'); await page.waitForTimeout(200);
+const SH = []; for (let i = 0; i < 3; i++) { await page.click('#sShake'); SH.push(await page.textContent('#sShake')); }
+ok(SH.join() === 'Low,Off,Full' && (await J('JSON.stringify(settings.shake)')) === 'full', `Settings > Screen shake cycles Full, Low, Off (${SH.join()})`);
+await peek("(setPanel.classList.remove('open'), app.paused = false, 0)");
+
+// ---------- v0.4: density (popcorn swarms, bursts, revenge shots) ----------
+await peek('(startSurvival(), 0)');
+const PC = await J(`(() => { const s = run.survival; s.T = 6 * 3600; const n = svSwarm(4); for (let i = 0; i < 140; i++) { player.inv = 999; s.hp = s.max; update(); } const pops = world.enemies.filter(e => e.pop && !e.dead);
+  const f = mkFighter(100, 50, PI / 2, 2); f.t = f.fireAt = 5; f.bn = undefined; svBurst(f); const burst = { bn: f.bn, next: f.fireAt };
+  const ex = player.x, ey = player.y; let far = 0, near = 0; s.T = 12 * 3600; const b0 = world.ebul.length;
+  for (let i = 0; i < 400; i++) svRevenge({ x: ex, y: Math.max(20, ey - 110), pop: 0 }); far = world.ebul.length - b0; const b1 = world.ebul.length;
+  for (let i = 0; i < 200; i++) svRevenge({ x: ex + 10, y: ey - 20, pop: 0 }); near = world.ebul.length - b1;
+  return JSON.stringify({ n, pops: pops.length, hp: pops.length ? +Math.max(...pops.map(e => e.maxhp)).toFixed(2) : 0, burst, far, near }); })()`);
+ok(PC.n >= 8 && PC.n <= 16 && PC.pops >= PC.n - 3 && PC.hp > 0 && PC.hp <= 2.21, `a popcorn swarm is a line of 8 to 16 weak planes, health 1 + 0.2 a minute whatever the clock's factor (${JSON.stringify(PC)})`);
+ok(PC.burst.bn === 1 && PC.burst.next === 14, `at 6:00 a fighter's shot is a burst: two more, 9 frames apart (${JSON.stringify(PC.burst)})`);
+ok(PC.far >= 130 && PC.far <= 230 && PC.near === 0, `a plane shot down at 12:00 fires back about 45 % of the time, never point-blank (${PC.far}/400, near ${PC.near})`);
 await peek('(toTitle(), 0)');
 
 await browser.close();
