@@ -7221,7 +7221,7 @@ function rsRun(o, k, fn) { const po = rsObj, pk = rsKey; rsObj = o; rsKey = k; t
 const onStream = (on, fn) => function (...a) { const was = simOn; simOn = on; try { return fn.apply(this, a); } finally { simOn = was; } };
 // fx(): run a visual-effect block on the free stream. Used where an effect only runs when lowFX is off (a speed setting that differs between devices).
 const fx = fn => onStream(false, fn)();
-const VERSION = '1.2.6.90'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
+const VERSION = '1.2.6.91'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
 const FRAME2 = document.documentElement.classList.contains('standalone') ? 0 : 12; // the 6px frame on both sides (none in the Home Screen app)
 /* W: the width of the world the game is flown in; SW: the screen's (the canvas, the HUD, the menus). They are the same 224, except in the Vogelfrei demo
    (VF, Settings > Vogelfrei demo), whose world is twice as wide: W is 448 while it runs, and the screen shows a 224 px window of it (vfCam). */
@@ -13905,7 +13905,9 @@ const SV = {
   ELITE_HP: 2.5, // an elite Hammer's health over a Hammer's
   BOSS_K: 5, // the most a boss's health is multiplied by (svBossK)
   ENC_WAIT: 45, // seconds a level's set piece keeps trying to start (it may need land under it)
-  TOPUP: 1 / 3 // HP restored between levels, as a share of the maximum
+  TOPUP: 1 / 3, // HP restored between levels, as a share of the maximum
+  LOOP_XP: 2, // the second loop (v0.5): medals give this much more XP; and every plane shot down fires a revenge bullet (svRevenge)
+  LOOP_POP: 0.5 // ... popcorn half the time
 };
 const SV_TIER = [1, 1, 2, 2, 3, 3, 4, 4, 4, 4]; // a gun's level (1 to 10) as the weapon's own tier (its look and pattern)
 const svGunDmg = g => g.evo ? 1.25 : 1 + 0.15 * (g.L - 1); // and its damage (an evolved gun is the super form, already strong)
@@ -13967,7 +13969,7 @@ const svOn = () => !!run.survival;
 const svNeed = lv => Math.floor(SV.NEED0 + SV.NEED_STEP * (lv - 1) + SV.NEED_SQ * (lv - 1) * (lv - 1)); /* XP for the next level: 3, 6, 9 ... and a little more each level (about level 20 at 10:00 for a good collector) */
 function svNew() {
   return { hp: SV.HP, max: SV.HP, xp: 0, lv: 1, need: SV.NEED0, t: 0, T: 0, lvN: 1, encI: 0, cd: 120, restKit: -1, eliteP: -1, pick: null, crate: null, crateAt: 0, route: null, crateI: 0, eliteN: 0, w: 448,
-    cards: {}, guns: [{ w: 'S', L: 1, evo: false }], evos: [], laser: 0,
+    cards: {}, guns: [{ w: 'S', L: 1, evo: false }], evos: [], laser: 0, loop: 0, loopAsk: false,
     armor: 0, regen: 0, dmg: 1, rate: 1, magnet: 0, lchg: 1, hitF: -999, sqN: 0, sqs: {}, end: null,
     tele: { dmg: [], crit: 0, kits: 0, hits: 0, sq: 0, picks: [], wpn: {}, lasers: 0, crates: 0, orbs: 0, evo: [], lvT: [] } };
 }
@@ -13983,6 +13985,7 @@ function startSurvival() {
 function svLevelDone() {
   const s = run.survival, nx = SV_NEXT[s.lvN];
   s.tele.lvT.push(s.T);
+  if (!nx && !s.loop) { s.loopAsk = true; return; } /* (level 6 of the first loop: land, or fly the Campaign's second loop with the same build: svLoopShow) */
   if (!nx) { svFinish(true); gameOver(); return; }
   if (nx === 'route') { s.route = SV_ROUTES.map(r => r.lv); return; } /* (update waits on the choice: svRouteShow) */
   svLevelGo(nx);
@@ -13991,11 +13994,25 @@ function svLevelGo(nx) {
   const s = run.survival;
   const keep = {}; for (const k of ['score', 'bombs', 'stats', 'medalLv', 'frames', 'start']) keep[k] = run[k]; keep.drones = player ? player.drones : 0;
   if (s.w === 448 && SV_LEVEL[nx].wide !== false) vfSetup(); else vfOff(); /* (a level whose ground isn't ready for 448 yet flies at 224) */
-  SV.arm = true; try { startEnigma(nx, false); } finally { SV.arm = false; }
-  run.survival = s; s.lvN = nx; s.t = 0; s.encI = 0; s.cd = 150; s.restKit = -1; s.sqs = {}; s.pick = null; s.crate = null; s.crateAt = 0; s.route = null; s.crateI = 0;
+  SV.arm = true; try { startEnigma(nx, false, s.loop | 0); } finally { SV.arm = false; } /* (the second loop flies the Campaign's loop levels: their seeds, grounds, set pieces and bosses) */
+  run.survival = s; s.lvN = nx; s.loopAsk = false; s.t = 0; s.encI = 0; s.cd = 150; s.restKit = -1; s.sqs = {}; s.pick = null; s.crate = null; s.crateAt = 0; s.route = null; s.crateI = 0;
   s.hp = Math.min(s.max, s.hp + Math.round(s.max * SV.TOPUP));
   const dr = keep.drones; delete keep.drones; Object.assign(run, keep); run.lives = 0; if (player) player.drones = dr; svStartShip();
-  showMsg('LEVEL ' + nx, STAGE_NAMES[world.curTheme] + (s.w === 448 && !VF.on ? '  (224)' : ''), 200);
+  showMsg((s.loop ? 'LOOP 2  ' : '') + 'LEVEL ' + nx, STAGE_NAMES[world.curTheme] + (s.w === 448 && !VF.on ? '  (224)' : ''), 200);
+}
+function svLoopShow() { /* level 6 is down: land and end the run, or fly the second loop (owner: "use the existing campaign loop levels") */
+  if (document.getElementById('svAsk').classList.contains('open')) return;
+  const html = [['l', '#fff0a0', 'Land', 'End the run here: RUN COMPLETE.'], ['2', '#ff8a60', 'Second loop', 'Fly the Campaign\'s loop from level 1 with this build. Every plane shot down fires back; medals give double XP.']]
+    .map((r, i) => '<button type="button" data-i="' + i + '"><span class="ic" style="--c:' + r[1] + '">' + r[0] + '</span><span>' + r[2] + '<small>' + r[3] + '</small></span></button>').join('');
+  const box = svAskOpen('Level 6 cleared', html, 500);
+  box.querySelectorAll('button').forEach(b => b.addEventListener('click', () => svLoopGo(+b.dataset.i === 1)));
+  sfx('extend');
+}
+function svLoopGo(on) {
+  const s = run.survival; if (!s || !s.loopAsk) return;
+  document.getElementById('svAsk').classList.remove('open'); sfx('power'); haptic('power'); s.loopAsk = false;
+  if (!on) { svFinish(true); gameOver(); return; }
+  s.loop = 1; s.tele.loopT = s.T; svLevelGo(1);
 }
 function svRouteShow() { /* level 3's results are done: two routes to level 6 (the game waits) */
   if (document.getElementById('svAsk').classList.contains('open')) return;
@@ -14107,7 +14124,7 @@ function svSwarm(ph) {
 function svBurst(e) { if (e.pop) return; if (e.bn === undefined) e.bn = Math.min(2, (run.survival.T / 10800) | 0); if (e.bn-- > 0) e.fireAt = e.t + 9; } /* (v0.4: a fighter's shot becomes a burst, 2 shots from 3:00, 3 from 6:00) */
 /* v0.4, the arcade's revenge bullet: a plane shot down sometimes fires one aimed shot back as it goes (popcorn less often), more often as the clock runs; never point-blank */
 function svRevenge(e) {
-  const m = run.survival.T / 3600, pr = Math.min(0.45, 0.04 + 0.035 * m) * (e.pop ? 0.5 : 1), p = player;
+  const s = run.survival, m = s.T / 3600, pr = s.loop ? (e.pop ? SV.LOOP_POP : 1) : Math.min(0.45, 0.04 + 0.035 * m) * (e.pop ? 0.5 : 1), p = player; /* (the second loop: every plane) */
   if (!p || p.dead || e.y < 0 || e.y > H * 0.8 || vfOffScreen(e.x) || Math.hypot(p.x - e.x, p.y - e.y) < 48 || Math.random() >= pr) return;
   eshot(e.x, e.y, aim(e.x, e.y), bspeed() * 0.85);
 }
@@ -14142,7 +14159,7 @@ function svHit(cause) {
 }
 function svMedal(xp) { /* a medal collected (or a pod's worth): XP (more in a chain), laser charge, perhaps a level-up */
   const s = run.survival;
-  s.xp += (xp || 1 + Math.min(SV.CHAIN_XP_MAX, run.medalMul - 1) * SV.CHAIN_XP) * ((SV_LEVEL[s.lvN] || {}).xp || 1); s.laser = Math.min(100, s.laser + SV.LASER_MEDAL * s.lchg);
+  s.xp += (xp || 1 + Math.min(SV.CHAIN_XP_MAX, run.medalMul - 1) * SV.CHAIN_XP) * ((SV_LEVEL[s.lvN] || {}).xp || 1) * (s.loop ? SV.LOOP_XP : 1); s.laser = Math.min(100, s.laser + SV.LASER_MEDAL * s.lchg);
   if (s.xp >= s.need && !s.pick) { s.xp -= s.need; s.lv++; s.need = svNeed(s.lv); s.pick = svOffer(); }
 }
 /* the cards: ids 'g:S' (a gun: new, or its next level) or a passive's key. Weighted (docs/survival-design.md section 2) */
@@ -14248,7 +14265,7 @@ function svNum(e, d) { /* a damage number (display only): one per enemy, adding 
 function svFinish(won) { /* the run is over: a line in the mode's own record (never another mode's) */
   const s = run.survival; if (!s || s.end) return; s.end = won ? 'won' : 'lost';
   const R = store.getJSON(KEY.survival, {}) || {}, best = Math.max(R.best || 0, s.T);
-  store.setJSON(KEY.survival, { runs: (R.runs || 0) + 1, wins: (R.wins || 0) + (won ? 1 : 0), best, last: { won, t: s.T, level: s.lvN, lv: s.lv, w: VF.on ? 448 : 224, medals: run.stats.medals, kills: run.stats.kills, guns: s.guns.map(g => ({ w: g.w, L: g.L, evo: g.evo })), cards: s.cards, tele: s.tele } });
+  store.setJSON(KEY.survival, { runs: (R.runs || 0) + 1, wins: (R.wins || 0) + (won ? 1 : 0), best, last: { won, t: s.T, level: s.lvN, loop: s.loop | 0, lv: s.lv, w: VF.on ? 448 : 224, medals: run.stats.medals, kills: run.stats.kills, guns: s.guns.map(g => ({ w: g.w, L: g.L, evo: g.evo })), cards: s.cards, tele: s.tele } });
 }
 const svClock = f => { const sec = Math.max(0, Math.ceil(f / 60)); return ((sec / 60) | 0) + ':' + String(sec % 60).padStart(2, '0'); };
 function svHUD(ty) { /* the HP bar, the XP strip and the level, the clock; the damage numbers; elites' rings; at 448 the markers at the screen's sides */
@@ -14268,6 +14285,7 @@ function svHUD(ty) { /* the HP bar, the XP strip and the level, the clock; the d
   textS(Math.ceil(s.hp) + '', x + w + 4, y - 1, hot ? '#ffffff' : col, 1, 'left');
   textS('LV' + s.lv, x + w + 4, y + 6, glow ? '#ffffff' : '#fff0a0', 1, 'left');
   const left = SV.T - s.t; textS(world.bossSpawned ? 'BOSS' : svClock(left), x + w + 26, y - 1, left < 600 && !world.bossSpawned ? '#ff8a60' : '#ffffff', 2, 'left'); /* (beside the HP, clear of the phone's menu button) */
+  if (s.loop) textS('LOOP 2', x + w + 26, y + (!TOUCH_HUD && s.laser >= 100 && !beam ? 21 : 12), '#ff8a60', 1, 'left'); /* (the second loop) */
   if (!TOUCH_HUD && s.laser >= 100 && !beam) textS('C LASER', x + w + 26, y + 12, (gf >> 3) & 1 ? '#e8fff6' : '#4ccfae', 1, 'left');
   { const pct = Math.floor(s.laser); if (app.svLz !== pct) { app.svLz = pct; laserBtn.style.setProperty('--fill', pct); laserBtn.classList.toggle('ready', pct >= 100); } }
   if (VF.on) { const c = vfCam(); for (const e of world.enemies) { if (e.ground || e.dead || e.dying || e.crash || e.type === 'pod' || e.y < -20 || e.y > HFULL) continue; /* the screen's sides: what flies in the hidden part of the world */
@@ -14297,7 +14315,7 @@ function svDrawCrate(it) { /* the supply crate: a gold box with a glow that beat
 }
 function svOverDraw() { /* the game over screen: what the run reached */
   const s = run.survival; if (!s) return;
-  textS(s.end === 'won' ? 'RUN COMPLETE  ' + svClock(s.T) : 'SHOT DOWN IN LEVEL ' + s.lvN + ' AT ' + svClock(s.T), SW / 2, 120, '#fff0a0', 1, 'center');
+  textS(s.end === 'won' ? (s.loop ? 'LOOP 2 COMPLETE  ' : 'RUN COMPLETE  ') + svClock(s.T) : 'SHOT DOWN IN ' + (s.loop ? 'LOOP 2 ' : '') + 'LEVEL ' + s.lvN + ' AT ' + svClock(s.T), SW / 2, 120, '#fff0a0', 1, 'center');
   textS('LEVEL ' + s.lv + '   MEDALS ' + run.stats.medals + '   SQUADRONS ' + s.tele.sq, SW / 2, 132, '#c9bcf0', 1, 'center');
   textS(s.guns.filter((g, i) => !(g.evo && s.guns.slice(0, i).some(h => h.evo && svPartner(h.w).w === g.w))).map(g => (g.evo ? svPartner(g.w).name : WPN[g.w].name) + ' ' + (g.evo ? 'EVO' : g.L)).join('  '), SW / 2, 144, '#a8f6dc', 1, 'center');
 }
@@ -21229,7 +21247,7 @@ function update() {
   gf++;
   pollPad();
   if (app.state === 'play' && app.paused) return;
-  if (app.state === 'play' && run.survival && (run.survival.pick || run.survival.crate || run.survival.route)) { if (run.survival.route) svRouteShow(); else if (run.survival.pick) svPickShow(); else svCrateShow(); return; } // (Survival: the level-up cards, the crate's orbs wait)
+  if (app.state === 'play' && run.survival && (run.survival.pick || run.survival.crate || run.survival.route || run.survival.loopAsk)) { if (run.survival.loopAsk) svLoopShow(); else if (run.survival.route) svRouteShow(); else if (run.survival.pick) svPickShow(); else svCrateShow(); return; } // (Survival: the level-up cards, the crate's orbs wait)
   if (app.ending) { updEnding(); return; } // (the ending scene: the world is frozen under it)
   if (!(app.state === 'play' && app.cont > 0)) { world.scrollV += (world.scrollTarget - world.scrollV) * 0.03; world.scroll += world.scrollV; } if (world.sceneStop != null && world.scroll >= world.sceneStop - 12) { world.sceneStop = null; world.scrollTarget = 0; world.scrollV = Math.min(world.scrollV, 0.3); } /* (a land ending's scene in a zone of the city's generated arena: the ground stops when the zone fills the screen) */ arenaHold(); // the battle holds still on the continue screen
   ensureChunks();

@@ -171,3 +171,11 @@ Measured with the bot that does not dodge (level 1 at 448, 5:42 of play): before
 - **Revenge bullets** (`svRevenge`): a plane shot down fires one aimed shot back, 4 % of the time at 0:00 rising to 45 % at 12:00 (half for popcorn), never within 48 px of the ship, never from off the screen.
 - **Cost:** at minute 25 on an emulated iPhone 13, 99 enemies and 102 bullets at once, 1.1 ms a step and 5.8 ms a frame drawn (was 20, 4, 0.02 ms and 2.5 ms). Not yet measured on a real phone.
 
+## 9. v0.5: the second loop (owner: "Just use the existing campaign loop levels for this. Use the same rules to extend those levels as we had already here.")
+
+- **The choice:** when level 6's results are done, the run asks (`svLoopShow`, the route dialog's panel): **Land** ends it as before (RUN COMPLETE), **Second loop** flies on with the same build (guns, cards, level, HP, Novas, Talons, score and the run clock).
+- **The levels** are the Campaign's own loop levels (`startEnigma(level, false, 1)`: their seeds, grounds, set pieces and bosses): level 1 at sunset with the carrier flyover, level 2's variant desert, level 3's loop set pieces, the autumn castle with The Moth, the blizzard on the Winter Line, the haze over the moved harbour. The order is the run's: 1, 2, 3, the route choice again, then 6.
+- **448:** the loop levels are extended by the same rules as the first loop's (their ground plans are generated 448 wide, the boss areas centred by `AX()`, level 4's side tracks, level 6's side airbases); all six were flown to their bosses at 448 without an error, and nothing needed changing for them.
+- **Harder, richer:** every plane shot down fires a revenge bullet (popcorn half the time; still never within 48 px), and medals give double XP (`SV.LOOP_XP`). The clock goes on, so enemy health keeps climbing (x12 at 30:00) and the phase table keeps repeating denser; a boss's factor stays capped at x5.
+- **The end:** the loop's level 6 ends the run as a win (LOOP 2 COMPLETE); being shot down says which loop. The record's `last.loop` is 1. The HUD shows LOOP 2 under the clock.
+

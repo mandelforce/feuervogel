@@ -271,8 +271,29 @@ const WF = await J(`(() => { const s = run.survival, w0 = SV_LEVEL[6].wide; SV_L
 ok(WF.vf === false && WF.W === 224 && WF.lvN === 6, `a level marked wide: false flies at 224 inside a wide run (${JSON.stringify(WF)})`);
 const L6 = await J(`(() => { const s = run.survival; svLevelDone(); return JSON.stringify({ lvN: s.lvN, level: run.sortie && run.sortie.level, vf: VF.on, err: localStorage.getItem('starfall-lasterror') }); })()`);
 ok(L6.lvN === 6 && L6.level === 6 && L6.vf === true && !L6.err, `after level 5 comes level 6, back in the wide world (${JSON.stringify(L6)})`);
-const LE = await J(`(() => { const s = run.survival; svLevelDone(); return JSON.stringify({ state: app.state, end: s.end, rec: JSON.parse(localStorage.getItem('feuervogel-survival') || 'null') }); })()`);
+const LE = await J(`(() => { const s = run.survival; svLevelDone(); svLoopGo(false); /* (v0.5: level 6 asks; land) */ return JSON.stringify({ state: app.state, end: s.end, rec: JSON.parse(localStorage.getItem('feuervogel-survival') || 'null') }); })()`);
 ok(LE.state === 'over' && LE.end === 'won' && LE.rec && LE.rec.last && LE.rec.last.won === true && LE.rec.last.level === 6, `finishing level 6 ends the run as a win with the record (${LE.state}, ${LE.end}, level ${LE.rec && LE.rec.last && LE.rec.last.level})`);
+await peek('(toTitle(), 0)');
+
+// ---------- v0.5: the second loop ----------
+/* level 6 of the first loop asks: land (the run is complete) or fly the Campaign's loop levels with the same build; the loop doubles medal XP,
+   every plane shot down fires back (popcorn half the time), and its level 6 ends the run as a win of loop 2 */
+await peek('(startSurvival(), 0)');
+const LP = await J(`(() => { const s = run.survival; s.lvN = 6; s.guns = [{ w: 'S', L: 7, evo: false }, { w: 'H', L: 5, evo: false }]; s.lv = 12; s.T = 31 * 3600; svLevelDone(); const ask = s.loopAsk; for (let i = 0; i < 3; i++) update();
+  const open = document.getElementById('svAsk').classList.contains('open'), nBtn = document.querySelectorAll('#svAsk button').length; svLoopGo(true);
+  const r = { ask, open, nBtn, loop: s.loop, lvN: s.lvN, level: run.sortie && run.sortie.level, loops: run.loops, W, vf: VF.on, guns: s.guns.map(g => g.w + g.L).join(), lv: s.lv, state: app.state, msg: '' };
+  const x0 = s.xp; run.medalMul = 1; s.need = 1e9; svMedal(); r.xp = +(s.xp - x0).toFixed(2);
+  for (let i = 0; i < 60; i++) { player.inv = 999; update(); }
+  const b0 = world.ebul.length; for (let i = 0; i < 50; i++) svRevenge({ x: player.x, y: Math.max(20, player.y - 110), pop: 0 }); r.rev = world.ebul.length - b0;
+  return JSON.stringify(r); })()`);
+ok(LP.ask && LP.open && LP.nBtn === 2, `after level 6 the run asks: land or fly the second loop (${JSON.stringify({ ask: LP.ask, open: LP.open, n: LP.nBtn })})`);
+ok(LP.loop === 1 && LP.lvN === 1 && LP.level === 1 && LP.loops === 1 && LP.W === 448 && LP.vf && LP.guns === 'S7,H5' && LP.lv === 12 && LP.state === 'play', `the second loop flies the Campaign's loop level 1 at 448 with the same build (${JSON.stringify(LP)})`);
+ok(LP.xp === 2 && LP.rev === 50, `in the loop a medal gives double XP and every plane shot down fires back (xp ${LP.xp}, ${LP.rev}/50)`);
+const LP2 = await J(`(() => { const s = run.survival; s.lvN = 6; svLevelDone(); return JSON.stringify({ ask: s.loopAsk, state: app.state, end: s.end, rec: JSON.parse(localStorage.getItem('feuervogel-survival') || 'null') }); })()`);
+ok(!LP2.ask && LP2.state === 'over' && LP2.end === 'won' && LP2.rec.last.loop === 1, `the loop's level 6 ends the run as a win of loop 2 (${JSON.stringify({ ask: LP2.ask, state: LP2.state, end: LP2.end, loop: LP2.rec.last.loop })})`);
+await peek('(toTitle(), startSurvival(), 0)');
+const LD = await J(`(() => { const s = run.survival; s.lvN = 6; svLevelDone(); svLoopGo(false); return JSON.stringify({ state: app.state, end: s.end, loop: s.loop, rec: JSON.parse(localStorage.getItem('feuervogel-survival') || 'null').last.loop }); })()`);
+ok(LD.state === 'over' && LD.end === 'won' && LD.loop === 0 && LD.rec === 0, `landing ends the run complete after the first loop (${JSON.stringify(LD)})`);
 await peek('(toTitle(), 0)');
 
 // ---------- v0.4: density (popcorn swarms, bursts, revenge shots) ----------
