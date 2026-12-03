@@ -4361,7 +4361,7 @@ function winterLand(o) {
   const free = (x0, y0, w, h, m = 0) => { for (let y = y0 - m; y < y0 + h + m; y++) for (let x = x0 - m; x < x0 + w + m; x++) if (!inB(x, y) || reserved[idx(x, y)]) return false; return true; };
   // 1. the road along the valley floor (a tank route)
   const c0 = 96 + rnd(1) * 32, amp = 8 + rnd(2) * 12, fr = 0.006 + rnd(3) * 0.004, ph = rnd(4) * 6.283;
-  const ox = Math.round((W - 224) / 2), thF0 = (P.features || []).find(F => F.kind === 'throat'), yT0 = thF0 ? Math.round(L * thF0.at0) + 24 : -1, oxAt = y => !ox ? 0 : thF0 ? ox * (1 - smooth(yT0 - 640, yT0 - 160, y)) : ox; /* (the valley's strip is laid out for 224 columns: in the wide world it stands in the middle, mountain either side, and swings back to the finale's columns ahead of the throat, where the yard, the tunnels and the gorge are placed at fixed x) */
+  const ox = Math.round((W - 224) / 2), thF0 = (P.features || []).find(F => F.kind === 'throat'), yT0 = thF0 ? Math.round(L * thF0.at0) + 24 : -1, holdOx = P.finale === 'gorge' && ox > 0, oxAt = y => !ox ? 0 : thF0 && !holdOx ? ox * (1 - smooth(yT0 - 640, yT0 - 160, y)) : ox; /* (the valley's strip is laid out for 224 columns: in the wide world it stands in the middle, mountain either side, and swings back to the finale's columns ahead of the throat, where the yard, the tunnels and the gorge are placed at fixed x; the gorge finale (holdOx) is placed in the middle too, its columns moved by ox: plan.gz, so the whole level stands in the middle and the mountains go on either side) */ const Dz = holdOx ? shiftGZ(ox) : GZ; if (holdOx) plan.gz = Dz;
   for (let y = 0; y < L; y++) { const m = clamp(c0 + oxAt(y) + amp * Math.sin(y * fr + ph), 70 + oxAt(y), W - 70 - oxAt(y)); plan.mx[y] = P.road0 !== undefined ? lerp(P.road0, m, smooth(0, 160, y)) : m; }
   const feats = P.features || [], span = F => [Math.round(L * F.at0), Math.round(L * F.at1)], fs = k => feats.filter(F => F.kind === k).map(span), vil = feats.find(F => F.kind === 'village'), vs = vil ? span(vil) : null;
   const inF = (k, y, m = 80) => fs(k).reduce((a, [p, q]) => Math.max(a, smooth(p - m, p + 20, y) * (1 - smooth(q - 20, q + m, y))), 0); // how far row y is inside a feature of kind k (eased at its ends)
@@ -4384,7 +4384,7 @@ function winterLand(o) {
   const nz = (x, y) => { const i = x >> 1, j = y >> 1, fx = (x & 1) * 0.5, fy = (y & 1) * 0.5, a = NZ[j * GW + i], b = NZ[j * GW + i + 1], c = NZ[(j + 1) * GW + i], d = NZ[(j + 1) * GW + i + 1]; return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy; };
   for (let y = 0; y < L; y++) { const a = vx(y), w = fw(y), r = rise(y) * (1 + 0.35 * inF('pass', y, 60)) * (th ? 1 - smooth(yT + 30, yT + 140, y) : 1); for (let x = 0; x < W; x++) { const d = Math.abs(x + 0.5 - a), e = smooth(w - 4, w + 70, d);
     let h = e > 0 ? r * (e * 74 + Math.pow(e, 0.8) * (nz(x, y) + 4 * vn(x * 0.14, y * 0.14))) : 0;
-    if (th) h = Math.max(h, smooth(yT - 112, yT - 52, y) * (1 - smooth(yM - 4, yM + 1, y)) * (86 + 64 * Math.sin(Math.PI * clamp((y - yT + 52) / (yM - yT + 52), 0, 1)) + 1.5 * nz(x, y) + 12 * vn(x * 0.14, y * 0.14)) * (0.85 + 0.3 * vn(x * 0.05, 3.7))); /* the massif that closes the valley, right across the map: a ramp, then 384 rows of high ground with the glacier on it, a rock face on its north side; the railway comes out of it */ Hg[idx(x, y)] = h; } }
+    if (th) h = Math.max(h, smooth(yT - 112, yT - 52, y) * (1 - smooth(yM - 4, yM + 1, y) * (holdOx ? 1 - smooth(20, 40, Math.max(0, 15 + ox - x, x - 205 - ox)) : 1)) * (86 + 64 * Math.sin(Math.PI * clamp((y - yT + 52) / (yM - yT + 52), 0, 1)) + 1.5 * nz(x, y) + 12 * vn(x * 0.14, y * 0.14)) * (0.85 + 0.3 * vn(x * 0.05, 3.7))); /* the massif that closes the valley, right across the map: a ramp, then 384 rows of high ground with the glacier on it, a rock face on its north side; the railway comes out of it */ Hg[idx(x, y)] = h; } }
   let tL = now(); const lap = k => { const t = now(); plan.stage[k] = +(t - tL).toFixed(2); tL = t; }; lap('mountains');
   const H = (x, y) => Hg[idx(clamp(Math.round(x), 0, W - 1), clamp(Math.round(y), 0, L - 1))];
   const flatten = (x0, y0, w, h, m) => { let lo = 1e9; for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) if (inB(x, y)) lo = Math.min(lo, Hg[idx(x, y)]);
@@ -4402,8 +4402,8 @@ function winterLand(o) {
     for (let x = cx - 26; x <= cx + 26; x += 8) if (Math.abs(x - cx) > 8) plan.obstacles.push({ kind: 'stake', x, y: yEnd - 22 + ((rnd(43, x) * 3) | 0) }); }
   // 2c. the water source (owner): a glacier lies in a cirque on the massif and flows north; its toe gives a meltwater stream (a frozen one: K.ICE, B -88) that
   // cuts a gully down the north slope and comes out of the rock face as the gorge's river. The glacier is K.ICE, B -89: blue-white ice with crevasses across its flow.
-  if (th) { const gy0 = yT + 20, gy1 = yT + 250, phG = rnd(60) * 6.283, gxc = y => 112 + 14 * Math.sin(y * 0.013 + phG), A = y => 86 + 64 * Math.sin(Math.PI * clamp((y - yT + 52) / (yM - yT + 52), 0, 1)), gsf = y => 0.8 * A(y) - 18 * clamp((y - gy0) / (gy1 - gy0), 0, 1);
-    const xEnd = P.finale === 'gorge' ? GZ.mid + 2.2 * Math.sin(yM * 0.027 + phG) + 1.4 * Math.sin(yM * 0.077 + phG * 2) : P.finale === 'depot' ? 140 : 112, sx0 = gxc(gy1);
+  if (th) { const gy0 = yT + 20, gy1 = yT + 250, phG = rnd(60) * 6.283, gxc = y => 112 + (holdOx ? ox : 0) + 14 * Math.sin(y * 0.013 + phG), A = y => 86 + 64 * Math.sin(Math.PI * clamp((y - yT + 52) / (yM - yT + 52), 0, 1)), gsf = y => 0.8 * A(y) - 18 * clamp((y - gy0) / (gy1 - gy0), 0, 1);
+    const xEnd = P.finale === 'gorge' ? Dz.mid + 2.2 * Math.sin(yM * 0.027 + phG) + 1.4 * Math.sin(yM * 0.077 + phG * 2) : P.finale === 'depot' ? 140 : 112, sx0 = gxc(gy1);
     for (let y = gy0; y <= gy1; y++) { const t = (y - gy0) / (gy1 - gy0), hw = (58 * Math.pow(1 - t, 0.8) + 10 + (vn(y * 0.03, 3.3) - 0.5) * 10) * Math.sqrt(smooth(0, 0.14, t));
       for (let x = Math.floor(gxc(y) - hw - 8); x <= gxc(y) + hw + 8; x++) { if (!inB(x, y)) continue; const i = idx(x, y), d = Math.abs(x + 0.5 - gxc(y)) + (vn(x * 0.1, y * 0.1) - 0.5) * 6; if (d >= hw) continue; Kr[i] = K.ICE; Br[i] = -89; reserved[i] = 1; Hg[i] = lerp(Hg[i], gsf(y) + (vn(x * 0.07, y * 0.07) - 0.5) * 3, smooth(0, 7, hw - d)); } }
     for (let y = gy1 - 8; y < (P.finale === 'railgorge' ? gy1 - 8 : yM - 2); y++) { const u = smooth(gy1, yM - 2, y), sx = lerp(sx0, xEnd, u) + 5 * Math.sin(y * 0.045 + phG) * smooth(gy1, gy1 + 30, y) * (1 - smooth(yM - 62, yM - 2, y)), hwS = 1.6 + 5.2 * u, fl = lerp(gsf(gy1), 4, u);
@@ -4510,9 +4510,9 @@ function winterLand(o) {
   // viaduct along its wall (the plan reaches on past the level's end as the boss's arena: feature 'arena'). Along the gorge: avalanche
   // galleries over the outer tracks, rock spurs the tracks pass through in short tunnels, cornices on the wall tops above the open stretches (and
   // above some galleries), refuges bulging from the parapets, the supply trains' truss bridge, wrecks on the river ice (plan.gorge)
-  if (th && P.finale === 'gorge') { const yP = yM - 2, RM = plan.RM = new Uint8Array(N), rank = [0, 3, 5, 4, 1, 2, 3], yG0 = yP + 110, yG = yG0 + 70, D = GZ, ph3 = rnd(60) * 6.283;
+  if (th && P.finale === 'gorge') { const yP = yM - 2, RM = plan.RM = new Uint8Array(N), rank = [0, 3, 5, 4, 1, 2, 3], yG0 = yP + 110, yG = yG0 + 70, D = Dz, ph3 = rnd(60) * 6.283, oxG = holdOx ? ox : 0;
     const G = plan.gorge = { y0: yP, y1: L - 1, ya: yG0, yb: yG, cx: new Float32Array(L - yP), gal: [], spurs: [], corn: [], bridges: [], refuges: [], wrecks: [] };
-    const cxAt = y => D.mid + 2.2 * Math.sin(y * 0.027 + ph3) + 1.4 * Math.sin(y * 0.077 + ph3 * 2), LWx = y => 15 + 3 * Math.sin(y * 0.024 + ph3) + 3 * vn(y * 0.06, 2.2), RWx = y => 205 + 3 * Math.sin(y * 0.021 + ph3 * 3) + 3 * vn(y * 0.06, 4.4);
+    const cxAt = y => D.mid + 2.2 * Math.sin(y * 0.027 + ph3) + 1.4 * Math.sin(y * 0.077 + ph3 * 2), LWx = y => 15 + oxG + 3 * Math.sin(y * 0.024 + ph3) + 3 * vn(y * 0.06, 2.2), RWx = y => 205 + oxG + 3 * Math.sin(y * 0.021 + ph3 * 3) + 3 * vn(y * 0.06, 4.4);
     const z0 = yG + 30, z1 = L - 20, arF = fs('arena')[0], a0 = arF ? arF[0] : yG + 120; // the bridges: the first about 10 s into the boss fight, then one every 800 rows (about 33 s at the fight's scroll), each 240 rows long
     for (let k = 0, ya = a0 + 420; ya + 260 < z1; k++, ya += 800) G.bridges.push({ ya, yb: ya + 240, lr: k % 2 ? -1 : 1 });
     const busyB = (y, m) => G.bridges.some(b => y > b.ya - m && y < b.yb + m), busyS = (s, y, m) => G.spurs.some(q => q.s === s && y > q.y0 - m && y < q.y1 + m);
@@ -4527,7 +4527,7 @@ function winterLand(o) {
     const refAt = (s, y) => G.refuges.some(q => q.s === s && y >= q.y0 && y < q.y1);
     for (let y = yP; y < L; y++) { const cx = G.cx[y - yP] = cxAt(y), g = smooth(yG0, yG, y), lw = LWx(y), rw = RWx(y), full = y >= yG;
       for (let x = 0; x < W; x++) { const i = idx(x, y);
-        if (x < lw || x > rw) { const e = x < lw ? lw - x : x - rw; Hg[i] = 6 + e * 1.3 + 12 * (1 - Math.abs(2 * vn(x * 0.09 + 5, y * 0.035) - 1)) * smooth(0, 8, e); continue; } // the walls: snow, with rock ribs where they steepen (step 4)
+        if (x < lw || x > rw) { const e = x < lw ? lw - x : x - rw; Hg[i] = 6 + e * 1.3 + 12 * (1 - Math.abs(2 * vn(x * 0.09 + 5, y * 0.035) - 1)) * smooth(0, 8, e); if (oxG && e > 20) { const hS = (86 + 1.5 * nz(x, y) + 12 * vn(x * 0.14, y * 0.14)) * (0.85 + 0.3 * vn(x * 0.05, 3.7)); Hg[i] = lerp(Hg[i], lerp(hS, lerp(Hg[i], hS, smooth(20, 110, e)), smooth(yP, yP + 70, y)), smooth(20, 40, e)); } /* (the wide world: beyond the old strip the wall goes on as mountains, as the valley's do, the same noise) */ continue; } // the walls: snow, with rock ribs where they steepen (step 4)
         Hg[i] = 0; Kr[i] = K.MEADOW; Br[i] = -1;
         const inner = x > D.f0 + 4 && x < D.f1 - 4;
         if (y >= yG + Math.round(0.5 * Math.max(0, Math.abs(x + 0.5 - cx) - 24) + 6 * (vn(x * 0.2 + 4, 3.1) - 0.5)) && (x >= D.wl && x <= D.wr) && (!inner || (x <= D.c0 + 1 && refAt(-1, y)) || (x >= D.c1 - 1 && refAt(1, y)))) { Kr[i] = K.RBRIDGE; Br[i] = -23; reserved[i] = 1; continue; }
@@ -4540,10 +4540,10 @@ function winterLand(o) {
         if (Kr[i] === K.RBRIDGE) { if (rank[m] > rank[RM[i]]) RM[i] = m; continue; } if (Kr[i] === K.RAVINE || Kr[i] === K.ICE) continue;
         if (rank[m] > rank[RM[i]]) RM[i] = m; Kr[i] = K.RAIL; Br[i] = -1; reserved[i] = 1; Hg[i] = 0; } } };
     for (const tx of D.T) lay(() => tx, yP, L);
-    for (const b of G.bridges) { const xs = y => gorgeBridgeX(b, y); // the truss over the faces and the chasm, then its rails across both decks
+    for (const b of G.bridges) { const xs = y => gorgeBridgeX(b, y, D); // the truss over the faces and the chasm, then its rails across both decks
       for (let y = b.ya; y <= b.yb; y++) { const xc = xs(y), dd = xc - xs(y - 1), sf = Math.sqrt(1 + dd * dd); for (let x = Math.floor(xc - 10 * sf); x <= Math.ceil(xc + 10 * sf); x++) { if (!inB(x, y) || x < D.p0 || x > D.p1 + 1) continue; const i = idx(x, y); if (Math.abs(x + 0.5 - xc - 0.5) / sf <= 9.5) { Kr[i] = K.RBRIDGE; Br[i] = -25; RM[i] = 0; reserved[i] = 1; } } }
       lay(xs, b.ya, b.yb + 1); }
-    for (const q of G.spurs) for (let y = q.y0; y <= q.y1; y++) for (let x = q.s < 0 ? 0 : D.p1 - 1; x <= (q.s < 0 ? D.p0 + 1 : W - 1); x++) { const i = idx(x, y), e = Math.min(y - q.y0, q.y1 - y); Kr[i] = e < 3 ? K.CRAG : K.SLOPE; Br[i] = e < 3 ? -70 : -1; reserved[i] = 1; Hg[i] = Math.max(Hg[i], 10 + Math.min(e, 14) * 1.1 + 14 * (1 - Math.abs(2 * vn(x * 0.11 + 3, y * 0.11) - 1))); } // a rock spur over the deck: the tracks run through it in a short tunnel
+    for (const q of G.spurs) for (let y = q.y0; y <= q.y1; y++) for (let x = q.s < 0 ? oxG : D.p1 - 1; x <= (q.s < 0 ? D.p0 + 1 : oxG + 223); x++) { const i = idx(x, y), e = Math.min(y - q.y0, q.y1 - y); Kr[i] = e < 3 ? K.CRAG : K.SLOPE; Br[i] = e < 3 ? -70 : -1; reserved[i] = 1; Hg[i] = Math.max(Hg[i], 10 + Math.min(e, 14) * 1.1 + 14 * (1 - Math.abs(2 * vn(x * 0.11 + 3, y * 0.11) - 1))); } // a rock spur over the deck: the tracks run through it in a short tunnel
     for (const q of G.gal) for (let y = q.y0; y <= q.y1; y++) { const [xa, xb] = D.gal[q.s < 0 ? 0 : 1]; for (let x = xa; x <= xb; x++) { const i = idx(x, y); if (Kr[i] === K.CRAG) continue; Kr[i] = K.RBRIDGE; Br[i] = -24; reserved[i] = 1; Hg[i] = q.s < 0 ? Math.max(0, 3 - (x - xa) * 0.1) : 0; } }
     for (const q of G.corn) for (let y = q.y - q.half; y <= q.y + q.half; y++) { const w = Math.sqrt(Math.max(0, 1 - ((y - q.y) / q.half) ** 2)), e = q.over ? D.gal[q.s < 0 ? 0 : 1][q.s < 0 ? 0 : 1] + q.s : q.s < 0 ? LWx(y) : RWx(y); // (over a gallery: on the wall just beyond its roof)
       for (let k = q.over ? -2 - Math.round(6 * w) : -5; k <= (q.over ? 0 : 1 + Math.round(6 * w)); k++) { const x = Math.round(e + (q.s < 0 ? k : -k)), i = idx(x, y); if (!inB(x, y) || (Kr[i] === K.RBRIDGE && Br[i] === -24) || G.spurs.some(p => p.s === q.s && y >= p.y0 && y <= p.y1)) continue; Kr[i] = K.SLOPE; Br[i] = -72; reserved[i] = 1; } }
@@ -4737,7 +4737,7 @@ function stackPlans(A, B, preset) {
   plan.alpine = B.alpine && B.alpine.y0 !== undefined ? Object.assign(up(B.alpine), B.alpine.chapel ? { chapel: up(B.alpine.chapel) } : {}) : A.alpine || null;
   plan.ravines = (A.ravines || []).concat((B.ravines || []).map(r => Object.assign(up(r), { top: x => r.top(x) + La, bot: x => r.bot(x) + La }))); plan.viaduct2 = B.viaduct2 ? up(B.viaduct2) : null;
   plan.gorge = B.gorge ? Object.assign(up(B.gorge), { cx: B.gorge.cx, gal: B.gorge.gal.map(up), spurs: B.gorge.spurs.map(up), corn: B.gorge.corn.map(up), bridges: B.gorge.bridges.map(up), refuges: B.gorge.refuges.map(up), wrecks: B.gorge.wrecks.map(up) }) : null;
-  plan.basin = B.basin ? up(B.basin) : null; plan.airbase = B.airbase ? up(B.airbase) : A.airbase || null;
+  if (B.gz) plan.gz = B.gz; plan.basin = B.basin ? up(B.basin) : null; plan.airbase = B.airbase ? up(B.airbase) : A.airbase || null;
   plan.alpines = (B.alpines || []).map(q => Object.assign(up(q), q.chapel ? { chapel: up(q.chapel) } : {})); plan.iceLakes = (B.iceLakes || []).map(up); // every mountain village and frozen lake (plan.alpine and plan.lake are the first of each)
   plan.lake = B.lake ? up(B.lake) : null; plan.throat = B.throat ? Object.assign(up(B.throat), { tracks: B.throat.tracks.map(t => Object.assign({}, t, { ya: t.ya + La, yb: t.yb + La })) }) : null;
   if (B.railend) plan.railend = { yS: B.railend.yS + La, yE: B.railend.yE + La };
@@ -4752,17 +4752,19 @@ function stackPlans(A, B, preset) {
 // train is about 26 px wide); the galleries over the outer tracks
 const GZ = { wl: 20, d0: 22, d1: 81, p0: 82, f0: 84, c0: 89, c1: 134, f1: 139, p1: 140, e0: 142, e1: 201, wr: 203, mid: 112, T: [36, 68, 156, 188], gal: [[12, 49], [175, 212]] };
 // the supply trains' bridge: from one outer track (ya) on an S-curve across both inner tracks and the chasm to the other outer track (yb)
-function gorgeBridgeX(b, y) { const f = clamp((y - b.ya) / (b.yb - b.ya), 0, 1), s = f * f * (3 - 2 * f), x0 = b.lr > 0 ? GZ.T[0] : GZ.T[3], x1 = b.lr > 0 ? GZ.T[3] : GZ.T[0]; return x0 + (x1 - x0) * s; }
+function gorgeBridgeX(b, y, D = GZ) { const f = clamp((y - b.ya) / (b.yb - b.ya), 0, 1), s = f * f * (3 - 2 * f), x0 = b.lr > 0 ? D.T[0] : D.T[3], x1 = b.lr > 0 ? D.T[3] : D.T[0]; return x0 + (x1 - x0) * s; }
+// the gorge's columns moved sideways by o (the wide world: the whole finale stands in the middle; plan.gz)
+function shiftGZ(o) { const r = {}; for (const k of Object.keys(GZ)) r[k] = Array.isArray(GZ[k]) ? GZ[k].map(v => Array.isArray(v) ? v.map(q => q + o) : v + o) : GZ[k] + o; return r; }
 const shadeC = (c, f) => [c[0] * f | 0, c[1] * f | 0, c[2] * f | 0];
 // a pixel of a hillside viaduct (K.RBRIDGE): -23 its deck (snow, ballast, sleepers, rails), the parapet with its refuges bulging over the chasm
 // and the arcade's face below it (piers, arches; the left face in shade, the right one lit), the retaining wall against the rock; -24 an
 // avalanche gallery's roof (snow on it, its pillars and openings on the track side, end walls); -25 the truss bridge (girders, cross members, rails)
 function gorgeDeckPix(plan, x, y, b, m) {
-  const G = plan.gorge, D = GZ, n = hh(x, y), rail = () => C.rail[(y & 1) ? 0 : 1];
+  const G = plan.gorge, D = plan.gz || GZ, n = hh(x, y), rail = () => C.rail[(y & 1) ? 0 : 1];
   if (b === -24) { const s = x < D.mid ? -1 : 1, q = G.gal.find(g => g.s === s && y >= g.y0 && y <= g.y1), inner = s < 0 ? D.gal[0][1] - x : x - D.gal[1][0], end = q ? Math.min(y - q.y0, q.y1 - y) : 9;
     if (end < 2) return C.stone[1]; if (inner < 2) return ((y - (q ? q.y0 : 0)) % 9) < 4 ? C.dark : C.conc[1]; if (inner < 4) return C.conc[2];
     return C.snowRoof[pickI(5, 0.78 + (vn(x * 0.25, y * 0.25) - 0.5) * 0.4, x, y)]; }
-  if (b === -25) { if (m === 2) return rail(); if (m === 3) return C.beam; const B2 = G.bridges.find(q => y >= q.ya - 3 && y <= q.yb + 3), d = B2 ? Math.abs(x - gorgeBridgeX(B2, y)) : 0;
+  if (b === -25) { if (m === 2) return rail(); if (m === 3) return C.beam; const B2 = G.bridges.find(q => y >= q.ya - 3 && y <= q.yb + 3), d = B2 ? Math.abs(x - gorgeBridgeX(B2, y, D)) : 0;
     if (d > 7) return (y % 6 < 2) ? C.steel[2] : C.steel[0]; if (y % 6 === 0) return C.steel[1]; return n < 0.3 ? C.snowRoof[3] : C.steel[1]; }
   const ref = s => G.refuges.some(q => q.s === s && y >= q.y0 && y < q.y1), k = ((y % 40) + 40) % 40, pier = k < 9, arch = (k > 20 ? 40 - k : k) * 0.12;
   { const fy = G.yb + 60 + 0.5 * Math.max(0, Math.abs(x + 0.5 - G.cx[clamp(y - G.y0, 0, G.cx.length - 1)]) - 24); if (m !== 2 && m !== 3 && y < fy && hh(x, y) < Math.pow((fy - y) / 60, 1.3)) return C.grass[pickI(4, 0.5 + (vn(x * 0.07, y * 0.07) - 0.5) * 0.7 + (hh(x, y) - 0.5) * 0.15, x, y)]; } // where the deck leaves the ground its start slants away from the chasm and the valley's own snow (the meadow's colour) fades out over 60 rows: no abutment wall, no line, no change of tone
@@ -4777,7 +4779,7 @@ function gorgeDeckPix(plan, x, y, b, m) {
 // a pixel of the gorge's chasm (K.RAVINE, B -71): the frozen river far below, the west wall in shade (and in the left arcade's shadow), the east
 // wall lit in strata, drifting mist; the bridge's shadow; where the valley opens into the gorge, a rock lip at the edge
 function chasmPix(plan, x, y) {
-  const G = plan.gorge, D = GZ, { W, L, K: Kr, B: Br } = plan, cx = G.cx[clamp(y - G.y0, 0, G.cx.length - 1)], d = x + 0.5 - cx, n = hh(x, y), i = y * W + x, ch = j => Kr[j] === K.RAVINE;
+  const G = plan.gorge, D = plan.gz || GZ, { W, L, K: Kr, B: Br } = plan, cx = G.cx[clamp(y - G.y0, 0, G.cx.length - 1)], d = x + 0.5 - cx, n = hh(x, y), i = y * W + x, ch = j => Kr[j] === K.RAVINE;
   if (y < G.yb) { if (x > 0 && !ch(i - 1) || x > 1 && !ch(i - 2)) return C.rock[2]; if (x < W - 1 && !ch(i + 1) || x < W - 2 && !ch(i + 2)) return C.rock[4]; }
   if (Math.abs(d) < 3) return C.ice[Math.min(3, pickI(6, 0.3 + (vn(x * 0.3, y * 0.15) - 0.5) * 0.5, x, y))];
   if (Math.abs(d) < 4.2) return n < 0.5 ? C.snowRoof[0] : C.chasm[3];
@@ -4789,12 +4791,12 @@ function chasmPix(plan, x, y) {
 }
 // a cornice (K.SLOPE, B -72): an overhang of snow on the wall top above an outer track, bright, with a blue shadow along its edge over the track
 function cornicePix(plan, x, y) {
-  const { W, K: Kr, B: Br } = plan, i = y * W + x, cn = j => Kr[j] === K.SLOPE && Br[j] === -72, s = x < GZ.mid ? -1 : 1;
+  const { W, K: Kr, B: Br } = plan, i = y * W + x, cn = j => Kr[j] === K.SLOPE && Br[j] === -72, s = x < (plan.gz || GZ).mid ? -1 : 1;
   if (!cn(i - s) || !cn(i - 2 * s)) return C.ice[1]; return hh(x, y) < 0.15 ? C.snowRoof[3] : C.snowRoof[4];
 }
 // overlays of the gorge finale: the tunnel mouths at both ends of a spur (wide enough for the boss train), the wrecks lying on the river ice
 function paintGorge(plan, put, y0, h) {
-  const G = plan.gorge, D = GZ; if (G.y1 < y0 || G.y0 > y0 + h) return;
+  const G = plan.gorge, D = plan.gz || GZ; if (G.y1 < y0 || G.y0 > y0 + h) return;
   for (const q of G.spurs) { if (q.y1 + 6 < y0 || q.y0 - 6 > y0 + h) continue;
     for (const tx of q.s < 0 ? D.T.slice(0, 2) : D.T.slice(2)) for (const [yy, dir] of [[q.y0, 1], [q.y1, -1]]) for (let r = 0; r < 5; r++) for (let xx = tx - 14; xx <= tx + 14; xx++) { const e = Math.abs(xx + 0.5 - tx);
       put(xx, yy + dir * r, r === 4 || e > 13 ? C.stone[1] : r === 3 && e > 10 ? C.stone[0] : C.dark); } }

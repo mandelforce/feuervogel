@@ -327,7 +327,7 @@ canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;box-s
 #howto .wide{margin-bottom:6px}
 @media (prefers-reduced-motion: reduce){.panel .menu button::before{animation:none!important}}
 /* Survival (docs/survival-plan.md): the level-up cards and the laser button */
-#svAsk{position:absolute;inset:0;display:none;place-items:center;background:rgba(18,14,26,.55);z-index:8}#svAsk.open{display:grid}
+#svAsk{position:absolute;inset:0;display:none;place-items:center;background:rgba(18,14,26,.55);z-index:8}#svAsk.open{display:grid}#svAsk.slow{background:rgba(18,14,26,.18)}
 #svAsk .panel{width:min(92%,340px);box-sizing:border-box;padding:10px 12px 12px;border:9px solid transparent;border-image:var(--pxframe) 3 / 9px stretch;background:repeating-linear-gradient(-45deg,#171526 0 6px,#1e1a32 6px 12px) padding-box;box-shadow:none}
 #svAsk h2{margin:0 0 10px;text-align:center;font-size:21px;letter-spacing:.12em;text-transform:uppercase;color:transparent;background:linear-gradient(#fff8d0 0 50%,#f4c040 50% 100%);-webkit-background-clip:text;background-clip:text;text-shadow:none;filter:drop-shadow(2px 2px 0 #120e1a)}
 #svCards{display:flex;flex-direction:column;gap:8px}
@@ -571,11 +571,12 @@ body[data-results="1"] #bombBtn{display:none !important}
         <div class="row"><label for="sSfx">Effects</label><input type="range" id="sSfx" min="0" max="100"></div>
         <div class="row"><span>Show FPS</span><span class="seg"><button type="button" id="sFps" aria-pressed="false">Off</button></span></div>
         <div class="row"><span>Power saver (30 FPS)</span><span class="seg"><button type="button" id="sPower" aria-pressed="false">Off</button></span></div>
+        <div class="row"><span>Screen shake</span><span class="seg"><button type="button" id="sShake">Full</button></span></div>
         <div class="row"><span>Ash mode</span><span class="seg"><button type="button" id="sAsh" aria-pressed="false">Off</button></span></div>
         <div class="row" id="sAshLookRow"><span>Ash look</span><span class="seg"><button type="button" id="sAshLook">Shard 1989</button></span></div>
         <div class="row" id="sFortRow" hidden><span>Fortress Run</span><span class="seg"><button type="button" id="sFort">Open</button></span></div>
         <div class="row" id="sDailyRow"><span>Daily Sortie <i id="sDailyKit" style="font-style:normal;color:#fff0a0"></i></span><span class="seg"><button type="button" id="sDaily">Play</button></span></div>
-        <div class="row" id="sVogelRow" hidden><span>Vogelfrei demo</span><span class="seg"><button type="button" id="sVogel">Open</button></span></div>
+        <div class="row" id="sVogelRow" hidden><span>Vogelfrei demo</span><span class="seg"><button type="button" id="sVogelLv" aria-label="Starting level">Level 1</button><button type="button" id="sVogel">Open</button></span></div>
         <div class="row" id="sSurvRow" hidden><span>Survival</span><span class="seg"><button type="button" id="sSurvW" aria-label="World width">448</button><button type="button" id="sSurv">Play</button></span></div>
         <details id="sSensRow"><summary>Sensitivity</summary>
           <div class="row"><label for="sSensMouse">Mouse</label><input type="range" id="sSensMouse" min="25" max="175" step="5"><output id="sSensMouseV"></output></div>
@@ -4965,7 +4966,7 @@ function winterLand(o) {
   const free = (x0, y0, w, h, m = 0) => { for (let y = y0 - m; y < y0 + h + m; y++) for (let x = x0 - m; x < x0 + w + m; x++) if (!inB(x, y) || reserved[idx(x, y)]) return false; return true; };
   // 1. the road along the valley floor (a tank route)
   const c0 = 96 + rnd(1) * 32, amp = 8 + rnd(2) * 12, fr = 0.006 + rnd(3) * 0.004, ph = rnd(4) * 6.283;
-  const ox = Math.round((W - 224) / 2), thF0 = (P.features || []).find(F => F.kind === 'throat'), yT0 = thF0 ? Math.round(L * thF0.at0) + 24 : -1, oxAt = y => !ox ? 0 : thF0 ? ox * (1 - smooth(yT0 - 640, yT0 - 160, y)) : ox; /* (the valley's strip is laid out for 224 columns: in the wide world it stands in the middle, mountain either side, and swings back to the finale's columns ahead of the throat, where the yard, the tunnels and the gorge are placed at fixed x) */
+  const ox = Math.round((W - 224) / 2), thF0 = (P.features || []).find(F => F.kind === 'throat'), yT0 = thF0 ? Math.round(L * thF0.at0) + 24 : -1, holdOx = P.finale === 'gorge' && ox > 0, oxAt = y => !ox ? 0 : thF0 && !holdOx ? ox * (1 - smooth(yT0 - 640, yT0 - 160, y)) : ox; /* (the valley's strip is laid out for 224 columns: in the wide world it stands in the middle, mountain either side, and swings back to the finale's columns ahead of the throat, where the yard, the tunnels and the gorge are placed at fixed x; the gorge finale (holdOx) is placed in the middle too, its columns moved by ox: plan.gz, so the whole level stands in the middle and the mountains go on either side) */ const Dz = holdOx ? shiftGZ(ox) : GZ; if (holdOx) plan.gz = Dz;
   for (let y = 0; y < L; y++) { const m = clamp(c0 + oxAt(y) + amp * Math.sin(y * fr + ph), 70 + oxAt(y), W - 70 - oxAt(y)); plan.mx[y] = P.road0 !== undefined ? lerp(P.road0, m, smooth(0, 160, y)) : m; }
   const feats = P.features || [], span = F => [Math.round(L * F.at0), Math.round(L * F.at1)], fs = k => feats.filter(F => F.kind === k).map(span), vil = feats.find(F => F.kind === 'village'), vs = vil ? span(vil) : null;
   const inF = (k, y, m = 80) => fs(k).reduce((a, [p, q]) => Math.max(a, smooth(p - m, p + 20, y) * (1 - smooth(q - 20, q + m, y))), 0); // how far row y is inside a feature of kind k (eased at its ends)
@@ -4988,7 +4989,7 @@ function winterLand(o) {
   const nz = (x, y) => { const i = x >> 1, j = y >> 1, fx = (x & 1) * 0.5, fy = (y & 1) * 0.5, a = NZ[j * GW + i], b = NZ[j * GW + i + 1], c = NZ[(j + 1) * GW + i], d = NZ[(j + 1) * GW + i + 1]; return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy; };
   for (let y = 0; y < L; y++) { const a = vx(y), w = fw(y), r = rise(y) * (1 + 0.35 * inF('pass', y, 60)) * (th ? 1 - smooth(yT + 30, yT + 140, y) : 1); for (let x = 0; x < W; x++) { const d = Math.abs(x + 0.5 - a), e = smooth(w - 4, w + 70, d);
     let h = e > 0 ? r * (e * 74 + Math.pow(e, 0.8) * (nz(x, y) + 4 * vn(x * 0.14, y * 0.14))) : 0;
-    if (th) h = Math.max(h, smooth(yT - 112, yT - 52, y) * (1 - smooth(yM - 4, yM + 1, y)) * (86 + 64 * Math.sin(Math.PI * clamp((y - yT + 52) / (yM - yT + 52), 0, 1)) + 1.5 * nz(x, y) + 12 * vn(x * 0.14, y * 0.14)) * (0.85 + 0.3 * vn(x * 0.05, 3.7))); /* the massif that closes the valley, right across the map: a ramp, then 384 rows of high ground with the glacier on it, a rock face on its north side; the railway comes out of it */ Hg[idx(x, y)] = h; } }
+    if (th) h = Math.max(h, smooth(yT - 112, yT - 52, y) * (1 - smooth(yM - 4, yM + 1, y) * (holdOx ? 1 - smooth(20, 40, Math.max(0, 15 + ox - x, x - 205 - ox)) : 1)) * (86 + 64 * Math.sin(Math.PI * clamp((y - yT + 52) / (yM - yT + 52), 0, 1)) + 1.5 * nz(x, y) + 12 * vn(x * 0.14, y * 0.14)) * (0.85 + 0.3 * vn(x * 0.05, 3.7))); /* the massif that closes the valley, right across the map: a ramp, then 384 rows of high ground with the glacier on it, a rock face on its north side; the railway comes out of it */ Hg[idx(x, y)] = h; } }
   let tL = now(); const lap = k => { const t = now(); plan.stage[k] = +(t - tL).toFixed(2); tL = t; }; lap('mountains');
   const H = (x, y) => Hg[idx(clamp(Math.round(x), 0, W - 1), clamp(Math.round(y), 0, L - 1))];
   const flatten = (x0, y0, w, h, m) => { let lo = 1e9; for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) if (inB(x, y)) lo = Math.min(lo, Hg[idx(x, y)]);
@@ -5006,8 +5007,8 @@ function winterLand(o) {
     for (let x = cx - 26; x <= cx + 26; x += 8) if (Math.abs(x - cx) > 8) plan.obstacles.push({ kind: 'stake', x, y: yEnd - 22 + ((rnd(43, x) * 3) | 0) }); }
   // 2c. the water source (owner): a glacier lies in a cirque on the massif and flows north; its toe gives a meltwater stream (a frozen one: K.ICE, B -88) that
   // cuts a gully down the north slope and comes out of the rock face as the gorge's river. The glacier is K.ICE, B -89: blue-white ice with crevasses across its flow.
-  if (th) { const gy0 = yT + 20, gy1 = yT + 250, phG = rnd(60) * 6.283, gxc = y => 112 + 14 * Math.sin(y * 0.013 + phG), A = y => 86 + 64 * Math.sin(Math.PI * clamp((y - yT + 52) / (yM - yT + 52), 0, 1)), gsf = y => 0.8 * A(y) - 18 * clamp((y - gy0) / (gy1 - gy0), 0, 1);
-    const xEnd = P.finale === 'gorge' ? GZ.mid + 2.2 * Math.sin(yM * 0.027 + phG) + 1.4 * Math.sin(yM * 0.077 + phG * 2) : P.finale === 'depot' ? 140 : 112, sx0 = gxc(gy1);
+  if (th) { const gy0 = yT + 20, gy1 = yT + 250, phG = rnd(60) * 6.283, gxc = y => 112 + (holdOx ? ox : 0) + 14 * Math.sin(y * 0.013 + phG), A = y => 86 + 64 * Math.sin(Math.PI * clamp((y - yT + 52) / (yM - yT + 52), 0, 1)), gsf = y => 0.8 * A(y) - 18 * clamp((y - gy0) / (gy1 - gy0), 0, 1);
+    const xEnd = P.finale === 'gorge' ? Dz.mid + 2.2 * Math.sin(yM * 0.027 + phG) + 1.4 * Math.sin(yM * 0.077 + phG * 2) : P.finale === 'depot' ? 140 : 112, sx0 = gxc(gy1);
     for (let y = gy0; y <= gy1; y++) { const t = (y - gy0) / (gy1 - gy0), hw = (58 * Math.pow(1 - t, 0.8) + 10 + (vn(y * 0.03, 3.3) - 0.5) * 10) * Math.sqrt(smooth(0, 0.14, t));
       for (let x = Math.floor(gxc(y) - hw - 8); x <= gxc(y) + hw + 8; x++) { if (!inB(x, y)) continue; const i = idx(x, y), d = Math.abs(x + 0.5 - gxc(y)) + (vn(x * 0.1, y * 0.1) - 0.5) * 6; if (d >= hw) continue; Kr[i] = K.ICE; Br[i] = -89; reserved[i] = 1; Hg[i] = lerp(Hg[i], gsf(y) + (vn(x * 0.07, y * 0.07) - 0.5) * 3, smooth(0, 7, hw - d)); } }
     for (let y = gy1 - 8; y < (P.finale === 'railgorge' ? gy1 - 8 : yM - 2); y++) { const u = smooth(gy1, yM - 2, y), sx = lerp(sx0, xEnd, u) + 5 * Math.sin(y * 0.045 + phG) * smooth(gy1, gy1 + 30, y) * (1 - smooth(yM - 62, yM - 2, y)), hwS = 1.6 + 5.2 * u, fl = lerp(gsf(gy1), 4, u);
@@ -5114,9 +5115,9 @@ function winterLand(o) {
   // viaduct along its wall (the plan reaches on past the level's end as the boss's arena: feature 'arena'). Along the gorge: avalanche
   // galleries over the outer tracks, rock spurs the tracks pass through in short tunnels, cornices on the wall tops above the open stretches (and
   // above some galleries), refuges bulging from the parapets, the supply trains' truss bridge, wrecks on the river ice (plan.gorge)
-  if (th && P.finale === 'gorge') { const yP = yM - 2, RM = plan.RM = new Uint8Array(N), rank = [0, 3, 5, 4, 1, 2, 3], yG0 = yP + 110, yG = yG0 + 70, D = GZ, ph3 = rnd(60) * 6.283;
+  if (th && P.finale === 'gorge') { const yP = yM - 2, RM = plan.RM = new Uint8Array(N), rank = [0, 3, 5, 4, 1, 2, 3], yG0 = yP + 110, yG = yG0 + 70, D = Dz, ph3 = rnd(60) * 6.283, oxG = holdOx ? ox : 0;
     const G = plan.gorge = { y0: yP, y1: L - 1, ya: yG0, yb: yG, cx: new Float32Array(L - yP), gal: [], spurs: [], corn: [], bridges: [], refuges: [], wrecks: [] };
-    const cxAt = y => D.mid + 2.2 * Math.sin(y * 0.027 + ph3) + 1.4 * Math.sin(y * 0.077 + ph3 * 2), LWx = y => 15 + 3 * Math.sin(y * 0.024 + ph3) + 3 * vn(y * 0.06, 2.2), RWx = y => 205 + 3 * Math.sin(y * 0.021 + ph3 * 3) + 3 * vn(y * 0.06, 4.4);
+    const cxAt = y => D.mid + 2.2 * Math.sin(y * 0.027 + ph3) + 1.4 * Math.sin(y * 0.077 + ph3 * 2), LWx = y => 15 + oxG + 3 * Math.sin(y * 0.024 + ph3) + 3 * vn(y * 0.06, 2.2), RWx = y => 205 + oxG + 3 * Math.sin(y * 0.021 + ph3 * 3) + 3 * vn(y * 0.06, 4.4);
     const z0 = yG + 30, z1 = L - 20, arF = fs('arena')[0], a0 = arF ? arF[0] : yG + 120; // the bridges: the first about 10 s into the boss fight, then one every 800 rows (about 33 s at the fight's scroll), each 240 rows long
     for (let k = 0, ya = a0 + 420; ya + 260 < z1; k++, ya += 800) G.bridges.push({ ya, yb: ya + 240, lr: k % 2 ? -1 : 1 });
     const busyB = (y, m) => G.bridges.some(b => y > b.ya - m && y < b.yb + m), busyS = (s, y, m) => G.spurs.some(q => q.s === s && y > q.y0 - m && y < q.y1 + m);
@@ -5131,7 +5132,7 @@ function winterLand(o) {
     const refAt = (s, y) => G.refuges.some(q => q.s === s && y >= q.y0 && y < q.y1);
     for (let y = yP; y < L; y++) { const cx = G.cx[y - yP] = cxAt(y), g = smooth(yG0, yG, y), lw = LWx(y), rw = RWx(y), full = y >= yG;
       for (let x = 0; x < W; x++) { const i = idx(x, y);
-        if (x < lw || x > rw) { const e = x < lw ? lw - x : x - rw; Hg[i] = 6 + e * 1.3 + 12 * (1 - Math.abs(2 * vn(x * 0.09 + 5, y * 0.035) - 1)) * smooth(0, 8, e); continue; } // the walls: snow, with rock ribs where they steepen (step 4)
+        if (x < lw || x > rw) { const e = x < lw ? lw - x : x - rw; Hg[i] = 6 + e * 1.3 + 12 * (1 - Math.abs(2 * vn(x * 0.09 + 5, y * 0.035) - 1)) * smooth(0, 8, e); if (oxG && e > 20) { const hS = (86 + 1.5 * nz(x, y) + 12 * vn(x * 0.14, y * 0.14)) * (0.85 + 0.3 * vn(x * 0.05, 3.7)); Hg[i] = lerp(Hg[i], lerp(hS, lerp(Hg[i], hS, smooth(20, 110, e)), smooth(yP, yP + 70, y)), smooth(20, 40, e)); } /* (the wide world: beyond the old strip the wall goes on as mountains, as the valley's do, the same noise) */ continue; } // the walls: snow, with rock ribs where they steepen (step 4)
         Hg[i] = 0; Kr[i] = K.MEADOW; Br[i] = -1;
         const inner = x > D.f0 + 4 && x < D.f1 - 4;
         if (y >= yG + Math.round(0.5 * Math.max(0, Math.abs(x + 0.5 - cx) - 24) + 6 * (vn(x * 0.2 + 4, 3.1) - 0.5)) && (x >= D.wl && x <= D.wr) && (!inner || (x <= D.c0 + 1 && refAt(-1, y)) || (x >= D.c1 - 1 && refAt(1, y)))) { Kr[i] = K.RBRIDGE; Br[i] = -23; reserved[i] = 1; continue; }
@@ -5144,10 +5145,10 @@ function winterLand(o) {
         if (Kr[i] === K.RBRIDGE) { if (rank[m] > rank[RM[i]]) RM[i] = m; continue; } if (Kr[i] === K.RAVINE || Kr[i] === K.ICE) continue;
         if (rank[m] > rank[RM[i]]) RM[i] = m; Kr[i] = K.RAIL; Br[i] = -1; reserved[i] = 1; Hg[i] = 0; } } };
     for (const tx of D.T) lay(() => tx, yP, L);
-    for (const b of G.bridges) { const xs = y => gorgeBridgeX(b, y); // the truss over the faces and the chasm, then its rails across both decks
+    for (const b of G.bridges) { const xs = y => gorgeBridgeX(b, y, D); // the truss over the faces and the chasm, then its rails across both decks
       for (let y = b.ya; y <= b.yb; y++) { const xc = xs(y), dd = xc - xs(y - 1), sf = Math.sqrt(1 + dd * dd); for (let x = Math.floor(xc - 10 * sf); x <= Math.ceil(xc + 10 * sf); x++) { if (!inB(x, y) || x < D.p0 || x > D.p1 + 1) continue; const i = idx(x, y); if (Math.abs(x + 0.5 - xc - 0.5) / sf <= 9.5) { Kr[i] = K.RBRIDGE; Br[i] = -25; RM[i] = 0; reserved[i] = 1; } } }
       lay(xs, b.ya, b.yb + 1); }
-    for (const q of G.spurs) for (let y = q.y0; y <= q.y1; y++) for (let x = q.s < 0 ? 0 : D.p1 - 1; x <= (q.s < 0 ? D.p0 + 1 : W - 1); x++) { const i = idx(x, y), e = Math.min(y - q.y0, q.y1 - y); Kr[i] = e < 3 ? K.CRAG : K.SLOPE; Br[i] = e < 3 ? -70 : -1; reserved[i] = 1; Hg[i] = Math.max(Hg[i], 10 + Math.min(e, 14) * 1.1 + 14 * (1 - Math.abs(2 * vn(x * 0.11 + 3, y * 0.11) - 1))); } // a rock spur over the deck: the tracks run through it in a short tunnel
+    for (const q of G.spurs) for (let y = q.y0; y <= q.y1; y++) for (let x = q.s < 0 ? oxG : D.p1 - 1; x <= (q.s < 0 ? D.p0 + 1 : oxG + 223); x++) { const i = idx(x, y), e = Math.min(y - q.y0, q.y1 - y); Kr[i] = e < 3 ? K.CRAG : K.SLOPE; Br[i] = e < 3 ? -70 : -1; reserved[i] = 1; Hg[i] = Math.max(Hg[i], 10 + Math.min(e, 14) * 1.1 + 14 * (1 - Math.abs(2 * vn(x * 0.11 + 3, y * 0.11) - 1))); } // a rock spur over the deck: the tracks run through it in a short tunnel
     for (const q of G.gal) for (let y = q.y0; y <= q.y1; y++) { const [xa, xb] = D.gal[q.s < 0 ? 0 : 1]; for (let x = xa; x <= xb; x++) { const i = idx(x, y); if (Kr[i] === K.CRAG) continue; Kr[i] = K.RBRIDGE; Br[i] = -24; reserved[i] = 1; Hg[i] = q.s < 0 ? Math.max(0, 3 - (x - xa) * 0.1) : 0; } }
     for (const q of G.corn) for (let y = q.y - q.half; y <= q.y + q.half; y++) { const w = Math.sqrt(Math.max(0, 1 - ((y - q.y) / q.half) ** 2)), e = q.over ? D.gal[q.s < 0 ? 0 : 1][q.s < 0 ? 0 : 1] + q.s : q.s < 0 ? LWx(y) : RWx(y); // (over a gallery: on the wall just beyond its roof)
       for (let k = q.over ? -2 - Math.round(6 * w) : -5; k <= (q.over ? 0 : 1 + Math.round(6 * w)); k++) { const x = Math.round(e + (q.s < 0 ? k : -k)), i = idx(x, y); if (!inB(x, y) || (Kr[i] === K.RBRIDGE && Br[i] === -24) || G.spurs.some(p => p.s === q.s && y >= p.y0 && y <= p.y1)) continue; Kr[i] = K.SLOPE; Br[i] = -72; reserved[i] = 1; } }
@@ -5341,7 +5342,7 @@ function stackPlans(A, B, preset) {
   plan.alpine = B.alpine && B.alpine.y0 !== undefined ? Object.assign(up(B.alpine), B.alpine.chapel ? { chapel: up(B.alpine.chapel) } : {}) : A.alpine || null;
   plan.ravines = (A.ravines || []).concat((B.ravines || []).map(r => Object.assign(up(r), { top: x => r.top(x) + La, bot: x => r.bot(x) + La }))); plan.viaduct2 = B.viaduct2 ? up(B.viaduct2) : null;
   plan.gorge = B.gorge ? Object.assign(up(B.gorge), { cx: B.gorge.cx, gal: B.gorge.gal.map(up), spurs: B.gorge.spurs.map(up), corn: B.gorge.corn.map(up), bridges: B.gorge.bridges.map(up), refuges: B.gorge.refuges.map(up), wrecks: B.gorge.wrecks.map(up) }) : null;
-  plan.basin = B.basin ? up(B.basin) : null; plan.airbase = B.airbase ? up(B.airbase) : A.airbase || null;
+  if (B.gz) plan.gz = B.gz; plan.basin = B.basin ? up(B.basin) : null; plan.airbase = B.airbase ? up(B.airbase) : A.airbase || null;
   plan.alpines = (B.alpines || []).map(q => Object.assign(up(q), q.chapel ? { chapel: up(q.chapel) } : {})); plan.iceLakes = (B.iceLakes || []).map(up); // every mountain village and frozen lake (plan.alpine and plan.lake are the first of each)
   plan.lake = B.lake ? up(B.lake) : null; plan.throat = B.throat ? Object.assign(up(B.throat), { tracks: B.throat.tracks.map(t => Object.assign({}, t, { ya: t.ya + La, yb: t.yb + La })) }) : null;
   if (B.railend) plan.railend = { yS: B.railend.yS + La, yE: B.railend.yE + La };
@@ -5356,17 +5357,19 @@ function stackPlans(A, B, preset) {
 // train is about 26 px wide); the galleries over the outer tracks
 const GZ = { wl: 20, d0: 22, d1: 81, p0: 82, f0: 84, c0: 89, c1: 134, f1: 139, p1: 140, e0: 142, e1: 201, wr: 203, mid: 112, T: [36, 68, 156, 188], gal: [[12, 49], [175, 212]] };
 // the supply trains' bridge: from one outer track (ya) on an S-curve across both inner tracks and the chasm to the other outer track (yb)
-function gorgeBridgeX(b, y) { const f = clamp((y - b.ya) / (b.yb - b.ya), 0, 1), s = f * f * (3 - 2 * f), x0 = b.lr > 0 ? GZ.T[0] : GZ.T[3], x1 = b.lr > 0 ? GZ.T[3] : GZ.T[0]; return x0 + (x1 - x0) * s; }
+function gorgeBridgeX(b, y, D = GZ) { const f = clamp((y - b.ya) / (b.yb - b.ya), 0, 1), s = f * f * (3 - 2 * f), x0 = b.lr > 0 ? D.T[0] : D.T[3], x1 = b.lr > 0 ? D.T[3] : D.T[0]; return x0 + (x1 - x0) * s; }
+// the gorge's columns moved sideways by o (the wide world: the whole finale stands in the middle; plan.gz)
+function shiftGZ(o) { const r = {}; for (const k of Object.keys(GZ)) r[k] = Array.isArray(GZ[k]) ? GZ[k].map(v => Array.isArray(v) ? v.map(q => q + o) : v + o) : GZ[k] + o; return r; }
 const shadeC = (c, f) => [c[0] * f | 0, c[1] * f | 0, c[2] * f | 0];
 // a pixel of a hillside viaduct (K.RBRIDGE): -23 its deck (snow, ballast, sleepers, rails), the parapet with its refuges bulging over the chasm
 // and the arcade's face below it (piers, arches; the left face in shade, the right one lit), the retaining wall against the rock; -24 an
 // avalanche gallery's roof (snow on it, its pillars and openings on the track side, end walls); -25 the truss bridge (girders, cross members, rails)
 function gorgeDeckPix(plan, x, y, b, m) {
-  const G = plan.gorge, D = GZ, n = hh(x, y), rail = () => C.rail[(y & 1) ? 0 : 1];
+  const G = plan.gorge, D = plan.gz || GZ, n = hh(x, y), rail = () => C.rail[(y & 1) ? 0 : 1];
   if (b === -24) { const s = x < D.mid ? -1 : 1, q = G.gal.find(g => g.s === s && y >= g.y0 && y <= g.y1), inner = s < 0 ? D.gal[0][1] - x : x - D.gal[1][0], end = q ? Math.min(y - q.y0, q.y1 - y) : 9;
     if (end < 2) return C.stone[1]; if (inner < 2) return ((y - (q ? q.y0 : 0)) % 9) < 4 ? C.dark : C.conc[1]; if (inner < 4) return C.conc[2];
     return C.snowRoof[pickI(5, 0.78 + (vn(x * 0.25, y * 0.25) - 0.5) * 0.4, x, y)]; }
-  if (b === -25) { if (m === 2) return rail(); if (m === 3) return C.beam; const B2 = G.bridges.find(q => y >= q.ya - 3 && y <= q.yb + 3), d = B2 ? Math.abs(x - gorgeBridgeX(B2, y)) : 0;
+  if (b === -25) { if (m === 2) return rail(); if (m === 3) return C.beam; const B2 = G.bridges.find(q => y >= q.ya - 3 && y <= q.yb + 3), d = B2 ? Math.abs(x - gorgeBridgeX(B2, y, D)) : 0;
     if (d > 7) return (y % 6 < 2) ? C.steel[2] : C.steel[0]; if (y % 6 === 0) return C.steel[1]; return n < 0.3 ? C.snowRoof[3] : C.steel[1]; }
   const ref = s => G.refuges.some(q => q.s === s && y >= q.y0 && y < q.y1), k = ((y % 40) + 40) % 40, pier = k < 9, arch = (k > 20 ? 40 - k : k) * 0.12;
   { const fy = G.yb + 60 + 0.5 * Math.max(0, Math.abs(x + 0.5 - G.cx[clamp(y - G.y0, 0, G.cx.length - 1)]) - 24); if (m !== 2 && m !== 3 && y < fy && hh(x, y) < Math.pow((fy - y) / 60, 1.3)) return C.grass[pickI(4, 0.5 + (vn(x * 0.07, y * 0.07) - 0.5) * 0.7 + (hh(x, y) - 0.5) * 0.15, x, y)]; } // where the deck leaves the ground its start slants away from the chasm and the valley's own snow (the meadow's colour) fades out over 60 rows: no abutment wall, no line, no change of tone
@@ -5381,7 +5384,7 @@ function gorgeDeckPix(plan, x, y, b, m) {
 // a pixel of the gorge's chasm (K.RAVINE, B -71): the frozen river far below, the west wall in shade (and in the left arcade's shadow), the east
 // wall lit in strata, drifting mist; the bridge's shadow; where the valley opens into the gorge, a rock lip at the edge
 function chasmPix(plan, x, y) {
-  const G = plan.gorge, D = GZ, { W, L, K: Kr, B: Br } = plan, cx = G.cx[clamp(y - G.y0, 0, G.cx.length - 1)], d = x + 0.5 - cx, n = hh(x, y), i = y * W + x, ch = j => Kr[j] === K.RAVINE;
+  const G = plan.gorge, D = plan.gz || GZ, { W, L, K: Kr, B: Br } = plan, cx = G.cx[clamp(y - G.y0, 0, G.cx.length - 1)], d = x + 0.5 - cx, n = hh(x, y), i = y * W + x, ch = j => Kr[j] === K.RAVINE;
   if (y < G.yb) { if (x > 0 && !ch(i - 1) || x > 1 && !ch(i - 2)) return C.rock[2]; if (x < W - 1 && !ch(i + 1) || x < W - 2 && !ch(i + 2)) return C.rock[4]; }
   if (Math.abs(d) < 3) return C.ice[Math.min(3, pickI(6, 0.3 + (vn(x * 0.3, y * 0.15) - 0.5) * 0.5, x, y))];
   if (Math.abs(d) < 4.2) return n < 0.5 ? C.snowRoof[0] : C.chasm[3];
@@ -5393,12 +5396,12 @@ function chasmPix(plan, x, y) {
 }
 // a cornice (K.SLOPE, B -72): an overhang of snow on the wall top above an outer track, bright, with a blue shadow along its edge over the track
 function cornicePix(plan, x, y) {
-  const { W, K: Kr, B: Br } = plan, i = y * W + x, cn = j => Kr[j] === K.SLOPE && Br[j] === -72, s = x < GZ.mid ? -1 : 1;
+  const { W, K: Kr, B: Br } = plan, i = y * W + x, cn = j => Kr[j] === K.SLOPE && Br[j] === -72, s = x < (plan.gz || GZ).mid ? -1 : 1;
   if (!cn(i - s) || !cn(i - 2 * s)) return C.ice[1]; return hh(x, y) < 0.15 ? C.snowRoof[3] : C.snowRoof[4];
 }
 // overlays of the gorge finale: the tunnel mouths at both ends of a spur (wide enough for the boss train), the wrecks lying on the river ice
 function paintGorge(plan, put, y0, h) {
-  const G = plan.gorge, D = GZ; if (G.y1 < y0 || G.y0 > y0 + h) return;
+  const G = plan.gorge, D = plan.gz || GZ; if (G.y1 < y0 || G.y0 > y0 + h) return;
   for (const q of G.spurs) { if (q.y1 + 6 < y0 || q.y0 - 6 > y0 + h) continue;
     for (const tx of q.s < 0 ? D.T.slice(0, 2) : D.T.slice(2)) for (const [yy, dir] of [[q.y0, 1], [q.y1, -1]]) for (let r = 0; r < 5; r++) for (let xx = tx - 14; xx <= tx + 14; xx++) { const e = Math.abs(xx + 0.5 - tx);
       put(xx, yy + dir * r, r === 4 || e > 13 ? C.stone[1] : r === 3 && e > 10 ? C.stone[0] : C.dark); } }
@@ -7219,7 +7222,7 @@ function rsRun(o, k, fn) { const po = rsObj, pk = rsKey; rsObj = o; rsKey = k; t
 const onStream = (on, fn) => function (...a) { const was = simOn; simOn = on; try { return fn.apply(this, a); } finally { simOn = was; } };
 // fx(): run a visual-effect block on the free stream. Used where an effect only runs when lowFX is off (a speed setting that differs between devices).
 const fx = fn => onStream(false, fn)();
-const VERSION = '1.2.6.88'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
+const VERSION = '1.2.6.92'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
 const FRAME2 = document.documentElement.classList.contains('standalone') ? 0 : 12; // the 6px frame on both sides (none in the Home Screen app)
 /* W: the width of the world the game is flown in; SW: the screen's (the canvas, the HUD, the menus). They are the same 224, except in the Vogelfrei demo
    (VF, Settings > Vogelfrei demo), whose world is twice as wide: W is 448 while it runs, and the screen shows a 224 px window of it (vfCam). */
@@ -7267,7 +7270,7 @@ const store = {
   getJSON(key, fallback = null) { try { const v = localStorage.getItem(key); return v === null ? fallback : JSON.parse(v); } catch (e) { return fallback; } },
   setJSON(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {} }
 };
-const settings = { music: 70, sfx: 85, hap: true, diff: 1, fps: false, power: false, ash: false, ashLook: 'arcade', gold: false, mode: 'camp', musicOn: true, sfxOn: true, mouseMode: 'drag', rumble: true, p2: 'off', nacht: false, phoenix: false, robin: false, raptor: false, crt: false, enigma: 0, pb: true, fire: 90, sensMouse: 100, sensKey: 100, sensPad: 100, svWide: true };
+const settings = { music: 70, sfx: 85, hap: true, diff: 1, fps: false, power: false, ash: false, ashLook: 'arcade', gold: false, mode: 'camp', musicOn: true, sfxOn: true, mouseMode: 'drag', rumble: true, p2: 'off', nacht: false, phoenix: false, robin: false, raptor: false, crt: false, enigma: 0, pb: true, fire: 90, sensMouse: 100, sensKey: 100, sensPad: 100, svWide: true, shake: 'full' };
 Object.assign(settings, store.getJSON(KEY.settings, {}));
 settings.fire = 90; settings.pb = true; settings.enigma = 0; // v1.2.5: gun speed (percent, 100 = standard) and point-blank fire are fixed and no longer in Settings; the Enigma look slider is hidden and stays off
 settings.mode = 'camp'; settings.hap = false;
@@ -7424,10 +7427,10 @@ function gorgeArena() { const S = run.sortie; return !!(S && S.level === 5 && S.
 function gorgeXover(k) {
   const [from, to] = XO_SEQ5[((k % 4) + 4) % 4], y0 = k * XO_P + XO_A, y1 = y0 + XO_L, S = run.sortie, G = S.plan.gorge, s = from < 2 ? -1 : 1, pa = S.planY0 - y1 - 24, pb = S.planY0 - y0 + 24;
   if (pa < G.yb || G.gal.concat(G.spurs).some(q => q.s === s && q.y1 > pa && q.y0 < pb) || G.bridges.some(b => b.yb > pa && b.ya < pb)) return null;
-  return { i: Math.min(from, to), xTop: GORGE_T[to], xBot: GORGE_T[from], y0, y1 };
+  return { i: Math.min(from, to), xTop: AX(GORGE_T[to]), xBot: AX(GORGE_T[from]), y0, y1 }; /* (AX: the gorge stands in the middle of the wide world, as the plan's columns do) */
 }
 // what lies under a gallery's roof or in a spur's tunnel: drawn under it (drawRoofs) and out of reach of shots
-function gorgeRoofs() { const G = run.sortie.plan.gorge, Z = CityGen.GZ; return G.gal.map(q => ({ x0: Z.gal[q.s < 0 ? 0 : 1][0], x1: Z.gal[q.s < 0 ? 0 : 1][1], y0: q.y0, y1: q.y1, s: q.s })).concat(G.spurs.map(q => ({ x0: q.s < 0 ? 0 : Z.p1 - 1, x1: q.s < 0 ? Z.p0 + 1 : W - 1, y0: q.y0, y1: q.y1, s: q.s }))); }
+function gorgeRoofs() { const G = run.sortie.plan.gorge, Z = run.sortie.plan.gz || CityGen.GZ; return G.gal.map(q => ({ x0: Z.gal[q.s < 0 ? 0 : 1][0], x1: Z.gal[q.s < 0 ? 0 : 1][1], y0: q.y0, y1: q.y1, s: q.s })).concat(G.spurs.map(q => ({ x0: q.s < 0 ? AX(0) : Z.p1 - 1, x1: q.s < 0 ? Z.p0 + 1 : AX(SW - 1), y0: q.y0, y1: q.y1, s: q.s }))); }
 function roofAt(wx, wy) { const g = gorgeArena(), L = g ? gorgeRoofs() : shedRoofs(); if (!L.length) return false; const y = run.sortie.planY0 - wy; return L.some(r => y >= r.y0 && y <= r.y1 && wx >= r.x0 && wx <= r.x1); }
 function supplyOn(x) { return world.enemies.some(o => TRAIN_CARS.has(o.type) && !o.dead && Math.abs(o.wx - x) < 3 && o.y > -200 && o.y < H + 200); }
 // Avalanches (owner, spec 20.8): a Nova breaks every cornice on screen; an explosives car going up under one breaks it too. The slide sweeps
@@ -7435,10 +7438,10 @@ function supplyOn(x) { return world.enemies.some(o => TRAIN_CARS.has(o.type) && 
 // tunnel: over a gallery the snow pours over the roof) and knocks a boss part it reaches. The snow stays as a mound that stops supply trains;
 // a boss train is never stopped: it ploughs through snow and smashes a supply train in its way. The state lives on the sortie (S.snow).
 const SLIDE_T = 40;
-function cornWorld(q) { return { x: q.over ? (q.s < 0 ? 8 : 216) : (q.s < 0 ? 18 : 206), wy: run.sortie.planY0 - q.y }; }
+function cornWorld(q) { return { x: AX(q.over ? (q.s < 0 ? 8 : 216) : (q.s < 0 ? 18 : 206)), wy: run.sortie.planY0 - q.y }; }
 function cornTrigger(i) {
   const S = run.sortie, A = S.snow || (S.snow = { gone: new Set(), slides: [] }), q = S.plan.gorge.corn[i]; if (A.gone.has(i)) return; A.gone.add(i);
-  const c = cornWorld(q); A.slides.push({ i, s: q.s, wy: c.wy, half: q.half + 10, over: q.over, t: 0, x0: q.over ? (q.s < 0 ? 4 : 220) : (q.s < 0 ? 10 : 214), x1: q.s < 0 ? 52 : 172 });
+  const c = cornWorld(q); A.slides.push({ i, s: q.s, wy: c.wy, half: q.half + 10, over: q.over, t: 0, x0: AX(q.over ? (q.s < 0 ? 4 : 220) : (q.s < 0 ? 10 : 214)), x1: AX(q.s < 0 ? 52 : 172) });
   feel.shake = Math.max(feel.shake, 7); sfx('gboom'); haptic('big');
 }
 function gorgeNova() { if (!gorgeArena()) return; const S = run.sortie, sc = Math.floor(world.scroll); let k = 0;
@@ -7459,10 +7462,10 @@ function gorgeSnowTick() {
 // alternately climbing from the bottom onto its lower end and coming down from the top onto its upper end. Each car follows the bridge's
 // curve (brX). A car destroyed over the chasm falls (gorgeFall): it tips off the truss, shrinking and spinning as it drops, and goes through
 // the river ice far below; the cars coupled to it over the chasm go down with it.
-function brX(b, wy) { return CityGen.gorgeBridgeX(b, run.sortie.planY0 - wy); }
+function brX(b, wy) { return CityGen.gorgeBridgeX(b, run.sortie.planY0 - wy, run.sortie.plan.gz || undefined); }
 function gorgeBridgeRuns() {
   const S = run.sortie, sc = Math.floor(world.scroll), R = S.brRun || (S.brRun = new Map());
-  S.plan.gorge.bridges.forEach((b, i) => { if (R.has(i)) return; const cy = S.planY0 - (b.ya + b.yb) / 2 + sc, yTop = S.planY0 - b.yb + sc, up = i % 2 === 0, lo = b.lr > 0 ? GORGE_T[0] : GORGE_T[3], hi = b.lr > 0 ? GORGE_T[3] : GORGE_T[0];
+  S.plan.gorge.bridges.forEach((b, i) => { if (R.has(i)) return; const cy = S.planY0 - (b.ya + b.yb) / 2 + sc, yTop = S.planY0 - b.yb + sc, up = i % 2 === 0, lo = AX(b.lr > 0 ? GORGE_T[0] : GORGE_T[3]), hi = AX(b.lr > 0 ? GORGE_T[3] : GORGE_T[0]);
     if (cy > H) { R.set(i, 'missed'); return; }
     if (up ? cy < 60 : yTop < -50) return; const wx = up ? lo : hi;
     if (supplyOn(wx) || world.enemies.some(o => o.type === 'boss' && o.trains && o.trains.some(t => t.on && !t.dead && yardX(t, t.y) === wx))) return; // wait for a clear track
@@ -7475,7 +7478,7 @@ function supplyTrain(wx, up, br) {
     world.enemies.push(G(kind, wx, wy + dir * (36 + k * 30), { train: tid, hp: (flak ? 10 : 8) * m2, hw: 6, hh: 13, score: kind === 'ammocar' ? 800 : flak ? 700 : 500, rad: 10, v, up, br, ga: up ? -PI / 2 : PI / 2, cd: flak ? rnd(60, 120) | 0 : 999 })); }
   sfx('whistle');
 }
-function overChasm(o) { const Z = CityGen.GZ, y = run.sortie.planY0 - o.wy; return !!o.br && o.wx > Z.f0 && o.wx < Z.f1 && y >= o.br.ya && y <= o.br.yb; }
+function overChasm(o) { const Z = run.sortie.plan.gz || CityGen.GZ, y = run.sortie.planY0 - o.wy; return !!o.br && o.wx > Z.f0 && o.wx < Z.f1 && y >= o.br.ya && y <= o.br.yb; }
 function gorgeFall(e) {
   if (!overChasm(e)) return false; const S = run.sortie, Z = S.plan.gorge, row = clamp(Math.round(S.planY0 - e.wy) - Z.y0, 0, Z.cx.length - 1), F = S.falls || (S.falls = []);
   const s2 = e.type === 'flatcar' ? SPR.flatcar : SPR[e.type] || SPR.boxcar; F.push({ s: s2, x: e.wx, wy: e.wy, a: (e.ang || 0) + (e.up ? PI : 0), spin: rnd(-3, 3), t: 0, ex: Z.cx[row] + rnd(-1.5, 1.5), ewy: e.wy + rnd(14, 24) });
@@ -9250,7 +9253,8 @@ SPR.rocketPod = rotSet(sprite(14, 26, x => {
 function lazySpr(name, make) { Object.defineProperty(SPR, name, { configurable: true, get() { const v = make(); Object.defineProperty(SPR, name, { value: v, writable: true, configurable: true }); return v; } }); }
 /* Level 4's first loop: Ravenhold is a ruin. The same floor image with the walls and the floor damaged (visual only): breaches in the curtain walls (the ground shows through, rubble in the
    gap), chipped battlements, the outer gate's arch a heap of stones, cracks and missing flagstones in the courtyards, scorch marks and a few shell craters, autumn leaves. Seeded by hash. */
-function ruinFloor(base, lay, leaf, kind) { /* (the ruin look as a function of the floor it damages: Ravenhold's in the first loop, a climate castle's own plan in the Daily Sortie; leaf: the scattered colours) */
+function atSW(fn) { if (W === SW) return fn(); const w0 = W; W = SW; try { return fn(); } finally { W = w0; } } /* (Ravenhold's floor images are always built 224 wide, as the castle is: in the wide world drawRaven puts them in the middle, whatever W was when they were first asked for) */
+function ruinFloor(base, lay, leaf, kind) { if (W !== SW) return atSW(() => ruinFloor(base, lay, leaf, kind)); /* (the ruin look as a function of the floor it damages: Ravenhold's in the first loop, a climate castle's own plan in the Daily Sortie; leaf: the scattered colours) */
   const [c, x] = mk(W, RV_H), Y = u => RV_GATE - u, h = (a, b) => hash(a * 13 + 7, b * 5 + 3), WALL = ['#2f2c28', '#413c35', '#524c43', '#645d52'], towers = [8, 432, 911, 1332];
   x.drawImage(base, 0, 0);
   const stones = (cx, cy, r, n, seed) => { for (let k = 0; k < n; k++) { const a = h(seed, k) * TAU, d = Math.sqrt(h(seed, k + 50)) * r, w = 2 + ((h(seed, k + 99) * 3) | 0), t = WALL[(h(seed, k + 150) * 4) | 0]; x.fillStyle = '#14110e'; x.fillRect(Math.round(cx + Math.cos(a) * d) + 1, Math.round(cy + Math.sin(a) * d * 0.8) + 1, w, 2); x.fillStyle = t; x.fillRect(Math.round(cx + Math.cos(a) * d), Math.round(cy + Math.sin(a) * d * 0.8), w, 2); } };
@@ -9711,6 +9715,7 @@ function ravenU(u, x, lay) {
   return 2;
 }
 function buildRavenFloor(lay) { /* lay: '' for Ravenhold, or a climate castle's own plan (ravenLay) */
+  if (W !== SW) return atSW(() => buildRavenFloor(lay));
   const [c, x] = mk(W, RV_H), img = x.createImageData(W, RV_H), a = img.data, okf = lay ? (px, u) => { const r = ravenU(u, Math.round(px), lay); return r === 3 || r === 4 || r === 5 || r === 7; } : () => true; /* (a decoration only where there is floor under it) */
   // a grim military keep: cool weathered stone, moss, a murky moat; the keep yard keeps its original colours
   const P = { water: ['#162a38', '#1d3648', '#244252'], wall: ['#2f2c28', '#413c35', '#524c43', '#645d52'], flag: ['#4a4743', '#57534e', '#615d57'], cob: ['#413e3a', '#4c4944', '#58554e'], path: ['#5e5546', '#6a6050'], plank: ['#4c3620', '#5c4226', '#30200f'], keep: ['#36333a', '#423e46', '#4c4852'] };
@@ -10728,28 +10733,52 @@ const SEC_P = 300;
 function secOff() { const S = run.sortie; if (!(S && S.gen)) return 0; if (S.secFor === world.stageBaseP) return S.secOff;
   const yS = -(world.stageBaseP + S.len + (S.cityArena | 0)) * CH + CH - 1; S.secFor = world.stageBaseP; /* (with the city's generated arena the pattern begins where the plan ends) */ return (S.secOff = (((160 - yS) % SEC_P) + SEC_P) % SEC_P); }
 function secM(wy) { return (((wy + secOff()) % SEC_P) + SEC_P) % SEC_P; }
+/* The final airfield in the wide world (Vogelfrei, W > SW): its 224 px arena (the hangar, the helipad, the gun discs) lies in the middle, u = wx - AX(0) is a place in it (u = wx at 224, where nothing below changes); to each side lies an airbase strip, 112 px,
+   mirrored: e is the distance from the world's edge (0 at the edge, 111 at the arena). From the edge in: a runway (e 6..23), a link and a taxiway (30..43), parking stands (e 78, between the hangars) and a row of hangars (50..107) in line with the arena's own.
+   The pieces are the generated airfield's (winterAirPix: runway, taxiway and link, stands), the hangar roofs the arena's own. */
+const SEC_E = { rw: [6, 23], tw: [30, 43], lk: [24, 29], hg: [50, 107], sx: 78, sm: [205, 262] }, SEC_A = { clim: 'city' };
+let secPc = null;
+function secSide(wx) { const left = wx < AX(0), e = left ? wx : W - 1 - wx; return { left, e, X: o => left ? o : W - 1 - o }; }
+function secSideType(wx, m) { const { e } = secSide(wx); return e >= SEC_E.hg[0] && e <= SEC_E.hg[1] && m >= 10 && m < 150 ? 'roof' : 'apron'; }
+function secSideColor(wx, wy, m) {
+  const { left, e, X } = secSide(wx), H0 = SEC_E.hg;
+  if (e >= H0[0] && e <= H0[1] && m >= 10 && m < 150) { /* a hangar roof, painted as the arena's: warning stripes along its near edge, ribs every 8 rows, lit across its width */
+    if (m >= 142) return (((wx + m) >> 2) & 1) ? hexRGB('#d8b020') : hexRGB('#16141a');
+    if (e === H0[0] || e === H0[1] || m === 10) return C2.shadow;
+    const f = (left ? e - H0[0] : H0[1] - e) / (H0[1] - H0[0] + 1), l = 0.18 + 0.7 * Math.sin(PI * f) * (1 - f * 0.35) - (m % 8 === 0 ? 0.16 : 0);
+    return C2.gas[pickI(5, l, wx, wy)]; }
+  if (!secPc || secPc.W !== W) { const sd = f => { const x01 = o => [Math.min(f(o[0]), f(o[1])), Math.max(f(o[0]), f(o[1]))]; return { rw: x01(SEC_E.rw), tw: x01(SEC_E.tw), lk: x01(SEC_E.lk) }; }; secPc = { W, L: sd(o => o), R: sd(o => W - 1 - o) }; }
+  const P = left ? secPc.L : secPc.R, rw = P.rw, tw = P.tw, lk = P.lk, yk = wy - m;
+  if (wx >= rw[0] && wx <= rw[1]) return winterAirPix(SEC_A, { k: 'runway', x0: rw[0], x1: rw[1], y0: -1e9, y1: 1e9, ends: [-1e9, 1e9] }, wx, wy, wx, wy);
+  if (wx >= tw[0] && wx <= tw[1]) return winterAirPix(SEC_A, { k: 'taxi', x0: tw[0], x1: tw[1], y0: -1e9, y1: 1e9 }, wx, wy, wx, wy);
+  if (wx >= lk[0] && wx <= lk[1]) for (const my of [175, 232]) if (Math.abs(m - my) <= 7) return winterAirPix(SEC_A, { k: 'taxi', link: true, x0: lk[0], x1: lk[1], y0: yk + my - 7, y1: yk + my + 7 }, wx, wy, wx, wy);
+  if (e >= SEC_E.sx - 25 && e <= SEC_E.sx + 12) for (const my of SEC_E.sm) if (Math.abs(m - my) <= 11) { const c = winterAirPix(SEC_A, { k: 'stand', x: X(SEC_E.sx), y: yk + my, tx: X(SEC_E.tw[1] + 1) }, wx, wy, wx, wy); if (c) return c; }
+  return secretApron(wx, wy);
+}
 function secretType(wx, wy) {
-  const m = secM(wy);
-  if (wx >= 36 && wx < 188 && m >= 10 && m < 150) return 'roof';
-  if (wx < 36 || wx >= 188) { for (const ty of [40, 120, 200, 270]) if ((wx - (wx < 36 ? 18 : 206)) ** 2 + (m - ty) ** 2 < 144) return 'roof'; }
+  const m = secM(wy), u = wx - AX(0);
+  if (W > SW && (u < 0 || u >= SW)) return secSideType(wx, m);
+  if (u >= 36 && u < 188 && m >= 10 && m < 150) return 'roof';
+  if (u < 36 || u >= 188) { for (const ty of [40, 120, 200, 270]) if ((u - (u < 36 ? 18 : 206)) ** 2 + (m - ty) ** 2 < 144) return 'roof'; }
   return 'apron';
 }
 function secretColor(wx, wy) {
-  const m = secM(wy);
-  if (wx >= 36 && wx < 188 && m >= 10 && m < 150) {
+  const m = secM(wy), u = wx - AX(0); /* (u: a place in the 224 px arena, which lies in the middle of the wide world: AX(0) is 0 at 224) */
+  if (W > SW && (u < 0 || u >= SW)) return secSideColor(wx, wy, m);
+  if (u >= 36 && u < 188 && m >= 10 && m < 150) {
     if (m >= 142) { const hz = (((wx + m) >> 2) & 1); return hz ? hexRGB('#d8b020') : hexRGB('#16141a'); }
-    if (wx === 36 || wx === 187 || m === 10) return C2.shadow;
-    const f = (wx - 36) / 152, l = 0.18 + 0.7 * Math.sin(PI * f) * (1 - f * 0.35) - (m % 8 === 0 ? 0.16 : 0);
+    if (u === 36 || u === 187 || m === 10) return C2.shadow;
+    const f = (u - 36) / 152, l = 0.18 + 0.7 * Math.sin(PI * f) * (1 - f * 0.35) - (m % 8 === 0 ? 0.16 : 0);
     return C2.gas[pickI(5, l, wx, wy)];
   }
-  if (wx < 36 || wx >= 188) {
-    const cx = wx < 36 ? 18 : 206;
-    for (const ty of [40, 120, 200, 270]) { const r = Math.hypot(wx - cx, m - ty); if (r < 12) { if (r > 11) return C2.metal[0]; return C2.metal[pickI(5, 0.85 - r / 12 * 0.4 + (wx < cx && m < ty ? 0.1 : -0.05), wx, wy)]; } if (r < 13.5 && wx % 2 === 0) return C2.shadow; }
+  if (u < 36 || u >= 188) {
+    const cx = u < 36 ? 18 : 206;
+    for (const ty of [40, 120, 200, 270]) { const r = Math.hypot(u - cx, m - ty); if (r < 12) { if (r > 11) return C2.metal[0]; return C2.metal[pickI(5, 0.85 - r / 12 * 0.4 + (u < cx && m < ty ? 0.1 : -0.05), wx, wy)]; } if (r < 13.5 && u % 2 === 0) return C2.shadow; }
   }
-  const pr = Math.hypot(wx - 112, m - 225);
-  if (pr > 33 && pr < 38) return ((Math.atan2(m - 225, wx - 112) * 6 / PI + 12) | 0) % 2 ? hexRGB('#d8b020') : hexRGB('#1e1c22');
-  if (pr < 30 && (Math.abs(wx - 112) < 1.2 || Math.abs(m - 225) < 1.2)) return hexRGB('#d8d6cc');
-  if (m >= 150 && m < 188 && Math.abs(wx - 112) < 1 && (m >> 2) % 2) return hexRGB('#d8b020');
+  const pr = Math.hypot(u - 112, m - 225);
+  if (pr > 33 && pr < 38) return ((Math.atan2(m - 225, u - 112) * 6 / PI + 12) | 0) % 2 ? hexRGB('#d8b020') : hexRGB('#1e1c22');
+  if (pr < 30 && (Math.abs(u - 112) < 1.2 || Math.abs(m - 225) < 1.2)) return hexRGB('#d8d6cc');
+  if (m >= 150 && m < 188 && Math.abs(u - 112) < 1 && (m >> 2) % 2) return hexRGB('#d8b020');
   return secretApron(wx, wy);
 }
 // The generated airfield (CityGen addAirfield; before it the city's addArenaField, whose pieces 'pad', 'heli' and 'line' are painted here too): its pieces painted exactly as the Campaign's final airfield paints them (secretColor), each at its own
@@ -10998,9 +11027,10 @@ function classify(wx, wy) {
   else if (b === 'factory') { const r = railHit(I, wx); if (r !== null) { CL.rail = r; tt = 'rail'; } else tt = factoryType(wx, wy); }
   else if (b === 'castle') {
     const cf = I.th === 4 ? castleInfo() : null;
-    if (!cf) tt = onRoad ? 'road' : 'grass';
+    if (W > SW && I.th === 4 && castleTrackD(wx, wy) < CTRACK_HW) tt = 'track'; /* (the wide world: a dirt track down the forest at each side of the castle, the flank tanks' road) */
+    else if (!cf) tt = onRoad ? 'road' : 'grass';
     else { const dIn = cf.wy0 - wy;
-      if (run.sortie && run.sortie.autumn ? Math.abs(wx - 112) <= croadHW(dIn) && dIn > SEAM.n : Math.abs(wx - 112) <= 13 && dIn > 24) tt = 'croad'; /* (the first loop: the cobbled road starts after the blended seam and widens from the plan's 5 px to its 13 over 70 rows) */
+      if (run.sortie && run.sortie.autumn ? Math.abs(wx - AX(112)) <= croadHW(dIn) && dIn > SEAM.n : Math.abs(wx - AX(112)) <= 13 && dIn > 24) tt = 'croad'; /* (the first loop: the cobbled road starts after the blended seam and widens from the plan's 5 px to its 13 over 70 rows) */
       else if (onRoad && wy > cf.wyEnd - 8) tt = 'road';
       else if (cf.fields.some(f => wx >= f[0] && wx <= f[2] && wy >= f[1] && wy <= f[3])) tt = 'field';
       else tt = 'grass'; }
@@ -11135,7 +11165,8 @@ function pixelColor(wx, wy, rx) {
   if (b === 'secret' && tt !== 'rail') return secretColor(wx, wy);
   if (b === 'fortline' && tt === 'mud') return fortColor(wx, wy, rx);
   if (b === 'castle' && tt === 'grass') { const n = hash(wx, wy); if (n > 0.985) return hexRGB(run.sortie && run.sortie.autumn ? (n > 0.993 ? '#c8962a' : '#a4541c') : n > 0.993 ? '#f4d050' : '#e8e0f0'); } /* (the first loop's autumn: fallen leaves instead of flowers) */
-  if (tt === 'croad') { const dx = Math.abs(wx - 112), n = hash(wx * 3, wy * 5), cf2 = run.sortie && run.sortie.autumn ? castleInfo() : null; if (dx >= (cf2 ? croadHW(cf2.wy0 - wy) - 1 : 12)) return hexRGB(n < 0.5 ? '#3a3630' : '#4a443c'); const bx = (wx + ((wy >> 2) & 1) * 2) % 4, by = ((wy % 4) + 4) % 4; return hexRGB(bx === 0 || by === 0 ? '#4e4840' : n < 0.33 ? '#6e675c' : n < 0.66 ? '#7a7266' : '#857c6e'); }
+  if (tt === 'track') { const d = castleTrackD(wx, wy), n = hash(wx * 5, wy * 3), rut = Math.abs(d - 2.5) < 0.8 && n < 0.8; return TRGB.dirt[d > CTRACK_HW - 1.2 ? (n < 0.5 ? 0 : 1) : rut ? 0 : pickI(4, 0.55 + (vnoise(wx * 0.2, wy * 0.2) - 0.5) * 0.6, wx, wy)]; } /* (the castle's side tracks: worn edges and two wheel ruts) */
+  if (tt === 'croad') { const dx = Math.abs(wx - AX(112)), n = hash(wx * 3, wy * 5), cf2 = run.sortie && run.sortie.autumn ? castleInfo() : null; if (dx >= (cf2 ? croadHW(cf2.wy0 - wy) - 1 : 12)) return hexRGB(n < 0.5 ? '#3a3630' : '#4a443c'); const bx = (wx + ((wy >> 2) & 1) * 2) % 4, by = ((wy % 4) + 4) % 4; return hexRGB(bx === 0 || by === 0 ? '#4e4840' : n < 0.33 ? '#6e675c' : n < 0.66 ? '#7a7266' : '#857c6e'); }
   if (b === 'castle' && tt === 'field' && run.sortie && run.sortie.autumn) { const n = vnoise(wx * 0.09, wy * 0.09) - 0.5; return (((wy >> 1) % 3) < 1 ? TRGB.dirt : TRGB.grass)[pickI((((wy >> 1) % 3) < 1 ? 4 : 5), 0.5 + n * 0.5, wx, wy)]; } /* (the first loop's autumn: ploughed rows and stubble where the castle's fields are) */
   if (tt === 'bridge') tt = 'river';
   if (tt === 'taxi') {
@@ -11237,17 +11268,17 @@ function castleInfo() {
   const ck = world.stageBaseP + '|' + world.curTheme + '|' + world.SEED; if (castleCache.base === ck) return castleCache.v;
   let v = null;
   for (let p = world.stageBaseP; p < world.stageBaseP + 90; p++) { const I = info(p); if (I.b === 'castle' && I.th === 4 && I.q >= 0) {
-    const wy0 = -p * CH + CH, wyEnd = wy0 - 110, tx = roadX(wyEnd), left = tx < 112;
-    const x0 = left ? Math.max(6, Math.min(Math.round(tx) - 36, 22)) : Math.min(W - 80, Math.max(Math.round(tx) - 36, 130));
+    const wy0 = -p * CH + CH, wyEnd = wy0 - 110, tx = roadX(wyEnd), ox = (W - SW) / 2 /* (the wide world: the castle road runs in the middle) */, left = tx < 112 + ox;
+    const x0 = left ? Math.max(6 + ox, Math.min(Math.round(tx) - 36, 22 + ox)) : Math.min(W - 80, Math.max(Math.round(tx) - 36, 130 + ox));
     const y0 = Math.round(wyEnd - 66);
     const fields = [[x0 - 2, y0 - 58, x0 + 74, y0 - 8]];
-    if (left && x0 > 40) fields.push([12, y0, x0 - 6, y0 + 68]); else if (!left && x0 + 80 < W - 30) fields.push([x0 + 78, y0, W - 12, y0 + 68]);
+    if (left && x0 > 40 + ox) fields.push([12 + ox, y0, x0 - 6, y0 + 68]); else if (!left && x0 + 80 < W - 30 - ox) fields.push([x0 + 78, y0, W - 12 - ox, y0 + 68]);
     v = { wy0, wyEnd, x0, y0, left, fields }; break; } }
   castleCache = { base: ck, v }; return v;
 }
 function farmAt(ci, cj) {
   { const fa = forestArenaFarm(ci, cj); if (fa !== undefined) return fa; } /* (the forest's generated arena: its own farms) */
-  { const cf = castleInfo(); if (cf && ci === (cf.x0 < 112 ? 0 : 1) && cf.y0 >= cj * 150 && cf.y0 < cj * 150 + 150) return { x0: cf.x0, y0: cf.y0, castle: true }; }
+  { const cf = castleInfo(); if (cf && ci === (cf.x0 < AX(112) ? 0 : 1) && cf.y0 >= cj * 150 && cf.y0 < cj * 150 + 150) return { x0: cf.x0, y0: cf.y0, castle: true }; }
   const key = cj * 64 + ci + 8; if (farmCache.has(key)) return farmCache.get(key);
   let f = null;
   if (ci >= 0 && ci <= 1 && hash(ci * 11 + 5, cj * 17 + 3) < 0.45 && themeAtWy(cj * 150 + 80) === 0) {
@@ -11333,6 +11364,7 @@ function treeOk0(tt, tx, ty, h, th) {
   else if (tt === 'park') ok = h < 0.45;
   else if (tt === 'yard' && th === 5) ok = h < 0.1 && cityCell(tx, ty).kind !== 'square';
   if (!ok) return false;
+  if (W > SW && tt === 'grass' && th === 4 && castleTrackD(tx, ty) < CTRACK_HW + 7) ok = false; /* (no trees on or beside the castle's side tracks) */
   if (ok && ((tt === 'field' || tt === 'grass' || tt === 'mud') && inTent(tx, ty, 2))) ok = false;
   if (ok && (th < 4 && railDist(tx, ty) < 30 && inStation(tx, ty, 6))) ok = false;
   if (ok && (railDist(tx, ty) < 10)) ok = false;
@@ -13705,7 +13737,7 @@ function sortiePlanLevel3(S) {
 // onto the high cliff coast, then the conifer forest with its gun sites, firebreaks, plantations, clearings and forest roads (the village,
 // the hidden airbase and the valley are forest for now), and the approach: meadow, a defence line, the road at x 112 where the castle road runs.
 function sortiePlanLevel4(S) {
-  S.plan = CityGen.generate({ seed: (S.rng(61) * 2147483647) | 0, preset: 'ironForest', params: Object.assign({ L: S.len * CH, segs: S.segs.map(g => ({ t: g.t, n: g.n })), roadEnd: 112 }, S.autumn ? { autumn: 1, lakes: 1 } : {}) }); S.planC0 = 0; S.planC1 = S.len; S.planY0 = -world.stageBaseP * CH + CH - 1;
+  S.plan = CityGen.generate({ seed: (S.rng(61) * 2147483647) | 0, preset: 'ironForest', params: Object.assign({ L: S.len * CH, segs: S.segs.map(g => ({ t: g.t, n: g.n })), roadEnd: AX(112) }, S.autumn ? { autumn: 1, lakes: 1 } : {}) }); S.planC0 = 0; S.planC1 = S.len; S.planY0 = -world.stageBaseP * CH + CH - 1;
   return S.plan;
 }
 // Level 5, The Winter Line: one plan over the whole level from its first chunk (the generator's winterLine, spec 20): the frozen sea with its
@@ -13828,7 +13860,8 @@ function vfSetup() { /* the wide world on: its canvas, W; a level started or res
   VF.cv.width = VF.W; VF.cv.height = H; VF.x.imageSmoothingEnabled = false;
   VF.on = true; W = VF.W; VF.cam = (VF.W - SW) >> 1; resetTerrainState();
 }
-function startVogelfrei() { vfSetup(); startEnigma(VF.level, false); }
+function vfLevel() { const v = settings.vfLevel | 0; return v >= 1 && v <= 6 ? v : 1; } /* the level the demo starts at (Settings > Vogelfrei demo); it flies on through the levels after it, all 448 wide */
+function startVogelfrei() { VF.level = vfLevel(); vfSetup(); startEnigma(VF.level, false); }
 function vfOff() { if (!VF.on) return; VF.on = false; W = SW; VF.cam = 0; VF.main = null; resetTerrainState(); }
 { const gen = CityGen.generate; CityGen.generate = o => VF.on && o ? gen(Object.assign({}, o, { params: Object.assign({}, o.params, { W: VF.W }) })) : gen(o); } /* (a level's ground plan at the wide world's width) */
 const BOSS_TRY = new URLSearchParams(location.search).get('boss');
@@ -13873,7 +13906,10 @@ const SV = {
   ELITE_HP: 2.5, // an elite Hammer's health over a Hammer's
   BOSS_K: 5, // the most a boss's health is multiplied by (svBossK)
   ENC_WAIT: 45, // seconds a level's set piece keeps trying to start (it may need land under it)
-  TOPUP: 1 / 3 // HP restored between levels, as a share of the maximum
+  TOPUP: 1 / 3, // HP restored between levels, as a share of the maximum
+  LOOP_XP: 2, // the second loop (v0.5): medals give this much more XP; and every plane shot down fires a revenge bullet (svRevenge)
+  LOOP_POP: 0.5, // ... popcorn half the time
+  PICK_SLOW: 4 // v0.6: while the level-up cards are up the world runs one step in this many
 };
 const SV_TIER = [1, 1, 2, 2, 3, 3, 4, 4, 4, 4]; // a gun's level (1 to 10) as the weapon's own tier (its look and pattern)
 const svGunDmg = g => g.evo ? 1.25 : 1 + 0.15 * (g.L - 1); // and its damage (an evolved gun is the super form, already strong)
@@ -13902,17 +13938,17 @@ const SV_ROUTES = [
 ];
 // Density by the run's minute (both levels count). every: seconds between waves; two: the chance a second wave comes with it; air: planes up
 // at most; bul: enemy bullets at most; mix: wave weights. The last SV_REST seconds of each minute are a rest (no new waves, a kit if hurt).
-const SV_PHASES = [
-  { every: 2.8, air: 8, bul: 30, mix: { dive: 3, sweep: 2, chase: 1 } },
-  { every: 2.4, air: 11, bul: 40, mix: { dive: 2, sweep: 2, chase: 1, strafe: 1, pfeil: 2 } },
-  { every: 2.1, air: 14, bul: 50, two: 0.2, mix: { dive: 2, sweep: 1, strafe: 1, pfeil: 2, heavy: 1, leader: 2 } },
-  { every: 1.8, air: 17, bul: 60, two: 0.35, mix: { dive: 2, sweep: 2, strafe: 1, pfeil: 2, heavy: 1, leader: 2, kolibri: 1, chase: 1 } },
-  { every: 1.5, air: 20, bul: 70, two: 0.5, mix: { dive: 2, sweep: 2, strafe: 2, pfeil: 3, heavy: 2, leader: 2, kolibri: 1, chase: 1 } },
-  { every: 2.0, air: 16, bul: 55, two: 0.3, mix: { dive: 2, sweep: 2, strafe: 2, pfeil: 2, heavy: 1, leader: 2, bomber: 1 } },
-  { every: 1.7, air: 19, bul: 65, two: 0.45, mix: { dive: 2, sweep: 2, strafe: 2, pfeil: 3, heavy: 2, leader: 2, kolibri: 1, bomber: 1 } },
-  { every: 1.5, air: 22, bul: 75, two: 0.55, mix: { dive: 2, sweep: 2, strafe: 2, pfeil: 3, heavy: 2, leader: 3, kolibri: 1, bomber: 1, chase: 1 } },
-  { every: 1.3, air: 24, bul: 85, two: 0.65, mix: { dive: 2, sweep: 2, strafe: 2, pfeil: 3, heavy: 2, leader: 3, kolibri: 2, bomber: 1, chase: 1 } },
-  { every: 1.1, air: 26, bul: 95, two: 0.75, mix: { dive: 2, sweep: 2, strafe: 2, pfeil: 4, heavy: 3, leader: 3, kolibri: 2, bomber: 1, chase: 1 } }
+const SV_PHASES = [ /* (v0.4, owner: "too easy, more enemies and more bullets": waves about twice as often, more of them doubled and tripled, popcorn swarms from the start; a bot without dodging saw 3 planes and 6 bullets on average before) */
+  { every: 1.6, air: 14, bul: 60, two: 0.25, mix: { swarm: 3, dive: 3, sweep: 2, chase: 1 } },
+  { every: 1.4, air: 18, bul: 80, two: 0.35, mix: { swarm: 3, dive: 2, sweep: 2, chase: 1, strafe: 1, pfeil: 2 } },
+  { every: 1.25, air: 22, bul: 100, two: 0.45, mix: { swarm: 3, dive: 2, sweep: 1, strafe: 1, pfeil: 2, heavy: 1, leader: 2 } },
+  { every: 1.1, air: 26, bul: 120, two: 0.55, three: 0.1, mix: { swarm: 3, dive: 2, sweep: 2, strafe: 1, pfeil: 2, heavy: 1, leader: 2, kolibri: 1, chase: 1 } },
+  { every: 0.95, air: 30, bul: 140, two: 0.65, three: 0.2, mix: { swarm: 4, dive: 2, sweep: 2, strafe: 2, pfeil: 3, heavy: 2, leader: 2, kolibri: 1, chase: 1 } },
+  { every: 1.2, air: 26, bul: 110, two: 0.45, three: 0.1, mix: { swarm: 3, dive: 2, sweep: 2, strafe: 2, pfeil: 2, heavy: 1, leader: 2, bomber: 1 } },
+  { every: 1.05, air: 30, bul: 130, two: 0.55, three: 0.15, mix: { swarm: 3, dive: 2, sweep: 2, strafe: 2, pfeil: 3, heavy: 2, leader: 2, kolibri: 1, bomber: 1 } },
+  { every: 0.95, air: 33, bul: 150, two: 0.65, three: 0.25, mix: { swarm: 4, dive: 2, sweep: 2, strafe: 2, pfeil: 3, heavy: 2, leader: 3, kolibri: 1, bomber: 1, chase: 1 } },
+  { every: 0.85, air: 36, bul: 165, two: 0.7, three: 0.3, mix: { swarm: 4, dive: 2, sweep: 2, strafe: 2, pfeil: 3, heavy: 2, leader: 3, kolibri: 2, bomber: 1, chase: 1 } },
+  { every: 0.75, air: 40, bul: 180, two: 0.8, three: 0.4, mix: { swarm: 5, dive: 2, sweep: 2, strafe: 2, pfeil: 4, heavy: 3, leader: 3, kolibri: 2, bomber: 1, chase: 1 } }
 ];
 const SV_REST = 6;
 // The passive cards (each up to max times). apply(s) changes run.survival; ok() says whether it can still be offered.
@@ -13929,15 +13965,16 @@ const SV_CARDS = {
 };
 const SV_GUN_IC = { S: 'S', L: 'L', H: 'H', A: 'A' };
 const laserBtn = document.getElementById('laserBtn');
+let svPickHold = null, svDmgW = ''; // v0.6: the ship's place held while the cards are up (update puts it back after the step); the gun whose damage is being dealt (the run summary)
 let svSq = 0, svGunK = 1; // while a survival wave is made: its squadron's id (E tags what it makes); while a gun fires: its damage factor (the Arc hurts at once)
 const SVN = [], SVNM = new WeakMap(); // the damage numbers on screen (display only, never in the snapshot) and each enemy's current one
 const svOn = () => !!run.survival;
 const svNeed = lv => Math.floor(SV.NEED0 + SV.NEED_STEP * (lv - 1) + SV.NEED_SQ * (lv - 1) * (lv - 1)); /* XP for the next level: 3, 6, 9 ... and a little more each level (about level 20 at 10:00 for a good collector) */
 function svNew() {
   return { hp: SV.HP, max: SV.HP, xp: 0, lv: 1, need: SV.NEED0, t: 0, T: 0, lvN: 1, encI: 0, cd: 120, restKit: -1, eliteP: -1, pick: null, crate: null, crateAt: 0, route: null, crateI: 0, eliteN: 0, w: 448,
-    cards: {}, guns: [{ w: 'S', L: 1, evo: false }], evos: [], laser: 0,
+    cards: {}, guns: [{ w: 'S', L: 1, evo: false }], evos: [], laser: 0, loop: 0, loopAsk: false,
     armor: 0, regen: 0, dmg: 1, rate: 1, magnet: 0, lchg: 1, hitF: -999, sqN: 0, sqs: {}, end: null,
-    tele: { dmg: [], crit: 0, kits: 0, hits: 0, sq: 0, picks: [], wpn: {}, lasers: 0, crates: 0, orbs: 0, evo: [], lvT: [] } };
+    tele: { dmg: [], crit: 0, kits: 0, hits: 0, sq: 0, picks: [], wpn: {}, lasers: 0, crates: 0, orbs: 0, evo: [], lvT: [], gdmg: {}, kills: [], chain: 0, low: null } };
 }
 function svStartShip() { /* the lowest tier: Scatter level 1, no Talons (owner) */
   const s = run.survival; if (!s || !player) return; player.wpn = s.guns[0].w; player.lvl = 1; player.sup = 0; player.supT = 0;
@@ -13951,6 +13988,7 @@ function startSurvival() {
 function svLevelDone() {
   const s = run.survival, nx = SV_NEXT[s.lvN];
   s.tele.lvT.push(s.T);
+  if (!nx && !s.loop) { s.loopAsk = true; return; } /* (level 6 of the first loop: land, or fly the Campaign's second loop with the same build: svLoopShow) */
   if (!nx) { svFinish(true); gameOver(); return; }
   if (nx === 'route') { s.route = SV_ROUTES.map(r => r.lv); return; } /* (update waits on the choice: svRouteShow) */
   svLevelGo(nx);
@@ -13959,11 +13997,25 @@ function svLevelGo(nx) {
   const s = run.survival;
   const keep = {}; for (const k of ['score', 'bombs', 'stats', 'medalLv', 'frames', 'start']) keep[k] = run[k]; keep.drones = player ? player.drones : 0;
   if (s.w === 448 && SV_LEVEL[nx].wide !== false) vfSetup(); else vfOff(); /* (a level whose ground isn't ready for 448 yet flies at 224) */
-  SV.arm = true; try { startEnigma(nx, false); } finally { SV.arm = false; }
-  run.survival = s; s.lvN = nx; s.t = 0; s.encI = 0; s.cd = 150; s.restKit = -1; s.sqs = {}; s.pick = null; s.crate = null; s.crateAt = 0; s.route = null; s.crateI = 0;
+  SV.arm = true; try { startEnigma(nx, false, s.loop | 0); } finally { SV.arm = false; } /* (the second loop flies the Campaign's loop levels: their seeds, grounds, set pieces and bosses) */
+  run.survival = s; s.lvN = nx; s.loopAsk = false; s.t = 0; s.encI = 0; s.cd = 150; s.restKit = -1; s.sqs = {}; s.pick = null; s.crate = null; s.crateAt = 0; s.route = null; s.crateI = 0;
   s.hp = Math.min(s.max, s.hp + Math.round(s.max * SV.TOPUP));
   const dr = keep.drones; delete keep.drones; Object.assign(run, keep); run.lives = 0; if (player) player.drones = dr; svStartShip();
-  showMsg('LEVEL ' + nx, STAGE_NAMES[world.curTheme] + (s.w === 448 && !VF.on ? '  (224)' : ''), 200);
+  showMsg((s.loop ? 'LOOP 2  ' : '') + 'LEVEL ' + nx, STAGE_NAMES[world.curTheme] + (s.w === 448 && !VF.on ? '  (224)' : ''), 200);
+}
+function svLoopShow() { /* level 6 is down: land and end the run, or fly the second loop (owner: "use the existing campaign loop levels") */
+  if (document.getElementById('svAsk').classList.contains('open')) return;
+  const html = [['l', '#fff0a0', 'Land', 'End the run here: RUN COMPLETE.'], ['2', '#ff8a60', 'Second loop', 'Fly the Campaign\'s loop from level 1 with this build. Every plane shot down fires back; medals give double XP.']]
+    .map((r, i) => '<button type="button" data-i="' + i + '"><span class="ic" style="--c:' + r[1] + '">' + r[0] + '</span><span>' + r[2] + '<small>' + r[3] + '</small></span></button>').join('');
+  const box = svAskOpen('Level 6 cleared', html, 500);
+  box.querySelectorAll('button').forEach(b => b.addEventListener('click', () => svLoopGo(+b.dataset.i === 1)));
+  sfx('extend');
+}
+function svLoopGo(on) {
+  const s = run.survival; if (!s || !s.loopAsk) return;
+  document.getElementById('svAsk').classList.remove('open'); sfx('power'); haptic('power'); s.loopAsk = false;
+  if (!on) { svFinish(true); gameOver(); return; }
+  s.loop = 1; s.tele.loopT = s.T; svLevelGo(1);
 }
 function svRouteShow() { /* level 3's results are done: two routes to level 6 (the game waits) */
   if (document.getElementById('svAsk').classList.contains('open')) return;
@@ -13980,7 +14032,7 @@ function svPhase(s) { const i = (s.T / 3600) | 0; return Math.max(0, i - (s.lvN 
 function svPhaseDef(i) { /* the table's ten minutes; after them its last five repeat, each round a step denser */
   if (i < SV_PHASES.length) return SV_PHASES[i];
   const k = 1 + (((i - SV_PHASES.length) / 5) | 0), P = SV_PHASES[5 + ((i - SV_PHASES.length) % 5)];
-  return { every: P.every * Math.pow(0.93, k), air: P.air + 2 * k, bul: P.bul + 8 * k, two: Math.min(0.9, (P.two || 0) + 0.05 * k), mix: P.mix };
+  return { every: P.every * Math.pow(0.93, k), air: P.air + 2 * k, bul: P.bul + 8 * k, two: Math.min(0.9, (P.two || 0) + 0.05 * k), three: Math.min(0.6, (P.three || 0) + 0.05 * k), mix: P.mix };
 }
 function svAirUp() { let n = 0; for (const e of world.enemies) if (!e.ground && !e.dead && !e.dying && !e.crash && !e.big && e.type !== 'pod' && e.type !== 'missile' && e.type !== 'boss') n++; return n; }
 /* the guns: each is a ship-like object riding on the player, fired through the game's own firing() (as player 2's ship is) */
@@ -13991,8 +14043,8 @@ function svFire() {
     if (g.evo) { g.lvl = 4; g.sup = SUP_MAX; g.supT = 1e9; } else { g.lvl = SV_TIER[g.L - 1]; g.sup = 0; g.supT = 0; }
     if (g.cd === undefined) { g.cd = 0; g.mcd = 0; }
     const n0 = world.shots.length, k = svGunDmg(g); svGunK = k;
-    try { firing(g, i > 0); } finally { svGunK = 1; }
-    for (let j = n0; j < world.shots.length; j++) world.shots[j].svk = k;
+    svDmgW = g.w; try { firing(g, i > 0); } finally { svGunK = 1; svDmgW = ''; } /* (svDmgW: the Arc's instant hits count for it) */
+    for (let j = n0; j < world.shots.length; j++) { world.shots[j].svk = k; world.shots[j].svg = g.w; }
   }
   p.wpn = s.guns[0].w; /* (the Talons fire with the first gun) */
 }
@@ -14004,7 +14056,7 @@ function svTick() {
   for (const e of world.enemies) if (e.svD0 && e.dying > 0) feel.shake = Math.max(feel.shake, 3 + 15 * e.dying / e.svD0); /* (a falling boss: strong at first, easing) */
   if (s.crateAt && gf >= s.crateAt) { s.crateAt = 0; svCrateOpen(s.bossOrbs || 3); }
   if (!alive && !(p && p.fly > 0)) return;
-  s.t++; s.T++;
+  s.t++; s.T++; if (s.T % 3600 === 0) (s.tele.kills || (s.tele.kills = [])).push(run.stats.kills); /* (the summary: kills by the minute) */
   const S = run.sortie, cvOver = !world.carrier || world.carrier.over;
   if (!world.bossSpawned && S && S.bossAt != null && cvOver) { /* the ground reaches the boss's trigger at 5:00 (the director's own rule spawns it there) */
     const trig = (S.bossAt + Math.ceil(XH / CH) + world.stageBaseP) * CH, left = Math.max(60, SV.T - s.t);
@@ -14031,7 +14083,7 @@ function svTick() {
   if (--s.cd > 0) return;
   if (svAirUp() >= P.air * (L.air || 1) || world.ebul.length >= P.bul * (L.bul || 1)) { s.cd = 20; return; }
   let tot = 0; for (const k in P.mix) tot += P.mix[k];
-  for (let n = P.two && Math.random() < P.two ? 2 : 1; n > 0; n--) {
+  for (let n = P.three && Math.random() < P.three ? 3 : P.two && Math.random() < P.two ? 2 : 1; n > 0; n--) {
     let r = Math.random() * tot, kind = 'dive'; for (const k in P.mix) { r -= P.mix[k]; if (r < 0) { kind = k; break; } }
     svWave(kind, i);
   }
@@ -14056,17 +14108,35 @@ function svWave(kind, ph) {
       if (e && e.type === 'heavy' && (ph >= 2 || L.elites) && s.eliteN < (L.elites ? 2 : 1)) { s.eliteN++; e.elite = 1; e.hp *= SV.ELITE_HP; if (e.maxhp) e.maxhp *= SV.ELITE_HP; } /* (one elite a minute from phase 2, two on the Winter Line: it carries a crate) */
     }
     else if (kind === 'kolibri') { need = 2; waveKolibri(); }
+    else if (kind === 'swarm') { need = svSwarm(ph); }
   } finally { svSq = 0; }
   void n0;
   for (let k = l0; k < world.later.length; k++) { const it = world.later[k], f = it.fn; it.fn = () => { svSq = id; try { f(); } finally { svSq = 0; } }; }
   if (need >= SV.SQ_MIN) s.sqs[id] = { need, k: 0, at: gf };
 }
+/* popcorn (v0.4): a long line of weak planes, 8 to 16, snaking in from a side or pouring down from the top; they barely shoot (more of them late in a run),
+   die to a touch whatever the clock, and pay a squadron's medals only when the whole line is down. Returns the line's length. */
+function svSwarm(ph) {
+  const n = 8 + Math.min(8, ph * 2 + ((Math.random() * 3) | 0)), m = run.survival.T / 3600, hp = 1 + 0.2 * m, side = Math.random() < 0.5 ? -1 : 1, top = Math.random() < 0.45, x0 = rnd(40, SW - 40), y0 = rnd(10, 70), ph0 = Math.random() * TAU;
+  const pop = e => { e.hp = e.maxhp = hp; e.pop = 1; e.fireAt = ph >= 3 && Math.random() < 0.15 + 0.04 * ph ? (rnd(30, 60) | 0) : -1; e.boom = false; return e; };
+  vfInView(() => { for (let i = 0; i < n; i++) world.later.push({ at: gf + i * 7, fn: () => world.enemies.push(pop(top
+    ? mkFighter(x0 + Math.sin(ph0 + i * 0.55) * 22, -12, PI / 2 + Math.sin(ph0 + i * 0.55) * 0.18, 2.3)
+    : mkFighter(side < 0 ? -12 : W + 12, y0, side < 0 ? 0.35 : PI - 0.35, 2.2, { turn: side < 0 ? 0.0085 : -0.0085 }))) }); });
+  return n;
+}
+function svBurst(e) { if (e.pop) return; if (e.bn === undefined) e.bn = Math.min(2, (run.survival.T / 10800) | 0); if (e.bn-- > 0) e.fireAt = e.t + 9; } /* (v0.4: a fighter's shot becomes a burst, 2 shots from 3:00, 3 from 6:00) */
+/* v0.4, the arcade's revenge bullet: a plane shot down sometimes fires one aimed shot back as it goes (popcorn less often), more often as the clock runs; never point-blank */
+function svRevenge(e) {
+  const s = run.survival, m = s.T / 3600, pr = s.loop ? (e.pop ? SV.LOOP_POP : 1) : Math.min(0.45, 0.04 + 0.035 * m) * (e.pop ? 0.5 : 1), p = player; /* (the second loop: every plane) */
+  if (!p || p.dead || e.y < 0 || e.y > H * 0.8 || vfOffScreen(e.x) || Math.hypot(p.x - e.x, p.y - e.y) < 48 || Math.random() >= pr) return;
+  eshot(e.x, e.y, aim(e.x, e.y), bspeed() * 0.85);
+}
 function svSqKill(e) { /* startCrash and killE: a plane is down (a squadron's, a Hammer's kit, an elite's crate) */
-  if (!svOn() || e.svk) return; e.svk = 1;
+  if (!svOn() || e.svk) return; e.svk = 1; svRevenge(e);
   if (e.type === 'wing') { svBossDown(e, true); return; } /* (the Shadow Wing: a miniboss) */
-  if (e.elite) svDropCrate(e.x, e.y); else if (e.type === 'heavy' && Math.random() < 0.5) svDropKit(e.x, e.y); /* (half the Hammers carry a repair kit) */
+  if (e.elite) { svDropCrate(e.x, e.y); feel.hitStop = Math.max(feel.hitStop, 5); feel.flashFx = Math.max(feel.flashFx, 2); } else if (e.type === 'heavy' && Math.random() < 0.5) svDropKit(e.x, e.y); /* (half the Hammers carry a repair kit) */
   const s = run.survival, q = e.sq && s.sqs[e.sq]; if (!q) return;
-  if (++q.k >= q.need) { delete s.sqs[e.sq]; s.tele.sq++; dropMedals(e.x, e.y, q.need); sfx('power'); world.parts.push({ kind: 'mul', layer: 'a', x: e.x, y: e.y - 14, vx: 0, vy: -0.4, life: 50, max: 50, text: 'SQUADRON' }); }
+  if (++q.k >= q.need) { delete s.sqs[e.sq]; s.tele.sq++; feel.hitStop = Math.max(feel.hitStop, q.need >= 8 ? 4 : 3); /* (v0.6: a small freeze, a little longer for a whole popcorn line) */ dropMedals(e.x, e.y, q.need); sfx('power'); world.parts.push({ kind: 'mul', layer: 'a', x: e.x, y: e.y - 14, vx: 0, vy: -0.4, life: 50, max: 50, text: 'SQUADRON' }); }
 }
 function svBossDown(e, mini) { /* spawnBoss's boss (or the Shadow Wing, a mini boss) begins to fall: a freeze, a flash, a rolling shake (svTick), then a crate */
   if (!svOn()) return; const s = run.survival; mini = mini || (e.dying || 220) <= 90; /* (the Raven, the moth and the like die in 90 frames: mid-level fights) */
@@ -14080,7 +14150,7 @@ function svKit(it) { const s = run.survival; s.tele.kits++; const h = Math.min(S
 function svHit(cause) {
   const s = run.survival, p = player, c = String(cause || ''), k = c.startsWith('shot:') ? c.slice(5) : c.startsWith('ram:') ? (ENT[c.slice(4)] && ENT[c.slice(4)].stats && ENT[c.slice(4)].stats.hw > 14 ? 'ramBig' : 'ram') : c;
   const d = Math.max(1, Math.round((SV.DMG[k] || 12) * (1 - s.armor) * (0.5 + 0.5 * Math.min(1, s.T / SV.GRACE))));
-  s.hp -= d; s.hitF = gf; s.tele.hits++; { const m = (s.T / 3600) | 0; s.tele.dmg[m] = (s.tele.dmg[m] || 0) + d; }
+  s.hp -= d; s.hitF = gf; s.tele.hits++; if (s.hp > 0 && (!s.tele.low || s.hp < s.tele.low[0])) s.tele.low = [s.hp, s.T, s.lvN, s.loop | 0]; { const m = (s.T / 3600) | 0; s.tele.dmg[m] = (s.tele.dmg[m] || 0) + d; }
   if (run.medalT > 0) endChain(); run.medalMul = 1; run.medalT = 0; /* a hit breaks the medal chain */
   feel.shake = Math.max(feel.shake, 5); feel.hitStop = Math.max(feel.hitStop, 2); haptic('big');
   if (s.hp > 0) {
@@ -14090,9 +14160,11 @@ function svHit(cause) {
   }
   s.hp = 0; run.lives = 0; return false;
 }
+function svTally(d, hp) { const g = run.survival.tele.gdmg || (run.survival.tele.gdmg = {}); g[svDmgW] = (g[svDmgW] || 0) + Math.min(d, Math.max(0, hp)); } /* v0.6, the run summary: damage dealt by each gun (no overkill) */
 function svMedal(xp) { /* a medal collected (or a pod's worth): XP (more in a chain), laser charge, perhaps a level-up */
   const s = run.survival;
-  s.xp += (xp || 1 + Math.min(SV.CHAIN_XP_MAX, run.medalMul - 1) * SV.CHAIN_XP) * ((SV_LEVEL[s.lvN] || {}).xp || 1); s.laser = Math.min(100, s.laser + SV.LASER_MEDAL * s.lchg);
+  if (run.medalMul > (s.tele.chain || 0)) s.tele.chain = run.medalMul;
+  s.xp += (xp || 1 + Math.min(SV.CHAIN_XP_MAX, run.medalMul - 1) * SV.CHAIN_XP) * ((SV_LEVEL[s.lvN] || {}).xp || 1) * (s.loop ? SV.LOOP_XP : 1); s.laser = Math.min(100, s.laser + SV.LASER_MEDAL * s.lchg);
   if (s.xp >= s.need && !s.pick) { s.xp -= s.need; s.lv++; s.need = svNeed(s.lv); s.pick = svOffer(); }
 }
 /* the cards: ids 'g:S' (a gun: new, or its next level) or a passive's key. Weighted (docs/survival-design.md section 2) */
@@ -14120,7 +14192,7 @@ function svApply(k) { /* one card or one orb: a gun's level (or a new gun), or a
 function svEvoCheck(g) { /* two matching guns at level 10: both evolve into the super forms (docs/survival-design.md section 2) */
   const s = run.survival, P = svPartner(g.w); if (!P || g.L < SV.GUN_MAX || g.evo) return;
   const h = s.guns.find(q => q.w === P.w); if (!h || h.L < SV.GUN_MAX) return;
-  g.evo = h.evo = true; s.evos.push(P.name); s.tele.evo.push([P.name, s.T]);
+  g.evo = h.evo = true; s.evos.push(P.name); s.tele.evo.push([P.name, s.T]); feel.hitStop = Math.max(feel.hitStop, 8); feel.flashFx = Math.max(feel.flashFx, 5); feel.shake = Math.max(feel.shake, 8); /* (v0.6: an evolution lands with a freeze) */
   showMsg(P.name, 'EVOLUTION', 200); feel.flashFx = Math.max(feel.flashFx, 10); feel.slowT = Math.max(feel.slowT, 60); feel.shake = Math.max(feel.shake, 8); sfx('extend'); haptic('big');
 }
 const svCardName = k => { if (k[0] === 'g' && k[1] === ':') return WPN[k[2]].name; return SV_CARDS[k].name; };
@@ -14142,7 +14214,7 @@ function svChoose(i) {
 let svAskT = 0;
 function svAskOpen(title, html, delay, focusSel) { /* the dialog for the cards and the crate */
   const dlg = document.getElementById('svAsk'), box = document.getElementById('svCards');
-  document.getElementById('svTitle').textContent = title; box.innerHTML = html; dlg.classList.add('open');
+  document.getElementById('svTitle').textContent = title; box.innerHTML = html; dlg.classList.add('open'); dlg.classList.remove('slow');
   drag = null; for (const k in keys) keys[k] = false;
   for (const b of box.querySelectorAll('button')) b.disabled = true;
   clearTimeout(svAskT); svAskT = setTimeout(() => { for (const b of box.querySelectorAll('button')) b.disabled = false; const f = box.querySelector(focusSel || 'button'); if (f && !TOUCH_HUD) f.focus(); }, delay); /* (no pick by a finger or key already down) */
@@ -14152,7 +14224,7 @@ function svPickShow() { /* the level-up cards: the game waits (update returns) u
   if (document.getElementById('svAsk').classList.contains('open')) return;
   const s = run.survival;
   const html = s.pick.map((k, i) => { const [ic, c, nm, d] = svCardInfo(k); return '<button type="button" data-i="' + i + '"><span class="ic" style="--c:' + c + '">' + ic + '</span><span>' + nm + '<small>' + d + '</small></span></button>'; }).join('');
-  const box = svAskOpen('Level ' + s.lv, html, 400);
+  const box = svAskOpen('Level ' + s.lv, html, 400); document.getElementById('svAsk').classList.add('slow'); /* (v0.6: the world goes on slowly behind the cards: a lighter veil) */
   box.querySelectorAll('button').forEach(b => b.addEventListener('click', () => svChoose(+b.dataset.i)));
   sfx('extend');
 }
@@ -14198,7 +14270,7 @@ function svNum(e, d) { /* a damage number (display only): one per enemy, adding 
 function svFinish(won) { /* the run is over: a line in the mode's own record (never another mode's) */
   const s = run.survival; if (!s || s.end) return; s.end = won ? 'won' : 'lost';
   const R = store.getJSON(KEY.survival, {}) || {}, best = Math.max(R.best || 0, s.T);
-  store.setJSON(KEY.survival, { runs: (R.runs || 0) + 1, wins: (R.wins || 0) + (won ? 1 : 0), best, last: { won, t: s.T, level: s.lvN, lv: s.lv, w: VF.on ? 448 : 224, medals: run.stats.medals, kills: run.stats.kills, guns: s.guns.map(g => ({ w: g.w, L: g.L, evo: g.evo })), cards: s.cards, tele: s.tele } });
+  store.setJSON(KEY.survival, { runs: (R.runs || 0) + 1, wins: (R.wins || 0) + (won ? 1 : 0), best, last: { won, t: s.T, level: s.lvN, loop: s.loop | 0, lv: s.lv, w: VF.on ? 448 : 224, medals: run.stats.medals, kills: run.stats.kills, guns: s.guns.map(g => ({ w: g.w, L: g.L, evo: g.evo })), cards: s.cards, tele: s.tele } });
 }
 const svClock = f => { const sec = Math.max(0, Math.ceil(f / 60)); return ((sec / 60) | 0) + ':' + String(sec % 60).padStart(2, '0'); };
 function svHUD(ty) { /* the HP bar, the XP strip and the level, the clock; the damage numbers; elites' rings; at 448 the markers at the screen's sides */
@@ -14218,6 +14290,7 @@ function svHUD(ty) { /* the HP bar, the XP strip and the level, the clock; the d
   textS(Math.ceil(s.hp) + '', x + w + 4, y - 1, hot ? '#ffffff' : col, 1, 'left');
   textS('LV' + s.lv, x + w + 4, y + 6, glow ? '#ffffff' : '#fff0a0', 1, 'left');
   const left = SV.T - s.t; textS(world.bossSpawned ? 'BOSS' : svClock(left), x + w + 26, y - 1, left < 600 && !world.bossSpawned ? '#ff8a60' : '#ffffff', 2, 'left'); /* (beside the HP, clear of the phone's menu button) */
+  if (s.loop) textS('LOOP 2', x + w + 26, y + (!TOUCH_HUD && s.laser >= 100 && !beam ? 21 : 12), '#ff8a60', 1, 'left'); /* (the second loop) */
   if (!TOUCH_HUD && s.laser >= 100 && !beam) textS('C LASER', x + w + 26, y + 12, (gf >> 3) & 1 ? '#e8fff6' : '#4ccfae', 1, 'left');
   { const pct = Math.floor(s.laser); if (app.svLz !== pct) { app.svLz = pct; laserBtn.style.setProperty('--fill', pct); laserBtn.classList.toggle('ready', pct >= 100); } }
   if (VF.on) { const c = vfCam(); for (const e of world.enemies) { if (e.ground || e.dead || e.dying || e.crash || e.type === 'pod' || e.y < -20 || e.y > HFULL) continue; /* the screen's sides: what flies in the hidden part of the world */
@@ -14245,11 +14318,26 @@ function svDrawCrate(it) { /* the supply crate: a gold box with a glow that beat
   ctx.fillStyle = '#b87818'; ctx.fillRect(x - 6, y - 5, 13, 11); ctx.fillStyle = '#f4c040'; ctx.fillRect(x - 6, y - 5, 13, 4); ctx.fillStyle = '#fff0a0'; ctx.fillRect(x - 6, y - 5, 13, 1);
   ctx.fillStyle = OUT; ctx.fillRect(x - 1, y - 5, 3, 11); ctx.fillStyle = pl === 0 ? '#ffffff' : '#ffd860'; ctx.fillRect(x, y - 1, 1, 2);
 }
-function svOverDraw() { /* the game over screen: what the run reached */
-  const s = run.survival; if (!s) return;
-  textS(s.end === 'won' ? 'RUN COMPLETE  ' + svClock(s.T) : 'SHOT DOWN IN LEVEL ' + s.lvN + ' AT ' + svClock(s.T), SW / 2, 120, '#fff0a0', 1, 'center');
-  textS('LEVEL ' + s.lv + '   MEDALS ' + run.stats.medals + '   SQUADRONS ' + s.tele.sq, SW / 2, 132, '#c9bcf0', 1, 'center');
-  textS(s.guns.filter((g, i) => !(g.evo && s.guns.slice(0, i).some(h => h.evo && svPartner(h.w).w === g.w))).map(g => (g.evo ? svPartner(g.w).name : WPN[g.w].name) + ' ' + (g.evo ? 'EVO' : g.L)).join('  '), SW / 2, 144, '#a8f6dc', 1, 'center');
+function svOverDraw() { /* the game over screen (v0.6, the run summary): what the run reached, two charts by the minute, and its moments */
+  const s = run.survival; if (!s) return; const T = s.tele, cx = SW / 2;
+  textS(s.end === 'won' ? (s.loop ? 'LOOP 2 COMPLETE  ' : 'RUN COMPLETE  ') + svClock(s.T) : 'SHOT DOWN IN ' + (s.loop ? 'LOOP 2 ' : '') + 'LEVEL ' + s.lvN + ' AT ' + svClock(s.T), cx, 116, '#fff0a0', 1, 'center');
+  textS('LEVEL ' + s.lv + '   MEDALS ' + run.stats.medals + '   SQUADRONS ' + T.sq, cx, 128, '#c9bcf0', 1, 'center');
+  textS(s.guns.filter((g, i) => !(g.evo && s.guns.slice(0, i).some(h => h.evo && svPartner(h.w).w === g.w))).map(g => (g.evo ? svPartner(g.w).name : WPN[g.w].name) + ' ' + (g.evo ? 'EVO' : g.L)).join('  '), cx, 140, '#a8f6dc', 1, 'center');
+  const mins = Math.max(1, Math.ceil(s.T / 3600)), K = T.kills || [], kpm = [], dpm = [];
+  for (let m = 0; m < mins; m++) { kpm.push((m < K.length ? K[m] : run.stats.kills) - (m > 0 ? (K[m - 1] ?? run.stats.kills) : 0)); dpm.push(T.dmg[m] || 0); }
+  const chart = (y, vals, col, hot, label) => { /* a bar a minute, 180 px wide; the label and the peak above it */
+    const n = vals.length, bw = Math.max(1, Math.floor(180 / n)), gap = bw >= 4 ? 1 : 0, w = n * bw, x0 = Math.round(cx - w / 2), mx = Math.max(1, ...vals), h = 22;
+    textS(label, x0, y - 10, '#9aa0b4', 1, 'left'); textS('MAX ' + Math.round(mx), x0 + w, y - 10, '#9aa0b4', 1, 'right');
+    ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(x0, y, w, h);
+    for (let i = 0; i < n; i++) { const v = vals[i], bh = v > 0 ? Math.max(1, Math.round(v / mx * h)) : 0; ctx.fillStyle = v === mx && v > 0 ? hot : col; ctx.fillRect(x0 + i * bw, y + h - bh, bw - gap, bh); }
+    for (const t of T.lvT || []) { const xx = x0 + Math.floor(t / 3600 * bw); ctx.fillStyle = 'rgba(255,240,160,0.5)'; ctx.fillRect(xx, y - 1, 1, h + 2); } /* (the levels' ends) */
+  };
+  chart(166, kpm, '#4ccfae', '#a8f6dc', 'KILLS / MIN'); chart(206, dpm, '#c85a4a', '#ff8a60', 'DAMAGE TAKEN / MIN');
+  const gd = T.gdmg || {}, tot = Object.values(gd).reduce((a, v) => a + v, 0), top = Object.keys(gd).sort((a, b) => gd[b] - gd[a]).slice(0, 3);
+  let y = 240;
+  if (tot > 0) { textS('DAMAGE  ' + top.map(w => { const g = s.guns.find(q => q.w === w), nm = g && g.evo ? svPartner(w).name : WPN[w].name; return nm + ' ' + Math.round(gd[w] / tot * 100) + '%'; }).join('  '), cx, y, '#ffd860', 1, 'center'); y += 12; }
+  textS('BEST CHAIN x' + (T.chain || 1) + (T.low ? '   CLOSEST CALL ' + Math.max(1, Math.round(T.low[0])) + ' HP AT ' + svClock(T.low[1]) : '   NEVER HIT'), cx, y, '#c9bcf0', 1, 'center'); y += 12;
+  if (T.evo && T.evo.length) textS(T.evo.map(e => e[0] + ' AT ' + svClock(e[1])).join('   '), cx, y, '#bba4ff', 1, 'center');
 }
 /* ================= fortress: the Fortress Run, the game's side (its rules are in tools/fortress.js) =================
    A separate mode (docs/fortress-run-assessment.md), reached from Settings > Fortress Run at the title (on every build since 1.2.6.78). Its state is
@@ -14652,7 +14740,8 @@ document.getElementById('fortAsk').addEventListener('pointerdown', e => e.stopPr
 const ENIGMA_NEXT = [2, 3, 4, 5, 6, 0];
 function endEnigmaLevel() {
   if (run.survival) { svLevelDone(); return; } /* Survival: the next level with the same build, or the run is complete */
-  if (VF.on) { stopMusic(); clearResume(); toTitle(); return; } /* the Vogelfrei demo is one level */
+  if (VF.on && !(run.sortie && ENIGMA_NEXT[run.sortie.level - 1])) { stopMusic(); clearResume(); toTitle(); return; } /* the Vogelfrei demo flies on from its starting level to level 6, then the title */
+  if (VF.on) vfSetup(); /* (the next level is built 448 wide again: a fresh camera and terrain state, as Survival's svLevelGo) */
   if (run.sortie && run.sortie.daily) { const d = run.sortie.daily, info = { date: d.date, kit: d.kit, sub: d.sub | 0, cv: d.v, twist: d.twist || 'none', flavour: d.flavour || 'plain', tod: d.tod || 'day', dials: ((run.sortie.compose && run.sortie.compose.dialNames) || []).join('+'), diff: run.diff, score: run.score, dur: rrSec(run.frames) }; stopMusic(); toTitle(); askRating(d.picked ? null : info); return; } /* (a picked level is not rated: the rating is the day's own, one per date) */ // a Daily Sortie is one level: after its results, the title, then the rating
   const lv = run.sortie ? run.sortie.level : app.enigmaLast || 1, nx = ENIGMA_NEXT[lv - 1];
   if (nx && run.sortie) {
@@ -15953,7 +16042,7 @@ function directorInner() {
 function mkFighter(x, y, h, v, o) {
   const boom = (run.stage >= 2 || run.endless || settings.mode === 'gen') && Math.random() < 0.18 + run.loop * 0.08;
   const e = E('fighter', Object.assign({ x, y, h, v, turn: 0, boom,
-    fireAt: Math.random() < DIFF.fighterFire[settings.diff] + run.loop * 0.12 ? (rnd(25, 70) | 0) : -1 }, o));
+    fireAt: Math.random() < (run.survival ? Math.min(0.9, 0.55 + 0.035 * run.survival.T / 3600) /* (Survival v0.4: most fighters shoot, more as the clock runs) */ : DIFF.fighterFire[settings.diff] + run.loop * 0.12) ? (rnd(25, 70) | 0) : -1 }, o));
   if (rookieRun() && (e.fireAt >= 0 || e.strafe)) rkFighter(e);
   return e;
 }
@@ -16993,7 +17082,7 @@ function spawnGround(b) {
 function yardProps(p) {
   const I = info(p); if (I.th !== 1 || I.b !== 'bossland' || info(p - 1).b !== 'bossland') return;
   const wy0 = -p * CH, m = hpm();
-  if (gorgeArena()) { const S = run.sortie; for (const q of S.plan.gorge.refuges) { const wy = S.planY0 - (q.y0 + 6); if (wy >= wy0 && wy < wy0 + CH) world.enemies.push(G('flak', q.s < 0 ? 86 : 137, wy, { keep: true, noGuard: true, ga: PI / 2, cd: rnd(60, 140) | 0, barrels: flakBarrels() })); } return; } // level 5's gorge: flak in the parapets' refuges
+  if (gorgeArena()) { const S = run.sortie; for (const q of S.plan.gorge.refuges) { const wy = S.planY0 - (q.y0 + 6); if (wy >= wy0 && wy < wy0 + CH) world.enemies.push(G('flak', AX(q.s < 0 ? 86 : 137), wy, { keep: true, noGuard: true, ga: PI / 2, cd: rnd(60, 140) | 0, barrels: flakBarrels() })); } return; } // level 5's gorge: flak in the parapets' refuges
   YARD_PLAT.forEach((g2, i) => {
     const px = (YARD_T[g2] + YARD_T[g2 + 1]) / 2, h = hash(p * 3 + i, 717);
     if (h < 0.3) for (let k = 0; k < 4; k++) world.enemies.push(G(k === 3 ? 'drums' : 'crate', px + (k % 2 ? 2 : -2), wy0 + 14 + k * 9, k === 3 ? { ...DRUM_AS_CRATE, keep: true, noGuard: true } : { keep: true, noGuard: true }));
@@ -17022,18 +17111,36 @@ function planArena(p) {
 }
 let finalCache = { k: null, y: null };
 function finalStartY() { const ck = world.stageBaseP + '|' + world.curTheme; if (finalCache.k === ck) return finalCache.y; let y = null; for (let q = world.stageBaseP; q < world.stageBaseP + 90; q++) { const I = info(q); if (I.b === 'secret' && I.th === 5) { y = -q * CH + CH; break; } } finalCache = { k: ck, y }; return y; }
+/* The wide world's side airbases (W > SW; see secSideColor for the ground): for each side and each pattern period k, a tank patrolling the apron below the hangars (about half of them) and two planes on their stands. A plane starts only while the screen shows it, one at
+   a time (sideTakeoff, in the parked plane's update). Placed from the hash of k and the side, not from Math.random, so it is the same on every pass. */
+function sideBase(k, kP, wy0, K) {
+  const X = (left, o) => left ? o : W - 1 - o;
+  for (const left of [true, false]) {
+    const sd = left ? 0 : 1, yt = kP + 168;
+    if (yt >= wy0 && yt < wy0 + CH && hash(k * 2 + sd, 923) < 0.5) world.enemies.push(G(hash(k * 2 + sd, 927) < 0.3 ? 'htank' : 'tank', X(left, 60), yt, tankStats(K({ road: false, hd: left ? 0 : PI, v: 0.22, patrol: [[X(left, 52), yt], [X(left, 105), yt]], pi: 1 }))));
+    SEC_E.sm.forEach((m, i) => { const yp = kP + m; if (yp >= wy0 && yp < wy0 + CH && hash(k * 4 + sd * 2 + i, 931) < 0.85) world.enemies.push(G('parked', X(left, SEC_E.sx), yp, K({ hd: PI / 2, dep: 150 + Math.floor(hash(k * 4 + sd * 2 + i, 937) * 420) }))); });
+  }
+}
+function sideTakeoff(e) { /* a plane on a side airfield: waits while the screen has it in view, then (at most one every seven seconds) taxis and takes off as a fighter, as the airbase scene's planes do */
+  if (e.takeoff) { if (--e.takeoff <= 0) { const f = mkFighter(e.x, e.y, -PI / 2, 1.6, { turn: 0.042, fireAt: 40 }); f.hp0 = f.hp; e.dead = true; boom(e.x, e.y, 8, 'a'); world.enemies.push(f); } return; }
+  const x0 = vfX0(); if (e.x < x0 - 20 || e.x > x0 + SW + 20 || e.y < 12 || e.y > H * 0.6) return;
+  if (e.dep > 0) { e.dep--; return; }
+  if (gf - (world.depAt ?? -1e9) < 420) return;
+  world.depAt = gf; e.takeoff = 70; e.taxi = 70; e.v = 0.5; sfx('drone');
+}
 function finalAirfield(p) {
   const I = info(p); if (I.th !== 5 || I.b !== 'secret') return;
   if (I.plan) { planArena(p); return; } /* (the city's generated arena: its targets stand in the plan's arena slots) */
   const wy0 = -p * CH, m = hpm(), K = o => Object.assign(o, { keep: true, noGuard: true }), y0 = finalStartY(), off = secOff();
   for (let k = Math.floor((wy0 + off) / SEC_P); k <= Math.floor((wy0 + CH + off) / SEC_P); k++) { const kP = k * SEC_P - off; // (the pattern's offset, see secOff)
     [40, 120, 200, 270].forEach((mm, ri) => { const y = kP + mm; if (y < wy0 || y >= wy0 + CH) return; const idx = k * 4 + ri;
-      for (const [x, gun] of [[18, idx % 2 === 0], [206, idx % 2 !== 0]]) world.enemies.push(gun ? G('flak', x, y, K({ ga: PI / 2, cd: rnd(60, 140) | 0, barrels: flakBarrels() })) : G('fuel', x, y, K({}))); });
+      for (const [x, gun] of [[AX(18), idx % 2 === 0], [AX(206), idx % 2 !== 0]]) world.enemies.push(gun ? G('flak', x, y, K({ ga: PI / 2, cd: rnd(60, 140) | 0, barrels: flakBarrels() })) : G('fuel', x, y, K({}))); });
     const yt = kP + 168;
-    if (yt >= wy0 && yt < wy0 + CH && hash(k, 919) < 0.55) world.enemies.push(G('tank', 60, yt, tankStats(K({ road: false, hd: 0, v: 0.25, patrol: [[46, yt], [178, yt]], pi: 1 }))));
+    if (yt >= wy0 && yt < wy0 + CH && hash(k, 919) < 0.55) world.enemies.push(G('tank', AX(60), yt, tankStats(K({ road: false, hd: 0, v: 0.25, patrol: [[AX(46), yt], [AX(178), yt]], pi: 1 }))));
+    if (W > SW) sideBase(k, kP, wy0, K); /* (the wide world: the airbase to both sides of the arena) */
     if (y0 !== null && kP + 225 < y0 && kP + 225 > y0 - 2 * SEC_P) {
-      for (const x of [62, 162]) { const yp = kP + 225; if (yp >= wy0 && yp < wy0 + CH) world.enemies.push(G('parked', x, yp, K({ hd: PI / 2 }))); }
-      for (const [x, dy] of [[56, 0], [64, 9], [168, 0]]) { const yc = kP + 290 + dy; if (yc >= wy0 && yc < wy0 + CH) world.enemies.push(G(dy ? 'drums' : 'crate', x, yc, K({ hp: 3 * m, hw: 4, hh: 4, score: 150, rad: 6 }))); }
+      for (const x of [AX(62), AX(162)]) { const yp = kP + 225; if (yp >= wy0 && yp < wy0 + CH) world.enemies.push(G('parked', x, yp, K({ hd: PI / 2 }))); }
+      for (const [x, dy] of [[AX(56), 0], [AX(64), 9], [AX(168), 0]]) { const yc = kP + 290 + dy; if (yc >= wy0 && yc < wy0 + CH) world.enemies.push(G(dy ? 'drums' : 'crate', x, yc, K({ hp: 3 * m, hw: 4, hh: 4, score: 150, rad: 6 }))); }
     }
   }
 }
@@ -17195,8 +17302,8 @@ function drawKeepTower(e) {
 function ravenInit(e) {
   e.rvInit = true; e.hatches = [];
   const g = e.gateWy, m = hpm(), K = o => Object.assign(o, { keep: true, noGuard: true });
-  const add = (type, x, u, o) => { const en = G(type, x, g - u, K(o)); world.enemies.push(en); return en; };
-  const rk = rookieRun(), gun = (type, x, u, o, on) => { if (rk && !on) { const en = G(type, x, g - u, K(o)); en.dead = true; return en; } return add(type, x, u, o); }; // (Rookie: half the castle's guns are not there, RK; a left-out hatch stays in e.hatches as dead, so the hatch patterns skip it)
+  const add = (type, x, u, o) => { const en = G(type, AX(x), g - u, K(o)); world.enemies.push(en); return en; }; /* (everything is laid out for 224: in the wide world the castle stands in the middle, AX) */
+  const rk = rookieRun(), gun = (type, x, u, o, on) => { if (rk && !on) { const en = G(type, AX(x), g - u, K(o)); en.dead = true; return en; } return add(type, x, u, o); }; // (Rookie: half the castle's guns are not there, RK; a left-out hatch stays in e.hatches as dead, so the hatch patterns skip it)
   const loop = !!(run.sortie && run.sortie.autumn); /* level 4's first loop: Ravenhold is a ruin held by tanks: no gate guns, no wall guns, no AA towers, no hatches, no artillery; the inner gate is silent */
   if (!loop) add('cgate', 112, 10, { hp: 40 * m, cd: 60 });
   const en = !!run.sortie; // Enigma Run: the opening stretch of the keep yard is gentler (slower gate towers, wall guns that open up late)
@@ -17208,7 +17315,7 @@ function ravenInit(e) {
   }
   if (!loop) for (const x of [62, 162]) gun('bunker', x, 432, { ga: PI / 2, cd: rnd(60, 120) | 0 }, x === 62);
   // guns on both wall walks: a crossfire over the courtyards
-  if (!loop) for (const [k, u] of [110, 220, 330, 530, 650, 770].entries()) for (const x of [17, W - 17]) gun('bunker', x, u, { hp: 12 * m, hw: 9, hh: 9, score: 800, rad: 11, ga: PI / 2, cd: (rnd(40, 140)) | 0, opn: en ? 75 : 0 }, (k % 2 === 0) === (x === 17)); // (Rookie: one gun a row, left and right in turn)
+  if (!loop) for (const [k, u] of [110, 220, 330, 530, 650, 770].entries()) for (const x of [17, SW - 17]) gun('bunker', x, u, { hp: 12 * m, hw: 9, hh: 9, score: 800, rad: 11, ga: PI / 2, cd: (rnd(40, 140)) | 0, opn: en ? 75 : 0 }, (k % 2 === 0) === (x === 17)); // (Rookie: one gun a row, left and right in turn)
   // the inner gate: the advance stops in front of it until it is blasted open
   // the Ravens' secret project: a half-size Black Fortress prototype (The Moth in the looped versions) on the apron behind the keep, with mechanics
   const hull = mothOn() && !loop ? 'moth' : undefined, proto = add('proto', 112, 1214, Object.assign({ untarget: true, hull }, protoBox('proto', hull)));
@@ -17221,8 +17328,8 @@ function ravenInit(e) {
   add('bldg', 60, 760, { bk: 'chapel', hp: 22 * m, hw: 13, hh: 20, score: 2000, rad: 20 });
   add('bldg', 170, 820, { bk: 'rarmoury', hp: 16 * m, hw: 15, hh: 12, score: 2500, rad: 18 });
   for (const [dx, du] of [[-22, 0], [22, 6], [0, -18]]) add('drums', 170 + dx, 820 + du, { rad: 6 });
-  for (const ln of [[[80, 500], [150, 500]], [[150, 700], [70, 700]], [[36, 165], [188, 165]], [[188, 255], [36, 255]]]) add('tank', ln[0][0], ln[0][1], tankStats({ road: false, hd: PI / 2, v: 0.25, patrol: ln.map(([x, u]) => [x, g - u]), pi: 1 }));
-  for (const ln of [[[60, 980], [164, 980]], [[164, 1060], [60, 1060]]]) add('htank', ln[0][0], ln[0][1], tankStats({ road: false, hd: PI / 2, v: 0.18, patrol: ln.map(([x, u]) => [x, g - u]), pi: 1 }));
+  for (const ln of [[[80, 500], [150, 500]], [[150, 700], [70, 700]], [[36, 165], [188, 165]], [[188, 255], [36, 255]]]) add('tank', ln[0][0], ln[0][1], tankStats({ road: false, hd: PI / 2, v: 0.25, patrol: ln.map(([x, u]) => [AX(x), g - u]), pi: 1 }));
+  for (const ln of [[[60, 980], [164, 980]], [[164, 1060], [60, 1060]]]) add('htank', ln[0][0], ln[0][1], tankStats({ road: false, hd: PI / 2, v: 0.18, patrol: ln.map(([x, u]) => [AX(x), g - u]), pi: 1 }));
   if (!loop) for (const [x, u, on] of [[30, 230, 0], [194, 230, 1], [30, 690, 1], [194, 690, 0]]) gun('aatower', x, u, { hp: 24 * m, hw: 15, hh: 15, rad: 20, cd: 80 }, on);
   add('bldg', 40, 1000, { bk: 'barracks', hp: 18 * m, hw: 22, hh: 11, score: 1500, rad: 22 });
   add('bldg', 184, 1040, { bk: 'armoury', hp: 16 * m, hw: 15, hh: 12, score: 2500, rad: 18 });
@@ -17231,7 +17338,7 @@ function ravenInit(e) {
     for (const x of [58, 166]) add('htank', x, 408, tankStats({ road: false, hd: PI / 2, v: 0, dug: true }));
     for (const [x, u] of [[44, 560], [180, 700], [60, 800]]) add('tank', x, u, tankStats({ road: false, hd: PI / 2, v: 0, dug: true }));
     add('htank', 112, 900, tankStats({ road: false, hd: PI / 2, v: 0, dug: true })); }
-  else { const before = world.enemies.length; spawnArty(112, g - 860); for (let k = before; k < world.enemies.length; k++) Object.assign(world.enemies[k], { keep: true, noGuard: true }); }
+  else { const before = world.enemies.length; spawnArty(AX(112), g - 860); for (let k = before; k < world.enemies.length; k++) Object.assign(world.enemies[k], { keep: true, noGuard: true }); }
 }
 function castleUnits(e, grp) {
   const W0 = (sx, sy) => [e.wx - 112 + sx, e.wy + (sy - 300)], m = hpm();
@@ -17250,7 +17357,7 @@ function laserAim(F, cx, cy) { const t = F.who && !F.who.dead ? F.who : nearShip
 const LANCE = { podX: 92, podY: 6, hp: 160, hw: 8, hh: 11, charge: 70, aim: 45, close: 90, hold: 40, fade: 8, from: 120, gap: [64, 52, 48], half: 2.6, start: 36 };
 function lanceEnds(e, F) { /* the beams' end points on the screen's bottom edge: from outside the screen to the pinch (ease), per side (-1 left, 1 right) */
   const f = F.ph === 'charge' ? 1 : Math.min(1, F.t / LANCE.close), z = F.ph === 'charge' ? 1 : f * f * (3 - 2 * f), g = LANCE.gap[clamp(settings.diff | 0, 0, 2)] / 2;
-  return { '-1': (F.cx - g) * z + (-LANCE.start) * (1 - z), '1': (F.cx + g) * z + (W + LANCE.start) * (1 - z) };
+  const x0 = vfX0(); /* (the wide world: the beams come in from the screen's sides, not the world's) */ return { '-1': (F.cx - g) * z + (x0 - LANCE.start) * (1 - z), '1': (F.cx + g) * z + (x0 + SW + LANCE.start) * (1 - z) };
 }
 function lancePods(e) { return e.parts.filter(p => p.k === 'lance' && !p.off && !p.dead); }
 function skyLance(e, ea) {
@@ -17263,9 +17370,9 @@ function skyLance(e, ea) {
     if (e.fl || e.stun > 0 || !hasT() || (e.flN || 0) <= e.lnBase) return;
     if (e.lnFlN !== e.flN) { e.lnFlN = e.flN; e.lnDone = false; }
     if (e.lnDone || (e.flT || 0) < LANCE.from) return;
-    e.lnDone = true; e.ln = { ph: 'charge', t: 0, cx: clamp(nearShip(e.x, e.y).x, 70, W - 70) }; sfx('fcharge'); return; }
+    e.lnDone = true; e.ln = { ph: 'charge', t: 0, cx: clamp(nearShip(e.x, e.y).x, vfX0() + 70, vfX0() + SW - 70) }; sfx('fcharge'); return; }
   const F = e.ln; F.t++;
-  if (F.ph === 'charge') { if (F.t <= LANCE.aim) F.cx = clamp(nearShip(e.x, e.y).x, 70, W - 70); if (F.t >= LANCE.charge) { F.ph = 'fire'; F.t = 0; sfx('fbeam'); feel.shake = Math.max(feel.shake, 3); } return; }
+  if (F.ph === 'charge') { if (F.t <= LANCE.aim) F.cx = clamp(nearShip(e.x, e.y).x, vfX0() + 70, vfX0() + SW - 70); if (F.t >= LANCE.charge) { F.ph = 'fire'; F.t = 0; sfx('fbeam'); feel.shake = Math.max(feel.shake, 3); } return; }
   const total = LANCE.close + LANCE.hold, env = Math.min(1, F.t / 10, (total + LANCE.fade - F.t) / LANCE.fade), ends = lanceEnds(e, F); feel.shake = Math.max(feel.shake, 1);
   for (const p of live) { const px = e.x + p.ox, py = e.y + p.oy, xi = ends[p.ox < 0 ? '-1' : '1'], dx = xi - px, dy = H + 40 - py, L = Math.hypot(dx, dy), c = dx / L, s = dy / L;
     if (gf % 2 === 0) { const d = rnd(20, 300); world.parts.push({ kind: 'spark', layer: 'a', x: px + c * d, y: py + s * d, vx: rnd(-0.5, 0.5), vy: rnd(-0.5, 0.5), life: 10, max: 10, col: Math.random() < 0.5 ? '#9ff0ff' : '#ffffff' }); }
@@ -17426,7 +17533,7 @@ function spawnBoss() {
   if (app.state === 'play') playSong(def.song || 'boss', false);
   const sc = Math.floor(world.scroll);
   const bossE = E('boss', { kind, x: kind === 'railgun' && def.x ? AX(def.x) /* (the supergun on its rails in the middle of the wide world) */ : def.x || W / 2, y: def.world ? -100 : def.y, surface: true, air: !!def.air, big: true, parts: ps, spin: 0, chargeT: 0, spot: 0, score: def.score * (run.loop + 1), onDead: bossDead });
-  if (def.world) { bossE.world = true; bossE.wx = 112; bossE.wy = -sc - 80 - 1120; bossE.x = 112; bossE.y = bossE.wy + sc; bossE.gateWy = bossE.wy + 1120; bossE.hw = 42; bossE.hh = 42; }
+  if (def.world) { bossE.world = true; bossE.wx = kind === 'castle' ? AX(112) /* (Ravenhold in the middle of the wide world) */ : 112; bossE.wy = -sc - 80 - 1120; bossE.x = bossE.wx; bossE.y = bossE.wy + sc; bossE.gateWy = bossE.wy + 1120; bossE.hw = 42; bossE.hh = 42; }
   if (def.setup) def.setup(bossE, sc);
   world.enemies.push(bossE);
 }
@@ -17960,7 +18067,7 @@ function yardInit(e) {
   const defs = BOSS.train.parts, m = e.parts[0].maxhp / defs[0].hp;
   // the second train drives in forward, locomotive first (flip): its core leads at the top, well above the player
   const gz = gorgeArena(); // (level 5's gorge: the inner track of each viaduct)
-  e.trains = [{ x: gz ? GORGE_T[1] : YARD_T[3], y: H + 170, rest: 175 + BY, on: true, dead: false, mt: 0 }, { x: gz ? GORGE_T[2] : YARD_T[5], y: H + 170, rest: 290 + BY, on: false, dead: false, mt: 0, flip: true }];
+  e.trains = [{ x: gz ? AX(GORGE_T[1]) : YARD_T[3], y: H + 170, rest: 175 + BY, on: true, dead: false, mt: 0 }, { x: gz ? AX(GORGE_T[2]) : YARD_T[5], y: H + 170, rest: 290 + BY, on: false, dead: false, mt: 0, flip: true }];
   e.parts = [];
   e.trains.forEach((t, ti) => defs.forEach((q, i) => { const mort = !!(run.sortie && run.sortie.winter && q.k === 'aa' && q.oy === -156), hp = (mort ? 60 : q.hp) * m * (ti === 0 ? 1 : 0.85); e.parts.push(Object.assign({}, q, { tr: ti, lx: q.ox, ly: e.trains[ti].flip ? -146 - q.oy : q.oy, ox: 0, oy: 0, hp, maxhp: hp, ang: PI / 2, cd: 60 + i * 19 + ti * 30, hit: 0, dead: ti > 0, off: ti > 0, hw: q.hw || (q.k === 'main' ? 9 : 5), hh: q.hh || (q.k === 'main' ? 9 : 5) }, mort ? { mortar: true, hw: 7, hh: 7 } : null)); })); /* (level 5's first loop: the rear flak position of each train is the avalanche mortar) */
 }
@@ -17988,7 +18095,7 @@ function yardSupport(e) {
   const busy = yardBusy(e, null), fromTop = Math.random() < 0.5;
   // keep supply trains off the tracks right next to the boss trains, so they don't soak up every shot aimed at the boss
   const gz = gorgeArena(); // (level 5's gorge: the outer tracks only; a train may carry an explosives car)
-  const free = (gz ? [GORGE_T[0], GORGE_T[3]] : YARD_T).filter(x => ![...busy].some(b => Math.abs(b - x) < 30) && !world.enemies.some(o => TRAIN_CARS.has(o.type) && !o.dead && Math.abs(o.wx - x) < 3 && o.y > -160 && o.y < H + 220));
+  const free = (gz ? [AX(GORGE_T[0]), AX(GORGE_T[3])] : YARD_T).filter(x => ![...busy].some(b => Math.abs(b - x) < 30) && !world.enemies.some(o => TRAIN_CARS.has(o.type) && !o.dead && Math.abs(o.wx - x) < 3 && o.y > -160 && o.y < H + 220));
   if (!free.length) return;
   if (gz) { const sc0 = Math.floor(world.scroll), clear = free.filter(x => { for (let y = -160; y < H + 220; y += 8) if (moundAt(x, y - sc0)) return false; return true; }); if (clear.length) free.splice(0, free.length, ...clear); } // a track with no snow on it if there is one
   const wx = free[(Math.random() * free.length) | 0], sc = Math.floor(world.scroll), m2 = hpm(), tid = ++world.trainId, n = 2 + ((Math.random() * 2) | 0);
@@ -18574,7 +18681,7 @@ function drawProtoPlane(e, rot, sc, flames) {
    tower's parts harder. The first pass keeps the old castle. */
 function castleAerial(e) {
   e.aerialT0 = gf; const base = 200 * hpm() * bossK(), hp = base; /* (The Moth comes whole: nothing it loses is carried on) */
-  world.enemies.push(E('protoDuel', Object.assign({ x: 112, y: -70, keep: true, big: true, hp, maxhp: hp, untarget: true, castle: true, hull: 'moth' }, protoBox('protoDuel', 'moth')))); e.aerial = true; e.barHide = true; sfx('flyin');
+  world.enemies.push(E('protoDuel', Object.assign({ x: e.wx, y: -70, keep: true, big: true, hp, maxhp: hp, untarget: true, castle: true, hull: 'moth' }, protoBox('protoDuel', 'moth')))); e.aerial = true; e.barHide = true; sfx('flyin');
 }
 function castleWindmill(e, p, px, py, others, sp) { /* the keep's windmills: 3 arms while the tower's guns stand, then 4 and a counter-turning pair once its core is open */
   const open = others === 0, arms = open ? 4 : 3; if (!e.spin) e.spin = 0; e.wmT = (e.wmT || 0) + 1; if (e.wmT % 24 === 1 && ((e.wmT / 24) | 0) % 14 === 0) e.wmDir = -(e.wmDir || 1); const dir = e.wmDir || 1;
@@ -18582,6 +18689,23 @@ function castleWindmill(e, p, px, py, others, sp) { /* the keep's windmills: 3 a
   for (let k = 0; k < arms; k++) eshot(px, py, e.spin + k * TAU / arms, sp * 0.8);
   if (open) { e.spin2 = (e.spin2 || 0) - 0.11 * dir; if (e.wmT % 2 === 0) for (let k = 0; k < 2; k++) eshot(px, py, e.spin2 + k * PI, sp * 0.7); }
   if ((e.ringN = (e.ringN || 0) + 1) % (open ? 16 : 22) === 0) { ring(px, py, 16, sp * 0.7, e.mt * 0.1, 'B'); sfx('cannon'); }
+}
+/* The wide world (the Vogelfrei demo): the castle stands in the middle and the forest to each side of it, 112 px, has defenders of its own while the fight goes on: every 260 to 380 frames one group, in turn
+   tanks (a pair, a heavy one now and then) rolling down a verge on the left, fighters (a formation with its leader) over the right, then the other way round. They start above the screen, as the director's do,
+   and hold their fire off the screen like everything else (eshot). The draws are the boss's own, in its update, so a replay and the fixed seed see the same. Nothing at 224. */
+const CTRACK_HW = 6;
+function castleTrackX(side, wy) { const ox = (W - SW) / 2, c = side < 0 ? ox / 2 : W - ox / 2; return c + side * (10 * Math.sin(wy * 0.0041 + (side < 0 ? 1.3 : 4.1)) + 5 * Math.sin(wy * 0.0113 + (side < 0 ? 0.4 : 2.2))); } /* (the dirt tracks at the castle's two sides in the wide world, gently winding through the middle of each 112 px band) */
+function castleTrackD(wx, wy) { const ox = (W - SW) / 2; if (wx >= ox && wx < W - ox) return 99; const side = wx < ox ? -1 : 1; return Math.abs(wx - castleTrackX(side, wy)); }
+function castleFlanks(e) {
+  if (!e.stage1 || e.dying || e.wheel || world.quiet) return;
+  e.sideT = (e.sideT ?? 300) - 1; if (e.sideT > 0) return;
+  e.sideT = 260 + ((Math.random() * 120) | 0);
+  const n = e.sideN = (e.sideN | 0) + 1, k = (n - 1) >> 1, ox = (W - SW) / 2, tanks = n % 2 === 1, side = (k % 2 === 0) === tanks ? -1 : 1;
+  if (tanks) { const wy = -Math.floor(world.scroll) - 16, heavy = n % 4 === 3;
+    for (let i = 0; i < 2; i++) { const wy2 = wy - i * 34, x = castleTrackX(side, wy2); if (!placeOK(x, wy2, 14)) continue; const heavyOne = heavy && i === 0, path = []; /* (in column down the track on that side, following its bends) */
+      for (let d = 40; d <= 1600; d += 40) path.push([castleTrackX(side, wy2 + d), wy2 + d]);
+      world.enemies.push(G(heavyOne ? 'htank' : 'tank', x, wy2, tankStats({ road: false, hd: PI / 2, v: heavyOne ? 0.22 : 0.3, patrol: path, pi: 0, flank: true }))); } }
+  else if (count('fighter') < 8) { const d = rnd(46, ox - 14); waveLeader(side < 0 ? d : W - d); }
 }
 const BOSSMOVE = {
   wolfpack(e) { world.scrollTarget = 0; return true; },
@@ -18604,7 +18728,7 @@ const BOSSMOVE = {
     if (e.stage1 && !e.dying && !e.wheel && (e.flyT = (e.flyT ?? 420) - 1) <= 0) { e.flyT = 900; waveLeader(); }
     for (const q of e.squads || []) if (!q.done && e.gateWy - q.u + sc > -6) {
       q.done = true; const wy0 = e.gateWy - q.u, n = 6 + ((Math.random() * 3) | 0), drill = q.k === 'down' ? [0, 0.22] : [q.d * 0.26, 0];
-      for (let i = 0; i < n; i++) { const row = i % 2, rank = i >> 1, wx = q.k === 'down' ? 106 + row * 12 : (q.d > 0 ? 28 - rank * 8 : W - 28 + rank * 8), wy = q.k === 'down' ? wy0 - rank * 8 : wy0 + row * 8;
+      for (let i = 0; i < n; i++) { const row = i % 2, rank = i >> 1, wx = AX(q.k === 'down' ? 106 + row * 12 : (q.d > 0 ? 28 - rank * 8 : SW - 28 + rank * 8)), wy = q.k === 'down' ? wy0 - rank * 8 : wy0 + row * 8;
         world.enemies.push(G('troop', wx, wy, { hd: 0, scared: 0, drill: drill.slice(), keep: true })); }
     }
     if (e.stage1 && !e.wheel && (e.patT = (e.patT ?? 90) - 1) <= 0) {
@@ -18613,6 +18737,7 @@ const BOSSMOVE = {
       const pick = h => pat === 0 ? h.row === 0 : pat === 1 ? h.row === 1 : pat === 2 ? h.row === 2 : pat === 3 ? (h.row + h.col) % 2 === 0 : h.row === h.col % 3;
       let n = 0; for (const h of live) if (pick(h)) { h.st = 'rise'; h.stT = 18; n++; } if (n) sfx('clunk');
     }
+    if (W > SW) castleFlanks(e);
     if (e.halt) { e.mt++; castleWheel(e); }
     return e.halt;
   },
@@ -18646,7 +18771,7 @@ const BOSSMOVE = {
     e.tilt = (e.tilt || 0) + (lean - (e.tilt || 0)) * 0.012;
     e.sag = (e.sag || 1) + ((1 - 0.016 * (4 - ea) - (ea === 0 ? 0.02 : 0)) - (e.sag || 1)) * 0.01;
     { const c = Math.cos(e.tilt), s = Math.sin(e.tilt); for (const p of e.parts) { p.ox = (p.box * c - p.boy * s) * e.sag * skySmall(); p.oy = (p.box * s + p.boy * c) * e.sag * skySmall(); } }
-    e.x = 112 + Math.sin(e.mt * 0.006 * sp) * (20 + (4 - ea) * 4) + e.tilt * 70; e.y = 110 + BY + Math.sin(e.mt * 0.01 * sp) * 12;
+    e.x = AX(112) /* (the middle of the wide world, on its landing pad) */ + Math.sin(e.mt * 0.006 * sp) * (20 + (4 - ea) * 4) + e.tilt * 70; e.y = 110 + BY + Math.sin(e.mt * 0.01 * sp) * 12;
     skyLaser(e, ea);
     if (bossLance()) skyLance(e, ea);
     for (const p of e.parts) if (p.k === 'engine' && p.dead && gf % 3 === 0) { smokePuff(e.x + p.ox, e.y + p.oy - 10, 'a'); if (Math.random() < 0.4) world.parts.push({ kind: 'fire', layer: 'a', x: e.x + p.ox + rnd(-2, 2), y: e.y + p.oy - 6, vx: 0, vy: -0.3, r: rnd(2, 3.5), life: 14, max: 14 }); }
@@ -18972,7 +19097,7 @@ const BOSS_FIGHT = {
     damageScale(e, p) { return p.k === 'core' && e.fl && e.fl.ph === 'charge' ? 1.6 : 1; }, // the open orb is vulnerable while it charges
     setup(e, sc) {
       const off = secOff(), wyPad = Math.floor((-30 - sc - 225 + off) / SEC_P) * SEC_P + 225 - off; // the landing pad (pattern offset: secOff)
-      Object.assign(e, { phase: 'parked', wx: 112, wy: wyPad, x: 112, y: wyPad + sc, scale: 0.72 * skySmall(), untarget: true });
+      Object.assign(e, { phase: 'parked', wx: AX(112), wy: wyPad, x: AX(112), y: wyPad + sc, scale: 0.72 * skySmall(), untarget: true });
       if (bossLance()) { /* the first loop's level 6, or a composed sortie's lance variant: two lance pods under the wing tips, folded away (off: not drawn, not hit) until the last act (skyLance); their health scales like the other parts' */
         const m = e.parts[0].maxhp / BOSS.skyfort.parts[0].hp; for (const sd of [-1, 1]) e.parts.push({ k: 'lance', ox: sd * LANCE.podX, oy: LANCE.podY, hp: LANCE.hp * m, maxhp: LANCE.hp * m, ang: PI / 2, cd: 999, hit: 0, dead: false, hw: LANCE.hw * skySmall(), hh: LANCE.hh * skySmall(), off: true }); }
     },
@@ -19321,7 +19446,7 @@ const ENT = {
   fighter: { stats: { hp: 3, hw: 8, hh: 7, score: 150 }, update(e) {
     if (e.lead && !e.crash) {
       const L = e.lead;
-      if (!L.dead && !L.crash) { const ca = Math.cos(L.h - PI / 2), sa = Math.sin(L.h - PI / 2); e.x = L.x + e.ox * ca - e.oy * sa; e.y = L.y + e.ox * sa + e.oy * ca; e.h = L.h; if (e.t === e.fireAt && e.y > 0 && e.y < H * 0.6 && hasT()) { if (volleyOK(1)) { eshot(e.x, e.y, aim(e.x, e.y), bspeed()); sfx('gun'); } else e.fireAt++; } if (gf % 3 === 0 && e.y > -10) { const px = -Math.sin(e.h), py = Math.cos(e.h); for (const sd of [-1, 1]) world.parts.push({ kind: 'trail', layer: 'a', x: e.x + px * 10 * sd, y: e.y + py * 10 * sd, vx: 0, vy: 0, life: 16, max: 16 }); } if (e.y > H + 30) e.dead = true; return; }
+      if (!L.dead && !L.crash) { const ca = Math.cos(L.h - PI / 2), sa = Math.sin(L.h - PI / 2); e.x = L.x + e.ox * ca - e.oy * sa; e.y = L.y + e.ox * sa + e.oy * ca; e.h = L.h; if (e.t === e.fireAt && e.y > 0 && e.y < H * 0.6 && hasT()) { if (volleyOK(1)) { eshot(e.x, e.y, aim(e.x, e.y), bspeed()); sfx('gun'); if (run.survival) svBurst(e); } else e.fireAt++; } if (gf % 3 === 0 && e.y > -10) { const px = -Math.sin(e.h), py = Math.cos(e.h); for (const sd of [-1, 1]) world.parts.push({ kind: 'trail', layer: 'a', x: e.x + px * 10 * sd, y: e.y + py * 10 * sd, vx: 0, vy: 0, life: 16, max: 16 }); } if (e.y > H + 30) e.dead = true; return; }
       e.lead = null; e.scatter = true; e.fireAt = -1; e.turn = rnd(-0.04, 0.04); e.v *= 1.15;
     }
     if (e.leader && !e.chased && e.t > 30 && !e.crash && !world.enemies.some(o => o.lead === e && !o.dead && !o.crash)) { e.chased = true; e.homeT = 140; e.fireAt = e.t + 30; }
@@ -19350,7 +19475,7 @@ const ENT = {
     }
     e.h += e.back ? 0 : e.turn; e.x += Math.cos(e.h) * e.v; e.y += Math.sin(e.h) * e.v;
     if (e.back === 1) { e.x = clamp(e.x, X0 - 26, X1 + 26); e.y = Math.min(e.y, H + 26); }
-    if (e.t === e.fireAt && e.y > 0 && e.y < H * 0.6 && hasT()) { if (volleyOK(1)) { eshot(e.x, e.y, aim(e.x, e.y), bspeed()); sfx('gun'); } else e.fireAt++; }
+    if (e.t === e.fireAt && e.y > 0 && e.y < H * 0.6 && hasT()) { if (volleyOK(1)) { eshot(e.x, e.y, aim(e.x, e.y), bspeed()); sfx('gun'); if (run.survival) svBurst(e); } else e.fireAt++; }
     if (e.strafe && !e.fired && Math.abs(e.x - (X0 + X1) / 2) < 40 && hasT() && volleyOK(run.loop >= 1 ? 3 : 1)) {
       e.fired = true; const a = aim(e.x, e.y);
       eshot(e.x, e.y, a, bspeed()); if (run.loop >= 1) { eshot(e.x, e.y, a - 0.2, bspeed()); eshot(e.x, e.y, a + 0.2, bspeed()); }
@@ -19804,7 +19929,7 @@ const ENT = {
     // phase 3 adds a lunge at the player every 6 seconds: it telegraphs, dives, fires a wide fan at the low point and pulls back
     const lt = k % 360, lu = ph === 2 && lt >= 270 ? (lt - 270) / 90 : 0, lunge = Math.sin(lu * PI) * 75;
     e.blink = ph === 2 && lt >= 235 && lt < 270; e.flare = lunge / 75; // thrusters: blink in the 35 frames before the lunge, flare through it
-    e.x = 112 + Math.sin(k * (0.013 + ph * 0.004) + (e.px || 0)) * 66; e.y = 95 + BY + (e.yo || 0) + Math.sin(k * 0.027) * 16 + lunge;
+    e.x = (e.castle ? AX(112) : 112) + Math.sin(k * (0.013 + ph * 0.004) + (e.px || 0)) * 66; e.y = 95 + BY + (e.yo || 0) + Math.sin(k * 0.027) * 16 + lunge;
     if (ph === 2 && lt === 270 + 45 && hasT()) { const gx = e.x, gy = e.y + 20 * protoK(e); for (let i = -4; i <= 4; i++) eshot(gx, gy, PI / 2 + i * 0.2, bspeed() * 0.9); flash(gx, gy, 8); sfx('cannon'); }
     if (!hasT()) return;
     const burst = Math.round((46 - ph * 6) * fireSlow() * (e.weak ? 2.2 : 1));
@@ -19891,7 +20016,7 @@ const ENT = {
     groundPos(e);
   } },
   fuel: { harmless: true, guarded: true, medals: 0.4, treesInFront: true, stats: { hp: 6, hw: 7, hh: 7, score: 300, rad: 9 }, update(e) { groundPos(e); } },
-  parked: { harmless: true, uncounted: true, showScore: true, medals: 0.5, stats: { hp: 3, hw: 8, hh: 7, score: 300, rad: 10 }, update(e) { if (e.taxi > 0) { e.taxi--; if (!blockedMove(e, 0, e.v)) e.wy += e.v; } groundPos(e); } },
+  parked: { harmless: true, uncounted: true, showScore: true, medals: 0.5, stats: { hp: 3, hw: 8, hh: 7, score: 300, rad: 10 }, update(e) { if (e.taxi > 0) { e.taxi--; if (!blockedMove(e, 0, e.v)) e.wy += e.v; } groundPos(e); if (e.dep !== undefined && !e.dead && !e.dying) sideTakeoff(e); } },
   boss: { harmless: true, stats: { hw: 32, hh: 86, score: 0 }, /* (score: set per boss by spawnBoss) */ update(e) {
     if (e.dying) {
       if (BOSS[e.kind].dyingDrift) BOSS[e.kind].dyingDrift(e);
@@ -20231,7 +20356,7 @@ function seekClass(L) { // the missile body, built once per level as 32 headings
 function seekMissile(x, y, vx, vy, L, o) { world.shots.push(Object.assign({ x, y, vx, vy, k: 'h', lv: L, dmg: SEEK[L].dmg, bd: SEEK[L].bd, w: SEEK[L].w, h: SEEK[L].w, sp: 1.4 }, o)); }
 function seekBurst(s, hit) { // level 4: the missile bursts, and the blast hurts what is close to the one it hit
   const r = SEEK[s.lv || 4].splash, c = WPN.H.ramp, nb = (s.lv || 4) >= 5 ? 24 : 8;
-  for (const e of world.enemies) if (e !== hit && !e.dead && !e.dying && !e.untarget && e.type !== 'boss' && (e.x - s.x) ** 2 + (e.y - s.y) ** 2 < r * r) damage(e, supHit(s, e, false) * 0.5 * dmgK() * (s.svk || 1));
+  for (const e of world.enemies) if (e !== hit && !e.dead && !e.dying && !e.untarget && e.type !== 'boss' && (e.x - s.x) ** 2 + (e.y - s.y) ** 2 < r * r) { svDmgW = s.svg || ''; damage(e, supHit(s, e, false) * 0.5 * dmgK() * (s.svk || 1)); svDmgW = ''; }
   for (let k = 0; k < nb; k++) { const a = k * TAU / nb; world.parts.push({ kind: 'spark', layer: 'a', x: s.x, y: s.y, vx: Math.cos(a) * (nb > 8 ? 2.2 : 1.6), vy: Math.sin(a) * (nb > 8 ? 2.2 : 1.6), life: nb > 8 ? 12 : 9, max: nb > 8 ? 12 : 9, col: k % 2 ? c[3] : c[4] }); }
 }
 function drawSeeker(s) {
@@ -20741,6 +20866,7 @@ function damage(e, d) {
   if (e.dying || e.dead) return;
   if (run.survival) d *= run.survival.dmg * svGunK; // (Survival: the Firepower card; the Arc's gun level)
   if (e.type === 'camo' || e.untarget) return;
+  if (svDmgW && run.survival) svTally(d, e.hp);
   if (e.type === 'protoDuel' && e.castle) { /* the castle's prototype: it cannot be killed; down to a tenth it flees (no points), and it comes back whole later */
     if (e.flee) return; e.hit = 3; e.hp -= d; run.stats.hits++;
     if (Math.random() < 0.4) world.parts.push({ kind: 'spark', layer: 'a', x: e.x + rnd(-30, 30), y: e.y + rnd(-20, 20), vx: rnd(-0.8, 0.8), vy: rnd(-0.8, 0.4), life: 10, max: 10, col: '#fff2a8' });
@@ -20783,7 +20909,7 @@ function damagePart(e, p, d) {
   if (BOSS[e.kind].deflect && BOSS[e.kind].deflect(e, p)) return;
   const px = e.x + p.ox, py = e.y + p.oy;
   if (BOSS[e.kind].damageScale) d *= BOSS[e.kind].damageScale(e, p);
-  if (run.survival) { d *= run.survival.dmg * svGunK; svNum({ x: e.x + p.ox, y: e.y + p.oy, hh: 6, k: p }, d); } // (Survival: the cards, the gun's level, the number)
+  if (run.survival) { d *= run.survival.dmg * svGunK; svNum({ x: e.x + p.ox, y: e.y + p.oy, hh: 6, k: p }, d); if (svDmgW) svTally(d, p.hp); } // (Survival: the cards, the gun's level, the number; the summary's tally)
   p.hp -= d; p.hit = 3;
   if (p.hp <= 0) {
     p.dead = true; boom(px, py, 20, 'g'); sfx('gboom'); feel.shake = Math.max(feel.shake, 6); haptic('part'); dropMedals(px, py, 1); e.panicT = 220; cancelBullets(px, py, 70); feel.hitStop = Math.max(feel.hitStop, 2);
@@ -21142,7 +21268,11 @@ function update() {
   gf++;
   pollPad();
   if (app.state === 'play' && app.paused) return;
-  if (app.state === 'play' && run.survival && (run.survival.pick || run.survival.crate || run.survival.route)) { if (run.survival.route) svRouteShow(); else if (run.survival.pick) svPickShow(); else svCrateShow(); return; } // (Survival: the level-up cards, the crate's orbs wait)
+  if (app.state === 'play' && run.survival && run.survival.pick && !run.survival.crate && !run.survival.route && !run.survival.loopAsk) { /* v0.6: the level-up cards slow the world to a quarter instead of stopping it; the ship holds still and can't be hit while the cards are up */
+    svPickShow(); if ((app.svSlowN = (app.svSlowN | 0) + 1) % SV.PICK_SLOW) return;
+    if (player) { svPickHold = [player.x, player.y]; player.inv = Math.max(player.inv | 0, 2); }
+  } else svPickHold = null;
+  if (app.state === 'play' && run.survival && (run.survival.crate || run.survival.route || run.survival.loopAsk)) { if (run.survival.loopAsk) svLoopShow(); else if (run.survival.route) svRouteShow(); else if (run.survival.pick) svPickShow(); else svCrateShow(); return; } // (Survival: the level-up cards, the crate's orbs wait)
   if (app.ending) { updEnding(); return; } // (the ending scene: the world is frozen under it)
   if (!(app.state === 'play' && app.cont > 0)) { world.scrollV += (world.scrollTarget - world.scrollV) * 0.03; world.scroll += world.scrollV; } if (world.sceneStop != null && world.scroll >= world.sceneStop - 12) { world.sceneStop = null; world.scrollTarget = 0; world.scrollV = Math.min(world.scrollV, 0.3); } /* (a land ending's scene in a zone of the city's generated arena: the ground stops when the zone fills the screen) */ arenaHold(); // the battle holds still on the continue screen
   ensureChunks();
@@ -21195,6 +21325,7 @@ function update() {
   updFlyby();
   director();
   if (run.survival && app.state === 'play') svTick(); // (Survival: its clock, scroll and waves)
+  if (svPickHold && player) { player.x = svPickHold[0]; player.y = svPickHold[1]; } /* (the cards are up: the ship stays where it was) */
   frenzyTick();
   rkOrbTick();
   for (let i = world.later.length - 1; i >= 0; i--) if (world.later[i].at <= gf) { const it = world.later[i]; world.later.splice(i, 1); if (it.rs === undefined) { it.fn(); continue; } const nL = world.later.length; rsRun(it, 'rs', it.fn); for (let k = nL; k < world.later.length; k++) { const q = world.later[k]; if (q.rs === undefined) q.rs = q.rs0 = rsHash(it.rs, 0x200 + k - nL); } } // (the Campaign: a delayed call runs on its own stream, and what it leaves for later gets one seeded by it)
@@ -21378,13 +21509,13 @@ function update() {
       if (e.type === 'boss') {
         let hitPart = null;
         for (const p of e.parts) { if (p.dead || e.y + p.oy < 4 || bossShielded(e, p)) continue; if (Math.abs(s.x - e.x - p.ox) < p.hw + s.w / 2 && Math.abs(s.y - e.y - p.oy) < p.hh + s.h / 2) { hitPart = p; break; } }
-        if (hitPart) { s.dead = true; world.parts.push({ kind: 'spark', layer: 'a', x: s.x, y: s.y, vx: rnd(-0.6, 0.6), vy: rnd(-0.8, 0), life: 7, max: 7, col: '#fff2a8' }); damagePart(e, hitPart, supHit(s, e, true) * dmgK() * (s.svk || 1)); run.stats.hits++; break; }
+        if (hitPart) { s.dead = true; world.parts.push({ kind: 'spark', layer: 'a', x: s.x, y: s.y, vx: rnd(-0.6, 0.6), vy: rnd(-0.8, 0), life: 7, max: 7, col: '#fff2a8' }); svDmgW = s.svg || ''; damagePart(e, hitPart, supHit(s, e, true) * dmgK() * (s.svk || 1)); svDmgW = ''; run.stats.hits++; break; }
         continue;
       }
       if (Math.abs(s.x - e.x) < e.hw + s.w / 2 && Math.abs(s.y - e.y) < e.hh + s.h / 2) {
         s.dead = true;
         world.parts.push({ kind: 'spark', layer: 'a', x: s.x, y: s.y, vx: rnd(-0.6, 0.6), vy: rnd(-0.8, 0), life: 7, max: 7, col: '#fff2a8' });
-        damage(e, supHit(s, e, false) * dmgK() * (s.svk || 1)); run.stats.hits++;
+        svDmgW = s.svg || ''; damage(e, supHit(s, e, false) * dmgK() * (s.svk || 1)); svDmgW = ''; run.stats.hits++;
         if (s.k === 'h' && SEEK[s.lv || 1].splash) seekBurst(s, e);
         break;
       }
@@ -21864,10 +21995,10 @@ function chunkTreesNear(wx, wy, r, out, seen) {
 let ravenAlpha = { src: null, a: null };
 function ravenCovers(wx, wy) {
   if (world.ravenGate === null || world.ravenGate === undefined) return false;
-  const yy = Math.round(wy - (world.ravenGate - RV_GATE)), xx = Math.round(wx); if (yy < 0 || yy >= RV_H || xx < 0 || xx >= W) return false;
+  const yy = Math.round(wy - (world.ravenGate - RV_GATE)), xx = Math.round(wx) - (W - SW) / 2 /* (the wide world: the floor image stands in the middle) */; if (yy < 0 || yy >= RV_H) return false; if (W > SW && (xx < 0 || xx >= SW)) return (yy >= 28 && yy < 56) || (yy >= 1404 && yy < 1426) /* (the moat runs on across both sides) */; if (xx < 0 || xx >= SW) return false;
   const src = run.sortie && run.sortie.autumn ? SPR.ravenFloorRuin : castleRuinOn() ? (castleSkin() ? castleRuinBase(castleSkin()) : SPR.ravenFloorRuinF) : SPR.ravenFloor;
-  if (ravenAlpha.src !== src) ravenAlpha = { src, a: src.getContext('2d').getImageData(0, 0, W, RV_H).data };
-  return ravenAlpha.a[(yy * W + xx) * 4 + 3] > 0;
+  if (ravenAlpha.src !== src) ravenAlpha = { src, a: src.getContext('2d').getImageData(0, 0, SW, RV_H).data };
+  return ravenAlpha.a[(yy * SW + xx) * 4 + 3] > 0;
 }
 function drawCanopy() {
   const sc = Math.floor(world.scroll), seen = new Set(), out = [];
@@ -21936,7 +22067,11 @@ function drawRaven() {
   const top = world.ravenGate - RV_GATE + Math.floor(world.scroll);
   if (top > H) { world.ravenGate = null; return; }
   const y0 = Math.max(0, -top), y1 = Math.min(RV_H, H - top);
-  if (y1 > y0) { ctx.drawImage(castleSkin() ? castleFloorSkin(castleSkin()) : run.sortie && run.sortie.autumn ? SPR.ravenFloorRuin : castleRuinOn() ? SPR.ravenFloorRuinF : SPR.ravenFloor, 0, y0, W, y1 - y0, 0, top + y0, W, y1 - y0); const t0 = Math.max(y0, RV_GATE - 910); if (y1 > t0) { ctx.fillStyle = 'rgba(10,10,22,0.1)'; ctx.fillRect(0, top + t0, W, y1 - t0); } }
+  if (y1 > y0) { const fl = castleSkin() ? castleFloorSkin(castleSkin()) : run.sortie && run.sortie.autumn ? SPR.ravenFloorRuin : castleRuinOn() ? SPR.ravenFloorRuinF : SPR.ravenFloor, ox = (W - SW) / 2; ctx.drawImage(fl, 0, y0, SW, y1 - y0, ox, top + y0, SW, y1 - y0); const t0 = Math.max(y0, RV_GATE - 910); if (y1 > t0) { ctx.fillStyle = 'rgba(10,10,22,0.1)'; ctx.fillRect(ox, top + t0, SW, y1 - t0); }
+    if (ox > 0) for (const [m0, m1] of [[28, 56], [1404, 1426]]) { /* the wide world: the moat's water runs on through the forest on both sides (the image's own water, tiled; nothing else of the castle stands there) */
+      const a = Math.max(y0, m0), b = Math.min(y1, m1); if (b > a) for (let x = 0; x < ox; x += 56) { const w = Math.min(56, ox - x); ctx.drawImage(fl, 20, a, w, b - a, x, top + a, w, b - a); ctx.drawImage(fl, 140, a, w, b - a, ox + SW + x, top + a, w, b - a); }
+        if (b > a) for (const sd of [-1, 1]) { const bx = Math.round(castleTrackX(sd, world.ravenGate - RV_GATE + (m0 + m1) / 2)) - CTRACK_HW - 2, bw = CTRACK_HW * 2 + 4; /* (a timber bridge where each side track crosses the moat) */
+          ctx.fillStyle = '#2a1c10'; ctx.fillRect(bx - 1, top + m0 - 2, bw + 2, m1 - m0 + 4); for (let yy = m0 - 1; yy < m1 + 1; yy += 3) { ctx.fillStyle = ((yy - m0) / 3 | 0) % 2 ? '#7a5a34' : '#8c6a40'; ctx.fillRect(bx, top + yy, bw, 2); } ctx.fillStyle = '#4a3420'; ctx.fillRect(bx, top + m0 - 2, 1, m1 - m0 + 4); ctx.fillRect(bx + bw - 1, top + m0 - 2, 1, m1 - m0 + 4); } } }
 }
 function drawMarkers() {
   const sc = Math.floor(world.scroll);
@@ -23598,7 +23733,7 @@ function renderMain() {
   const vf = VF.on && app.state !== 'title'; /* the Vogelfrei demo: the world is drawn on its own canvas, VF.W wide, and the screen shows a window of it */
   if (vf) { W = VF.W; VF.main = ctx; ctx = VF.x; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
   ctx.save();
-  if (feel.shake > 0) ctx.translate(Math.round(rnd(-feel.shake, feel.shake) / 2), Math.round(rnd(-feel.shake, feel.shake) / 2));
+  if (feel.shake > 0) { const k = shakeK(); ctx.translate(Math.round(rnd(-feel.shake, feel.shake) / 2 * k), Math.round(rnd(-feel.shake, feel.shake) / 2 * k)); } /* (the same draws whatever the setting) */
   drawGround();
 
   if (app.state === 'title') {
@@ -23842,17 +23977,18 @@ function renderMain() {
     if ((gf >> 4) & 1) textS('TAP OR PRESS ENTER', W / 2, 222, '#ffffff', 1, 'center', '#c4c9ce');
   }
   if (app.state === 'over') {
-    ctx.fillStyle = 'rgba(18,14,26,0.35)'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = run.survival ? 'rgba(18,14,26,0.72)' : 'rgba(18,14,26,0.35)'; ctx.fillRect(0, 0, W, H); /* (Survival: darker, the run summary has a lot to read) */
     if (!(app.flyby && app.flyby.nvWin)) { // the Nachtvogel window has the screen to itself
-      if (RETRO.on) rText('GAME OVER', W / 2, 112, RG_RED, 3, 'center'); else textO('GAME OVER', W / 2, 118, '#f48a60', 3, 'center', '#a82a26');
-      let gy = 150;
+      const svY = run.survival ? -48 : 0; /* (Survival: the title and the score move up for the run summary below them) */
+      if (RETRO.on) rText('GAME OVER', W / 2, 112 + svY, RG_RED, 3, 'center'); else textO('GAME OVER', W / 2, 118 + svY, '#f48a60', 3, 'center', '#a82a26');
+      let gy = 150 + svY;
       if (p2) { // team score, then each player's share with the leader crowned
         const a = run.score - run.score2;
         textS('TEAM ' + pad(run.score, 8), W / 2, gy, '#ffffff', 1, 'center'); scoreStrip(gy + 12, 16, a, run.score2);
         textS(a > run.score2 ? '1P LEADS' : run.score2 > a ? '2P LEADS' : 'TIE', W / 2, gy + 24, '#a8f6dc', 1, 'center', '#4ccfae'); gy += 24;
       } else textS('SCORE ' + pad(run.score, 8), W / 2, gy, '#ffffff', 1, 'center');
       if (run.survival) svOverDraw();
-      if (run.score >= hi && run.score > 0) textS('NEW HIGH SCORE', W / 2, gy + 12, '#fff0a0', 1, 'center', '#f4d050');
+      if (run.score >= hi && run.score > 0) textS('NEW HIGH SCORE', W / 2, gy + (run.survival ? 286 - gy : 12), '#fff0a0', 1, 'center', '#f4d050');
     }
     drawFlybyOverlay();
   }
@@ -23999,7 +24135,11 @@ setPauseIcon();
 
 function useGold() { return arts.size >= 6 && settings.gold; }
 const SENS_UI = [['sSensMouse', 'sensMouse'], ['sSensKey', 'sensKey'], ['sSensPad', 'sensPad']];
+/* Settings > Screen shake: Full, Low or Off. In Survival the small shakes (under 8: hits, kills, bombs) are halved even at Full, so a busy screen stays readable; a boss's fall keeps its weight */
+const SHAKE_K = { full: 1, low: 0.4, off: 0 }, SHAKE_NAME = { full: 'Full', low: 'Low', off: 'Off' };
+function shakeK() { const k = SHAKE_K[settings.shake] ?? 1; return run.survival && feel.shake < 8 ? k * 0.5 : k; }
 function syncSettingsUI() {
+  { const sb = document.getElementById('sShake'); if (sb) sb.textContent = SHAKE_NAME[settings.shake] || 'Full'; }
   for (const [id, k] of SENS_UI) { const r = document.getElementById(id); r.value = sensPct(k); rangeFill(r); document.getElementById(id + 'V').textContent = r.value + '%'; }
   document.getElementById('sMusic').value = settings.music; document.getElementById('sSfx').value = settings.sfx; for (const id of ['sMusic', 'sSfx']) rangeFill(document.getElementById(id));
 for (const b of document.querySelectorAll('#sMouse button')) b.setAttribute('aria-pressed', String(b.dataset.v === (settings.mouseMode || 'drag')));
@@ -24010,7 +24150,7 @@ for (const b of document.querySelectorAll('#sRumble button')) b.setAttribute('ar
   const pb = document.getElementById('sPower'); pb.setAttribute('aria-pressed', String(!!settings.power)); pb.textContent = settings.power ? 'On' : 'Off';
   const ab = document.getElementById('sAsh'); ab.setAttribute('aria-pressed', String(!!settings.ash)); ab.textContent = settings.ash ? 'On' : 'Off';
   document.getElementById('sAshLook').textContent = ASH_LOOKS[settings.ashLook] || ASH_LOOKS.arcade; document.getElementById('sAshLookRow').hidden = !settings.ash;
-  document.getElementById('sFortRow').hidden = app.state !== 'title'; document.getElementById('sVogelRow').hidden = app.state !== 'title'; /* (the Vogelfrei demo too) */ document.getElementById('sSurvRow').hidden = app.state !== 'title'; document.getElementById('sSurvW').textContent = settings.svWide === false ? '224' : '448'; /* (Survival, and its world width) */ /* (the Fortress Run: at the title, as the Daily Sortie) */ const dr = document.getElementById('sDailyRow'); dr.hidden = app.state !== 'title'; if (!dr.hidden) document.getElementById('sDailyKit').textContent = '(' + dailyToday().kit.toUpperCase() + ')'; // only at the title: a Daily Sortie starts from there
+  document.getElementById('sFortRow').hidden = app.state !== 'title'; document.getElementById('sVogelRow').hidden = app.state !== 'title'; /* (the Vogelfrei demo too) */ document.getElementById('sSurvRow').hidden = app.state !== 'title'; document.getElementById('sSurvW').textContent = settings.svWide === false ? '224' : '448'; document.getElementById('sVogelLv').textContent = 'Level ' + vfLevel(); /* (Survival, and its world width) */ /* (the Fortress Run: at the title, as the Daily Sortie) */ const dr = document.getElementById('sDailyRow'); dr.hidden = app.state !== 'title'; if (!dr.hidden) document.getElementById('sDailyKit').textContent = '(' + dailyToday().kit.toUpperCase() + ')'; // only at the title: a Daily Sortie starts from there
 }
 function buildHelp() {
   const box = document.getElementById('helpBox'); if (!box || box.dataset.built) return; box.dataset.built = '1';
@@ -24209,11 +24349,12 @@ document.getElementById('sClose').addEventListener('click', closeSettings);
 document.getElementById('sFps').addEventListener('click', () => { settings.fps = !settings.fps; syncSettingsUI(); saveSettings(); });
 document.getElementById('sPower').addEventListener('click', () => { settings.power = !settings.power; syncSettingsUI(); saveSettings(); });
 document.getElementById('sAsh').addEventListener('click', () => { settings.ash = !settings.ash; syncSettingsUI(); saveSettings(); });
+document.getElementById('sShake').addEventListener('click', () => { const k = Object.keys(SHAKE_K); settings.shake = k[(k.indexOf(settings.shake) + 1) % k.length] || 'full'; syncSettingsUI(); saveSettings(); feel.shake = Math.max(feel.shake, 10); sfx('tick'); });
 document.getElementById('sAshLook').addEventListener('click', () => { const k = Object.keys(ASH_LOOKS); settings.ashLook = k[(k.indexOf(settings.ashLook) + 1) % k.length]; syncSettingsUI(); saveSettings(); });
 document.getElementById('sDaily').addEventListener('click', () => { if (app.state !== 'title') return; setPanel.classList.remove('open'); saveSettings(); showPauseMenu(false); openDaily(); });
 document.getElementById('sSurv').addEventListener('click', () => { if (app.state !== 'title') return; setPanel.classList.remove('open'); saveSettings(); showPauseMenu(false); startSurvival(); }); /* Survival (docs/survival-plan.md) */
 document.getElementById('sSurvW').addEventListener('click', () => { settings.svWide = settings.svWide === false; saveSettings(); sfx('tick'); document.getElementById('sSurvW').textContent = settings.svWide === false ? '224' : '448'; }); /* its world: 448 (the Vogelfrei camera) or 224 */
-document.getElementById('sVogel').addEventListener('click', () => { if (app.state !== 'title') return; setPanel.classList.remove('open'); saveSettings(); showPauseMenu(false); startVogelfrei(); }); /* the Vogelfrei demo: a Campaign level in a world twice as wide as the screen (startVogelfrei) */
+document.getElementById('sVogel').addEventListener('click', () => { if (app.state !== 'title') return; setPanel.classList.remove('open'); saveSettings(); showPauseMenu(false); startVogelfrei(); }); document.getElementById('sVogelLv').addEventListener('click', () => { settings.vfLevel = vfLevel() % 6 + 1; saveSettings(); sfx('tick'); document.getElementById('sVogelLv').textContent = 'Level ' + vfLevel(); }); /* the Vogelfrei demo: a Campaign level in a world twice as wide as the screen (startVogelfrei) */
 document.getElementById('sFort').addEventListener('click', () => { if (app.state !== 'title') return; setPanel.classList.remove('open'); saveSettings(); showPauseMenu(false); openFortress(); });
 function rangeFill(r) { r.style.setProperty('--v', (r.min ? (r.value - r.min) / (r.max - r.min) * 100 : r.value) + '%'); } // the pixel bar fills up to the handle
 for (const [id, k] of SENS_UI) document.getElementById(id).addEventListener('input', e => { settings[k] = +e.target.value; rangeFill(e.target); document.getElementById(id + 'V').textContent = e.target.value + '%'; });
