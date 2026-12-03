@@ -157,7 +157,7 @@ await peek(STEP(120));
 await peek('(startSurvival(), 0)');
 let boss = null;
 for (let k = 0; k < 400 && !boss; k++) {
-  const r = await J(`(() => { for (let i = 0; i < 300; i++) { if (app.state !== 'play') break; player.inv = 999; run.survival.hp = run.survival.max; if (run.survival.pick) svChoose(0); if (world.bossSpawned) break; update(); }
+  const r = await J(`(() => { for (let i = 0; i < 300; i++) { if (app.state !== 'play') break; player.inv = 999; run.survival.hp = run.survival.max; if (run.survival.pick) svChoose(0); if (run.survival.crate) svCrateClose(); if (world.bossSpawned) break; update(); }
     return JSON.stringify({ state: app.state, boss: !!world.bossSpawned, t: run.survival.t }); })()`);
   if (r.state !== 'play') { ok(false, 'the run ended before the boss: ' + JSON.stringify(r)); break; }
   if (r.boss) boss = r;
@@ -273,6 +273,19 @@ const L6 = await J(`(() => { const s = run.survival; svLevelDone(); return JSON.
 ok(L6.lvN === 6 && L6.level === 6 && L6.vf === true && !L6.err, `after level 5 comes level 6, back in the wide world (${JSON.stringify(L6)})`);
 const LE = await J(`(() => { const s = run.survival; svLevelDone(); return JSON.stringify({ state: app.state, end: s.end, rec: JSON.parse(localStorage.getItem('feuervogel-survival') || 'null') }); })()`);
 ok(LE.state === 'over' && LE.end === 'won' && LE.rec && LE.rec.last && LE.rec.last.won === true && LE.rec.last.level === 6, `finishing level 6 ends the run as a win with the record (${LE.state}, ${LE.end}, level ${LE.rec && LE.rec.last && LE.rec.last.level})`);
+await peek('(toTitle(), 0)');
+
+// ---------- v0.4: density (popcorn swarms, bursts, revenge shots) ----------
+await peek('(startSurvival(), 0)');
+const PC = await J(`(() => { const s = run.survival; s.T = 6 * 3600; const n = svSwarm(4); for (let i = 0; i < 140; i++) { player.inv = 999; s.hp = s.max; update(); } const pops = world.enemies.filter(e => e.pop && !e.dead);
+  const f = mkFighter(100, 50, PI / 2, 2); f.t = f.fireAt = 5; f.bn = undefined; svBurst(f); const burst = { bn: f.bn, next: f.fireAt };
+  const ex = player.x, ey = player.y; let far = 0, near = 0; s.T = 12 * 3600; const b0 = world.ebul.length;
+  for (let i = 0; i < 400; i++) svRevenge({ x: ex, y: Math.max(20, ey - 110), pop: 0 }); far = world.ebul.length - b0; const b1 = world.ebul.length;
+  for (let i = 0; i < 200; i++) svRevenge({ x: ex + 10, y: ey - 20, pop: 0 }); near = world.ebul.length - b1;
+  return JSON.stringify({ n, pops: pops.length, hp: pops.length ? +Math.max(...pops.map(e => e.maxhp)).toFixed(2) : 0, burst, far, near }); })()`);
+ok(PC.n >= 8 && PC.n <= 16 && PC.pops >= PC.n - 3 && PC.hp > 0 && PC.hp <= 2.21, `a popcorn swarm is a line of 8 to 16 weak planes, health 1 + 0.2 a minute whatever the clock's factor (${JSON.stringify(PC)})`);
+ok(PC.burst.bn === 1 && PC.burst.next === 14, `at 6:00 a fighter's shot is a burst: two more, 9 frames apart (${JSON.stringify(PC.burst)})`);
+ok(PC.far >= 130 && PC.far <= 230 && PC.near === 0, `a plane shot down at 12:00 fires back about 45 % of the time, never point-blank (${PC.far}/400, near ${PC.near})`);
 await peek('(toTitle(), 0)');
 
 await browser.close();

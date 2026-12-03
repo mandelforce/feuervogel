@@ -160,3 +160,14 @@ Level 1 (Islands) → Level 2 (Sea of Sand) → Level 3 (The Long Night) ┬→ 
 6. Level 1 into level 2 with the same build, the HP top-up, the run complete after level 2. Level 2 at 448 needs the desert builder opened up in the generator (worked on separately).
 
 Later: levels 3 to 6, the route choice, the evolutions' extra behaviour beyond the super forms, a crate from the route's levels, an endless mode after level 6.
+
+## 8. v0.4: density (owner: "it feels too easy, there need to be more enemies and more bullets")
+
+Measured with the bot that does not dodge (level 1 at 448, 5:42 of play): before, 2.9 planes and 6.3 enemy bullets on screen on average (peaks 15 and 22); the phase table's caps (8 to 26 planes, 30 to 95 bullets) were never reached, the waves were simply too far apart and died too fast. After: 12.2 planes and 13.7 bullets on average (peaks 39 and 43), 20 to 43 bullets from minute 3, and the bot takes about twice the damage in minutes 4 and 5.
+
+- **Pacing:** waves about twice as often (every 1.6 s at 0:00 down to 0.75 s at 9:00, was 2.8 to 1.1), doubled waves more often, and from minute 3 tripled waves (`three`). Caps raised to 14 to 40 planes and 60 to 180 bullets.
+- **Popcorn swarms** (`svSwarm`, in every phase's mix): a line of 8 to 16 weak planes (health 1 + 0.2 a minute, outside the clock's factor) snaking in from a side or pouring down from the top. Few of them shoot, and only from minute 3. The whole line down pays a squadron's medals: the survivor horde, with the shmup's all-or-nothing chain.
+- **More shooters:** in Survival 55 % of fighters fire (was 40 %), rising 3.5 points a minute to 90 %; from 3:00 a fighter's shot is a burst of two, from 6:00 of three (`svBurst`).
+- **Revenge bullets** (`svRevenge`): a plane shot down fires one aimed shot back, 4 % of the time at 0:00 rising to 45 % at 12:00 (half for popcorn), never within 48 px of the ship, never from off the screen.
+- **Cost:** at minute 25 on an emulated iPhone 13, 99 enemies and 102 bullets at once, 1.1 ms a step and 5.8 ms a frame drawn (was 20, 4, 0.02 ms and 2.5 ms). Not yet measured on a real phone.
+

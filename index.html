@@ -7221,7 +7221,7 @@ function rsRun(o, k, fn) { const po = rsObj, pk = rsKey; rsObj = o; rsKey = k; t
 const onStream = (on, fn) => function (...a) { const was = simOn; simOn = on; try { return fn.apply(this, a); } finally { simOn = was; } };
 // fx(): run a visual-effect block on the free stream. Used where an effect only runs when lowFX is off (a speed setting that differs between devices).
 const fx = fn => onStream(false, fn)();
-const VERSION = '1.2.6.89'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
+const VERSION = '1.2.6.90'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
 const FRAME2 = document.documentElement.classList.contains('standalone') ? 0 : 12; // the 6px frame on both sides (none in the Home Screen app)
 /* W: the width of the world the game is flown in; SW: the screen's (the canvas, the HUD, the menus). They are the same 224, except in the Vogelfrei demo
    (VF, Settings > Vogelfrei demo), whose world is twice as wide: W is 448 while it runs, and the screen shows a 224 px window of it (vfCam). */
@@ -13934,17 +13934,17 @@ const SV_ROUTES = [
 ];
 // Density by the run's minute (both levels count). every: seconds between waves; two: the chance a second wave comes with it; air: planes up
 // at most; bul: enemy bullets at most; mix: wave weights. The last SV_REST seconds of each minute are a rest (no new waves, a kit if hurt).
-const SV_PHASES = [
-  { every: 2.8, air: 8, bul: 30, mix: { dive: 3, sweep: 2, chase: 1 } },
-  { every: 2.4, air: 11, bul: 40, mix: { dive: 2, sweep: 2, chase: 1, strafe: 1, pfeil: 2 } },
-  { every: 2.1, air: 14, bul: 50, two: 0.2, mix: { dive: 2, sweep: 1, strafe: 1, pfeil: 2, heavy: 1, leader: 2 } },
-  { every: 1.8, air: 17, bul: 60, two: 0.35, mix: { dive: 2, sweep: 2, strafe: 1, pfeil: 2, heavy: 1, leader: 2, kolibri: 1, chase: 1 } },
-  { every: 1.5, air: 20, bul: 70, two: 0.5, mix: { dive: 2, sweep: 2, strafe: 2, pfeil: 3, heavy: 2, leader: 2, kolibri: 1, chase: 1 } },
-  { every: 2.0, air: 16, bul: 55, two: 0.3, mix: { dive: 2, sweep: 2, strafe: 2, pfeil: 2, heavy: 1, leader: 2, bomber: 1 } },
-  { every: 1.7, air: 19, bul: 65, two: 0.45, mix: { dive: 2, sweep: 2, strafe: 2, pfeil: 3, heavy: 2, leader: 2, kolibri: 1, bomber: 1 } },
-  { every: 1.5, air: 22, bul: 75, two: 0.55, mix: { dive: 2, sweep: 2, strafe: 2, pfeil: 3, heavy: 2, leader: 3, kolibri: 1, bomber: 1, chase: 1 } },
-  { every: 1.3, air: 24, bul: 85, two: 0.65, mix: { dive: 2, sweep: 2, strafe: 2, pfeil: 3, heavy: 2, leader: 3, kolibri: 2, bomber: 1, chase: 1 } },
-  { every: 1.1, air: 26, bul: 95, two: 0.75, mix: { dive: 2, sweep: 2, strafe: 2, pfeil: 4, heavy: 3, leader: 3, kolibri: 2, bomber: 1, chase: 1 } }
+const SV_PHASES = [ /* (v0.4, owner: "too easy, more enemies and more bullets": waves about twice as often, more of them doubled and tripled, popcorn swarms from the start; a bot without dodging saw 3 planes and 6 bullets on average before) */
+  { every: 1.6, air: 14, bul: 60, two: 0.25, mix: { swarm: 3, dive: 3, sweep: 2, chase: 1 } },
+  { every: 1.4, air: 18, bul: 80, two: 0.35, mix: { swarm: 3, dive: 2, sweep: 2, chase: 1, strafe: 1, pfeil: 2 } },
+  { every: 1.25, air: 22, bul: 100, two: 0.45, mix: { swarm: 3, dive: 2, sweep: 1, strafe: 1, pfeil: 2, heavy: 1, leader: 2 } },
+  { every: 1.1, air: 26, bul: 120, two: 0.55, three: 0.1, mix: { swarm: 3, dive: 2, sweep: 2, strafe: 1, pfeil: 2, heavy: 1, leader: 2, kolibri: 1, chase: 1 } },
+  { every: 0.95, air: 30, bul: 140, two: 0.65, three: 0.2, mix: { swarm: 4, dive: 2, sweep: 2, strafe: 2, pfeil: 3, heavy: 2, leader: 2, kolibri: 1, chase: 1 } },
+  { every: 1.2, air: 26, bul: 110, two: 0.45, three: 0.1, mix: { swarm: 3, dive: 2, sweep: 2, strafe: 2, pfeil: 2, heavy: 1, leader: 2, bomber: 1 } },
+  { every: 1.05, air: 30, bul: 130, two: 0.55, three: 0.15, mix: { swarm: 3, dive: 2, sweep: 2, strafe: 2, pfeil: 3, heavy: 2, leader: 2, kolibri: 1, bomber: 1 } },
+  { every: 0.95, air: 33, bul: 150, two: 0.65, three: 0.25, mix: { swarm: 4, dive: 2, sweep: 2, strafe: 2, pfeil: 3, heavy: 2, leader: 3, kolibri: 1, bomber: 1, chase: 1 } },
+  { every: 0.85, air: 36, bul: 165, two: 0.7, three: 0.3, mix: { swarm: 4, dive: 2, sweep: 2, strafe: 2, pfeil: 3, heavy: 2, leader: 3, kolibri: 2, bomber: 1, chase: 1 } },
+  { every: 0.75, air: 40, bul: 180, two: 0.8, three: 0.4, mix: { swarm: 5, dive: 2, sweep: 2, strafe: 2, pfeil: 4, heavy: 3, leader: 3, kolibri: 2, bomber: 1, chase: 1 } }
 ];
 const SV_REST = 6;
 // The passive cards (each up to max times). apply(s) changes run.survival; ok() says whether it can still be offered.
@@ -14012,7 +14012,7 @@ function svPhase(s) { const i = (s.T / 3600) | 0; return Math.max(0, i - (s.lvN 
 function svPhaseDef(i) { /* the table's ten minutes; after them its last five repeat, each round a step denser */
   if (i < SV_PHASES.length) return SV_PHASES[i];
   const k = 1 + (((i - SV_PHASES.length) / 5) | 0), P = SV_PHASES[5 + ((i - SV_PHASES.length) % 5)];
-  return { every: P.every * Math.pow(0.93, k), air: P.air + 2 * k, bul: P.bul + 8 * k, two: Math.min(0.9, (P.two || 0) + 0.05 * k), mix: P.mix };
+  return { every: P.every * Math.pow(0.93, k), air: P.air + 2 * k, bul: P.bul + 8 * k, two: Math.min(0.9, (P.two || 0) + 0.05 * k), three: Math.min(0.6, (P.three || 0) + 0.05 * k), mix: P.mix };
 }
 function svAirUp() { let n = 0; for (const e of world.enemies) if (!e.ground && !e.dead && !e.dying && !e.crash && !e.big && e.type !== 'pod' && e.type !== 'missile' && e.type !== 'boss') n++; return n; }
 /* the guns: each is a ship-like object riding on the player, fired through the game's own firing() (as player 2's ship is) */
@@ -14063,7 +14063,7 @@ function svTick() {
   if (--s.cd > 0) return;
   if (svAirUp() >= P.air * (L.air || 1) || world.ebul.length >= P.bul * (L.bul || 1)) { s.cd = 20; return; }
   let tot = 0; for (const k in P.mix) tot += P.mix[k];
-  for (let n = P.two && Math.random() < P.two ? 2 : 1; n > 0; n--) {
+  for (let n = P.three && Math.random() < P.three ? 3 : P.two && Math.random() < P.two ? 2 : 1; n > 0; n--) {
     let r = Math.random() * tot, kind = 'dive'; for (const k in P.mix) { r -= P.mix[k]; if (r < 0) { kind = k; break; } }
     svWave(kind, i);
   }
@@ -14088,13 +14088,31 @@ function svWave(kind, ph) {
       if (e && e.type === 'heavy' && (ph >= 2 || L.elites) && s.eliteN < (L.elites ? 2 : 1)) { s.eliteN++; e.elite = 1; e.hp *= SV.ELITE_HP; if (e.maxhp) e.maxhp *= SV.ELITE_HP; } /* (one elite a minute from phase 2, two on the Winter Line: it carries a crate) */
     }
     else if (kind === 'kolibri') { need = 2; waveKolibri(); }
+    else if (kind === 'swarm') { need = svSwarm(ph); }
   } finally { svSq = 0; }
   void n0;
   for (let k = l0; k < world.later.length; k++) { const it = world.later[k], f = it.fn; it.fn = () => { svSq = id; try { f(); } finally { svSq = 0; } }; }
   if (need >= SV.SQ_MIN) s.sqs[id] = { need, k: 0, at: gf };
 }
+/* popcorn (v0.4): a long line of weak planes, 8 to 16, snaking in from a side or pouring down from the top; they barely shoot (more of them late in a run),
+   die to a touch whatever the clock, and pay a squadron's medals only when the whole line is down. Returns the line's length. */
+function svSwarm(ph) {
+  const n = 8 + Math.min(8, ph * 2 + ((Math.random() * 3) | 0)), m = run.survival.T / 3600, hp = 1 + 0.2 * m, side = Math.random() < 0.5 ? -1 : 1, top = Math.random() < 0.45, x0 = rnd(40, SW - 40), y0 = rnd(10, 70), ph0 = Math.random() * TAU;
+  const pop = e => { e.hp = e.maxhp = hp; e.pop = 1; e.fireAt = ph >= 3 && Math.random() < 0.15 + 0.04 * ph ? (rnd(30, 60) | 0) : -1; e.boom = false; return e; };
+  vfInView(() => { for (let i = 0; i < n; i++) world.later.push({ at: gf + i * 7, fn: () => world.enemies.push(pop(top
+    ? mkFighter(x0 + Math.sin(ph0 + i * 0.55) * 22, -12, PI / 2 + Math.sin(ph0 + i * 0.55) * 0.18, 2.3)
+    : mkFighter(side < 0 ? -12 : W + 12, y0, side < 0 ? 0.35 : PI - 0.35, 2.2, { turn: side < 0 ? 0.0085 : -0.0085 }))) }); });
+  return n;
+}
+function svBurst(e) { if (e.pop) return; if (e.bn === undefined) e.bn = Math.min(2, (run.survival.T / 10800) | 0); if (e.bn-- > 0) e.fireAt = e.t + 9; } /* (v0.4: a fighter's shot becomes a burst, 2 shots from 3:00, 3 from 6:00) */
+/* v0.4, the arcade's revenge bullet: a plane shot down sometimes fires one aimed shot back as it goes (popcorn less often), more often as the clock runs; never point-blank */
+function svRevenge(e) {
+  const m = run.survival.T / 3600, pr = Math.min(0.45, 0.04 + 0.035 * m) * (e.pop ? 0.5 : 1), p = player;
+  if (!p || p.dead || e.y < 0 || e.y > H * 0.8 || vfOffScreen(e.x) || Math.hypot(p.x - e.x, p.y - e.y) < 48 || Math.random() >= pr) return;
+  eshot(e.x, e.y, aim(e.x, e.y), bspeed() * 0.85);
+}
 function svSqKill(e) { /* startCrash and killE: a plane is down (a squadron's, a Hammer's kit, an elite's crate) */
-  if (!svOn() || e.svk) return; e.svk = 1;
+  if (!svOn() || e.svk) return; e.svk = 1; svRevenge(e);
   if (e.type === 'wing') { svBossDown(e, true); return; } /* (the Shadow Wing: a miniboss) */
   if (e.elite) svDropCrate(e.x, e.y); else if (e.type === 'heavy' && Math.random() < 0.5) svDropKit(e.x, e.y); /* (half the Hammers carry a repair kit) */
   const s = run.survival, q = e.sq && s.sqs[e.sq]; if (!q) return;
@@ -15986,7 +16004,7 @@ function directorInner() {
 function mkFighter(x, y, h, v, o) {
   const boom = (run.stage >= 2 || run.endless || settings.mode === 'gen') && Math.random() < 0.18 + run.loop * 0.08;
   const e = E('fighter', Object.assign({ x, y, h, v, turn: 0, boom,
-    fireAt: Math.random() < DIFF.fighterFire[settings.diff] + run.loop * 0.12 ? (rnd(25, 70) | 0) : -1 }, o));
+    fireAt: Math.random() < (run.survival ? Math.min(0.9, 0.55 + 0.035 * run.survival.T / 3600) /* (Survival v0.4: most fighters shoot, more as the clock runs) */ : DIFF.fighterFire[settings.diff] + run.loop * 0.12) ? (rnd(25, 70) | 0) : -1 }, o));
   if (rookieRun() && (e.fireAt >= 0 || e.strafe)) rkFighter(e);
   return e;
 }
@@ -19390,7 +19408,7 @@ const ENT = {
   fighter: { stats: { hp: 3, hw: 8, hh: 7, score: 150 }, update(e) {
     if (e.lead && !e.crash) {
       const L = e.lead;
-      if (!L.dead && !L.crash) { const ca = Math.cos(L.h - PI / 2), sa = Math.sin(L.h - PI / 2); e.x = L.x + e.ox * ca - e.oy * sa; e.y = L.y + e.ox * sa + e.oy * ca; e.h = L.h; if (e.t === e.fireAt && e.y > 0 && e.y < H * 0.6 && hasT()) { if (volleyOK(1)) { eshot(e.x, e.y, aim(e.x, e.y), bspeed()); sfx('gun'); } else e.fireAt++; } if (gf % 3 === 0 && e.y > -10) { const px = -Math.sin(e.h), py = Math.cos(e.h); for (const sd of [-1, 1]) world.parts.push({ kind: 'trail', layer: 'a', x: e.x + px * 10 * sd, y: e.y + py * 10 * sd, vx: 0, vy: 0, life: 16, max: 16 }); } if (e.y > H + 30) e.dead = true; return; }
+      if (!L.dead && !L.crash) { const ca = Math.cos(L.h - PI / 2), sa = Math.sin(L.h - PI / 2); e.x = L.x + e.ox * ca - e.oy * sa; e.y = L.y + e.ox * sa + e.oy * ca; e.h = L.h; if (e.t === e.fireAt && e.y > 0 && e.y < H * 0.6 && hasT()) { if (volleyOK(1)) { eshot(e.x, e.y, aim(e.x, e.y), bspeed()); sfx('gun'); if (run.survival) svBurst(e); } else e.fireAt++; } if (gf % 3 === 0 && e.y > -10) { const px = -Math.sin(e.h), py = Math.cos(e.h); for (const sd of [-1, 1]) world.parts.push({ kind: 'trail', layer: 'a', x: e.x + px * 10 * sd, y: e.y + py * 10 * sd, vx: 0, vy: 0, life: 16, max: 16 }); } if (e.y > H + 30) e.dead = true; return; }
       e.lead = null; e.scatter = true; e.fireAt = -1; e.turn = rnd(-0.04, 0.04); e.v *= 1.15;
     }
     if (e.leader && !e.chased && e.t > 30 && !e.crash && !world.enemies.some(o => o.lead === e && !o.dead && !o.crash)) { e.chased = true; e.homeT = 140; e.fireAt = e.t + 30; }
@@ -19419,7 +19437,7 @@ const ENT = {
     }
     e.h += e.back ? 0 : e.turn; e.x += Math.cos(e.h) * e.v; e.y += Math.sin(e.h) * e.v;
     if (e.back === 1) { e.x = clamp(e.x, X0 - 26, X1 + 26); e.y = Math.min(e.y, H + 26); }
-    if (e.t === e.fireAt && e.y > 0 && e.y < H * 0.6 && hasT()) { if (volleyOK(1)) { eshot(e.x, e.y, aim(e.x, e.y), bspeed()); sfx('gun'); } else e.fireAt++; }
+    if (e.t === e.fireAt && e.y > 0 && e.y < H * 0.6 && hasT()) { if (volleyOK(1)) { eshot(e.x, e.y, aim(e.x, e.y), bspeed()); sfx('gun'); if (run.survival) svBurst(e); } else e.fireAt++; }
     if (e.strafe && !e.fired && Math.abs(e.x - (X0 + X1) / 2) < 40 && hasT() && volleyOK(run.loop >= 1 ? 3 : 1)) {
       e.fired = true; const a = aim(e.x, e.y);
       eshot(e.x, e.y, a, bspeed()); if (run.loop >= 1) { eshot(e.x, e.y, a - 0.2, bspeed()); eshot(e.x, e.y, a + 0.2, bspeed()); }
