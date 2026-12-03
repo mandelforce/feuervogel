@@ -123,6 +123,18 @@ ok(A2.W === 224 && A2.kind === 'railgun' && A2.bx === 112 && A2.arenaRails.join(
 const C = await J('(() => { startEnigma(1, true); for (let i = 0; i < 120; i++) update(); render(); const r = { W, on: VF.on, planW: run.sortie.plan.W, ranked: run.ranked }; toTitle(); return JSON.stringify(r); })()');
 ok(C.W === 224 && !C.on && C.planW === 224 && C.ranked, `the Campaign afterwards is 224 wide, its plan too (${JSON.stringify(C)})`);
 
+// ---------- 8. level 6's arena: the final airfield and the Black Fortress, centred at 448, as before at 224; the airbase to both sides ----------
+const L6 = wide => J(`(() => { ${wide ? 'vfSetup();' : ''} startEnigma(6, false); for (let i = 0; i < 30; i++) update(); spawnBoss(); const b = world.enemies.find(e => e.type === 'boss'), S = run.sortie, off = secOff(), wy = -off + 300 * 40, at = x => secretType(x, wy + 60), n0 = world.enemies.length;
+    for (let p = world.stageBaseP + S.len; p < world.stageBaseP + S.len + 40; p++) finalAirfield(p);
+    const side = world.enemies.slice(n0).filter(e => e.type === 'parked' && e.dep !== undefined), tk = world.enemies.slice(n0).filter(e => (e.type === 'tank' || e.type === 'htank') && (e.wx < AX(0) || e.wx > AX(224)));
+    const r = { W, kind: b.kind, bx: b.x, bwx: b.wx, ax: AX(112), pad: secretColor(AX(112), wy + 225).join(), hl: [at(AX(35)), at(AX(36))], side: [at(60), at(100), at(20)], planesL: side.filter(e => e.wx < AX(0)).length, planesR: side.filter(e => e.wx > AX(224)).length, tanks: tk.length, flakX: world.enemies.slice(n0).filter(e => e.type === 'flak').map(e => e.wx).sort((x, y) => x - y).filter((x, i, a) => a.indexOf(x) === i).join() };
+    toTitle(); return JSON.stringify(r); })()`);
+const L6w = await L6(true), L6n = await L6(false);
+ok(L6w.W === 448 && L6w.kind === 'skyfort' && L6w.bx === 224 && L6w.bwx === 224 && L6w.ax === 224 && L6w.pad === '216,214,204', `level 6 at 448: the Black Fortress lands on the pad in the middle of the world, x 224 (${L6w.bx})`);
+ok(L6w.hl.join() === 'apron,roof' && L6w.side.join() === 'roof,roof,apron' && L6w.flakX === '130,318', `level 6 at 448: the arena's hangar (from x 148) and gun discs (130, 318) are moved 112 px in, a hangar row on each side (${L6w.hl}, ${L6w.side}, ${L6w.flakX})`);
+ok(L6w.planesL >= 8 && L6w.planesR >= 8 && L6w.tanks >= 4, `level 6 at 448: planes on the stands of both side airfields, tanks on the sides (${L6w.planesL} left, ${L6w.planesR} right, ${L6w.tanks} tanks)`);
+ok(L6n.W === 224 && L6n.bx === 112 && L6n.bwx === 112 && L6n.pad === '216,214,204' && L6n.hl.join() === 'apron,roof' && L6n.side.join() === 'roof,roof,apron' && L6n.planesL + L6n.planesR === 0 && L6n.tanks === 0 && L6n.flakX === '18,206', `level 6 at 224 is as before: the fortress at x 112, the hangar from x 36, no side airbase (${JSON.stringify(L6n)})`);
+
 await browser.close();
 console.log(bad ? `${bad} Vogelfrei check(s) failed, ${passed} passed.` : `Vogelfrei checks pass (${passed}).`);
 process.exit(bad ? 1 : 0);
