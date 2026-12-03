@@ -84,8 +84,8 @@ ok(D0.open && D0.n === 3 && D0.dis.every(Boolean), `update() opens the dialog wi
 await page.waitForTimeout(550);
 const D1 = await J(`JSON.stringify({ dis: [...document.querySelectorAll('#svCards button')].map(b => b.disabled) })`);
 ok(D1.dis.length === 3 && D1.dis.every(d => !d), 'after about 500 ms all 3 buttons are enabled');
-const T = await J(`(() => { const s = run.survival, t0 = s.t, gf0 = gf; for (let i = 0; i < 60; i++) update(); return JSON.stringify({ t0, t1: s.t, pick: !!s.pick }); })()`);
-ok(T.t0 === T.t1 && T.pick, `the clock stands while the dialog is open (t ${T.t0} -> ${T.t1})`);
+const T = await J(`(() => { const s = run.survival, t0 = s.t, x0 = player.x, y0 = player.y; keys.ArrowLeft = true; for (let i = 0; i < 60; i++) update(); keys.ArrowLeft = false; return JSON.stringify({ t0, t1: s.t, pick: !!s.pick, moved: player.x !== x0 || player.y !== y0, inv: player.inv > 0, slow: document.getElementById('svAsk').classList.contains('slow') }); })()`);
+ok(T.t1 - T.t0 === 15 && T.pick && !T.moved && T.inv && T.slow, `v0.6: behind the cards the world runs at a quarter (t ${T.t0} -> ${T.t1} in 60 steps), the ship holds still and can't be hit, the veil is light (${JSON.stringify(T)})`);
 const first = await J('JSON.stringify(run.survival.pick[0])');
 await page.click('#svCards button:nth-child(1)');
 await page.waitForTimeout(100);
@@ -295,6 +295,25 @@ await peek('(toTitle(), startSurvival(), 0)');
 const LD = await J(`(() => { const s = run.survival; s.lvN = 6; svLevelDone(); svLoopGo(false); return JSON.stringify({ state: app.state, end: s.end, loop: s.loop, rec: JSON.parse(localStorage.getItem('feuervogel-survival') || 'null').last.loop }); })()`);
 ok(LD.state === 'over' && LD.end === 'won' && LD.loop === 0 && LD.rec === 0, `landing ends the run complete after the first loop (${JSON.stringify(LD)})`);
 await peek('(toTitle(), 0)');
+
+// ---------- v0.6: feel (small freezes, the shake setting, the run summary) ----------
+await peek('(startSurvival(), 0)');
+const FE = await J(`(() => { const s = run.survival, r = {}; feel.hitStop = 0;
+  s.sqs[77] = { need: 3, k: 2, at: gf }; const e = { x: 100, y: 100, sq: 77, type: 'fighter' }; svSqKill(e); r.sq = feel.hitStop; feel.hitStop = 0;
+  svSqKill({ x: 100, y: 100, elite: 1, type: 'heavy' }); r.elite = feel.hitStop; feel.hitStop = 0;
+  s.guns = [{ w: 'S', L: 10, evo: false }, { w: 'H', L: 10, evo: false }]; const ev = typeof svEvolve === 'function'; r.ev = ev;
+  const k0 = settings.shake; feel.shake = 4; settings.shake = 'full'; r.kFull = shakeK(); feel.shake = 12; r.kBig = shakeK(); settings.shake = 'low'; r.kLow = shakeK(); settings.shake = 'off'; r.kOff = shakeK(); settings.shake = k0;
+  svDmgW = 'S'; const t = E('heavy', { x: 50, y: 50, cd: 999 }); t.hp = t.maxhp = 5; world.enemies.push(t); damage(t, 3); svDmgW = 'H'; damage(t, 99); svDmgW = ''; r.gd = s.tele.gdmg;
+  run.medalMul = 7; svMedal(); r.chain = s.tele.chain; player.inv = 0; s.hp = 40; svHit('shot:b'); r.low = s.tele.low && s.tele.low[0];
+  return JSON.stringify(r); })()`);
+ok(FE.sq >= 3 && FE.elite >= 5, `small freezes: a whole squadron ${FE.sq} frames, an elite ${FE.elite}`);
+ok(FE.kFull === 0.5 && FE.kBig === 1 && FE.kLow === 0.4 && FE.kOff === 0, `the shake: in Survival small shakes are halved, big ones full; Low 0.4 of a big one, Off none (${FE.kFull}, ${FE.kBig}, ${FE.kLow}, ${FE.kOff})`);
+ok(FE.gd && Math.round(FE.gd.S) === 3 && Math.round(FE.gd.H) === 2 && FE.chain === 7 && FE.low > 0 && FE.low < 40, `the summary's tally: damage by gun without overkill (${JSON.stringify(FE.gd)}), best chain ${FE.chain}, closest call ${FE.low} HP`);
+await peek('(toTitle(), 0)');
+await page.click('#menuBtn'); await page.waitForTimeout(200); await page.click('#pmSettings'); await page.waitForTimeout(200);
+const SH = []; for (let i = 0; i < 3; i++) { await page.click('#sShake'); SH.push(await page.textContent('#sShake')); }
+ok(SH.join() === 'Low,Off,Full' && (await J('JSON.stringify(settings.shake)')) === 'full', `Settings > Screen shake cycles Full, Low, Off (${SH.join()})`);
+await peek("(setPanel.classList.remove('open'), app.paused = false, 0)");
 
 // ---------- v0.4: density (popcorn swarms, bursts, revenge shots) ----------
 await peek('(startSurvival(), 0)');

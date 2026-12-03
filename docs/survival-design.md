@@ -179,3 +179,11 @@ Measured with the bot that does not dodge (level 1 at 448, 5:42 of play): before
 - **Harder, richer:** every plane shot down fires a revenge bullet (popcorn half the time; still never within 48 px), and medals give double XP (`SV.LOOP_XP`). The clock goes on, so enemy health keeps climbing (x12 at 30:00) and the phase table keeps repeating denser; a boss's factor stays capped at x5.
 - **The end:** the loop's level 6 ends the run as a win (LOOP 2 COMPLETE); being shot down says which loop. The record's `last.loop` is 1. The HUD shows LOOP 2 under the clock.
 
+## 10. v0.6: feel (owner picked: small freezes, the shake setting, slow motion behind the cards, the run summary)
+
+- **The hurtbox (asked):** in Survival a bullet hits 2.5 px further out than in the other modes (`SV.HURT`: the ship's radius about 1.6 px becomes about 4.1, plus the bullet's own), a ram 3 px further on each side (`SV.RAM`); the sprite is unchanged.
+- **Small freezes** (`feel.hitStop`): a whole squadron 3 frames (a popcorn line of 8 or more 4), an elite 5 with a faint flash, an evolution 8 with a flash and a shake. The boss's fall keeps its own, longer one.
+- **Screen shake setting:** Settings > Screen shake: Full, Low (0.4), Off. In Survival the small shakes (under 8: hits, kills, Novas) are halved even at Full so a busy screen stays readable; a boss's fall keeps its weight. The random draws are the same whatever the setting (fixed-seed runs unchanged).
+- **Slow motion behind the level-up cards:** the world runs one step in four (`SV.PICK_SLOW`) under a lighter veil instead of stopping; the ship holds its place and can't be hit (the hands are on the cards). The crate, the route and the loop choice still stop the game.
+- **The run summary** on the game over screen (darker backdrop): the result, level, medals and squadrons, the guns; two charts by the minute (kills, damage taken; the peak minute bright, the levels' ends marked); each gun's share of the damage dealt (no overkill; the Arc's instant hits count); the best chain; the closest call (lowest HP survived, and when); the evolutions and when. Tallied in `tele.gdmg`, `tele.kills`, `tele.chain`, `tele.low`.
+
