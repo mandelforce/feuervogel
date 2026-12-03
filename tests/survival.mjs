@@ -157,7 +157,7 @@ await peek(STEP(120));
 await peek('(startSurvival(), 0)');
 let boss = null;
 for (let k = 0; k < 400 && !boss; k++) {
-  const r = await J(`(() => { for (let i = 0; i < 300; i++) { if (app.state !== 'play') break; player.inv = 999; run.survival.hp = run.survival.max; if (run.survival.pick) svChoose(0); if (world.bossSpawned) break; update(); }
+  const r = await J(`(() => { for (let i = 0; i < 300; i++) { if (app.state !== 'play') break; player.inv = 999; run.survival.hp = run.survival.max; if (run.survival.pick) svChoose(0); if (run.survival.crate) svCrateClose(); if (world.bossSpawned) break; update(); }
     return JSON.stringify({ state: app.state, boss: !!world.bossSpawned, t: run.survival.t }); })()`);
   if (r.state !== 'play') { ok(false, 'the run ended before the boss: ' + JSON.stringify(r)); break; }
   if (r.boss) boss = r;
