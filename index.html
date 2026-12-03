@@ -3413,7 +3413,7 @@ function islands(o) {
 // pits with sandbag rings (gun slots), belts of concertina wire, a marked minefield with a lane for the track, an anti-tank ditch with a
 // roadblock where the track crosses, camouflage nets, a tank dug in hull-down, MG nests on flat roofs and a bunker; the track always keeps a way through.
 function desertLand(o) {
-  const P = Object.assign({}, PRESETS[o.preset] || PRESETS.oasis, o.params || {}), seed = o.seed | 0, W = P.W, L = P.L | 0, N = W * L;
+  const P = Object.assign({}, PRESETS[o.preset] || PRESETS.oasis, o.params || {}), seed = o.seed | 0, W = P.W, L = P.L | 0, N = W * L, ox = Math.round((W - 224) / 2); /* (ox: the level's strip is laid out for 224 columns; in the wide world it stands in the middle, as the islands' land does, the rock and sand either side of it) */
   const rnd = (tag, i, j = 0) => h32(h32(seed, tag), h32(i | 0, j | 0)) / 4294967296, TD = 31;
   const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()), t0 = now();
   const Kr = new Uint8Array(N).fill(K.DESERT), Br = new Int32Array(N).fill(-1);
@@ -3442,8 +3442,8 @@ function desertLand(o) {
   const c0 = 70 + rnd(TD, 1) * 84, amp = 6 + rnd(TD, 2) * 10, fr = 0.005 + rnd(TD, 3) * 0.006, ph = rnd(TD, 4) * 6.283;
   const feats = P.features || [], span = F => [Math.round(L * F.at0), Math.round(L * F.at1)];
   const lateIn = new Set(feats.filter(F => F.at0 !== undefined && F.kind !== 'pass' && feats.some(G => G.kind === 'pass' && Math.abs(span(G)[1] - span(F)[0]) < 3))); // a feature right after a pass takes the track over only past the pass's end: the fort stands on the track 40 to 80 px before it, and the track must run straight through its gates
-  const roadT = y => { let sw = 0, st = 0; for (const F of feats) { if (F.at0 === undefined) continue; const [a, b] = span(F), a2 = lateIn.has(F) ? a + 60 : a, f = smooth(a2 - 70, a2, y) * (1 - smooth(b, b + 70, y)); sw += f; st += f * (F.roadX !== undefined ? F.roadX : F.kind === 'airbase' ? 34 : 142); } return [sw ? st / sw : null, Math.min(1, sw)]; }; /* neighbouring features blend, so the track swings across smoothly */ // a valley, pass, junction or airbase sets where the track runs
-  for (let y = 0; y < L; y++) { let m = clamp(c0 + amp * Math.sin(y * fr + ph), 34, W - 34); const [t, w] = roadT(y); if (w > 0) m = lerp(m, t + 4 * Math.sin(y * 0.02 + ph), w); plan.mx[y] = P.road0 !== undefined ? lerp(P.road0, m, smooth(0, 200, y)) : m; }
+  const roadT = y => { let sw = 0, st = 0; for (const F of feats) { if (F.at0 === undefined) continue; const [a, b] = span(F), a2 = lateIn.has(F) ? a + 60 : a, f = smooth(a2 - 70, a2, y) * (1 - smooth(b, b + 70, y)); sw += f; st += f * ((F.roadX !== undefined ? F.roadX : F.kind === 'airbase' ? 34 : 142) + ox); } return [sw ? st / sw : null, Math.min(1, sw)]; }; /* neighbouring features blend, so the track swings across smoothly */ // a valley, pass, junction or airbase sets where the track runs
+  for (let y = 0; y < L; y++) { let m = clamp(c0 + ox + amp * Math.sin(y * fr + ph), 34 + ox, W - 34 - ox); const [t, w] = roadT(y); if (w > 0) m = lerp(m, t + 4 * Math.sin(y * 0.02 + ph), w); plan.mx[y] = P.road0 !== undefined ? lerp(P.road0, m, smooth(0, 200, y)) : m; }
   const ar = { cls: 'arterial', axis: 'v', tank: true, dirt: true, pts: [], y0: 0, y1: L - 1 }; ar.id = plan.streets.length; plan.streets.push(ar);
   for (let y = 0; y < L; y++) { ar.pts.push([plan.mx[y], y, 9]); for (let x = Math.floor(plan.mx[y] - 5); x <= plan.mx[y] + 5; x++) if (Math.abs(x + 0.5 - plan.mx[y]) < 4.5) set(x, y, K.ROAD, -2 - ar.id); }
   const MX = y => plan.mx[clamp(Math.round(y), 0, L - 1)];
@@ -3451,8 +3451,8 @@ function desertLand(o) {
   const WL = plan.wallL = new Float32Array(L).fill(-1), WR = plan.wallR = new Float32Array(L).fill(W);
   for (const F of feats) { if (F.kind !== 'valley' && F.kind !== 'pass') continue; const [a, b] = span(F), ph2 = rnd(TD, 90, a);
     for (let y = Math.max(0, a - 40); y < Math.min(L, b + 40); y++) { const ramp = smooth(a - 40, a + 30, y) * (1 - smooth(b - 30, b + 40, y)) * smooth(0, 56, y); if (ramp <= 0) continue; /* (rising from the plan's first row, so the rock never starts as a straight edge where another plan joins) */
-      let l, r; if (F.kind === 'valley') { l = 34 + Math.sin(y * 0.02 + ph2) * 10 + vn(y * 0.05, 1 + ph2) * 10; r = 194 - Math.sin(y * 0.017 + ph2) * 10 - vn(y * 0.05, 2 + ph2) * 10; }
-      else { const nr = smooth(a, a + 110, y) * (1 - smooth(b - 60, b, y)); l = lerp(20, 52, nr) + vn(y * 0.06, 4 + ph2) * 8; r = lerp(204, 172, nr) - vn(y * 0.06, 5 + ph2) * 8; } // the pass closes in to a 120 px gorge
+      let l, r; if (F.kind === 'valley') { l = ox + 34 + Math.sin(y * 0.02 + ph2) * 10 + vn(y * 0.05, 1 + ph2) * 10; r = ox + 194 - Math.sin(y * 0.017 + ph2) * 10 - vn(y * 0.05, 2 + ph2) * 10; }
+      else { const nr = smooth(a, a + 110, y) * (1 - smooth(b - 60, b, y)); l = ox + lerp(20, 52, nr) + vn(y * 0.06, 4 + ph2) * 8; r = ox + lerp(204, 172, nr) - vn(y * 0.06, 5 + ph2) * 8; } // the pass closes in to a 120 px gorge
       WL[y] = Math.max(WL[y], lerp(-1, l, ramp)); WR[y] = Math.min(WR[y], lerp(W, r, ramp)); } }
   // the railway (P.rail): a main line straight down the strip, a 16 px corridor kept clear for the game's trains, level crossings where the track crosses it
   const RM = plan.RM = new Uint8Array(N), RX = P.rail ? P.rail.x : null, RA = P.rail && P.rail.x0 !== undefined ? P.rail.x0 : RX, RB = P.rail && P.rail.x1 !== undefined ? P.rail.x1 : RX;
@@ -3723,16 +3723,16 @@ function wearGround(plan) {
 // (x 18), runs at x 74 through the desert (inside the pass's gorge) and ends at x 18 again, where the Campaign's boss ground has its line.
 // The two plans are generated apart and then joined row on row: buildings and streets renumbered, every position moved up by the port's length.
 function sandSea(o) {
-  const P0 = Object.assign({}, PRESETS[o.preset] && PRESETS[o.preset].builder === 'sandSea' ? PRESETS[o.preset] : PRESETS.sandSea, o.params || {}), segs = P0.segs, CHp = P0.chunk || 64, seed = o.seed | 0, W = 224;
+  const P0 = Object.assign({}, PRESETS[o.preset] && PRESETS[o.preset].builder === 'sandSea' ? PRESETS[o.preset] : PRESETS.sandSea, o.params || {}), segs = P0.segs, CHp = P0.chunk || 64, seed = o.seed | 0, W = P0.W || 224; /* (the wide world's 448: the port, the islets and the desert are each generated at the plan's width, as the islands builder's nested plans are) */
   const nPre = (() => { let k = 0; while (k < segs.length && ISLE_OPEN.has(segs[k].t)) k++; return k; })(), Li = segs.slice(0, nPre).reduce((a2, g) => a2 + g.n, 0) * CHp; /* (an island opener, plan 12.22: islet bands and open sea before the port; Li rows, the port's own sea made that much longer) */
   const variant = P0.variant | 0, vr = k => h32(seed, 7000 + k) / 4294967296; // variant > 0: the Campaign's loops (index.html, level 2): the same level with a moved railway and coast, a larger oasis, a stronger fort and guarded oil fields; 0 is the level as it was
   const port = segs.filter(g => g.t === 'harbour_commercial' || g.t === 'harbour_dock' || g.t === 'beach_town'), hn = (segs.find(g => g.t === 'harbour_commercial' || g.t === 'harbour_dock') || { n: 5 }).n, Lp = port.reduce((a, g) => a + g.n, 0) * CHp + Li;
   const L = segs.reduce((a, g) => a + g.n, 0) * CHp, Ld = L - Lp, yC = Math.round(CHp * 1.5) + Li, hl = Math.round(hn * CHp * 0.62 * (variant ? 0.9 + 0.2 * vr(1) : 1)), run = Math.max(120, Lp - (yC + 2 + hl) - 70);
-  const pp = Object.assign({}, { wear: P0.wear, wearMix: P0.wear > 0 ? P0.mixPort : undefined, L: Lp, railSide: -1, portDensity: P0.portDensity, density: [[0, 0.85], [0.35, 0.8], [0.6, 0.4], [0.85, 0.15], [1, 0.04]], damage: P0.portDamage !== undefined ? clamp(P0.portDamage, 0, 1) : 0.6, damageCurve: PRESETS.portDesert.damageCurve,
+  const pp = Object.assign({}, { W, wear: P0.wear, wearMix: P0.wear > 0 ? P0.mixPort : undefined, L: Lp, railSide: -1, portDensity: P0.portDensity, density: [[0, 0.85], [0.35, 0.8], [0.6, 0.4], [0.85, 0.15], [1, 0.04]], damage: P0.portDamage !== undefined ? clamp(P0.portDamage, 0, 1) : 0.6, damageCurve: PRESETS.portDesert.damageCurve,
     coast: Object.assign({}, PRESETS.portDesert.coast, { end: yC / Lp, side: P0.dockyard || segs.some(g => g.t === 'harbour_dock') ? [(yC - Li + 20) / Lp, (yC - Li + 20 + hl * 0.8) / Lp] : [hl / Lp, hl / Lp], beachRun: run }, P0.dockyard || segs.some(g => g.t === 'harbour_dock') ? { yard: true } : null) }); /* (a dockyard: the side harbour with its shipyard, as the city's, along the end quay) */
   const A = withPerimeter({ seed: h32(seed, 1), preset: 'portDesert', params: pp }); markSlotRoofs(A); calmWater(A); desertize(A);
   if (Li) { const fw = (A.shipLanes || []).filter(l => l.kind === 'fairway' || l.kind === 'channel' || l.kind === 'warships'), fx0 = Math.min(...fw.map(l => l.x - l.w / 2)), fx1 = Math.max(...fw.map(l => l.x + l.w / 2)); /* (the port's lanes run out to the plan's start: the islets keep clear of them) */
-    const I = islands({ seed: h32(seed, 3), preset: 'islands', params: { segs: segs.slice(0, nPre).map(g => Object.assign({}, g)), climate: 'desert', opener: true, laneX: Math.round((fx0 + fx1) / 2), lane: Math.ceil(fx1 - fx0) + 8 } }); markSlotRoofs(I); calmWater(I); desertize(I); overlayIsles(A, I, Li); }
+    const I = islands({ seed: h32(seed, 3), preset: 'islands', params: { W, segs: segs.slice(0, nPre).map(g => Object.assign({}, g)), climate: 'desert', opener: true, laneX: Math.round((fx0 + fx1) / 2), lane: Math.ceil(fx1 - fx0) + 8 } }); markSlotRoofs(I); calmWater(I); desertize(I); overlayIsles(A, I, Li); }
   // war areas: the front (port, held village), the junction, the airbase and the pass. A village's damage grows with how close it lies to one (in the aged look; only the
   // held village is old through and through, the others are mixed: mostly kept up, a few old houses)
   const WAR = new Set(['harbour_commercial', 'harbour_dock', 'beach_town', 'village', 'oasis_town', 'station_junction', 'airbase_desert', 'pass']), warAt = y => { let a2 = 0, s2 = 0, best = 0; for (const g of segs) { const s0 = s2, s1 = s2 + g.n * CHp; s2 = s1; if (!WAR.has(g.t)) continue; const d = y < s0 ? s0 - y : y > s1 ? y - s1 : 0; best = Math.max(best, Math.exp(-d / 220)); } return best; };
@@ -3744,7 +3744,7 @@ function sandSea(o) {
     let at2 = 0; for (const g of segs) { const s0 = at2, s1 = at2 + g.n * CHp; at2 = s1; if (s0 < Lp) continue; const a0 = (s0 - Lp) / Ld, a1 = (s1 - Lp) / Ld;
       if (g.t === 'desert_open') { const ln = (a1 - a0) * Ld; if (ln > 560) for (const q of [0.22, 0.62]) feats.push({ kind: 'oilfield', at: a0 + (a1 - a0) * q, half: Math.round(ln * 0.17), dry: true, guard: true }); else feats.push({ kind: 'oilfield', at: (a0 + a1) / 2, half: Math.max(60, Math.round(ln / 2) - 26), dry: true, guard: true }); } // (a long stretch gets two fields)
       if (g.t === 'village' || g.t === 'airbase_desert' || g.t === 'pass') feats.push({ kind: 'bastion', at: Math.max(0.02, a0 - 0.012) }); } }
-  const B = desertLand({ seed: h32(seed, 2), preset: 'oasis', params: { wear: P0.wear, L: Ld, road0: A.mx[Lp - 1], rail: { x: 74 + (variant ? Math.round((vr(2) - 0.5) * 28) : 0), x0: 18, x1: 18 }, railLook: 'game', features: feats } });
+  const B = desertLand({ seed: h32(seed, 2), preset: 'oasis', params: { W, wear: P0.wear, L: Ld, road0: A.mx[Lp - 1], rail: { x: 74 + Math.round((W - 224) / 2) + (variant ? Math.round((vr(2) - 0.5) * 28) : 0), x0: 18, x1: 18 }, railLook: 'game', features: feats } });
   // join: rasters row on row, lists with B's positions moved up by Lp and its ids renumbered
   const N = W * L, nI = A.items.length, nS = A.streets.length, cat = (T2, a, b) => { const r = new T2(a.length + b.length); r.set(a); r.set(b, a.length); return r; };
   const plan = Object.assign({}, B, { preset: 'sandSea', L, P: Object.assign({}, B.P, { climate: 'desert' }), seed });
