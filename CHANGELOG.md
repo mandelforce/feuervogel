@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Vogelfrei: level 5's ground (The Winter Line) is generated 448 wide. `winterLine` passes the width to its town plan, islets and mountain land; `winterLand` stands the valley strip in the middle (road, pass basin, cable car, ski jump) and swings it back to the finale's columns ahead of the throat. Every 224 plan is byte-identical; the gorge finale and boss arena are still laid out for 224.
 - Survival, v0.2: the run (build 1.2.6.87; owner: "better game balancing and game feel", a bigger hit area, the lowest weapon tier at the start, enemy health rising over time, builds from cards with synergies at level 10, damage numbers, a shake when a boss falls, level 2 after level 1 with the same build; design: `docs/survival-design.md`).
   - **Builds:** the ship starts with Scatter at level 1 and carries up to three guns, all firing. A gun card adds a gun or levels one up (1 to 10: the weapon's four tiers at levels 1, 3, 5 and 7, and +15 % damage a level). Cards are weighted towards the guns you carry, and at least one gun card comes in every draw while a gun can grow. Weapon pods burst into medals.
   - **Evolutions:** two matching guns at level 10 evolve together into the super weapon forms for the rest of the run: Scatter + Seekers = HORNISSE, Lance + Arc = GEWITTER. A banner, a flash, slow motion, a fanfare. A gun card names the pair it belongs to once you carry its partner.
