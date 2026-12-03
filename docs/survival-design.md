@@ -148,7 +148,7 @@ Level 1 (Islands) → Level 2 (Sea of Sand) → Level 3 (The Long Night) ┬→ 
 - The chain 1 → 2 → 3 → route → 6 (`SV_NEXT`), the route dialog after level 3's results (`SV_ROUTES`, `svRouteShow`, `svRouteGo`), and each level's set pieces and character in `SV_LEVEL`.
 - **The Iron Forest** (level 4): medals ×1.25 XP, the bullet cap ×1.15. **The Winter Line** (level 5): the plane cap ×0.8, enemy health ×1.2, two elites a minute from the start, a supply crate dropped at 2:30.
 - Enemy health after 10:00 rises linearly (+0.35 a minute, ×11.7 at 30:00). The quadratic alone would reach ×27 at 30:00, beyond what a full build can answer. Bosses take at most ×5: with the full factor the level 4 to 6 bosses took a bot with a full build 3 to 7 minutes.
-- Levels without 448 ground yet fly at 224 inside a wide run (level 5 until its pass is generated 448 wide).
+- Every level flies at 448 (levels 3 and 5 were made wide for this). The arenas of levels 4, 5 and 6 still sit in the world's left half. `SV_LEVEL[n].wide: false` would fly a level at 224 inside a wide run.
 
 ## 7. What v0.2 builds
 

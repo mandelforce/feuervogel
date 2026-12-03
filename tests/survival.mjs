@@ -263,10 +263,12 @@ const RT = await J(`(() => { const s = run.survival, t0 = s.t; svLevelDone(); co
 ok(RT.r === '[4,5]' && RT.held && RT.open && RT.btn === 2 && RT.lvN === 3, `after level 3 the game waits on the route choice: two routes, 4 or 5 (${JSON.stringify(RT)})`);
 const R5 = await J(`(() => { const s = run.survival; s.w = 448; svRouteGo(1); return JSON.stringify({ lvN: s.lvN, level: run.sortie && run.sortie.level, route: s.route, vf: VF.on, W, open: document.getElementById('svAsk').classList.contains('open'), tr: s.tele.route }); })()`);
 ok(R5.lvN === 5 && R5.level === 5 && R5.route === null && !R5.open && R5.tr === 5, `the Winter Line route starts level 5 (${JSON.stringify(R5)})`);
-ok(R5.vf === false && R5.W === 224, `level 5 flies at 224 inside a wide run until its ground is wide (VF ${R5.vf}, W ${R5.W})`);
+ok(R5.vf === true && R5.W === 448, `level 5 flies in the wide world (its ground is generated 448 wide) (VF ${R5.vf}, W ${R5.W})`);
 const R5b = await J(`(() => { const s = run.survival; const k = svHpK(); s.lvN = 4; const k4 = svHpK(); s.lvN = 5; s.T = 60 * 3600; const kb = svBossK(); s.T = 3000; return JSON.stringify({ r: +(k / k4).toFixed(3), kb }); })()`);
 ok(R5b.r === 1.2 && R5b.kb === 5, `the Winter Line's enemies have 20 % more health; a boss's factor stops at x5 (${JSON.stringify(R5b)})`);
 await peek(READY); await peek(STEP(300));
+const WF = await J(`(() => { const s = run.survival, w0 = SV_LEVEL[6].wide; SV_LEVEL[6].wide = false; svLevelDone(); const r = { vf: VF.on, W, lvN: s.lvN }; SV_LEVEL[6].wide = w0; s.lvN = 5; return JSON.stringify(r); })()`);
+ok(WF.vf === false && WF.W === 224 && WF.lvN === 6, `a level marked wide: false flies at 224 inside a wide run (${JSON.stringify(WF)})`);
 const L6 = await J(`(() => { const s = run.survival; svLevelDone(); return JSON.stringify({ lvN: s.lvN, level: run.sortie && run.sortie.level, vf: VF.on, err: localStorage.getItem('starfall-lasterror') }); })()`);
 ok(L6.lvN === 6 && L6.level === 6 && L6.vf === true && !L6.err, `after level 5 comes level 6, back in the wide world (${JSON.stringify(L6)})`);
 const LE = await J(`(() => { const s = run.survival; svLevelDone(); return JSON.stringify({ state: app.state, end: s.end, rec: JSON.parse(localStorage.getItem('feuervogel-survival') || 'null') }); })()`);
