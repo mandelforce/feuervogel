@@ -34,7 +34,7 @@ Levels 1, 3, 4 and 6 were each flown from start to boss at 448, by fast-forwardi
 | 3 The Long Night | Fills 448 at night | Night Hammer on rails fixed at x 55 and 169 (`ENIGMA_ARENA`): the arena sits in the left half | Arena needs reworking |
 | 4 The Iron Forest | Cliffs and forest fill 448 | Ravenhold castle at x 112; its ground (legacy castle code) is laid out for 224, the right half plain cobbles | Arena needs reworking |
 | 6 The Harbour City | Harbour and city fill 448 | Black Fortress on the airfield apron, which the generator still builds 224 wide | Arena needs reworking |
-| 2 Sea of Sand | Not flown: its builder (`sandSea`) is 224 wide inside whatever W it is given | | Generator work |
+| 2 Sea of Sand | Flown 9,000 frames at 448 without an error (ship immortal). The generator now builds the level 448 wide: the port with sea to its right (ships and rigs fill it), the desert strip in the middle with rock and sand either side, craters, mines and tufts across the width (`sandSea`) | Sand Colossus: not flown; the boss ground is the Campaign's hand-drawn `bossland` (`index.html`, rail at `RAILX`), laid out for 224 | Generator done; arena needs reworking |
 | 5 The Winter Line | Not flown: the generator cannot paint the pass into the gorge at 448 | | Generator work |
 
 **What carries over without work:**
