@@ -1,6 +1,12 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Survival, v0.3: the full run (build 1.2.6.88; owner: "Continue with level 3 and the route choice"). Levels 1, 2 and 3, then a choice of route, then level 6: about 30 minutes.
+  - **The route choice** comes after level 3's results: **The Iron Forest** (level 4: dense flak, medals give 25 % more XP) or **The Winter Line** (level 5: fewer, tougher planes with 20 % more health, two elites a minute from the start and a supply crate dropped at 2:30). Both lead to level 6; after its boss the run is complete.
+  - **Set pieces per level** (tried for up to 45 s from their time, as some need land under them): level 3 the Refinery Raid and the Searchlight Net, level 4 the Flak Lane and Formations, level 5 the Bomber Screen and the Anvil, level 6 Formations, the Flak Lane and the Anvil.
+  - **The Shadow Wing** now counts as a miniboss in Survival: a freeze, a shake and a supply crate when it falls (before, only a boss kind could drop one, and the Wing is an ordinary enemy).
+  - **Difficulty past 10:00:** enemy health rises by 0.35 a minute after ×4.7 at 10:00 (×11.7 at 30:00), and the phase table's last five minutes repeat, each round a step denser. A boss's health takes the same factor up to ×5: uncapped, level 6's boss took a full build 7 minutes (bot).
+  - **Width:** a level whose ground is not yet ready for the 448 world flies at 224 inside a wide run (`SV_LEVEL[n].wide`), then the run goes back to 448.
 - Survival, v0.2: the run (build 1.2.6.87; owner: "better game balancing and game feel", a bigger hit area, the lowest weapon tier at the start, enemy health rising over time, builds from cards with synergies at level 10, damage numbers, a shake when a boss falls, level 2 after level 1 with the same build; design: `docs/survival-design.md`).
   - **Builds:** the ship starts with Scatter at level 1 and carries up to three guns, all firing. A gun card adds a gun or levels one up (1 to 10: the weapon's four tiers at levels 1, 3, 5 and 7, and +15 % damage a level). Cards are weighted towards the guns you carry, and at least one gun card comes in every draw while a gun can grow. Weapon pods burst into medals.
   - **Evolutions:** two matching guns at level 10 evolve together into the super weapon forms for the rest of the run: Scatter + Seekers = HORNISSE, Lance + Arc = GEWITTER. A banner, a flash, slow motion, a fanfare. A gun card names the pair it belongs to once you carry its partner.

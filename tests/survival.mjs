@@ -238,9 +238,11 @@ ok(CC.crate === null && !CC.open && CC.t1 >= CC.t0 + 55, `svCrateClose lets the 
 const CF = await J(`(() => { const s = run.survival; s.guns = [{ w: 'S', L: 10, evo: false }, { w: 'L', L: 10, evo: false }, { w: 'H', L: 10, evo: false }]; s.evos = []; for (const k in SV_CARDS) s.cards[k] = SV_CARDS[k].max; const x0 = s.xp; svCrateOpen(3); return JSON.stringify({ crate: s.crate, evo: s.guns.map(g => g.evo), xp: s.xp - x0, lv: s.lv }); })()`);
 ok(CF.crate === null || CF.crate.every(k => typeof k === 'string'), `a crate on an almost maxed build draws only real cards (${JSON.stringify(CF.crate)})`);
 await peek('(svCrateClose(), 0)');
-const BD = await J(`(() => { const s = run.survival; s.crate = null; s.crateAt = 0; const e = E('heavy', { x: 100, y: 60, kind: 'x' }); e.dying = 90; const sh = feel.shake; svBossDown(e); return JSON.stringify({ d0: e.svD0, shake: feel.shake, crateAt: s.crateAt, gf, orbs: s.bossOrbs }); })()`);
-ok(BD.d0 === 90 && BD.shake >= 18 && BD.crateAt > BD.gf && BD.crateAt <= BD.gf + 150 && [3, 5].includes(BD.orbs), `svBossDown sets svD0, a shake and a crate time within 2.5 s (${JSON.stringify(BD)})`);
+const BD = await J(`(() => { const s = run.survival; s.crate = null; s.crateAt = 0; const e = E('heavy', { x: 100, y: 60, kind: 'x' }); e.dying = 220; const sh = feel.shake; svBossDown(e); return JSON.stringify({ d0: e.svD0, shake: feel.shake, crateAt: s.crateAt, gf, orbs: s.bossOrbs }); })()`);
+ok(BD.d0 === 220 && BD.shake >= 18 && BD.crateAt > BD.gf && BD.crateAt <= BD.gf + 150 && [3, 5].includes(BD.orbs), `svBossDown sets svD0, a shake and a crate time within 2.5 s (${JSON.stringify(BD)})`);
 await peek('(run.survival.crateAt = 0, 0)');
+const BM = await J(`(() => { const s = run.survival; s.crateAt = 0; const n0 = world.items.filter(i => i.kind === 'C').length; const e = E('heavy', { x: 100, y: 60, kind: 'x' }); e.dying = 90; svBossDown(e); const w = E('wing', { x: 120, y: 60 }); svSqKill(w); return JSON.stringify({ crates: world.items.filter(i => i.kind === 'C').length - n0, crateAt: s.crateAt }); })()`);
+ok(BM.crates === 2 && BM.crateAt === 0, `a mid-level boss (90 frames to die) and the Shadow Wing each drop a crate, no boss roulette (${JSON.stringify(BM)})`);
 
 // ---------- 18. v0.2: level 2 ----------
 await peek('(startSurvival(), 0)'); await peek(READY);
@@ -255,8 +257,20 @@ ok(L2.score === 777 && L2.bombs === 4 && L2.lives === 0 && L2.pl === 1 && L2.lvT
 await peek(READY); await peek(STEP(600));
 const L2b = await J(`JSON.stringify({ state: app.state, t: run.survival.t, lvN: run.survival.lvN, err: localStorage.getItem('starfall-lasterror') })`);
 ok(L2b.state === 'play' && L2b.t > 400 && L2b.lvN === 2, `level 2 flies 600 steps (t ${L2b.t})`);
-const L3 = await J(`(() => { const s = run.survival; s.hp = Math.min(s.hp, 10); svLevelDone(); return JSON.stringify({ state: app.state, end: s.end, rec: JSON.parse(localStorage.getItem('feuervogel-survival') || 'null') }); })()`);
-ok(L3.state === 'over' && L3.end === 'won' && L3.rec && L3.rec.last && L3.rec.last.won === true && L3.rec.last.level === 2, `finishing level 2 ends the run as a win with the record (${L3.state}, ${L3.end}, wins ${L3.rec && L3.rec.wins})`);
+const L3 = await J(`(() => { const s = run.survival; svLevelDone(); return JSON.stringify({ lvN: s.lvN, level: run.sortie && run.sortie.level, state: app.state, end: s.end, route: s.route }); })()`);
+ok(L3.lvN === 3 && L3.level === 3 && L3.state === 'play' && !L3.end && !L3.route, `after level 2 comes level 3 (lvN ${L3.lvN}, level ${L3.level})`);
+const RT = await J(`(() => { const s = run.survival, t0 = s.t; svLevelDone(); const r = JSON.stringify(s.route); update(); const held = s.t === t0; const open = document.getElementById('svAsk').classList.contains('open'), btn = document.querySelectorAll('#svCards button').length; return JSON.stringify({ r, held, open, btn, lvN: s.lvN }); })()`);
+ok(RT.r === '[4,5]' && RT.held && RT.open && RT.btn === 2 && RT.lvN === 3, `after level 3 the game waits on the route choice: two routes, 4 or 5 (${JSON.stringify(RT)})`);
+const R5 = await J(`(() => { const s = run.survival; s.w = 448; svRouteGo(1); return JSON.stringify({ lvN: s.lvN, level: run.sortie && run.sortie.level, route: s.route, vf: VF.on, W, open: document.getElementById('svAsk').classList.contains('open'), tr: s.tele.route }); })()`);
+ok(R5.lvN === 5 && R5.level === 5 && R5.route === null && !R5.open && R5.tr === 5, `the Winter Line route starts level 5 (${JSON.stringify(R5)})`);
+ok(R5.vf === false && R5.W === 224, `level 5 flies at 224 inside a wide run until its ground is wide (VF ${R5.vf}, W ${R5.W})`);
+const R5b = await J(`(() => { const s = run.survival; const k = svHpK(); s.lvN = 4; const k4 = svHpK(); s.lvN = 5; s.T = 60 * 3600; const kb = svBossK(); s.T = 3000; return JSON.stringify({ r: +(k / k4).toFixed(3), kb }); })()`);
+ok(R5b.r === 1.2 && R5b.kb === 5, `the Winter Line's enemies have 20 % more health; a boss's factor stops at x5 (${JSON.stringify(R5b)})`);
+await peek(READY); await peek(STEP(300));
+const L6 = await J(`(() => { const s = run.survival; svLevelDone(); return JSON.stringify({ lvN: s.lvN, level: run.sortie && run.sortie.level, vf: VF.on, err: localStorage.getItem('starfall-lasterror') }); })()`);
+ok(L6.lvN === 6 && L6.level === 6 && L6.vf === true && !L6.err, `after level 5 comes level 6, back in the wide world (${JSON.stringify(L6)})`);
+const LE = await J(`(() => { const s = run.survival; svLevelDone(); return JSON.stringify({ state: app.state, end: s.end, rec: JSON.parse(localStorage.getItem('feuervogel-survival') || 'null') }); })()`);
+ok(LE.state === 'over' && LE.end === 'won' && LE.rec && LE.rec.last && LE.rec.last.won === true && LE.rec.last.level === 6, `finishing level 6 ends the run as a win with the record (${LE.state}, ${LE.end}, level ${LE.rec && LE.rec.last && LE.rec.last.level})`);
 await peek('(toTitle(), 0)');
 
 await browser.close();
