@@ -14,6 +14,7 @@
 //   5. the end: the boss falls, the level ends at the title, everything back at 224 (the world, the camera, the drawing); no resume record.
 //   6. Pause > Quit ends the demo the same way. 6b: two players: the camera on their midpoint, both ships held on the screen.
 //   6c. level 3's arena: the supergun, its rails, the yard's outer tracks and the yard of the plan are the 224 layout moved into the middle at 448, as they were at 224.
+//   6d. level 5's arena: the gorge, its tunnels and the boss trains' tracks are the 224 layout moved into the middle at 448 with mountains either side, as they were at 224.
 //   7. nothing left behind: the Campaign started afterwards is 224 wide, its plan too.
 import { chromium } from 'playwright';
 const PAGE = process.env.STARFALL_URL || 'http://localhost:8000/';
@@ -118,6 +119,16 @@ const ARENA = wide => J(`(() => { ${wide ? 'vfSetup();' : ''} startEnigma(3, fal
 const A4 = await ARENA(true), A2 = await ARENA(false);
 ok(A4.W === 448 && A4.kind === 'railgun' && A4.bx === 224 && A4.arenaRails.join() === '167,281' && A4.rails.join() === '130,167,205,243,281' && A4.pair.join() === '205,243' && !A4.err, `level 3 at 448: the supergun, its rails and the yard's outer tracks are in the middle (${JSON.stringify(A4)})`);
 ok(A2.W === 224 && A2.kind === 'railgun' && A2.bx === 112 && A2.arenaRails.join() === '55,169' && A2.rails.join() === '18,55,93,131,169' && A2.pair.join() === '93,131' && !A2.err && !A2.yardShift, `level 3 at 224 is as it was (${JSON.stringify(A2)})`);
+
+// ---------- 6d. level 5: the train boss's gorge in the middle of the wide world ----------
+/* the gorge's columns (the plan's, the tunnels', the boss trains' tracks, the supply trains' outer tracks) are the 224 layout moved by 112 at 448, mountains either side of the plan's strip; at 224 nothing moves and the plan has no moved columns */
+const GORGE5 = wide => J(`(() => { ${wide ? 'vfSetup();' : ''} startEnigma(5, false); const S = run.sortie, P = S.plan; spawnBoss(); const b = world.enemies.find(e => e.type === 'boss'); let err = null;
+    try { for (let i = 0; i < 600; i++) { if (app.state !== 'play') break; player.inv = 999; run.lives = 9; update(); } render(); } catch (e) { err = e.message; }
+    const row = P.gorge.y0 + 200, sideH = [8, P.W - 9].map(x => Math.round(P.hgt[row * P.W + x]));
+    const r = { W, planW: P.W, gz: !!P.gz, mid: P.gz ? P.gz.mid : CityGen.GZ.mid, tunnels: P.tunnels.filter(t => t.y === P.gorge.y0).map(t => t.x), kind: b && b.kind, bx: b && b.x, trains: b && b.trains ? b.trains.map(t => t.x) : null, sideH, err }; toTitle(); return JSON.stringify(r); })()`);
+const G4 = await GORGE5(true), G2 = await GORGE5(false);
+ok(G4.W === 448 && G4.planW === 448 && G4.gz && G4.mid === 224 && G4.tunnels.join() === '148,180,268,300' && G4.kind === 'train' && G4.bx === 224 && G4.trains.join() === '180,268' && G4.sideH.every(h => h > 60) && !G4.err, `level 5 at 448: the gorge, its tunnels and the boss trains' tracks are in the middle, mountains either side (${JSON.stringify(G4)})`);
+ok(G2.W === 224 && G2.planW === 224 && !G2.gz && G2.mid === 112 && G2.tunnels.join() === '36,68,156,188' && G2.kind === 'train' && G2.bx === 112 && G2.trains.join() === '68,156' && !G2.err, `level 5 at 224 is as it was (${JSON.stringify(G2)})`);
 
 // ---------- 7. nothing left behind ----------
 const C = await J('(() => { startEnigma(1, true); for (let i = 0; i < 120; i++) update(); render(); const r = { W, on: VF.on, planW: run.sortie.plan.W, ranked: run.ranked }; toTitle(); return JSON.stringify(r); })()');
