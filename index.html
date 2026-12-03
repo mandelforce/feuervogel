@@ -10727,28 +10727,52 @@ const SEC_P = 300;
 function secOff() { const S = run.sortie; if (!(S && S.gen)) return 0; if (S.secFor === world.stageBaseP) return S.secOff;
   const yS = -(world.stageBaseP + S.len + (S.cityArena | 0)) * CH + CH - 1; S.secFor = world.stageBaseP; /* (with the city's generated arena the pattern begins where the plan ends) */ return (S.secOff = (((160 - yS) % SEC_P) + SEC_P) % SEC_P); }
 function secM(wy) { return (((wy + secOff()) % SEC_P) + SEC_P) % SEC_P; }
+/* The final airfield in the wide world (Vogelfrei, W > SW): its 224 px arena (the hangar, the helipad, the gun discs) lies in the middle, u = wx - AX(0) is a place in it (u = wx at 224, where nothing below changes); to each side lies an airbase strip, 112 px,
+   mirrored: e is the distance from the world's edge (0 at the edge, 111 at the arena). From the edge in: a runway (e 6..23), a link and a taxiway (30..43), parking stands (e 78, between the hangars) and a row of hangars (50..107) in line with the arena's own.
+   The pieces are the generated airfield's (winterAirPix: runway, taxiway and link, stands), the hangar roofs the arena's own. */
+const SEC_E = { rw: [6, 23], tw: [30, 43], lk: [24, 29], hg: [50, 107], sx: 78, sm: [205, 262] }, SEC_A = { clim: 'city' };
+let secPc = null;
+function secSide(wx) { const left = wx < AX(0), e = left ? wx : W - 1 - wx; return { left, e, X: o => left ? o : W - 1 - o }; }
+function secSideType(wx, m) { const { e } = secSide(wx); return e >= SEC_E.hg[0] && e <= SEC_E.hg[1] && m >= 10 && m < 150 ? 'roof' : 'apron'; }
+function secSideColor(wx, wy, m) {
+  const { left, e, X } = secSide(wx), H0 = SEC_E.hg;
+  if (e >= H0[0] && e <= H0[1] && m >= 10 && m < 150) { /* a hangar roof, painted as the arena's: warning stripes along its near edge, ribs every 8 rows, lit across its width */
+    if (m >= 142) return (((wx + m) >> 2) & 1) ? hexRGB('#d8b020') : hexRGB('#16141a');
+    if (e === H0[0] || e === H0[1] || m === 10) return C2.shadow;
+    const f = (left ? e - H0[0] : H0[1] - e) / (H0[1] - H0[0] + 1), l = 0.18 + 0.7 * Math.sin(PI * f) * (1 - f * 0.35) - (m % 8 === 0 ? 0.16 : 0);
+    return C2.gas[pickI(5, l, wx, wy)]; }
+  if (!secPc || secPc.W !== W) { const sd = f => { const x01 = o => [Math.min(f(o[0]), f(o[1])), Math.max(f(o[0]), f(o[1]))]; return { rw: x01(SEC_E.rw), tw: x01(SEC_E.tw), lk: x01(SEC_E.lk) }; }; secPc = { W, L: sd(o => o), R: sd(o => W - 1 - o) }; }
+  const P = left ? secPc.L : secPc.R, rw = P.rw, tw = P.tw, lk = P.lk, yk = wy - m;
+  if (wx >= rw[0] && wx <= rw[1]) return winterAirPix(SEC_A, { k: 'runway', x0: rw[0], x1: rw[1], y0: -1e9, y1: 1e9, ends: [-1e9, 1e9] }, wx, wy, wx, wy);
+  if (wx >= tw[0] && wx <= tw[1]) return winterAirPix(SEC_A, { k: 'taxi', x0: tw[0], x1: tw[1], y0: -1e9, y1: 1e9 }, wx, wy, wx, wy);
+  if (wx >= lk[0] && wx <= lk[1]) for (const my of [175, 232]) if (Math.abs(m - my) <= 7) return winterAirPix(SEC_A, { k: 'taxi', link: true, x0: lk[0], x1: lk[1], y0: yk + my - 7, y1: yk + my + 7 }, wx, wy, wx, wy);
+  if (e >= SEC_E.sx - 25 && e <= SEC_E.sx + 12) for (const my of SEC_E.sm) if (Math.abs(m - my) <= 11) { const c = winterAirPix(SEC_A, { k: 'stand', x: X(SEC_E.sx), y: yk + my, tx: X(SEC_E.tw[1] + 1) }, wx, wy, wx, wy); if (c) return c; }
+  return secretApron(wx, wy);
+}
 function secretType(wx, wy) {
-  const m = secM(wy);
-  if (wx >= 36 && wx < 188 && m >= 10 && m < 150) return 'roof';
-  if (wx < 36 || wx >= 188) { for (const ty of [40, 120, 200, 270]) if ((wx - (wx < 36 ? 18 : 206)) ** 2 + (m - ty) ** 2 < 144) return 'roof'; }
+  const m = secM(wy), u = wx - AX(0);
+  if (W > SW && (u < 0 || u >= SW)) return secSideType(wx, m);
+  if (u >= 36 && u < 188 && m >= 10 && m < 150) return 'roof';
+  if (u < 36 || u >= 188) { for (const ty of [40, 120, 200, 270]) if ((u - (u < 36 ? 18 : 206)) ** 2 + (m - ty) ** 2 < 144) return 'roof'; }
   return 'apron';
 }
 function secretColor(wx, wy) {
-  const m = secM(wy);
-  if (wx >= 36 && wx < 188 && m >= 10 && m < 150) {
+  const m = secM(wy), u = wx - AX(0); /* (u: a place in the 224 px arena, which lies in the middle of the wide world: AX(0) is 0 at 224) */
+  if (W > SW && (u < 0 || u >= SW)) return secSideColor(wx, wy, m);
+  if (u >= 36 && u < 188 && m >= 10 && m < 150) {
     if (m >= 142) { const hz = (((wx + m) >> 2) & 1); return hz ? hexRGB('#d8b020') : hexRGB('#16141a'); }
-    if (wx === 36 || wx === 187 || m === 10) return C2.shadow;
-    const f = (wx - 36) / 152, l = 0.18 + 0.7 * Math.sin(PI * f) * (1 - f * 0.35) - (m % 8 === 0 ? 0.16 : 0);
+    if (u === 36 || u === 187 || m === 10) return C2.shadow;
+    const f = (u - 36) / 152, l = 0.18 + 0.7 * Math.sin(PI * f) * (1 - f * 0.35) - (m % 8 === 0 ? 0.16 : 0);
     return C2.gas[pickI(5, l, wx, wy)];
   }
-  if (wx < 36 || wx >= 188) {
-    const cx = wx < 36 ? 18 : 206;
-    for (const ty of [40, 120, 200, 270]) { const r = Math.hypot(wx - cx, m - ty); if (r < 12) { if (r > 11) return C2.metal[0]; return C2.metal[pickI(5, 0.85 - r / 12 * 0.4 + (wx < cx && m < ty ? 0.1 : -0.05), wx, wy)]; } if (r < 13.5 && wx % 2 === 0) return C2.shadow; }
+  if (u < 36 || u >= 188) {
+    const cx = u < 36 ? 18 : 206;
+    for (const ty of [40, 120, 200, 270]) { const r = Math.hypot(u - cx, m - ty); if (r < 12) { if (r > 11) return C2.metal[0]; return C2.metal[pickI(5, 0.85 - r / 12 * 0.4 + (u < cx && m < ty ? 0.1 : -0.05), wx, wy)]; } if (r < 13.5 && u % 2 === 0) return C2.shadow; }
   }
-  const pr = Math.hypot(wx - 112, m - 225);
-  if (pr > 33 && pr < 38) return ((Math.atan2(m - 225, wx - 112) * 6 / PI + 12) | 0) % 2 ? hexRGB('#d8b020') : hexRGB('#1e1c22');
-  if (pr < 30 && (Math.abs(wx - 112) < 1.2 || Math.abs(m - 225) < 1.2)) return hexRGB('#d8d6cc');
-  if (m >= 150 && m < 188 && Math.abs(wx - 112) < 1 && (m >> 2) % 2) return hexRGB('#d8b020');
+  const pr = Math.hypot(u - 112, m - 225);
+  if (pr > 33 && pr < 38) return ((Math.atan2(m - 225, u - 112) * 6 / PI + 12) | 0) % 2 ? hexRGB('#d8b020') : hexRGB('#1e1c22');
+  if (pr < 30 && (Math.abs(u - 112) < 1.2 || Math.abs(m - 225) < 1.2)) return hexRGB('#d8d6cc');
+  if (m >= 150 && m < 188 && Math.abs(u - 112) < 1 && (m >> 2) % 2) return hexRGB('#d8b020');
   return secretApron(wx, wy);
 }
 // The generated airfield (CityGen addAirfield; before it the city's addArenaField, whose pieces 'pad', 'heli' and 'line' are painted here too): its pieces painted exactly as the Campaign's final airfield paints them (secretColor), each at its own
@@ -16974,18 +16998,36 @@ function planArena(p) {
 }
 let finalCache = { k: null, y: null };
 function finalStartY() { const ck = world.stageBaseP + '|' + world.curTheme; if (finalCache.k === ck) return finalCache.y; let y = null; for (let q = world.stageBaseP; q < world.stageBaseP + 90; q++) { const I = info(q); if (I.b === 'secret' && I.th === 5) { y = -q * CH + CH; break; } } finalCache = { k: ck, y }; return y; }
+/* The wide world's side airbases (W > SW; see secSideColor for the ground): for each side and each pattern period k, a tank patrolling the apron below the hangars (about half of them) and two planes on their stands. A plane starts only while the screen shows it, one at
+   a time (sideTakeoff, in the parked plane's update). Placed from the hash of k and the side, not from Math.random, so it is the same on every pass. */
+function sideBase(k, kP, wy0, K) {
+  const X = (left, o) => left ? o : W - 1 - o;
+  for (const left of [true, false]) {
+    const sd = left ? 0 : 1, yt = kP + 168;
+    if (yt >= wy0 && yt < wy0 + CH && hash(k * 2 + sd, 923) < 0.5) world.enemies.push(G(hash(k * 2 + sd, 927) < 0.3 ? 'htank' : 'tank', X(left, 60), yt, tankStats(K({ road: false, hd: left ? 0 : PI, v: 0.22, patrol: [[X(left, 52), yt], [X(left, 105), yt]], pi: 1 }))));
+    SEC_E.sm.forEach((m, i) => { const yp = kP + m; if (yp >= wy0 && yp < wy0 + CH && hash(k * 4 + sd * 2 + i, 931) < 0.85) world.enemies.push(G('parked', X(left, SEC_E.sx), yp, K({ hd: PI / 2, dep: 150 + Math.floor(hash(k * 4 + sd * 2 + i, 937) * 420) }))); });
+  }
+}
+function sideTakeoff(e) { /* a plane on a side airfield: waits while the screen has it in view, then (at most one every seven seconds) taxis and takes off as a fighter, as the airbase scene's planes do */
+  if (e.takeoff) { if (--e.takeoff <= 0) { const f = mkFighter(e.x, e.y, -PI / 2, 1.6, { turn: 0.042, fireAt: 40 }); f.hp0 = f.hp; e.dead = true; boom(e.x, e.y, 8, 'a'); world.enemies.push(f); } return; }
+  const x0 = vfX0(); if (e.x < x0 - 20 || e.x > x0 + SW + 20 || e.y < 12 || e.y > H * 0.6) return;
+  if (e.dep > 0) { e.dep--; return; }
+  if (gf - (world.depAt ?? -1e9) < 420) return;
+  world.depAt = gf; e.takeoff = 70; e.taxi = 70; e.v = 0.5; sfx('drone');
+}
 function finalAirfield(p) {
   const I = info(p); if (I.th !== 5 || I.b !== 'secret') return;
   if (I.plan) { planArena(p); return; } /* (the city's generated arena: its targets stand in the plan's arena slots) */
   const wy0 = -p * CH, m = hpm(), K = o => Object.assign(o, { keep: true, noGuard: true }), y0 = finalStartY(), off = secOff();
   for (let k = Math.floor((wy0 + off) / SEC_P); k <= Math.floor((wy0 + CH + off) / SEC_P); k++) { const kP = k * SEC_P - off; // (the pattern's offset, see secOff)
     [40, 120, 200, 270].forEach((mm, ri) => { const y = kP + mm; if (y < wy0 || y >= wy0 + CH) return; const idx = k * 4 + ri;
-      for (const [x, gun] of [[18, idx % 2 === 0], [206, idx % 2 !== 0]]) world.enemies.push(gun ? G('flak', x, y, K({ ga: PI / 2, cd: rnd(60, 140) | 0, barrels: flakBarrels() })) : G('fuel', x, y, K({}))); });
+      for (const [x, gun] of [[AX(18), idx % 2 === 0], [AX(206), idx % 2 !== 0]]) world.enemies.push(gun ? G('flak', x, y, K({ ga: PI / 2, cd: rnd(60, 140) | 0, barrels: flakBarrels() })) : G('fuel', x, y, K({}))); });
     const yt = kP + 168;
-    if (yt >= wy0 && yt < wy0 + CH && hash(k, 919) < 0.55) world.enemies.push(G('tank', 60, yt, tankStats(K({ road: false, hd: 0, v: 0.25, patrol: [[46, yt], [178, yt]], pi: 1 }))));
+    if (yt >= wy0 && yt < wy0 + CH && hash(k, 919) < 0.55) world.enemies.push(G('tank', AX(60), yt, tankStats(K({ road: false, hd: 0, v: 0.25, patrol: [[AX(46), yt], [AX(178), yt]], pi: 1 }))));
+    if (W > SW) sideBase(k, kP, wy0, K); /* (the wide world: the airbase to both sides of the arena) */
     if (y0 !== null && kP + 225 < y0 && kP + 225 > y0 - 2 * SEC_P) {
-      for (const x of [62, 162]) { const yp = kP + 225; if (yp >= wy0 && yp < wy0 + CH) world.enemies.push(G('parked', x, yp, K({ hd: PI / 2 }))); }
-      for (const [x, dy] of [[56, 0], [64, 9], [168, 0]]) { const yc = kP + 290 + dy; if (yc >= wy0 && yc < wy0 + CH) world.enemies.push(G(dy ? 'drums' : 'crate', x, yc, K({ hp: 3 * m, hw: 4, hh: 4, score: 150, rad: 6 }))); }
+      for (const x of [AX(62), AX(162)]) { const yp = kP + 225; if (yp >= wy0 && yp < wy0 + CH) world.enemies.push(G('parked', x, yp, K({ hd: PI / 2 }))); }
+      for (const [x, dy] of [[AX(56), 0], [AX(64), 9], [AX(168), 0]]) { const yc = kP + 290 + dy; if (yc >= wy0 && yc < wy0 + CH) world.enemies.push(G(dy ? 'drums' : 'crate', x, yc, K({ hp: 3 * m, hw: 4, hh: 4, score: 150, rad: 6 }))); }
     }
   }
 }
@@ -17202,7 +17244,7 @@ function laserAim(F, cx, cy) { const t = F.who && !F.who.dead ? F.who : nearShip
 const LANCE = { podX: 92, podY: 6, hp: 160, hw: 8, hh: 11, charge: 70, aim: 45, close: 90, hold: 40, fade: 8, from: 120, gap: [64, 52, 48], half: 2.6, start: 36 };
 function lanceEnds(e, F) { /* the beams' end points on the screen's bottom edge: from outside the screen to the pinch (ease), per side (-1 left, 1 right) */
   const f = F.ph === 'charge' ? 1 : Math.min(1, F.t / LANCE.close), z = F.ph === 'charge' ? 1 : f * f * (3 - 2 * f), g = LANCE.gap[clamp(settings.diff | 0, 0, 2)] / 2;
-  return { '-1': (F.cx - g) * z + (-LANCE.start) * (1 - z), '1': (F.cx + g) * z + (W + LANCE.start) * (1 - z) };
+  const x0 = vfX0(); /* (the wide world: the beams come in from the screen's sides, not the world's) */ return { '-1': (F.cx - g) * z + (x0 - LANCE.start) * (1 - z), '1': (F.cx + g) * z + (x0 + SW + LANCE.start) * (1 - z) };
 }
 function lancePods(e) { return e.parts.filter(p => p.k === 'lance' && !p.off && !p.dead); }
 function skyLance(e, ea) {
@@ -17215,9 +17257,9 @@ function skyLance(e, ea) {
     if (e.fl || e.stun > 0 || !hasT() || (e.flN || 0) <= e.lnBase) return;
     if (e.lnFlN !== e.flN) { e.lnFlN = e.flN; e.lnDone = false; }
     if (e.lnDone || (e.flT || 0) < LANCE.from) return;
-    e.lnDone = true; e.ln = { ph: 'charge', t: 0, cx: clamp(nearShip(e.x, e.y).x, 70, W - 70) }; sfx('fcharge'); return; }
+    e.lnDone = true; e.ln = { ph: 'charge', t: 0, cx: clamp(nearShip(e.x, e.y).x, vfX0() + 70, vfX0() + SW - 70) }; sfx('fcharge'); return; }
   const F = e.ln; F.t++;
-  if (F.ph === 'charge') { if (F.t <= LANCE.aim) F.cx = clamp(nearShip(e.x, e.y).x, 70, W - 70); if (F.t >= LANCE.charge) { F.ph = 'fire'; F.t = 0; sfx('fbeam'); feel.shake = Math.max(feel.shake, 3); } return; }
+  if (F.ph === 'charge') { if (F.t <= LANCE.aim) F.cx = clamp(nearShip(e.x, e.y).x, vfX0() + 70, vfX0() + SW - 70); if (F.t >= LANCE.charge) { F.ph = 'fire'; F.t = 0; sfx('fbeam'); feel.shake = Math.max(feel.shake, 3); } return; }
   const total = LANCE.close + LANCE.hold, env = Math.min(1, F.t / 10, (total + LANCE.fade - F.t) / LANCE.fade), ends = lanceEnds(e, F); feel.shake = Math.max(feel.shake, 1);
   for (const p of live) { const px = e.x + p.ox, py = e.y + p.oy, xi = ends[p.ox < 0 ? '-1' : '1'], dx = xi - px, dy = H + 40 - py, L = Math.hypot(dx, dy), c = dx / L, s = dy / L;
     if (gf % 2 === 0) { const d = rnd(20, 300); world.parts.push({ kind: 'spark', layer: 'a', x: px + c * d, y: py + s * d, vx: rnd(-0.5, 0.5), vy: rnd(-0.5, 0.5), life: 10, max: 10, col: Math.random() < 0.5 ? '#9ff0ff' : '#ffffff' }); }
@@ -18598,7 +18640,7 @@ const BOSSMOVE = {
     e.tilt = (e.tilt || 0) + (lean - (e.tilt || 0)) * 0.012;
     e.sag = (e.sag || 1) + ((1 - 0.016 * (4 - ea) - (ea === 0 ? 0.02 : 0)) - (e.sag || 1)) * 0.01;
     { const c = Math.cos(e.tilt), s = Math.sin(e.tilt); for (const p of e.parts) { p.ox = (p.box * c - p.boy * s) * e.sag * skySmall(); p.oy = (p.box * s + p.boy * c) * e.sag * skySmall(); } }
-    e.x = 112 + Math.sin(e.mt * 0.006 * sp) * (20 + (4 - ea) * 4) + e.tilt * 70; e.y = 110 + BY + Math.sin(e.mt * 0.01 * sp) * 12;
+    e.x = AX(112) /* (the middle of the wide world, on its landing pad) */ + Math.sin(e.mt * 0.006 * sp) * (20 + (4 - ea) * 4) + e.tilt * 70; e.y = 110 + BY + Math.sin(e.mt * 0.01 * sp) * 12;
     skyLaser(e, ea);
     if (bossLance()) skyLance(e, ea);
     for (const p of e.parts) if (p.k === 'engine' && p.dead && gf % 3 === 0) { smokePuff(e.x + p.ox, e.y + p.oy - 10, 'a'); if (Math.random() < 0.4) world.parts.push({ kind: 'fire', layer: 'a', x: e.x + p.ox + rnd(-2, 2), y: e.y + p.oy - 6, vx: 0, vy: -0.3, r: rnd(2, 3.5), life: 14, max: 14 }); }
@@ -18924,7 +18966,7 @@ const BOSS_FIGHT = {
     damageScale(e, p) { return p.k === 'core' && e.fl && e.fl.ph === 'charge' ? 1.6 : 1; }, // the open orb is vulnerable while it charges
     setup(e, sc) {
       const off = secOff(), wyPad = Math.floor((-30 - sc - 225 + off) / SEC_P) * SEC_P + 225 - off; // the landing pad (pattern offset: secOff)
-      Object.assign(e, { phase: 'parked', wx: 112, wy: wyPad, x: 112, y: wyPad + sc, scale: 0.72 * skySmall(), untarget: true });
+      Object.assign(e, { phase: 'parked', wx: AX(112), wy: wyPad, x: AX(112), y: wyPad + sc, scale: 0.72 * skySmall(), untarget: true });
       if (bossLance()) { /* the first loop's level 6, or a composed sortie's lance variant: two lance pods under the wing tips, folded away (off: not drawn, not hit) until the last act (skyLance); their health scales like the other parts' */
         const m = e.parts[0].maxhp / BOSS.skyfort.parts[0].hp; for (const sd of [-1, 1]) e.parts.push({ k: 'lance', ox: sd * LANCE.podX, oy: LANCE.podY, hp: LANCE.hp * m, maxhp: LANCE.hp * m, ang: PI / 2, cd: 999, hit: 0, dead: false, hw: LANCE.hw * skySmall(), hh: LANCE.hh * skySmall(), off: true }); }
     },
@@ -19843,7 +19885,7 @@ const ENT = {
     groundPos(e);
   } },
   fuel: { harmless: true, guarded: true, medals: 0.4, treesInFront: true, stats: { hp: 6, hw: 7, hh: 7, score: 300, rad: 9 }, update(e) { groundPos(e); } },
-  parked: { harmless: true, uncounted: true, showScore: true, medals: 0.5, stats: { hp: 3, hw: 8, hh: 7, score: 300, rad: 10 }, update(e) { if (e.taxi > 0) { e.taxi--; if (!blockedMove(e, 0, e.v)) e.wy += e.v; } groundPos(e); } },
+  parked: { harmless: true, uncounted: true, showScore: true, medals: 0.5, stats: { hp: 3, hw: 8, hh: 7, score: 300, rad: 10 }, update(e) { if (e.taxi > 0) { e.taxi--; if (!blockedMove(e, 0, e.v)) e.wy += e.v; } groundPos(e); if (e.dep !== undefined && !e.dead && !e.dying) sideTakeoff(e); } },
   boss: { harmless: true, stats: { hw: 32, hh: 86, score: 0 }, /* (score: set per boss by spawnBoss) */ update(e) {
     if (e.dying) {
       if (BOSS[e.kind].dyingDrift) BOSS[e.kind].dyingDrift(e);
