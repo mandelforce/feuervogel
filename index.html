@@ -9250,7 +9250,8 @@ SPR.rocketPod = rotSet(sprite(14, 26, x => {
 function lazySpr(name, make) { Object.defineProperty(SPR, name, { configurable: true, get() { const v = make(); Object.defineProperty(SPR, name, { value: v, writable: true, configurable: true }); return v; } }); }
 /* Level 4's first loop: Ravenhold is a ruin. The same floor image with the walls and the floor damaged (visual only): breaches in the curtain walls (the ground shows through, rubble in the
    gap), chipped battlements, the outer gate's arch a heap of stones, cracks and missing flagstones in the courtyards, scorch marks and a few shell craters, autumn leaves. Seeded by hash. */
-function ruinFloor(base, lay, leaf, kind) { /* (the ruin look as a function of the floor it damages: Ravenhold's in the first loop, a climate castle's own plan in the Daily Sortie; leaf: the scattered colours) */
+function atSW(fn) { if (W === SW) return fn(); const w0 = W; W = SW; try { return fn(); } finally { W = w0; } } /* (Ravenhold's floor images are always built 224 wide, as the castle is: in the wide world drawRaven puts them in the middle, whatever W was when they were first asked for) */
+function ruinFloor(base, lay, leaf, kind) { if (W !== SW) return atSW(() => ruinFloor(base, lay, leaf, kind)); /* (the ruin look as a function of the floor it damages: Ravenhold's in the first loop, a climate castle's own plan in the Daily Sortie; leaf: the scattered colours) */
   const [c, x] = mk(W, RV_H), Y = u => RV_GATE - u, h = (a, b) => hash(a * 13 + 7, b * 5 + 3), WALL = ['#2f2c28', '#413c35', '#524c43', '#645d52'], towers = [8, 432, 911, 1332];
   x.drawImage(base, 0, 0);
   const stones = (cx, cy, r, n, seed) => { for (let k = 0; k < n; k++) { const a = h(seed, k) * TAU, d = Math.sqrt(h(seed, k + 50)) * r, w = 2 + ((h(seed, k + 99) * 3) | 0), t = WALL[(h(seed, k + 150) * 4) | 0]; x.fillStyle = '#14110e'; x.fillRect(Math.round(cx + Math.cos(a) * d) + 1, Math.round(cy + Math.sin(a) * d * 0.8) + 1, w, 2); x.fillStyle = t; x.fillRect(Math.round(cx + Math.cos(a) * d), Math.round(cy + Math.sin(a) * d * 0.8), w, 2); } };
@@ -9711,6 +9712,7 @@ function ravenU(u, x, lay) {
   return 2;
 }
 function buildRavenFloor(lay) { /* lay: '' for Ravenhold, or a climate castle's own plan (ravenLay) */
+  if (W !== SW) return atSW(() => buildRavenFloor(lay));
   const [c, x] = mk(W, RV_H), img = x.createImageData(W, RV_H), a = img.data, okf = lay ? (px, u) => { const r = ravenU(u, Math.round(px), lay); return r === 3 || r === 4 || r === 5 || r === 7; } : () => true; /* (a decoration only where there is floor under it) */
   // a grim military keep: cool weathered stone, moss, a murky moat; the keep yard keeps its original colours
   const P = { water: ['#162a38', '#1d3648', '#244252'], wall: ['#2f2c28', '#413c35', '#524c43', '#645d52'], flag: ['#4a4743', '#57534e', '#615d57'], cob: ['#413e3a', '#4c4944', '#58554e'], path: ['#5e5546', '#6a6050'], plank: ['#4c3620', '#5c4226', '#30200f'], keep: ['#36333a', '#423e46', '#4c4852'] };
@@ -11024,7 +11026,7 @@ function classify(wx, wy) {
     const cf = I.th === 4 ? castleInfo() : null;
     if (!cf) tt = onRoad ? 'road' : 'grass';
     else { const dIn = cf.wy0 - wy;
-      if (run.sortie && run.sortie.autumn ? Math.abs(wx - 112) <= croadHW(dIn) && dIn > SEAM.n : Math.abs(wx - 112) <= 13 && dIn > 24) tt = 'croad'; /* (the first loop: the cobbled road starts after the blended seam and widens from the plan's 5 px to its 13 over 70 rows) */
+      if (run.sortie && run.sortie.autumn ? Math.abs(wx - AX(112)) <= croadHW(dIn) && dIn > SEAM.n : Math.abs(wx - AX(112)) <= 13 && dIn > 24) tt = 'croad'; /* (the first loop: the cobbled road starts after the blended seam and widens from the plan's 5 px to its 13 over 70 rows) */
       else if (onRoad && wy > cf.wyEnd - 8) tt = 'road';
       else if (cf.fields.some(f => wx >= f[0] && wx <= f[2] && wy >= f[1] && wy <= f[3])) tt = 'field';
       else tt = 'grass'; }
@@ -11159,7 +11161,7 @@ function pixelColor(wx, wy, rx) {
   if (b === 'secret' && tt !== 'rail') return secretColor(wx, wy);
   if (b === 'fortline' && tt === 'mud') return fortColor(wx, wy, rx);
   if (b === 'castle' && tt === 'grass') { const n = hash(wx, wy); if (n > 0.985) return hexRGB(run.sortie && run.sortie.autumn ? (n > 0.993 ? '#c8962a' : '#a4541c') : n > 0.993 ? '#f4d050' : '#e8e0f0'); } /* (the first loop's autumn: fallen leaves instead of flowers) */
-  if (tt === 'croad') { const dx = Math.abs(wx - 112), n = hash(wx * 3, wy * 5), cf2 = run.sortie && run.sortie.autumn ? castleInfo() : null; if (dx >= (cf2 ? croadHW(cf2.wy0 - wy) - 1 : 12)) return hexRGB(n < 0.5 ? '#3a3630' : '#4a443c'); const bx = (wx + ((wy >> 2) & 1) * 2) % 4, by = ((wy % 4) + 4) % 4; return hexRGB(bx === 0 || by === 0 ? '#4e4840' : n < 0.33 ? '#6e675c' : n < 0.66 ? '#7a7266' : '#857c6e'); }
+  if (tt === 'croad') { const dx = Math.abs(wx - AX(112)), n = hash(wx * 3, wy * 5), cf2 = run.sortie && run.sortie.autumn ? castleInfo() : null; if (dx >= (cf2 ? croadHW(cf2.wy0 - wy) - 1 : 12)) return hexRGB(n < 0.5 ? '#3a3630' : '#4a443c'); const bx = (wx + ((wy >> 2) & 1) * 2) % 4, by = ((wy % 4) + 4) % 4; return hexRGB(bx === 0 || by === 0 ? '#4e4840' : n < 0.33 ? '#6e675c' : n < 0.66 ? '#7a7266' : '#857c6e'); }
   if (b === 'castle' && tt === 'field' && run.sortie && run.sortie.autumn) { const n = vnoise(wx * 0.09, wy * 0.09) - 0.5; return (((wy >> 1) % 3) < 1 ? TRGB.dirt : TRGB.grass)[pickI((((wy >> 1) % 3) < 1 ? 4 : 5), 0.5 + n * 0.5, wx, wy)]; } /* (the first loop's autumn: ploughed rows and stubble where the castle's fields are) */
   if (tt === 'bridge') tt = 'river';
   if (tt === 'taxi') {
@@ -11261,17 +11263,17 @@ function castleInfo() {
   const ck = world.stageBaseP + '|' + world.curTheme + '|' + world.SEED; if (castleCache.base === ck) return castleCache.v;
   let v = null;
   for (let p = world.stageBaseP; p < world.stageBaseP + 90; p++) { const I = info(p); if (I.b === 'castle' && I.th === 4 && I.q >= 0) {
-    const wy0 = -p * CH + CH, wyEnd = wy0 - 110, tx = roadX(wyEnd), left = tx < 112;
-    const x0 = left ? Math.max(6, Math.min(Math.round(tx) - 36, 22)) : Math.min(W - 80, Math.max(Math.round(tx) - 36, 130));
+    const wy0 = -p * CH + CH, wyEnd = wy0 - 110, tx = roadX(wyEnd), ox = (W - SW) / 2 /* (the wide world: the castle road runs in the middle) */, left = tx < 112 + ox;
+    const x0 = left ? Math.max(6 + ox, Math.min(Math.round(tx) - 36, 22 + ox)) : Math.min(W - 80, Math.max(Math.round(tx) - 36, 130 + ox));
     const y0 = Math.round(wyEnd - 66);
     const fields = [[x0 - 2, y0 - 58, x0 + 74, y0 - 8]];
-    if (left && x0 > 40) fields.push([12, y0, x0 - 6, y0 + 68]); else if (!left && x0 + 80 < W - 30) fields.push([x0 + 78, y0, W - 12, y0 + 68]);
+    if (left && x0 > 40 + ox) fields.push([12 + ox, y0, x0 - 6, y0 + 68]); else if (!left && x0 + 80 < W - 30 - ox) fields.push([x0 + 78, y0, W - 12 - ox, y0 + 68]);
     v = { wy0, wyEnd, x0, y0, left, fields }; break; } }
   castleCache = { base: ck, v }; return v;
 }
 function farmAt(ci, cj) {
   { const fa = forestArenaFarm(ci, cj); if (fa !== undefined) return fa; } /* (the forest's generated arena: its own farms) */
-  { const cf = castleInfo(); if (cf && ci === (cf.x0 < 112 ? 0 : 1) && cf.y0 >= cj * 150 && cf.y0 < cj * 150 + 150) return { x0: cf.x0, y0: cf.y0, castle: true }; }
+  { const cf = castleInfo(); if (cf && ci === (cf.x0 < AX(112) ? 0 : 1) && cf.y0 >= cj * 150 && cf.y0 < cj * 150 + 150) return { x0: cf.x0, y0: cf.y0, castle: true }; }
   const key = cj * 64 + ci + 8; if (farmCache.has(key)) return farmCache.get(key);
   let f = null;
   if (ci >= 0 && ci <= 1 && hash(ci * 11 + 5, cj * 17 + 3) < 0.45 && themeAtWy(cj * 150 + 80) === 0) {
@@ -13729,7 +13731,7 @@ function sortiePlanLevel3(S) {
 // onto the high cliff coast, then the conifer forest with its gun sites, firebreaks, plantations, clearings and forest roads (the village,
 // the hidden airbase and the valley are forest for now), and the approach: meadow, a defence line, the road at x 112 where the castle road runs.
 function sortiePlanLevel4(S) {
-  S.plan = CityGen.generate({ seed: (S.rng(61) * 2147483647) | 0, preset: 'ironForest', params: Object.assign({ L: S.len * CH, segs: S.segs.map(g => ({ t: g.t, n: g.n })), roadEnd: 112 }, S.autumn ? { autumn: 1, lakes: 1 } : {}) }); S.planC0 = 0; S.planC1 = S.len; S.planY0 = -world.stageBaseP * CH + CH - 1;
+  S.plan = CityGen.generate({ seed: (S.rng(61) * 2147483647) | 0, preset: 'ironForest', params: Object.assign({ L: S.len * CH, segs: S.segs.map(g => ({ t: g.t, n: g.n })), roadEnd: AX(112) }, S.autumn ? { autumn: 1, lakes: 1 } : {}) }); S.planC0 = 0; S.planC1 = S.len; S.planY0 = -world.stageBaseP * CH + CH - 1;
   return S.plan;
 }
 // Level 5, The Winter Line: one plan over the whole level from its first chunk (the generator's winterLine, spec 20): the frozen sea with its
@@ -17237,8 +17239,8 @@ function drawKeepTower(e) {
 function ravenInit(e) {
   e.rvInit = true; e.hatches = [];
   const g = e.gateWy, m = hpm(), K = o => Object.assign(o, { keep: true, noGuard: true });
-  const add = (type, x, u, o) => { const en = G(type, x, g - u, K(o)); world.enemies.push(en); return en; };
-  const rk = rookieRun(), gun = (type, x, u, o, on) => { if (rk && !on) { const en = G(type, x, g - u, K(o)); en.dead = true; return en; } return add(type, x, u, o); }; // (Rookie: half the castle's guns are not there, RK; a left-out hatch stays in e.hatches as dead, so the hatch patterns skip it)
+  const add = (type, x, u, o) => { const en = G(type, AX(x), g - u, K(o)); world.enemies.push(en); return en; }; /* (everything is laid out for 224: in the wide world the castle stands in the middle, AX) */
+  const rk = rookieRun(), gun = (type, x, u, o, on) => { if (rk && !on) { const en = G(type, AX(x), g - u, K(o)); en.dead = true; return en; } return add(type, x, u, o); }; // (Rookie: half the castle's guns are not there, RK; a left-out hatch stays in e.hatches as dead, so the hatch patterns skip it)
   const loop = !!(run.sortie && run.sortie.autumn); /* level 4's first loop: Ravenhold is a ruin held by tanks: no gate guns, no wall guns, no AA towers, no hatches, no artillery; the inner gate is silent */
   if (!loop) add('cgate', 112, 10, { hp: 40 * m, cd: 60 });
   const en = !!run.sortie; // Enigma Run: the opening stretch of the keep yard is gentler (slower gate towers, wall guns that open up late)
@@ -17250,7 +17252,7 @@ function ravenInit(e) {
   }
   if (!loop) for (const x of [62, 162]) gun('bunker', x, 432, { ga: PI / 2, cd: rnd(60, 120) | 0 }, x === 62);
   // guns on both wall walks: a crossfire over the courtyards
-  if (!loop) for (const [k, u] of [110, 220, 330, 530, 650, 770].entries()) for (const x of [17, W - 17]) gun('bunker', x, u, { hp: 12 * m, hw: 9, hh: 9, score: 800, rad: 11, ga: PI / 2, cd: (rnd(40, 140)) | 0, opn: en ? 75 : 0 }, (k % 2 === 0) === (x === 17)); // (Rookie: one gun a row, left and right in turn)
+  if (!loop) for (const [k, u] of [110, 220, 330, 530, 650, 770].entries()) for (const x of [17, SW - 17]) gun('bunker', x, u, { hp: 12 * m, hw: 9, hh: 9, score: 800, rad: 11, ga: PI / 2, cd: (rnd(40, 140)) | 0, opn: en ? 75 : 0 }, (k % 2 === 0) === (x === 17)); // (Rookie: one gun a row, left and right in turn)
   // the inner gate: the advance stops in front of it until it is blasted open
   // the Ravens' secret project: a half-size Black Fortress prototype (The Moth in the looped versions) on the apron behind the keep, with mechanics
   const hull = mothOn() && !loop ? 'moth' : undefined, proto = add('proto', 112, 1214, Object.assign({ untarget: true, hull }, protoBox('proto', hull)));
@@ -17263,8 +17265,8 @@ function ravenInit(e) {
   add('bldg', 60, 760, { bk: 'chapel', hp: 22 * m, hw: 13, hh: 20, score: 2000, rad: 20 });
   add('bldg', 170, 820, { bk: 'rarmoury', hp: 16 * m, hw: 15, hh: 12, score: 2500, rad: 18 });
   for (const [dx, du] of [[-22, 0], [22, 6], [0, -18]]) add('drums', 170 + dx, 820 + du, { rad: 6 });
-  for (const ln of [[[80, 500], [150, 500]], [[150, 700], [70, 700]], [[36, 165], [188, 165]], [[188, 255], [36, 255]]]) add('tank', ln[0][0], ln[0][1], tankStats({ road: false, hd: PI / 2, v: 0.25, patrol: ln.map(([x, u]) => [x, g - u]), pi: 1 }));
-  for (const ln of [[[60, 980], [164, 980]], [[164, 1060], [60, 1060]]]) add('htank', ln[0][0], ln[0][1], tankStats({ road: false, hd: PI / 2, v: 0.18, patrol: ln.map(([x, u]) => [x, g - u]), pi: 1 }));
+  for (const ln of [[[80, 500], [150, 500]], [[150, 700], [70, 700]], [[36, 165], [188, 165]], [[188, 255], [36, 255]]]) add('tank', ln[0][0], ln[0][1], tankStats({ road: false, hd: PI / 2, v: 0.25, patrol: ln.map(([x, u]) => [AX(x), g - u]), pi: 1 }));
+  for (const ln of [[[60, 980], [164, 980]], [[164, 1060], [60, 1060]]]) add('htank', ln[0][0], ln[0][1], tankStats({ road: false, hd: PI / 2, v: 0.18, patrol: ln.map(([x, u]) => [AX(x), g - u]), pi: 1 }));
   if (!loop) for (const [x, u, on] of [[30, 230, 0], [194, 230, 1], [30, 690, 1], [194, 690, 0]]) gun('aatower', x, u, { hp: 24 * m, hw: 15, hh: 15, rad: 20, cd: 80 }, on);
   add('bldg', 40, 1000, { bk: 'barracks', hp: 18 * m, hw: 22, hh: 11, score: 1500, rad: 22 });
   add('bldg', 184, 1040, { bk: 'armoury', hp: 16 * m, hw: 15, hh: 12, score: 2500, rad: 18 });
@@ -17273,7 +17275,7 @@ function ravenInit(e) {
     for (const x of [58, 166]) add('htank', x, 408, tankStats({ road: false, hd: PI / 2, v: 0, dug: true }));
     for (const [x, u] of [[44, 560], [180, 700], [60, 800]]) add('tank', x, u, tankStats({ road: false, hd: PI / 2, v: 0, dug: true }));
     add('htank', 112, 900, tankStats({ road: false, hd: PI / 2, v: 0, dug: true })); }
-  else { const before = world.enemies.length; spawnArty(112, g - 860); for (let k = before; k < world.enemies.length; k++) Object.assign(world.enemies[k], { keep: true, noGuard: true }); }
+  else { const before = world.enemies.length; spawnArty(AX(112), g - 860); for (let k = before; k < world.enemies.length; k++) Object.assign(world.enemies[k], { keep: true, noGuard: true }); }
 }
 function castleUnits(e, grp) {
   const W0 = (sx, sy) => [e.wx - 112 + sx, e.wy + (sy - 300)], m = hpm();
@@ -17468,7 +17470,7 @@ function spawnBoss() {
   if (app.state === 'play') playSong(def.song || 'boss', false);
   const sc = Math.floor(world.scroll);
   const bossE = E('boss', { kind, x: kind === 'railgun' && def.x ? AX(def.x) /* (the supergun on its rails in the middle of the wide world) */ : def.x || W / 2, y: def.world ? -100 : def.y, surface: true, air: !!def.air, big: true, parts: ps, spin: 0, chargeT: 0, spot: 0, score: def.score * (run.loop + 1), onDead: bossDead });
-  if (def.world) { bossE.world = true; bossE.wx = 112; bossE.wy = -sc - 80 - 1120; bossE.x = 112; bossE.y = bossE.wy + sc; bossE.gateWy = bossE.wy + 1120; bossE.hw = 42; bossE.hh = 42; }
+  if (def.world) { bossE.world = true; bossE.wx = kind === 'castle' ? AX(112) /* (Ravenhold in the middle of the wide world) */ : 112; bossE.wy = -sc - 80 - 1120; bossE.x = bossE.wx; bossE.y = bossE.wy + sc; bossE.gateWy = bossE.wy + 1120; bossE.hw = 42; bossE.hh = 42; }
   if (def.setup) def.setup(bossE, sc);
   world.enemies.push(bossE);
 }
@@ -18616,7 +18618,7 @@ function drawProtoPlane(e, rot, sc, flames) {
    tower's parts harder. The first pass keeps the old castle. */
 function castleAerial(e) {
   e.aerialT0 = gf; const base = 200 * hpm() * bossK(), hp = base; /* (The Moth comes whole: nothing it loses is carried on) */
-  world.enemies.push(E('protoDuel', Object.assign({ x: 112, y: -70, keep: true, big: true, hp, maxhp: hp, untarget: true, castle: true, hull: 'moth' }, protoBox('protoDuel', 'moth')))); e.aerial = true; e.barHide = true; sfx('flyin');
+  world.enemies.push(E('protoDuel', Object.assign({ x: e.wx, y: -70, keep: true, big: true, hp, maxhp: hp, untarget: true, castle: true, hull: 'moth' }, protoBox('protoDuel', 'moth')))); e.aerial = true; e.barHide = true; sfx('flyin');
 }
 function castleWindmill(e, p, px, py, others, sp) { /* the keep's windmills: 3 arms while the tower's guns stand, then 4 and a counter-turning pair once its core is open */
   const open = others === 0, arms = open ? 4 : 3; if (!e.spin) e.spin = 0; e.wmT = (e.wmT || 0) + 1; if (e.wmT % 24 === 1 && ((e.wmT / 24) | 0) % 14 === 0) e.wmDir = -(e.wmDir || 1); const dir = e.wmDir || 1;
@@ -18624,6 +18626,19 @@ function castleWindmill(e, p, px, py, others, sp) { /* the keep's windmills: 3 a
   for (let k = 0; k < arms; k++) eshot(px, py, e.spin + k * TAU / arms, sp * 0.8);
   if (open) { e.spin2 = (e.spin2 || 0) - 0.11 * dir; if (e.wmT % 2 === 0) for (let k = 0; k < 2; k++) eshot(px, py, e.spin2 + k * PI, sp * 0.7); }
   if ((e.ringN = (e.ringN || 0) + 1) % (open ? 16 : 22) === 0) { ring(px, py, 16, sp * 0.7, e.mt * 0.1, 'B'); sfx('cannon'); }
+}
+/* The wide world (the Vogelfrei demo): the castle stands in the middle and the forest to each side of it, 112 px, has defenders of its own while the fight goes on: every 260 to 380 frames one group, in turn
+   tanks (a pair, a heavy one now and then) rolling down a verge on the left, fighters (a formation with its leader) over the right, then the other way round. They start above the screen, as the director's do,
+   and hold their fire off the screen like everything else (eshot). The draws are the boss's own, in its update, so a replay and the fixed seed see the same. Nothing at 224. */
+function castleFlanks(e) {
+  if (!e.stage1 || e.dying || e.wheel || world.quiet) return;
+  e.sideT = (e.sideT ?? 300) - 1; if (e.sideT > 0) return;
+  e.sideT = 260 + ((Math.random() * 120) | 0);
+  const n = e.sideN = (e.sideN | 0) + 1, k = (n - 1) >> 1, ox = (W - SW) / 2, tanks = n % 2 === 1, side = (k % 2 === 0) === tanks ? -1 : 1, xs = () => { const d = rnd(26, ox - 26); return side < 0 ? d : W - d; };
+  if (tanks) { const wy = -Math.floor(world.scroll) - 16, heavy = n % 4 === 3;
+    for (let i = 0; i < 2; i++) { const x = xs(), wy2 = wy - i * 34; if (!placeOK(x, wy2, 14)) continue; const heavyOne = heavy && i === 0;
+      world.enemies.push(G(heavyOne ? 'htank' : 'tank', x, wy2, tankStats({ road: false, hd: PI / 2, v: heavyOne ? 0.22 : 0.3, patrol: [[x + rnd(-14, 14), wy2 + 900]], pi: 0 }))); } }
+  else if (count('fighter') < 8) { const d = rnd(46, ox - 14); waveLeader(side < 0 ? d : W - d); }
 }
 const BOSSMOVE = {
   wolfpack(e) { world.scrollTarget = 0; return true; },
@@ -18646,7 +18661,7 @@ const BOSSMOVE = {
     if (e.stage1 && !e.dying && !e.wheel && (e.flyT = (e.flyT ?? 420) - 1) <= 0) { e.flyT = 900; waveLeader(); }
     for (const q of e.squads || []) if (!q.done && e.gateWy - q.u + sc > -6) {
       q.done = true; const wy0 = e.gateWy - q.u, n = 6 + ((Math.random() * 3) | 0), drill = q.k === 'down' ? [0, 0.22] : [q.d * 0.26, 0];
-      for (let i = 0; i < n; i++) { const row = i % 2, rank = i >> 1, wx = q.k === 'down' ? 106 + row * 12 : (q.d > 0 ? 28 - rank * 8 : W - 28 + rank * 8), wy = q.k === 'down' ? wy0 - rank * 8 : wy0 + row * 8;
+      for (let i = 0; i < n; i++) { const row = i % 2, rank = i >> 1, wx = AX(q.k === 'down' ? 106 + row * 12 : (q.d > 0 ? 28 - rank * 8 : SW - 28 + rank * 8)), wy = q.k === 'down' ? wy0 - rank * 8 : wy0 + row * 8;
         world.enemies.push(G('troop', wx, wy, { hd: 0, scared: 0, drill: drill.slice(), keep: true })); }
     }
     if (e.stage1 && !e.wheel && (e.patT = (e.patT ?? 90) - 1) <= 0) {
@@ -18655,6 +18670,7 @@ const BOSSMOVE = {
       const pick = h => pat === 0 ? h.row === 0 : pat === 1 ? h.row === 1 : pat === 2 ? h.row === 2 : pat === 3 ? (h.row + h.col) % 2 === 0 : h.row === h.col % 3;
       let n = 0; for (const h of live) if (pick(h)) { h.st = 'rise'; h.stT = 18; n++; } if (n) sfx('clunk');
     }
+    if (W > SW) castleFlanks(e);
     if (e.halt) { e.mt++; castleWheel(e); }
     return e.halt;
   },
@@ -19846,7 +19862,7 @@ const ENT = {
     // phase 3 adds a lunge at the player every 6 seconds: it telegraphs, dives, fires a wide fan at the low point and pulls back
     const lt = k % 360, lu = ph === 2 && lt >= 270 ? (lt - 270) / 90 : 0, lunge = Math.sin(lu * PI) * 75;
     e.blink = ph === 2 && lt >= 235 && lt < 270; e.flare = lunge / 75; // thrusters: blink in the 35 frames before the lunge, flare through it
-    e.x = 112 + Math.sin(k * (0.013 + ph * 0.004) + (e.px || 0)) * 66; e.y = 95 + BY + (e.yo || 0) + Math.sin(k * 0.027) * 16 + lunge;
+    e.x = (e.castle ? AX(112) : 112) + Math.sin(k * (0.013 + ph * 0.004) + (e.px || 0)) * 66; e.y = 95 + BY + (e.yo || 0) + Math.sin(k * 0.027) * 16 + lunge;
     if (ph === 2 && lt === 270 + 45 && hasT()) { const gx = e.x, gy = e.y + 20 * protoK(e); for (let i = -4; i <= 4; i++) eshot(gx, gy, PI / 2 + i * 0.2, bspeed() * 0.9); flash(gx, gy, 8); sfx('cannon'); }
     if (!hasT()) return;
     const burst = Math.round((46 - ph * 6) * fireSlow() * (e.weak ? 2.2 : 1));
@@ -21906,10 +21922,10 @@ function chunkTreesNear(wx, wy, r, out, seen) {
 let ravenAlpha = { src: null, a: null };
 function ravenCovers(wx, wy) {
   if (world.ravenGate === null || world.ravenGate === undefined) return false;
-  const yy = Math.round(wy - (world.ravenGate - RV_GATE)), xx = Math.round(wx); if (yy < 0 || yy >= RV_H || xx < 0 || xx >= W) return false;
+  const yy = Math.round(wy - (world.ravenGate - RV_GATE)), xx = Math.round(wx) - (W - SW) / 2 /* (the wide world: the floor image stands in the middle) */; if (yy < 0 || yy >= RV_H) return false; if (W > SW && (xx < 0 || xx >= SW)) return (yy >= 28 && yy < 56) || (yy >= 1404 && yy < 1426) /* (the moat runs on across both sides) */; if (xx < 0 || xx >= SW) return false;
   const src = run.sortie && run.sortie.autumn ? SPR.ravenFloorRuin : castleRuinOn() ? (castleSkin() ? castleRuinBase(castleSkin()) : SPR.ravenFloorRuinF) : SPR.ravenFloor;
-  if (ravenAlpha.src !== src) ravenAlpha = { src, a: src.getContext('2d').getImageData(0, 0, W, RV_H).data };
-  return ravenAlpha.a[(yy * W + xx) * 4 + 3] > 0;
+  if (ravenAlpha.src !== src) ravenAlpha = { src, a: src.getContext('2d').getImageData(0, 0, SW, RV_H).data };
+  return ravenAlpha.a[(yy * SW + xx) * 4 + 3] > 0;
 }
 function drawCanopy() {
   const sc = Math.floor(world.scroll), seen = new Set(), out = [];
@@ -21978,7 +21994,9 @@ function drawRaven() {
   const top = world.ravenGate - RV_GATE + Math.floor(world.scroll);
   if (top > H) { world.ravenGate = null; return; }
   const y0 = Math.max(0, -top), y1 = Math.min(RV_H, H - top);
-  if (y1 > y0) { ctx.drawImage(castleSkin() ? castleFloorSkin(castleSkin()) : run.sortie && run.sortie.autumn ? SPR.ravenFloorRuin : castleRuinOn() ? SPR.ravenFloorRuinF : SPR.ravenFloor, 0, y0, W, y1 - y0, 0, top + y0, W, y1 - y0); const t0 = Math.max(y0, RV_GATE - 910); if (y1 > t0) { ctx.fillStyle = 'rgba(10,10,22,0.1)'; ctx.fillRect(0, top + t0, W, y1 - t0); } }
+  if (y1 > y0) { const fl = castleSkin() ? castleFloorSkin(castleSkin()) : run.sortie && run.sortie.autumn ? SPR.ravenFloorRuin : castleRuinOn() ? SPR.ravenFloorRuinF : SPR.ravenFloor, ox = (W - SW) / 2; ctx.drawImage(fl, 0, y0, SW, y1 - y0, ox, top + y0, SW, y1 - y0); const t0 = Math.max(y0, RV_GATE - 910); if (y1 > t0) { ctx.fillStyle = 'rgba(10,10,22,0.1)'; ctx.fillRect(ox, top + t0, SW, y1 - t0); }
+    if (ox > 0) for (const [m0, m1] of [[28, 56], [1404, 1426]]) { /* the wide world: the moat's water runs on through the forest on both sides (the image's own water, tiled; nothing else of the castle stands there) */
+      const a = Math.max(y0, m0), b = Math.min(y1, m1); if (b > a) for (let x = 0; x < ox; x += 56) { const w = Math.min(56, ox - x); ctx.drawImage(fl, 20, a, w, b - a, x, top + a, w, b - a); ctx.drawImage(fl, 140, a, w, b - a, ox + SW + x, top + a, w, b - a); } } }
 }
 function drawMarkers() {
   const sc = Math.floor(world.scroll);

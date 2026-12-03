@@ -14,6 +14,7 @@
 //   5. the end: the boss falls, the level ends at the title, everything back at 224 (the world, the camera, the drawing); no resume record.
 //   6. Pause > Quit ends the demo the same way. 6b: two players: the camera on their midpoint, both ships held on the screen.
 //   6c. level 3's arena: the supergun, its rails, the yard's outer tracks and the yard of the plan are the 224 layout moved into the middle at 448, as they were at 224.
+//   6d. level 4's arena: Ravenhold, its gates, its wall guns and the road to it are the 224 layout moved into the middle at 448 (the forest at both sides has its own tanks and fighters); at 224 nothing moved.
 //   7. nothing left behind: the Campaign started afterwards is 224 wide, its plan too.
 import { chromium } from 'playwright';
 const PAGE = process.env.STARFALL_URL || 'http://localhost:8000/';
@@ -118,6 +119,17 @@ const ARENA = wide => J(`(() => { ${wide ? 'vfSetup();' : ''} startEnigma(3, fal
 const A4 = await ARENA(true), A2 = await ARENA(false);
 ok(A4.W === 448 && A4.kind === 'railgun' && A4.bx === 224 && A4.arenaRails.join() === '167,281' && A4.rails.join() === '130,167,205,243,281' && A4.pair.join() === '205,243' && !A4.err, `level 3 at 448: the supergun, its rails and the yard's outer tracks are in the middle (${JSON.stringify(A4)})`);
 ok(A2.W === 224 && A2.kind === 'railgun' && A2.bx === 112 && A2.arenaRails.join() === '55,169' && A2.rails.join() === '18,55,93,131,169' && A2.pair.join() === '93,131' && !A2.err && !A2.yardShift, `level 3 at 224 is as it was (${JSON.stringify(A2)})`);
+// ---------- 6d. level 4: Ravenhold in the middle of the wide world ----------
+/* the castle, its gates, the wall guns and the cobbled road to it are the 224 layout moved by 112 at 448; the side bands get tanks and fighters of their own, at 224 nothing */
+const CASTLE = wide => J(`(() => { ${wide ? 'vfSetup();' : ''} startEnigma(4, false); const S = run.sortie;
+    spawnBoss(); const b = world.enemies.find(e => e.type === 'boss'); let err = null, flank = 0, tanks = 0, planes = 0, xs = [], lo = 1e9, hi = -1e9;
+    try { for (let i = 0; i < 2400; i++) { if (app.state !== 'play') break; player.inv = 999; run.lives = 9; player.x = ${wide ? 224 : 112}; update();
+        if (i % 20 === 0) for (const e of world.enemies) { if (e.dead) continue; if (e.type === 'bunker' && e.keep) xs.push(Math.round(e.x)); if (${wide} && (e.x < 100 || e.x > 348)) { if (e.type === 'tank' || e.type === 'htank') tanks++; if (e.type === 'fighter') planes++; } } } render(); } catch (e) { err = e.message; }
+    const g2 = b.gate2, wallX = [Math.min(...xs), Math.max(...xs)], r = { W, kind: b.kind, bx: b.x, wx: b.wx, gate2: g2 && Math.round(g2.x), wallX, tanks: tanks > 0, planes: planes > 0, err }; toTitle(); return JSON.stringify(r); })()`);
+const K4 = await CASTLE(true), K2 = await CASTLE(false);
+ok(K4.W === 448 && K4.kind === 'castle' && K4.bx === 224 && K4.gate2 === 224 && K4.wallX.join() === '129,319' && !K4.err, `level 4 at 448: Ravenhold, its inner gate and its wall guns are in the middle (${JSON.stringify(K4)})`);
+ok(K4.tanks && K4.planes, `level 4 at 448: tanks and fighters come down the forest at both sides of the castle (${K4.tanks}, ${K4.planes})`);
+ok(K2.W === 224 && K2.kind === 'castle' && K2.bx === 112 && K2.gate2 === 112 && K2.wallX.join() === '17,207' && !K2.err, `level 4 at 224 is as it was (${JSON.stringify(K2)})`);
 
 // ---------- 7. nothing left behind ----------
 const C = await J('(() => { startEnigma(1, true); for (let i = 0; i < 120; i++) update(); render(); const r = { W, on: VF.on, planW: run.sortie.plan.W, ranked: run.ranked }; toTitle(); return JSON.stringify(r); })()');
