@@ -7,10 +7,11 @@
 //   node tests/survival-balance.mjs --route 5  take the Winter Line instead of the Iron Forest
 //   node tests/survival-balance.mjs --safe     draft Hull, Armour, Field repair and Talons before guns (default: guns first, a glass cannon)
 //   node tests/survival-balance.mjs --skill veteran   a bot with human limits (tests/skill-bot.js: rookie, veteran, ace) instead of the plain dodging bot
+//   node tests/survival-balance.mjs --guns SHA  take only these guns (S Scatter, L Lance, H Seekers, A Arc): one build, for comparing guns
 import { chromium } from 'playwright';
 import { readFileSync } from 'fs';
 const PAGE = process.env.STARFALL_URL || 'http://localhost:8000/';
-const loop = process.argv.includes('--loop'), ri = process.argv.indexOf('--route'), route = ri > 0 ? +process.argv[ri + 1] : 4, si = process.argv.indexOf('--skill'), skill = si > 0 ? process.argv[si + 1] : '', safe = process.argv.includes('--safe');
+const loop = process.argv.includes('--loop'), ri = process.argv.indexOf('--route'), route = ri > 0 ? +process.argv[ri + 1] : 4, si = process.argv.indexOf('--skill'), skill = si > 0 ? process.argv[si + 1] : '', safe = process.argv.includes('--safe'), gi = process.argv.indexOf('--guns'), only = gi > 0 ? process.argv[gi + 1] : '';
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 400, height: 760 } });
 await page.route(/workers\.dev/, r => r.abort());
@@ -22,6 +23,13 @@ const peek = code => page.evaluate(c => window.__sf(c), code);
 await peek(readFileSync(new URL('./harness.js', import.meta.url), 'utf8'));
 if (skill) await peek(readFileSync(new URL('./skill-bot.js', import.meta.url), 'utf8'));
 await peek(`(() => {
+  /* v0.9: the guns' range starts short, so the bot closes in as a player would: to 70 % of its longest gun's reach below the lowest plane above it, and in a boss
+     fight (a long one, worth the risk) to its shortest gun's reach below the boss's lowest part (at least 50 px); never above 30 % of the screen */
+  SF.prefY = ty => { const s = run.survival, p = player; if (!s || !p) return ty;
+    let hi = 0, lo = 1e9; for (const g of s.guns) { const r = g.evo ? H * 0.6 : g.w === 'A' ? SV_GUNS.A[g.L - 1].r : SV_GUNS[g.w][g.L - 1].rg * H; hi = Math.max(hi, r); lo = Math.min(lo, r); }
+    let y = -1, boss = false; for (const e of world.enemies) { if (e.dying || e.dead || e.y < 10) continue;
+      if (e.type === 'boss') { boss = true; for (const q of e.parts || []) if (!q.dead && !q.off) y = Math.max(y, e.y + (q.oy || 0) + (q.hh || 0)); } else if (!boss && !e.ground && e.y < p.y - 20) y = Math.max(y, e.y); }
+    return y < 0 ? ty : clamp(Math.min(ty, y + (boss ? Math.max(50, lo * 0.7) : hi * 0.7)), H * 0.3, ty); };
   window.BAL = { lv: [], cur: null, done: false, route: ${route}, loop: ${loop}, safe: ${safe} };
   const B = window.BAL, hit0 = svHit, medal0 = svMedal;
   svHit = function (c) { const s = run.survival, h0 = s.hp, r = hit0(c); if (B.cur) { const d = h0 - Math.max(0, s.hp); B.cur.dmg += d; B.cur.hits++; if (world.bossSpawned) B.cur.bdmg += d; } if (s.hp <= 0) { s.hp = 1; player.inv = SV.INV; return true; } return r; };
@@ -29,7 +37,7 @@ await peek(`(() => {
   const dm0 = dropMedals; B.src = {};
   dropMedals = function (x, y, n, mt) { const st = (new Error().stack || '').split(String.fromCharCode(10))[2] || '', f = (st.match(/at ([A-Za-z0-9_]+)/) || [])[1] || '?'; B.src[f] = (B.src[f] || 0) + n; return dm0(x, y, n, mt); };
   B.open = () => { const s = run.survival; B.cur = { lvN: s.lvN, loop: s.loop | 0, T0: s.T, boss: null, bossEnd: null, bdmg: 0, orbs0: s.tele.orbs, orbs: 0, cards0: s.tele.picks.length, cards: 0, lv0: s.lv, lv: 0, xp: 0, med: {}, dmg: 0, hits: 0, hp: 0, max: 0, guns: '' }; B.lv.push(B.cur); };
-  B.pick = () => { const s = run.survival, o = s.pick; const pr = k => k[0] === 'g' ? (s.guns.find(g => g.w === k[2]) ? 100 - s.guns.find(g => g.w === k[2]).L : 60) : (B.safe ? { hp: 97, armor: 96, regen: 94, dmg: 50, rate: 45, magnet: 25, talon: 92, laser: 10, nova: 5 } : { dmg: 50, rate: 45, hp: 40, armor: 38, regen: 30, magnet: 25, talon: 20, laser: 10, nova: 5 })[k] || 0;
+  B.pick = () => { const s = run.survival, o = s.pick; const pr = k => k[0] === 'g' ? (s.guns.find(g => g.w === k[2]) ? 100 - s.guns.find(g => g.w === k[2]).L : ${JSON.stringify(only)} && !${JSON.stringify(only)}.includes(k[2]) ? -1 : 60) : (B.safe ? { hp: 97, armor: 96, regen: 94, dmg: 50, rate: 45, magnet: 25, talon: 92, laser: 10, nova: 5 } : { dmg: 50, rate: 45, hp: 40, armor: 38, regen: 30, magnet: 25, talon: 20, laser: 10, nova: 5 })[k] || 0;
     let bi = 0; o.forEach((k, i) => { if (pr(k) > pr(o[bi])) bi = i; }); svChoose(bi); };
 })()`);
 await peek(`(SF.setMode('real'), startSurvival(${loop ? 1 : 0}), ${skill ? `SF.skill(SF.SKILL.${skill}), ` : ''}BAL.open(), 0)`);

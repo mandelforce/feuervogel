@@ -73,6 +73,7 @@ function decide() {
     bestY = e.type === 'boss' ? 1e9 : e.y; tgt = e.x;
     if (e.type === 'boss' && e.parts) { let bd = 1e9; for (const q of e.parts) if (!q.dead && !q.off) { const qx = e.x + (q.ox || 0), d = Math.abs(qx - p.x) + (q.k === 'core' ? 30 : 0); if (d < bd) { bd = d; tgt = qx; } } }
   }
+  if (SF.prefY) ty = SF.prefY(ty); // (as the harness bot: a test may move its height)
   if (!enemies.some(e => e.type === 'boss')) for (const it of world.items) if (it.y > 30 && it.y < H - 10 && (P.greed === Infinity || Math.hypot(it.x - p.x, it.y - p.y) <= P.greed)) { tgt = it.x; ty = clamp(it.y + 10, H * 0.45, H - 20); break; }
   // err: aim off by a drifting amount and now and then a wrong stick direction, both growing with the bullets in view
   let slip = 0;

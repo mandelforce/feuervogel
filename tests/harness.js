@@ -32,6 +32,7 @@ function bot() {
     bestY = e.type === 'boss' ? 1e9 : e.y; tgt = e.x;
     if (e.type === 'boss' && e.parts) { let bd = 1e9; for (const q of e.parts) if (!q.dead && !q.off) { const qx = e.x + (q.ox || 0), d = Math.abs(qx - p.x) + (q.k === 'core' ? 30 : 0); if (d < bd) { bd = d; tgt = qx; } } }
   }
+  if (window.SF && SF.prefY) ty = SF.prefY(ty); // (a test may move the bot's height: Survival's closes in to its guns' reach, tests/survival-balance.mjs)
   // chase pickups, except during a boss fight, where a player keeps under the boss
   if (!world.enemies.some(e => e.type === 'boss')) for (const it of world.items) if (it.y > 30 && it.y < H - 10) { tgt = it.x; ty = clamp(it.y + 10, H * 0.45, H - 20); break; }
   let best = [0, 0], bs = 1e18;
