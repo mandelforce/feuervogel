@@ -13897,7 +13897,7 @@ const SV = {
   DMG: { s: 14, b: 16, shell: 24, mega: 30, fbomb: 26, amine: 22, flame: 28, rocket: 32, mortar: 28, ram: 20, ramBig: 32 }, // HP a hit costs, by die()'s cause (v0.7, owner: "damage of enemy bullets needs to be higher": about 1.6x v0.6's)
   DMG0: 18, // a hit whose cause is not in DMG
   DMG_MIN: 0.025, DMG_MAX: 1.6, LOOP_DMG: 1.2, // hits cost 2.5 % more each minute of the run's clock, at most x1.6; the second loop x1.2 on top (svDmgK)
-  NEED0: 8, NEED_STEP: 15, NEED_SQ: 0, // XP for the next level: 8, then 15 more each level (svNeed; fitted to the bots' XP income for about level 6, 10, 14, 18 and 21 at the ends of loop 1's levels: docs/survival-design.md section 11)
+  NEED0: 8, NEED_STEP: 15, NEED_SQ: 0.3, // XP for the next level: 8, then 15 more each level plus 0.3 x (level - 1)² (late levels slower: owner) (svNeed; fitted to the bots' XP income for about level 6, 10, 14, 18 and 21 at the ends of loop 1's levels: docs/survival-design.md section 11)
   GRACE: 120 * 60, // the run's opening: hits cost half at 0:00, rising to the full cost at 2:00 (the ship starts at its weakest; v0.7 kept it: a veteran-like bot lost 157 HP in level 1 with 1:00)
   PULL: 18, // the medals' pull radius without the Magnet card; each card adds 22
   LASER_T: 100 / (45 * 60), LASER_MEDAL: 5, // the laser meter: full in 45 s by itself, each medal adds 5 %

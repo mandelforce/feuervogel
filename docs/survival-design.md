@@ -216,7 +216,7 @@ A full build is about 60 picks (guns: 2 new and 27 levels; passives: 30). Cards 
 - **Levels last 3:00** (`SV.T`); the set pieces' times are scaled to fit (`SV_LEVEL`), level 5's supply drop comes at 1:30.
 - **The difficulty clock** (`svD`): enemy health, density, bursts, revenge shots and the cost of hits follow the run's clock *without its boss fights* (`s.bT` counts them). With 3:00 levels the fights are a third of the run, and a long fight made every later level harder, which made the next fight longer again (a bot's loop 1 took 33 minutes).
 - **Medals:** a whole squadron pays **at most 3** (`SV.SQ_MEDALS`); a popcorn line of 8 or more makes one of them silver. Three kinds, worth (before the chain and the loop's x2): **bronze 1 XP** (every ordinary medal; in Survival the medal is drawn bronze), **silver 3** (elites, a long popcorn line, the Shadow Wing's three, a boss part shot off), **gold 10** (bosses: 2 at the first, one more every second level flown, 6 at the last; plus 3 silver). `SV.MV`, `svBossMedals`.
-- **The level path:** XP for the next level is 8 + 15 x (level - 1) (`svNeed`), fitted to the bots' measured income (below). 25 a level overshot: the build fell behind, it killed less, earned less, and the bosses took 3 to 7 minutes.
+- **The level path:** XP for the next level is 8 + 15 x (level - 1) + 0.3 x (level - 1)² (`svNeed`; the square term, owner's pick, slows only the late levels: about the same to level 10, a fifth more XP in all by level 40), fitted to the bots' measured income (below). 25 a level overshot: the build fell behind, it killed less, earned less, and the bosses took 3 to 7 minutes.
 - **Crates:** the boss's crate holds 2 orbs in loop 1 (3, or 5 at 30 %, in loop 2); the Shadow Wing's 1 (3 at 15 %); an elite drops a one-orb crate only the first time and every third after it, otherwise two silver medals (`SV.ELITE_CRATE`). An orb is drawn from what the build already has, weighted as the cards are, instead of always a carried gun's level.
 - **Hits** cost about 1.6x v0.6's (`SV.DMG`: a small bullet 14, a big one 16, a shell 24, flame 28, rockets 32), and rise 2.5 % a minute of the difficulty clock up to x1.6, x1.2 more in the second loop (`svDmgK`). Armour still takes its share off. Hits still cost half at 0:00, rising to full at 2:00 (`SV.GRACE`): at 1:00 a veteran-like bot lost 157 HP in level 1.
 - **Bosses** have **twice the health** (`SV.BOSS_HP`, on top of the clock's factor and its x5 cap; also the big pieces a boss brings into its fight, such as Ravenhold's prototype). From 8 s into the fight **planes join it** (`svEscort`): a wave every 5 s, 0.35 s sooner for each level flown (at least 2.2 s), at most 5 planes up plus 2 a level (the first boss light, the last of loop 2 with 23); from the fifth level now and then two waves at once. They are ordinary squadrons: shot down whole they pay their medals.
@@ -237,4 +237,13 @@ The two *plain* rows were measured just before the last change (the escort then 
 Loop 1 takes about 22 to 25 minutes with its bosses and results, both loops about 50. Squadron medals are still most of the medals *dropped* (dense waves), but each pays at most 3 and a bot collects only a part of them.
 
 **Watch next (from real play):** level 1's boss is long for a Scatter 5 ship (the veteran bot took 87 HP there); the second loop's last levels run past a full build (the bot was taking 0 to 1 cards a level by then).
+
+**With the square term (0.3), both loops:**
+
+| Bot | Ship level at the end of levels 1 / 2 / 3 / 4 / 6, then loop 2 | First evolution | Boss fights |
+|---|---|---|---|
+| plain | 6 / 11 / 13 / 16 / 18, then 21 / 24 / 27 / 32 / 34 (was 43) | 27:47 | 69 to 183 s in loop 1, 33 to 90 s in loop 2 |
+| veteran | 7 / 11 / 15 / 18 / 22, then 25 / 30 / 33 / 37 / 39 | 21:52 | 95 to 201 s in loop 1, 35 to 89 s in loop 2 |
+
+The build is still full by loop 2's level 4 (0 or 1 cards offered there): loop 2's double XP (`SV.LOOP_XP`) and its 3 or 5 orb boss crates outrun the curve, and loop 2's levels cost less damage than loop 1's last (until its last boss). Next to try: `SV.LOOP_XP` 1.5 and loop 2's boss crates at 2 orbs.
 
