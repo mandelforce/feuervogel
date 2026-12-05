@@ -1,4 +1,4 @@
-// Survival (Settings > Survival): Enigma level 1 for five minutes with HP, medals as XP and level-up cards.
+// Survival (Settings > Survival): Enigma level 1 for three minutes with HP, medals as XP and level-up cards.
 // Needs Node and Playwright; serve the folder first (python3 -m http.server 8000).
 //   node tests/survival.mjs             prints only failures and the number of checks that passed
 //   node tests/survival.mjs --verbose   also every check that passes, with what it measured
@@ -13,8 +13,9 @@
 //   8. the laser: holding still does not charge the ship; a full meter and C fire the beam; a half meter does nothing.
 //   9. flying 3,000 steps immortal: no error, air enemies appear.
 //  10. resume: the saved run comes back in the wide world with the same HP, level and clock.
-//  11. the clock: the boss comes at about 5:00.
+//  11. the clock: the boss comes at about 3:00.
 //  12. the 224 option: W 224, no wide camera.
+//  v0.7: medal XP by kind, at most 3 medals a squadron, elite/Wing/boss medals, hits rising with the clock, a boss's doubled health and its escort.
 //  13. nothing left behind: after the title run.survival is null, W 224; a Campaign afterwards has no Survival and a hit kills.
 import { chromium } from 'playwright';
 const PAGE = process.env.STARFALL_URL || 'http://localhost:8000/';
@@ -109,7 +110,7 @@ const Q = await J(`(() => { const s = run.survival; s.cd = 1e9; player.inv = 999
   id = make(); ps = planes(id); const one = ps[0]; const m3 = world.items.filter(i => i.kind === 'M').length; if (one) { s.sqs[id] = null; delete s.sqs[id]; kill(one); } out.med3 = world.items.filter(i => i.kind === 'M').length - m3;
   clean(); return JSON.stringify(out); })()`);
 ok(Q.n >= 3 && Q.reg && Q.need === Q.n, `svWave('dive', 2) makes a squadron of ${Q.n} planes, registered (need ${Q.need})`);
-ok(Q.med === Q.n && Q.sq === 1 && Q.gone, `a whole squadron shot down drops ${Q.med} medals (one per plane) and tele.sq +${Q.sq}`);
+ok(Q.med === Math.min(3, Q.n) && Q.sq === 1 && Q.gone, `a whole squadron of ${Q.n} shot down drops ${Q.med} medals (one per plane, at most 3) and tele.sq +${Q.sq}`);
 ok(Q.n2 >= 3 && Q.med2 === 0 && Q.sq2 === 0, `a wave of ${Q.n2} with all but one shot down drops no squadron medals (${Q.med2}) and does not count (${Q.sq2})`);
 ok(Q.med3 === 0, `a lone plane outside a registered squadron drops none (${Q.med3})`);
 
@@ -162,7 +163,7 @@ for (let k = 0; k < 400 && !boss; k++) {
   if (r.state !== 'play') { ok(false, 'the run ended before the boss: ' + JSON.stringify(r)); break; }
   if (r.boss) boss = r;
 }
-ok(boss && boss.t / 60 >= 280 && boss.t / 60 <= 320, `the boss comes at about 5:00 (${boss ? (boss.t / 60).toFixed(1) : '?'} s of the run clock)`);
+ok(boss && boss.t / 60 >= 170 && boss.t / 60 <= 200, `the boss comes at about 3:00 (${boss ? (boss.t / 60).toFixed(1) : '?'} s of the run clock)`);
 
 // ---------- 12. the 224 option ----------
 await peek('(toTitle(), settings.svWide = false, startSurvival(), 0)');
@@ -239,7 +240,7 @@ const CF = await J(`(() => { const s = run.survival; s.guns = [{ w: 'S', L: 10, 
 ok(CF.crate === null || CF.crate.every(k => typeof k === 'string'), `a crate on an almost maxed build draws only real cards (${JSON.stringify(CF.crate)})`);
 await peek('(svCrateClose(), 0)');
 const BD = await J(`(() => { const s = run.survival; s.crate = null; s.crateAt = 0; const e = E('heavy', { x: 100, y: 60, kind: 'x' }); e.dying = 220; const sh = feel.shake; svBossDown(e); return JSON.stringify({ d0: e.svD0, shake: feel.shake, crateAt: s.crateAt, gf, orbs: s.bossOrbs }); })()`);
-ok(BD.d0 === 220 && BD.shake >= 18 && BD.crateAt > BD.gf && BD.crateAt <= BD.gf + 150 && [3, 5].includes(BD.orbs), `svBossDown sets svD0, a shake and a crate time within 2.5 s (${JSON.stringify(BD)})`);
+ok(BD.d0 === 220 && BD.shake >= 18 && BD.crateAt > BD.gf && BD.crateAt <= BD.gf + 150 && [2, 3, 5].includes(BD.orbs), `svBossDown sets svD0, a shake and a crate time within 2.5 s (${JSON.stringify(BD)})`);
 await peek('(run.survival.crateAt = 0, 0)');
 const BM = await J(`(() => { const s = run.survival; s.crateAt = 0; const n0 = world.items.filter(i => i.kind === 'C').length; const e = E('heavy', { x: 100, y: 60, kind: 'x' }); e.dying = 90; svBossDown(e); const w = E('wing', { x: 120, y: 60 }); svSqKill(w); return JSON.stringify({ crates: world.items.filter(i => i.kind === 'C').length - n0, crateAt: s.crateAt }); })()`);
 ok(BM.crates === 2 && BM.crateAt === 0, `a mid-level boss (90 frames to die) and the Shadow Wing each drop a crate, no boss roulette (${JSON.stringify(BM)})`);
@@ -271,29 +272,31 @@ const WF = await J(`(() => { const s = run.survival, w0 = SV_LEVEL[6].wide; SV_L
 ok(WF.vf === false && WF.W === 224 && WF.lvN === 6, `a level marked wide: false flies at 224 inside a wide run (${JSON.stringify(WF)})`);
 const L6 = await J(`(() => { const s = run.survival; svLevelDone(); return JSON.stringify({ lvN: s.lvN, level: run.sortie && run.sortie.level, vf: VF.on, err: localStorage.getItem('starfall-lasterror') }); })()`);
 ok(L6.lvN === 6 && L6.level === 6 && L6.vf === true && !L6.err, `after level 5 comes level 6, back in the wide world (${JSON.stringify(L6)})`);
-const LE = await J(`(() => { const s = run.survival; svLevelDone(); svLoopGo(false); /* (v0.5: level 6 asks; land) */ return JSON.stringify({ state: app.state, end: s.end, rec: JSON.parse(localStorage.getItem('feuervogel-survival') || 'null') }); })()`);
-ok(LE.state === 'over' && LE.end === 'won' && LE.rec && LE.rec.last && LE.rec.last.won === true && LE.rec.last.level === 6, `finishing level 6 ends the run as a win with the record (${LE.state}, ${LE.end}, level ${LE.rec && LE.rec.last && LE.rec.last.level})`);
+const LE = await J(`(() => { const s = run.survival; svLevelDone(); return JSON.stringify({ state: app.state, end: s.end, open: document.getElementById('svAsk').classList.contains('open'), rec: JSON.parse(localStorage.getItem('feuervogel-survival') || 'null') }); })()`);
+ok(LE.state === 'over' && LE.end === 'won' && !LE.open && LE.rec && LE.rec.won1 === true && LE.rec.last && LE.rec.last.won === true && LE.rec.last.level === 6, `finishing level 6 ends the run as a win (no loop question), the record marks loop 1 won (${LE.state}, ${LE.end}, level ${LE.rec && LE.rec.last && LE.rec.last.level})`);
 await peek('(toTitle(), 0)');
 
-// ---------- v0.5: the second loop ----------
-/* level 6 of the first loop asks: land (the run is complete) or fly the Campaign's loop levels with the same build; the loop doubles medal XP,
-   every plane shot down fires back (popcorn half the time), and its level 6 ends the run as a win of loop 2 */
-await peek('(startSurvival(), 0)');
-const LP = await J(`(() => { const s = run.survival; s.lvN = 6; s.guns = [{ w: 'S', L: 7, evo: false }, { w: 'H', L: 5, evo: false }]; s.lv = 12; s.T = 31 * 3600; svLevelDone(); const ask = s.loopAsk; for (let i = 0; i < 3; i++) update();
-  const open = document.getElementById('svAsk').classList.contains('open'), nBtn = document.querySelectorAll('#svAsk button').length; svLoopGo(true);
-  const r = { ask, open, nBtn, loop: s.loop, lvN: s.lvN, level: run.sortie && run.sortie.level, loops: run.loops, W, vf: VF.on, guns: s.guns.map(g => g.w + g.L).join(), lv: s.lv, state: app.state, msg: '' };
+// ---------- v0.8: loop 2, its own run ----------
+/* loop 2 is a run of its own from the title (Settings > Survival, the Loop button, open once loop 1 has been won): from zero (Scatter 1,
+   ship level 1, 100 HP) on the Campaign's loop levels; every plane shot down fires back, enemies have 25 % more health, medals give 1 XP;
+   its level 6 ends the run as a win of loop 2 */
+const UI = await J(`(() => { const rec = localStorage.getItem('feuervogel-survival'), r = {}; const b = document.getElementById('sSurvL');
+  localStorage.setItem('feuervogel-survival', '{}'); settings.svLoop = 1; svLoopUI(); r.lockT = b.textContent; r.lockD = b.disabled; r.lockL = settings.svLoop;
+  localStorage.setItem('feuervogel-survival', rec); svLoopUI(); r.openD = b.disabled; b.click(); r.t1 = b.textContent; r.l1 = settings.svLoop; b.click(); r.t0 = b.textContent; r.l0 = settings.svLoop;
+  return JSON.stringify(r); })()`);
+ok(UI.lockT === 'Loop 1' && UI.lockD && UI.lockL === 0, `before loop 1 is won the Loop button is shut at Loop 1 (${JSON.stringify(UI)})`);
+ok(!UI.openD && UI.t1 === 'Loop 2' && UI.l1 === 1 && UI.t0 === 'Loop 1' && UI.l0 === 0, `after a win it switches Loop 1 <-> Loop 2 and settings.svLoop (${UI.t1}/${UI.l1}, ${UI.t0}/${UI.l0})`);
+await peek('(startSurvival(1), 0)');
+const LP = await J(`(() => { const s = run.survival, r = { loop: s.loop, lvN: s.lvN, level: run.sortie && run.sortie.level, loops: run.loops, W, vf: VF.on, guns: s.guns.map(g => g.w + g.L).join(), lv: s.lv, hp: s.hp, state: app.state };
   const x0 = s.xp; run.medalMul = 1; s.need = 1e9; svMedal(); r.xp = +(s.xp - x0).toFixed(2);
+  const lp = run.loop; r.hk = hpm(); run.loop = 0; r.hk0 = hpm(); run.loop = lp;
   for (let i = 0; i < 60; i++) { player.inv = 999; update(); }
   const b0 = world.ebul.length; for (let i = 0; i < 50; i++) svRevenge({ x: player.x, y: Math.max(20, player.y - 110), pop: 0 }); r.rev = world.ebul.length - b0;
   return JSON.stringify(r); })()`);
-ok(LP.ask && LP.open && LP.nBtn === 2, `after level 6 the run asks: land or fly the second loop (${JSON.stringify({ ask: LP.ask, open: LP.open, n: LP.nBtn })})`);
-ok(LP.loop === 1 && LP.lvN === 1 && LP.level === 1 && LP.loops === 1 && LP.W === 448 && LP.vf && LP.guns === 'S7,H5' && LP.lv === 12 && LP.state === 'play', `the second loop flies the Campaign's loop level 1 at 448 with the same build (${JSON.stringify(LP)})`);
-ok(LP.xp === 2 && LP.rev === 50, `in the loop a medal gives double XP and every plane shot down fires back (xp ${LP.xp}, ${LP.rev}/50)`);
-const LP2 = await J(`(() => { const s = run.survival; s.lvN = 6; svLevelDone(); return JSON.stringify({ ask: s.loopAsk, state: app.state, end: s.end, rec: JSON.parse(localStorage.getItem('feuervogel-survival') || 'null') }); })()`);
-ok(!LP2.ask && LP2.state === 'over' && LP2.end === 'won' && LP2.rec.last.loop === 1, `the loop's level 6 ends the run as a win of loop 2 (${JSON.stringify({ ask: LP2.ask, state: LP2.state, end: LP2.end, loop: LP2.rec.last.loop })})`);
-await peek('(toTitle(), startSurvival(), 0)');
-const LD = await J(`(() => { const s = run.survival; s.lvN = 6; svLevelDone(); svLoopGo(false); return JSON.stringify({ state: app.state, end: s.end, loop: s.loop, rec: JSON.parse(localStorage.getItem('feuervogel-survival') || 'null').last.loop }); })()`);
-ok(LD.state === 'over' && LD.end === 'won' && LD.loop === 0 && LD.rec === 0, `landing ends the run complete after the first loop (${JSON.stringify(LD)})`);
+ok(LP.loop === 1 && LP.lvN === 1 && LP.level === 1 && LP.loops === 1 && LP.W === 448 && LP.vf && LP.guns === 'S1' && LP.lv === 1 && LP.hp === 100 && LP.state === 'play', `loop 2 starts from zero on the Campaign's loop level 1 at 448 (${JSON.stringify(LP)})`);
+ok(LP.xp === 1 && LP.rev === 50 && LP.hk / LP.hk0 > 1.15 && LP.hk / LP.hk0 < 1.3, `in loop 2 a medal gives 1 XP, every plane shot down fires back, enemies have the Campaign's loop health (xp ${LP.xp}, ${LP.rev}/50, x${(LP.hk / LP.hk0).toFixed(2)})`);
+const LP2 = await J(`(() => { const s = run.survival; s.lvN = 6; svLevelDone(); return JSON.stringify({ state: app.state, end: s.end, rec: JSON.parse(localStorage.getItem('feuervogel-survival') || 'null') }); })()`);
+ok(LP2.state === 'over' && LP2.end === 'won' && LP2.rec.last.loop === 1 && LP2.rec.won2 === true, `loop 2's level 6 ends the run as a win of loop 2 (${JSON.stringify({ state: LP2.state, end: LP2.end, loop: LP2.rec.last.loop, won2: LP2.rec.won2 })})`);
 await peek('(toTitle(), 0)');
 
 // ---------- v0.6: feel (small freezes, the shake setting, the run summary) ----------
@@ -326,6 +329,36 @@ const PC = await J(`(() => { const s = run.survival; s.T = 6 * 3600; const n = s
 ok(PC.n >= 8 && PC.n <= 16 && PC.pops >= PC.n - 3 && PC.hp > 0 && PC.hp <= 2.21, `a popcorn swarm is a line of 8 to 16 weak planes, health 1 + 0.2 a minute whatever the clock's factor (${JSON.stringify(PC)})`);
 ok(PC.burst.bn === 1 && PC.burst.next === 14, `at 6:00 a fighter's shot is a burst: two more, 9 frames apart (${JSON.stringify(PC.burst)})`);
 ok(PC.far >= 130 && PC.far <= 230 && PC.near === 0, `a plane shot down at 12:00 fires back about 45 % of the time, never point-blank (${PC.far}/400, near ${PC.near})`);
+await peek('(toTitle(), 0)');
+
+// ---------- v0.7: balance (3:00 levels, medals at most 3 a squadron, bronze/silver/gold, harder hits, stronger bosses with an escort) ----------
+await peek('(startSurvival(), 0)'); await peek(READY);
+const V7 = await J(`(() => { const s = run.survival, r = {}; s.cd = 1e9; s.need = 1e9; run.medalMul = 1; run.medalT = 0;
+  const xp = mt => { const x0 = s.xp; run.medalMul = 1; svMedal(0, mt); return +(s.xp - x0).toFixed(2); }; r.xb = xp(undefined); r.xs = xp('s'); r.xg = xp('g');
+  const meds = () => world.items.filter(i => i.kind === 'M'); world.items = [];
+  s.sqs[901] = { need: 12, k: 11, at: gf }; svSqKill({ x: 100, y: 100, sq: 901, type: 'fighter' }); r.pop = meds().map(i => i.mt || 'b').sort().join(''); world.items = [];
+  s.sqs[902] = { need: 5, k: 4, at: gf }; svSqKill({ x: 100, y: 100, sq: 902, type: 'fighter' }); r.five = meds().map(i => i.mt || 'b').join(''); world.items = [];
+  s.eliteK = 0; const el = () => { svSqKill({ x: 100, y: 100, elite: 1, type: 'heavy' }); const o = world.items.map(i => i.kind + (i.kind === 'C' ? i.n : i.mt || '')).sort().join(); world.items = []; return o; }; r.elite = el(); r.elite2 = el(); el(); r.elite4 = el();
+  svSqKill({ x: 100, y: 100, type: 'wing' }); r.wing = world.items.filter(i => i.kind === 'M').map(i => i.mt).join(''); r.wingN = (world.items.find(i => i.kind === 'C') || {}).n; world.items = [];
+  r.bm0 = svBossMedals().join(''); const lt = s.tele.lvT; s.tele.lvT = [1, 2, 3, 4, 5, 6, 7, 8, 9]; r.bm9 = svBossMedals().join(''); s.tele.lvT = lt;
+  const T0 = s.T; s.T = 0; r.k0 = svDmgK(); s.T = 15 * 3600; r.k15 = svDmgK(); s.T = 30 * 3600; r.k30 = svDmgK(); s.loop = 1; r.kL = svDmgK(); s.loop = 0;
+  s.T = 5 * 3600; s.armor = 0; const h0 = s.hp = 100; player.inv = 0; svHit('shot:s'); r.hitS = h0 - s.hp; s.hp = s.max; s.T = T0;
+  return JSON.stringify(r); })()`);
+ok(V7.xb === 1 && V7.xs === 3 && V7.xg === 10, `a bronze medal gives 1 XP, a silver 3, a gold 10 (${V7.xb}, ${V7.xs}, ${V7.xg})`);
+ok(V7.pop === 'bbs' && V7.five === 'bbb', `a squadron pays at most 3 medals: a line of 12 two bronze and a silver (${V7.pop}), a wave of 5 three bronze (${V7.five})`);
+ok(V7.elite === 'C1,Ms' && V7.elite2 === 'Ms,Ms' && V7.elite4 === 'C1,Ms' && V7.wing === 'sss' && [1, 3].includes(V7.wingN), `the first elite and every third drop a one-orb crate and a silver medal (${V7.elite}, ${V7.elite4}), the others two silver (${V7.elite2}); the Shadow Wing three silver and a crate of 1 or 3 (${V7.wing}, ${V7.wingN})`);
+ok(V7.bm0 === 'ggsss' && V7.bm9 === 'ggggggsss', `a boss pays gold, more for each level flown: level 1 ${V7.bm0}, the tenth ${V7.bm9}`);
+ok(V7.k0 === 1 && Math.abs(V7.k15 - 1.375) < 1e-9 && V7.k30 === 1.6 && Math.abs(V7.kL - 1.92) < 1e-9 && V7.hitS === 16, `hits cost more as the clock runs (x${V7.k0}, x${V7.k15} at 15:00, x${V7.k30} at 30:00, x${V7.kL} in the loop); a bullet at 5:00 costs ${V7.hitS} HP`);
+const BH = await J(`(() => { const s = run.survival, r = {}; const hp = () => { const b = world.enemies.filter(e => e.type === 'boss').pop(); return b.parts.reduce((a, q) => a + q.hp, 0); };
+  SV.BOSS_HP = 1; spawnBoss(); r.h1 = hp(); world.enemies = world.enemies.filter(e => e.type !== 'boss'); SV.BOSS_HP = 2; spawnBoss(); r.h2 = hp();
+  s.loop = 1; s.lvN = 6; world.enemies = world.enemies.filter(e => e.type !== 'boss'); spawnBoss(); r.h6 = hp(); s.loop = 0; s.lvN = 1; world.enemies = world.enemies.filter(e => e.type !== 'boss'); spawnBoss();
+  world.bossSpawned = true; s.escT = 0; s.escCd = 0; const q0 = s.sqN, T0 = s.T, D0 = svD(s); let air = 0;
+  for (let i = 0; i < SV.ESC_WAIT + 600; i++) { player.inv = 999; s.hp = s.max; if (s.pick) svChoose(0); if (s.crate) svCrateClose(); update(); air = Math.max(air, svAirUp()); }
+  r.waves = s.sqN - q0; r.air = air; r.dT = s.T - T0; r.dD = svD(s) - D0; r.boss = world.enemies.some(e => e.type === 'boss' && !e.dying); return JSON.stringify(r); })()`);
+ok(Math.abs(BH.h2 / BH.h1 - 2) < 1e-6, `a boss has twice the health (${Math.round(BH.h1)} -> ${Math.round(BH.h2)})`);
+ok(Math.abs(BH.h6 / BH.h2 - 0.75) < 1e-6, `loop 2's level 6 boss has 0.75 of that (the same boss kind and clock: ${Math.round(BH.h2)} -> ${Math.round(BH.h6)})`);
+ok(BH.dT > 1000 && BH.dD === 0, `the difficulty clock stands during a boss fight (run clock +${BH.dT}, difficulty clock +${BH.dD})`);
+ok(BH.boss && BH.waves >= 1 && BH.waves <= 5 && BH.air >= 3, `planes join the boss fight: ${BH.waves} escort waves in 10 s after the first 8, up to ${BH.air} planes up`);
 await peek('(toTitle(), 0)');
 
 await browser.close();

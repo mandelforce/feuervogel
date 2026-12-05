@@ -1,4 +1,4 @@
-# Feuervogel Survival: the run design (v0.2)
+# Feuervogel Survival: the run design (v0.2 to v0.7)
 
 Owner's direction (December 2026): better balancing and game feel, "like an expert game designer that knows the psychology of flow, risk and reward and dopamine release via upgrades"; a bigger hit area; start at the lowest weapon tier; enemy health rising with time; builds from upgrade cards with weapon combinations and synergies when two matching weapons reach level 10; damage numbers; a screen shake when a boss falls; the run going on into the next level with the same build (levels 1 and 2 now); a full run of six levels (about 30 minutes) with a choice of route after level 3.
 
@@ -171,7 +171,7 @@ Measured with the bot that does not dodge (level 1 at 448, 5:42 of play): before
 - **Revenge bullets** (`svRevenge`): a plane shot down fires one aimed shot back, 4 % of the time at 0:00 rising to 45 % at 12:00 (half for popcorn), never within 48 px of the ship, never from off the screen.
 - **Cost:** at minute 25 on an emulated iPhone 13, 99 enemies and 102 bullets at once, 1.1 ms a step and 5.8 ms a frame drawn (was 20, 4, 0.02 ms and 2.5 ms). Not yet measured on a real phone.
 
-## 9. v0.5: the second loop (owner: "Just use the existing campaign loop levels for this. Use the same rules to extend those levels as we had already here.")
+## 9. v0.5: the second loop (replaced in v0.8 by loop 2 as a run of its own: section 12) (owner: "Just use the existing campaign loop levels for this. Use the same rules to extend those levels as we had already here.")
 
 - **The choice:** when level 6's results are done, the run asks (`svLoopShow`, the route dialog's panel): **Land** ends it as before (RUN COMPLETE), **Second loop** flies on with the same build (guns, cards, level, HP, Novas, Talons, score and the run clock).
 - **The levels** are the Campaign's own loop levels (`startEnigma(level, false, 1)`: their seeds, grounds, set pieces and bosses): level 1 at sunset with the carrier flyover, level 2's variant desert, level 3's loop set pieces, the autumn castle with The Moth, the blizzard on the Winter Line, the haze over the moved harbour. The order is the run's: 1, 2, 3, the route choice again, then 6.
@@ -186,4 +186,82 @@ Measured with the bot that does not dodge (level 1 at 448, 5:42 of play): before
 - **Screen shake setting:** Settings > Screen shake: Full, Low (0.4), Off. In Survival the small shakes (under 8: hits, kills, Novas) are halved even at Full so a busy screen stays readable; a boss's fall keeps its weight. The random draws are the same whatever the setting (fixed-seed runs unchanged).
 - **Slow motion behind the level-up cards:** the world runs one step in four (`SV.PICK_SLOW`) under a lighter veil instead of stopping; the ship holds its place and can't be hit (the hands are on the cards). The crate, the route and the loop choice still stop the game.
 - **The run summary** on the game over screen (darker backdrop): the result, level, medals and squadrons, the guns; two charts by the minute (kills, damage taken; the peak minute bright, the levels' ends marked); each gun's share of the damage dealt (no overkill; the Arc's instant hits count); the best chain; the closest call (lowest HP survived, and when); the evolutions and when. Tallied in `tele.gdmg`, `tele.kills`, `tele.chain`, `tele.low`.
+
+
+## 11. v0.7: balance (owner: 3:00 levels, at most 3 medals a squadron, silver and gold medals, a slower level path, harder hits, stronger bosses)
+
+### The framework
+
+Three ideas from the design literature carry this tuning:
+
+- **The power curve must track the challenge curve** (Schreiber and Romero, *Game Balance*, the chapters on progression in PvE and on progress curves; Schreiber's *Game Balance Concepts* course, part IV). In a PvE run the player's power always rises; what matters is the *gap* between it and the world's. Before v0.7 the gap opened by itself: a whole popcorn line paid 8 to 16 medals, crates spent every orb on the carried guns, and a bot had evolved a pair by 8:00 and taken almost no damage after that. Flow (Csikszentmihalyi) needs that gap to stay small and to swing both ways.
+- **Plan the curve backwards from milestones, then fit the formula to the measured income.** The survivor genre's own curve (Vampire Survivors and its followers) is close to linear per level: a small first step so the first card comes in seconds, then a fixed increment each level. A linear requirement against an income that rises with density gives fast early levels and slower late ones without a separate quadratic.
+- **Several reward schedules at once** (section 1): the drip of bronze medals, the fixed-ratio level-ups, and the rare, visible high-value drops (silver from elites, gold from bosses) that the player chases at a risk.
+
+### The milestones (loop 1 is 5 levels of 3:00 plus their bosses, about 22 minutes; loop 2 the same again)
+
+| End of | Ship level (target) | What the build should have |
+|---|---|---|
+| Level 1 | about 6 | two guns, a passive or two |
+| Level 2 | about 10 | three guns, low levels |
+| Level 3 | about 14 | one gun near tier 4 |
+| Level 4 or 5 | about 18 | a focused drafter close to the first evolution |
+| Level 6 (loop 1) | about 21 | the first evolution for a focused build, not for every build |
+| Loop 2 | about 40 | the second evolution late; never every card |
+
+A full build is about 60 picks (guns: 2 new and 27 levels; passives: 30). Cards and crate orbs together should reach about half of it by the end of loop 1.
+
+### What changed
+
+- **Levels last 3:00** (`SV.T`); the set pieces' times are scaled to fit (`SV_LEVEL`), level 5's supply drop comes at 1:30.
+- **The difficulty clock** (`svD`): enemy health, density, bursts, revenge shots and the cost of hits follow the run's clock *without its boss fights* (`s.bT` counts them). With 3:00 levels the fights are a third of the run, and a long fight made every later level harder, which made the next fight longer again (a bot's loop 1 took 33 minutes).
+- **Medals:** a whole squadron pays **at most 3** (`SV.SQ_MEDALS`); a popcorn line of 8 or more makes one of them silver. Three kinds, worth (before the chain and the loop's x2): **bronze 1 XP** (every ordinary medal; in Survival the medal is drawn bronze), **silver 3** (elites, a long popcorn line, the Shadow Wing's three, a boss part shot off), **gold 10** (bosses: 2 at the first, one more every second level flown, 6 at the last; plus 3 silver). `SV.MV`, `svBossMedals`.
+- **The level path:** XP for the next level is 8 + 15 x (level - 1) + 0.3 x (level - 1)² (`svNeed`; the square term, owner's pick, slows only the late levels: about the same to level 10, a fifth more XP in all by level 40), fitted to the bots' measured income (below). 25 a level overshot: the build fell behind, it killed less, earned less, and the bosses took 3 to 7 minutes.
+- **Crates:** the boss's crate holds 2 orbs in loop 1 (3, or 5 at 30 %, in loop 2); the Shadow Wing's 1 (3 at 15 %); an elite drops a one-orb crate only the first time and every third after it, otherwise two silver medals (`SV.ELITE_CRATE`). An orb is drawn from what the build already has, weighted as the cards are, instead of always a carried gun's level.
+- **Hits** cost about 1.6x v0.6's (`SV.DMG`: a small bullet 14, a big one 16, a shell 24, flame 28, rockets 32), and rise 2.5 % a minute of the difficulty clock up to x1.6, x1.2 more in the second loop (`svDmgK`). Armour still takes its share off. Hits still cost half at 0:00, rising to full at 2:00 (`SV.GRACE`): at 1:00 a veteran-like bot lost 157 HP in level 1.
+- **Bosses** have **twice the health** (`SV.BOSS_HP`, on top of the clock's factor and its x5 cap; also the big pieces a boss brings into its fight, such as Ravenhold's prototype). From 8 s into the fight **planes join it** (`svEscort`): a wave every 5 s, 0.35 s sooner for each level flown (at least 2.2 s), at most 5 planes up plus 2 a level (the first boss light, the last of loop 2 with 23); from the fifth level now and then two waves at once. They are ordinary squadrons: shot down whole they pay their medals.
+
+### Measured (`tests/survival-balance.mjs`, loop 1, the Iron Forest route)
+
+A bot that can't die (HP stops at 1, so the damage is what it *would* have taken), drafting guns first. *Plain* is the harness's dodging bot (it sees every bullet at once); *veteran* is `tests/skill-bot.js`'s regular player (0.17 s to react, 8 bullets in mind). Neither fires the laser, so boss fights are longer than a player's.
+
+| | Ship level at the end of levels 1 / 2 / 3 / 4 / 6 | First evolution | Boss fights | Damage a level (of 100 HP + upgrades) |
+|---|---|---|---|---|
+| v0.6 (5:00 levels), plain | 28 at 5:00 (1,130 medals in level 1, 1,280 of them squadron medals) | by 8:00 | 15 s (level 1) | 22 in level 1 |
+| v0.7, plain | 7 / 12 / 16 / 19 / 22 | 19:20 (of about 23 minutes) | 76 to 135 s | 0 to 122 |
+| v0.7, veteran | 7 / 13 / 17 / 22 / 25 | 17:51 | 88 to 184 s | 66 to 221 (155 in level 1, 87 of it in the boss fight) |
+| v0.7, plain, both loops | 6 / 11 / 14 / 17 / 20, then loop 2 24 / 27 / 32 / 39 / 43 | 27:43 | 59 to 259 s | loop 2's level 6: 314, all in the boss fight |
+
+The two *plain* rows were measured just before the last change (the escort then 8 planes plus 1.5 a level, hits at full cost from 1:00); the veteran row after it.
+
+Loop 1 takes about 22 to 25 minutes with its bosses and results, both loops about 50. Squadron medals are still most of the medals *dropped* (dense waves), but each pays at most 3 and a bot collects only a part of them.
+
+**Watch next (from real play):** level 1's boss is long for a Scatter 5 ship (the veteran bot took 87 HP there); the second loop's last levels run past a full build (the bot was taking 0 to 1 cards a level by then).
+
+**With the square term (0.3), both loops:**
+
+| Bot | Ship level at the end of levels 1 / 2 / 3 / 4 / 6, then loop 2 | First evolution | Boss fights |
+|---|---|---|---|
+| plain | 6 / 11 / 13 / 16 / 18, then 21 / 24 / 27 / 32 / 34 (was 43) | 27:47 | 69 to 183 s in loop 1, 33 to 90 s in loop 2 |
+| veteran | 7 / 11 / 15 / 18 / 22, then 25 / 30 / 33 / 37 / 39 | 21:52 | 95 to 201 s in loop 1, 35 to 89 s in loop 2 |
+
+The build is still full by loop 2's level 4 (0 or 1 cards offered there): loop 2's double XP (`SV.LOOP_XP`) and its 3 or 5 orb boss crates outrun the curve, and loop 2's levels cost less damage than loop 1's last (until its last boss). Next to try: `SV.LOOP_XP` 1.5 and loop 2's boss crates at 2 orbs.
+
+## 12. v0.8: loop 2 is a run of its own (owner: "A successful round in Vampire Survivors is usually 25 minutes long; loop 1 as one experience and loop 2 as a separate, independent one, starting from zero")
+
+- **Why:** carried over, loop 2 was a victory lap. The build was full by its fourth level (0 or 1 cards a level), its bosses fell in 33 to 90 s, and the whole run took about 50 minutes. A survivor round works at about 25 minutes: one arc from weak to strong against a world that keeps up. Two separate runs give two such arcs.
+- **Entry:** Settings > Survival has a **Loop** button beside the width (Loop 1 / Loop 2, `settings.svLoop`). Loop 2 opens once loop 1 has been won (`won1` in the mode's record; an older record's wins count, as they were all loop 1's). The question after loop 1's level 6 is gone: level 6 ends the run, won. A run saved at the old question ends there, won.
+- **Loop 2 from zero:** Scatter level 1, ship level 1, 100 HP, on the Campaign's loop levels (sunset, the variant desert, the autumn castle, the blizzard, the haze), the same route choice. The difficulty clock starts at 0:00 like loop 1's, with loop 2's own rules on top: every plane shot down fires back (popcorn half the time), enemies and bosses have about 20 % more health (the Campaign's own loop factor at its rank 0.8125 in `hpm()` and `spawnBoss`; a first try that added 25 % more on top made a bot's last boss take 8 minutes), hits cost x1.2 (`SV.LOOP_DMG`). The bosses take neither the loop factor nor a heavier escort: with both, the bots' loop 2 bosses took 2 to 6.5 minutes and the run 32 to 34. Medals give 1 XP as in loop 1 (`SV.LOOP_XP` is gone), and a boss's crate holds 2 orbs, so the build grows like loop 1's.
+- **The record** keeps `won1` and `won2`; `last.loop` says which run it was.
+
+**Measured** (`tests/survival-balance.mjs`, the Iron Forest route; the bots can't die and don't fire the laser):
+
+| Run, bot | Ship level at the end of levels 1 / 2 / 3 / 4 / 6 | First evolution | Boss fights | The run, with bosses and results |
+|---|---|---|---|---|
+| Loop 1, plain | 6 / 11 / 14 / 17 / 19 | 21:58 | 84 to 236 s | about 24 minutes |
+| Loop 1, veteran | 7 / 11 / 15 / 18 / 22 | 21:52 | 95 to 201 s | about 25 minutes |
+| Loop 2, plain | 7 / 11 / 13 / 15 / 16 | 30:32 | 106 to 265 s | about 30 minutes |
+| Loop 2, veteran | 8 / 11 / 14 / 16 / 18 | 22:37 | 109 to 347 s | about 30 minutes |
+
+Loop 2 is the harder run: the veteran bot would have been shot down in every level (it took 72 to 192 HP a level against 100 HP). Its last boss was the long fight (4.5 to 6 minutes for the bots): it now has three quarters of a boss's doubled health (`SV.L2_LAST` 0.75, owner). Measured again: 265 -> 220 s (plain) and 347 -> 272 s (veteran, levels 1 to 4 flown the same as before), the runs about 27 and 30 minutes.
 
