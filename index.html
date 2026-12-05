@@ -7222,7 +7222,7 @@ function rsRun(o, k, fn) { const po = rsObj, pk = rsKey; rsObj = o; rsKey = k; t
 const onStream = (on, fn) => function (...a) { const was = simOn; simOn = on; try { return fn.apply(this, a); } finally { simOn = was; } };
 // fx(): run a visual-effect block on the free stream. Used where an effect only runs when lowFX is off (a speed setting that differs between devices).
 const fx = fn => onStream(false, fn)();
-const VERSION = '1.2.6.92'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
+const VERSION = '1.2.6.94'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
 const FRAME2 = document.documentElement.classList.contains('standalone') ? 0 : 12; // the 6px frame on both sides (none in the Home Screen app)
 /* W: the width of the world the game is flown in; SW: the screen's (the canvas, the HUD, the menus). They are the same 224, except in the Vogelfrei demo
    (VF, Settings > Vogelfrei demo), whose world is twice as wide: W is 448 while it runs, and the screen shows a 224 px window of it (vfCam). */
@@ -13467,7 +13467,7 @@ let mistTile = null;
 function drawMist(sc) {
   const S = run.sortie; if (!S || !ENIGMA_WEATHER[S.level]) return;
   const ws = [0, 1, 2, 3].map(k => weatherAt(S, 'mist', (k + 0.5) * H / 4 - sc)); if (ws.every(w => w < 0.02)) return;
-  if (!mistTile) { const [c, x] = mk(W, 256), im = x.createImageData(W, 256), d = im.data, h2 = (a, b) => sortieHash(a * 7 + 3, b * 13 + 1);
+  if (!mistTile || mistTile.width !== W) { const [c, x] = mk(W, 256), im = x.createImageData(W, 256), d = im.data, h2 = (a, b) => sortieHash(a * 7 + 3, b * 13 + 1);
     const vn2 = (u, v) => { const i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j, su = fu * fu * (3 - 2 * fu), sv = fv * fv * (3 - 2 * fv), w2 = (a, b) => h2(((a % 7) + 7) % 7, ((b % 8) + 8) % 8); // tiles every 7 x 8 cells
       return w2(i, j) * (1 - su) * (1 - sv) + w2(i + 1, j) * su * (1 - sv) + w2(i, j + 1) * (1 - su) * sv + w2(i + 1, j + 1) * su * sv; };
     for (let y = 0; y < 256; y++) for (let xx = 0; xx < W; xx++) { const m = vn2(xx / 32, y / 32) * 0.7 + vn2(xx / 11.2, y / 10.67) * 0.3, a = clamp((m - 0.42) * 1.6, 0, 1), o = (y * W + xx) * 4; d[o] = 128; d[o + 1] = 142; d[o + 2] = 170; d[o + 3] = a * 255; }
@@ -13501,12 +13501,12 @@ function drawLakeMist(sc) {
   const S = run.sortie; if (!S || !S.plan || !S.plan.lakes || !S.plan.lakes.length) return; /* (any plan with lakes: the loop's, or a Daily Sortie's lakes dial) */
   const M = lakeMistFor(S); let tmp = null;
   M.list.forEach((m, n) => { const top = S.planY0 - m.yb + sc; if (top > H || top + m.h < 0) return;
-    if (!lakeTile) { const [c, x] = mk(W, 256), im = x.createImageData(W, 256), d = im.data, h2 = (a, b) => sortieHash(a * 7 + 5, b * 13 + 2);
+    if (!lakeTile || lakeTile.width !== W) { const [c, x] = mk(W, 256), im = x.createImageData(W, 256), d = im.data, h2 = (a, b) => sortieHash(a * 7 + 5, b * 13 + 2);
       const vn2 = (u, v) => { const i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j, su = fu * fu * (3 - 2 * fu), sv = fv * fv * (3 - 2 * fv), w2 = (a, b) => h2(((a % 7) + 7) % 7, ((b % 8) + 8) % 8); /* tiles every 7 x 8 cells */
         return w2(i, j) * (1 - su) * (1 - sv) + w2(i + 1, j) * su * (1 - sv) + w2(i, j + 1) * (1 - su) * sv + w2(i + 1, j + 1) * su * sv; };
       for (let y = 0; y < 256; y++) for (let xx = 0; xx < W; xx++) { const q = vn2(xx / 30, y / 32) * 0.65 + vn2(xx / 9.5, y / 10.67) * 0.35, a = Math.round(clamp((q - 0.36) * 1.9, 0, 1) * 5) / 5, o = (y * W + xx) * 4; d[o] = 218; d[o + 1] = 228; d[o + 2] = 232; d[o + 3] = a * 255; }
       x.putImageData(im, 0, 0); lakeTile = c; }
-    if (!lakeTmp) lakeTmp = mk(W, H); tmp = lakeTmp; const [tc, tx] = tmp; if (tc.height !== H) { tc.height = H; tx.imageSmoothingEnabled = false; }
+    if (!lakeTmp || lakeTmp[0].width !== W) lakeTmp = mk(W, H); tmp = lakeTmp; const [tc, tx] = tmp; if (tc.height !== H) { tc.height = H; tx.imageSmoothingEnabled = false; }
     const t = run.frames; tx.globalCompositeOperation = 'source-over'; tx.globalAlpha = 1; tx.clearRect(0, 0, W, H);
     for (const [vx, vy, ph, al] of [[0.06, 0.03, n * 71, 0.8], [-0.04, 0.02, 128 + n * 37, 0.6]]) { const ox = (((t * vx + ph) % W) + W) % W, oy = (((sc + t * vy + ph) % 256) + 256) % 256; tx.globalAlpha = al;
       for (let ty = -256 + oy; ty < H; ty += 256) { tx.drawImage(lakeTile, ox - W, ty); tx.drawImage(lakeTile, ox, ty); } }
@@ -16714,7 +16714,8 @@ const CV = { SCENE: [[510, 'v', 0.2], [510, 'v', 0.8], [570, 'pt', 0.35], [800, 
   PARKED: [[-28, 70], [-4, 70], [20, 70], [-28, 92], [-4, 92], [20, 92]], // parked behind the Feuervogel, which stands at v = V0
   SHAPE: 'zeppelin', FINISH: 'dazzle' }; // the carrier's outline and paint: keys of CV_SHAPE and CV_FINISH (below, at its picture)
 // The flyover (owner): when the Campaign loops back to level 1, the Feuervogel no longer starts on the deck. It comes in over the water behind the
-// carrier and overtakes it low, at a scale where the ship fills the screen's width (SPAN native units across W), shooting the planes parked on
+// carrier and overtakes it low, at a scale where the ship fills the screen's width (SPAN native units across SW, the 224 px screen: in the 448 wide
+// world, Vogelfrei and Survival, the scene keeps that size in the world's middle with open water either side), shooting the planes parked on
 // the deck (entity 'cparked'), the ones launching (LAUNCHES by difficulty, plus one a loop up to two more, GAP frames apart, while the bow is in
 // the upper part of the screen) and the deck guns. The sea scrolls at SCROLL while the ship sails on at SAIL, so it passes in about 20 s.
 const CVF = { SPAN: 120, SCROLL: 1.1, SAIL: 0.1, LAUNCHES: [6, 7, 8], GAP: 24, LV0: -72, SMOKE: 10,
@@ -16724,7 +16725,7 @@ const CVF = { SPAN: 120, SCROLL: 1.1, SAIL: 0.1, LAUNCHES: [6, 7, 8], GAP: 24, L
 CVF.PARKED = CVF.ROWS.flatMap(([v, k]) => (k ? CVF.LANES : [CVF.LANES[0], CVF.LANES[2]]).map(u => [u, v])); // 28 planes, spread along the whole deck
 let carrierFlyNext = false; // set by the Campaign's loop for the level 1 that follows
 function carrierFlyStart() {
-  const s = Math.round(W / CVF.SPAN * 128) / 128, C = world.carrier = { t: 0, fly: true, s0: s, alt: CVF.ALT0, x: W / 2 + CV.X, y: -190 * s, s, vy: 0, parked: 0, gunDead: [], burnt: [], nextL: 0, cat: 0, launched: 0, gone: false, over: false };
+  const s = Math.round(SW / CVF.SPAN * 128) / 128, C = world.carrier = { t: 0, fly: true, s0: s, alt: CVF.ALT0, x: W / 2 + CV.X, y: -190 * s, s, vy: 0, parked: 0, gunDead: [], burnt: [], nextL: 0, cat: 0, launched: 0, gone: false, over: false };
   carrierPic(s); // (paints the master at this larger scale, once)
   CV.GUNS.forEach(([u, v], gi) => world.enemies.push(G('cgun', 0, 0, { u, v, gi, ga: u < 0 ? PI : 0, cd: (rnd(150, 230)) | 0, keep: true })));
   CVF.PARKED.forEach(([u, v]) => world.enemies.push(G('cparked', 0, 0, { u, v, keep: true }))); // (keep: the ship starts a screen and more above the top, where the cull would drop them)
@@ -18395,7 +18396,7 @@ function updStorm() {
   world.stormK += (target - world.stormK) * 0.08; if (world.stormK < 0.01) world.stormK = 0;
   world.windX = S && !warn ? S.dir * STORM_PUSH * S.k : 0;
   const dir = S ? S.dir : (world.stormStreaks[0] ? world.stormStreaks[0].d : 1);
-  if (world.stormK > 0) { while (world.stormStreaks.length < 110) { const puff = world.stormStreaks.length < 14; world.stormStreaks.push({ x: rnd(0, W), y: rnd(0, H), l: puff ? rnd(30, 60) : rnd(10, 30), v: puff ? rnd(1.5, 2.5) : rnd(4, 8), d: dir, puff }); } }
+  if (world.stormK > 0) { while (world.stormStreaks.length < 110 * W / SW) { const puff = world.stormStreaks.length < 14 * W / SW; /* (twice as many in the 448 wide world: the same density on the screen) */ world.stormStreaks.push({ x: rnd(0, W), y: rnd(0, H), l: puff ? rnd(30, 60) : rnd(10, 30), v: puff ? rnd(1.5, 2.5) : rnd(4, 8), d: dir, puff }); } }
   for (const st of world.stormStreaks) { st.d = dir; st.x += st.d * st.v * (0.4 + world.stormK); st.y += 0.3; if (st.x > W + 20) st.x = -20; if (st.x < -20) st.x = W + 20; if (st.y > H) st.y = 0; }
   if (world.stormK === 0) world.stormStreaks.length = 0;
 }
@@ -18454,13 +18455,13 @@ function wx2Reset() { wx2.veils.length = 0; wx2.clouds.length = 0; wx2.streaks.l
 function wx2Tick() {
   const S = wx2On(); if (!S) { if (wx2.veils.length || wx2.devil) wx2Reset(); return; }
   const w = wx2At(S), K = world.gustK, sv = world.scrollV || 0, sc = Math.floor(world.scroll);
-  const nV = lowFX ? 0 : Math.round(w.d * 6 + K * 4);
+  const wk = W / SW, nV = lowFX ? 0 : Math.round((w.d * 6 + K * 4) * wk); /* wk: the counts are for a 224 world; the 448 wide world needs twice as many for the same density on the screen */
   while (wx2.veils.length < nV) wx2.veils.push({ x: rnd(-60, W), y: rnd(-20, H), rx: rnd(40, 90), ry: rnd(12, 26), v: rnd(0.25, 0.55) });
   wx2.veils.length = Math.min(wx2.veils.length, nV);
   for (const v of wx2.veils) { v.x += v.v * (1 + w.d + K * 3); v.y += sv * 0.7; if (v.x - v.rx > W) { v.x = -v.rx; v.y = rnd(-20, H); } if (v.y - v.ry > H) { v.y = -v.ry; v.x = rnd(-60, W); } }
   if (K > 0.02 && !lowFX) {
-    while (wx2.clouds.length < 8) wx2.clouds.push({ x: rnd(-60, W), y: rnd(0, H), r: rnd(18, 40), v: rnd(2, 4) });
-    while (wx2.streaks.length < 70) wx2.streaks.push({ x: rnd(0, W), y: rnd(0, H), l: rnd(8, 30), v: rnd(3, 8) });
+    while (wx2.clouds.length < 8 * wk) wx2.clouds.push({ x: rnd(-60, W), y: rnd(0, H), r: rnd(18, 40), v: rnd(2, 4) });
+    while (wx2.streaks.length < 70 * wk) wx2.streaks.push({ x: rnd(0, W), y: rnd(0, H), l: rnd(8, 30), v: rnd(3, 8) });
   } else if (K <= 0.02) { wx2.clouds.length = 0; wx2.streaks.length = 0; }
   for (const c of wx2.clouds) { c.x += c.v * (0.4 + K); c.y += 0.3; if (c.x - c.r > W) { c.x = -c.r * 2; c.y = rnd(0, H); } }
   for (const s of wx2.streaks) { s.x += s.v * (0.4 + K); s.y += 0.3; if (s.x > W + 20) { s.x = -20; s.y = rnd(0, H); } }
@@ -20473,7 +20474,7 @@ let veilCache = null;
 function veilSprites() {
   if (veilCache && veilCache.h === H) return veilCache;
   const r = (() => { let q = 4141; return () => { q = (q * 16807) % 2147483647; return q / 2147483647; }; })();
-  const [lens, lx] = mk(W, H);
+  const W = SW, [lens, lx] = mk(W, H); /* (the screen's width: a dirty lens and haze stay on the screen, also in the 448 wide world) */
   for (let i = 0; i < 70; i++) { // blots: mostly small, a few big, each soft
     const u = r(), rad = u < 0.3 ? 2 : u < 0.58 ? 3 : u < 0.78 ? 4.4 : u < 0.93 ? 6.9 : 10.8, a = 0.35 + r() * 0.45, x0 = r() * W, y0 = r() * H;
     const g = lx.createRadialGradient(x0, y0, rad * 0.4, x0, y0, rad * 1.15); g.addColorStop(0, 'rgba(188,168,126,' + a + ')'); g.addColorStop(1, 'rgba(188,168,126,0)');
@@ -20492,7 +20493,7 @@ function veilSprites() {
 function drawVeil() {
   const v = world.veil; if (!v || v.t <= 0) return;
   const k = Math.min(1, v.age / VEIL.rise) * Math.min(1, v.t / VEIL.fall); if (k <= 0) return;
-  const q = veilSprites(); ctx.globalAlpha = k; ctx.drawImage(q.haze, 0, 0); ctx.drawImage(q.lens, 0, 0); ctx.globalAlpha = 1;
+  const q = veilSprites(); ctx.globalAlpha = k; const x0 = vfX0(); ctx.drawImage(q.haze, x0, 0); ctx.drawImage(q.lens, x0, 0); ctx.globalAlpha = 1;
 }
 function drawDust() {
   const D = world.dust; if (!D || !D.length) return;
@@ -21288,7 +21289,7 @@ function update() {
     for (const f of flakes) {
       if (world.snowF > world.dustF) { f.y += 0.4 + f.z * 0.9; f.x += Math.sin(gf * 0.02 + f.z * 9) * 0.3 - 0.1; }
       else { f.x += (0.8 + f.z * 1.4) * fv; f.y += 0.4 + Math.sin(gf * 0.03 + f.z * 7) * 0.3; }
-      if (f.y > H + 2) { f.y = -2; f.x = Math.random() * W; } if (f.x > W + 2) { f.x = -2; f.y = Math.random() * H; } if (f.x < -2) f.x = W + 1;
+      if (f.y > H + 2) { f.y = -2; f.x = Math.random() * SW; } if (f.x > SW + 2) { f.x = -2; f.y = Math.random() * H; } if (f.x < -2) f.x = SW + 1; /* (screen space: drawn at vfX0(), so the wide world's screen gets them all) */
     }
     if (world.spotted > 0) world.spotted--;
     const scf = Math.floor(world.scroll);
@@ -21301,7 +21302,7 @@ function update() {
     if (gf % 6 === 0) { const kT = Math.floor(-scf / CH), kB = Math.floor((H - scf) / CH); for (let k = kT; k <= kB; k++) for (const [fx, fy] of (chunkFires.get(-k) || [])) { const yy = fy + scf; if (yy < -6 || yy > H) continue; world.parts.push({ kind: 'flame', layer: 'g', x: fx, y: yy + 1, vx: 0, vy: world.scrollV - 0.1, life: 14, max: 14, fr: (Math.random() * 4) | 0, sc: 0.6 }); if (gf % 18 === 0) smokePuff(fx, yy - 3); } }
     if (app.state === 'play' && (world.curTheme === 0 || world.curTheme === 4) && !world.bossSpawned) { if (--world.rainCd <= 0) { world.rainT = (rnd(600, 1000)) | 0; world.rainCd = (rnd(2000, 3600)) | 0; } }
     if (world.rainT > 0) world.rainT--; world.rainF += ((world.rainT > 0 ? 1 : 0) - world.rainF) * 0.012;
-    if (world.rainF > 0.02) { for (const d of drops) { d.y += 5 + d.z * 3; d.x -= 1.1; if (d.y > H) { d.y = -4; d.x = Math.random() * (W + 40); } if (d.x < -4) d.x = W + 4; } }
+    if (world.rainF > 0.02) { for (const d of drops) { d.y += 5 + d.z * 3; d.x -= 1.1; if (d.y > H) { d.y = -4; d.x = Math.random() * (SW + 40); } if (d.x < -4) d.x = SW + 4; } /* (screen space, like the flakes) */ }
     if (app.state === 'play' && world.nightF > 0.5) { if (--world.lightCd <= 0) { world.flashL = 12; world.lightCd = (rnd(500, 1100)) | 0; world.later.push({ at: gf + 28, fn: () => sfx('thunder') }); } }
     if (world.flashL > 0) world.flashL--;
     if (gf % 5 === 0) {
@@ -23140,7 +23141,7 @@ function ovcMasks() { /* two tileable 256 x 256 noise masks (white, alpha = cove
   ovcTile = { veil: mk2((x, y) => (0.55 * vn2(x / 64, y / 64, 4) + 0.3 * vn2(x / 32, y / 32, 8) + 0.15 * vn2(x / 16, y / 16, 16) - 0.3) * 1.9), shade: mk2((x, y) => (0.7 * vn2(x / 64, y / 64, 4) + 0.3 * vn2(x / 32, y / 32, 8) - 0.5) * 2.4) };
 }
 function ovcPass(color, a, fn) { /* one layer: draw into the scratch canvas, tint what was drawn, put it on the screen at alpha a */
-  if (a < 0.01) return; if (!ovcLayer) ovcLayer = mk(W, H); const [lc, lx] = ovcLayer;
+  if (a < 0.01) return; if (!ovcLayer || ovcLayer[0].width !== W) ovcLayer = mk(W, H); /* (rebuilt when the world's width changes: 224, or 448 in the wide world) */ const [lc, lx] = ovcLayer;
   lx.globalCompositeOperation = 'source-over'; lx.globalAlpha = 1; lx.imageSmoothingEnabled = true; lx.clearRect(0, 0, W, H); fn(lx); /* (smoothed: the clouds are soft) */
   lx.globalCompositeOperation = color.atop ? 'source-atop' : 'source-over'; lx.globalAlpha = color.atop || 1; lx.fillStyle = `rgb(${color.r},${color.g},${color.b})`; if (color.atop) lx.fillRect(0, 0, W, H);
   ctx.globalAlpha = a; ctx.drawImage(lc, 0, 0); ctx.globalAlpha = 1;
@@ -23148,7 +23149,7 @@ function ovcPass(color, a, fn) { /* one layer: draw into the scratch canvas, tin
 function drawOvercast() {
   const S = run.sortie, P = ovcAt(S, H / 2 - world.scroll), G = ovcCfg(S).g, t = gf, sc = Math.floor(world.scroll), rgb = (i, k = 1) => Math.round(clamp(P[i] * k, 0, 1) * 255); ovcMasks();
   const masked = (lx, m, ox, oy) => { /* the mask tiled over the screen on a canvas of its own, then one destination-in (drawing tile by tile would clear all but the last tile) */
-    if (!ovcMaskC) ovcMaskC = mk(W, H); const [mc, mx] = ovcMaskC; mx.globalCompositeOperation = 'source-over'; mx.clearRect(0, 0, W, H); for (let ty = -256 + (((oy % 256) + 256) % 256); ty < H; ty += 256) for (let tx = -256 + (((ox % 256) + 256) % 256); tx < W; tx += 256) mx.drawImage(m, Math.round(tx), Math.round(ty)); lx.globalCompositeOperation = 'destination-in'; lx.drawImage(mc, 0, 0); };
+    if (!ovcMaskC || ovcMaskC[0].width !== W) ovcMaskC = mk(W, H); const [mc, mx] = ovcMaskC; mx.globalCompositeOperation = 'source-over'; mx.clearRect(0, 0, W, H); for (let ty = -256 + (((oy % 256) + 256) % 256); ty < H; ty += 256) for (let tx = -256 + (((ox % 256) + 256) % 256); tx < W; tx += 256) mx.drawImage(m, Math.round(tx), Math.round(ty)); lx.globalCompositeOperation = 'destination-in'; lx.drawImage(mc, 0, 0); };
   ovcPass({ r: 14, g: 12, b: 20 }, Math.min(0.55, P[4] * G.shade), lx => { lx.fillStyle = 'rgb(14,12,20)'; lx.fillRect(0, 0, W, H); masked(lx, ovcTile.shade, t * 0.07, sc * 0.5 + t * 0.1); }); /* cloud shadows */
   ovcPass({ r: rgb(1), g: rgb(2), b: rgb(3) }, Math.min(0.8, P[0] * G.veil), lx => { lx.fillStyle = `rgb(${rgb(1)},${rgb(2)},${rgb(3)})`; lx.fillRect(0, 0, W, H); masked(lx, ovcTile.veil, -t * 0.06, sc * 0.35 + t * 0.12); }); /* the veil */
   if (lowFX || typeof CityGen === 'undefined') return;
@@ -23326,8 +23327,8 @@ function drawHiClouds() {
 }
 function drawWeather() {
   if (lowFX) return;
-  if (world.snowF > 0.05) { ctx.fillStyle = `rgba(255,255,255,${0.42 * world.snowF})`; for (let fi = 0; fi < flakes.length; fi += 2) { const f = flakes[fi]; ctx.fillRect(Math.round(f.x), Math.round(f.y), f.z > 0.7 ? 2 : 1, f.z > 0.7 ? 2 : 1); } }
-  if (world.dustF > 0.05) { const S2 = wx2On(), zt = S2 ? 0.75 - 0.6 * wx2At(S2).d - 0.3 * world.gustK : 0.4; ctx.fillStyle = `rgba(240,216,168,${0.5 * world.dustF})`; for (const f of flakes) if (f.z > zt) ctx.fillRect(Math.round(f.x), Math.round(f.y), 2, 1); }
+  if (world.snowF > 0.05) { ctx.fillStyle = `rgba(255,255,255,${0.42 * world.snowF})`; const fx0 = vfX0(); for (let fi = 0; fi < flakes.length; fi += 2) { const f = flakes[fi]; ctx.fillRect(Math.round(f.x) + fx0, Math.round(f.y), f.z > 0.7 ? 2 : 1, f.z > 0.7 ? 2 : 1); } }
+  if (world.dustF > 0.05) { const S2 = wx2On(), zt = S2 ? 0.75 - 0.6 * wx2At(S2).d - 0.3 * world.gustK : 0.4; ctx.fillStyle = `rgba(240,216,168,${0.5 * world.dustF})`; const fx0 = vfX0(); for (const f of flakes) if (f.z > zt) ctx.fillRect(Math.round(f.x) + fx0, Math.round(f.y), 2, 1); }
 }
 function airShadow(e) {
   let s = null;
@@ -23916,7 +23917,7 @@ function renderMain() {
     else { const cw = Math.round(cn.w * k), ch = Math.round(cn.h * k); ctx.drawImage(cn.c, cx - Math.round(cw / 2), cy - 3 - ch, cw, ch); }
   }
   drawWeather();
-  if (world.rainF > 0.02) { ctx.globalAlpha = 0.45 * world.rainF; ctx.fillStyle = '#b8d0e8'; for (const d of drops) { ctx.fillRect(Math.round(d.x), Math.round(d.y), 1, 3); ctx.fillRect(Math.round(d.x) - 1, Math.round(d.y) + 3, 1, 1); } ctx.fillStyle = '#e4f0f8'; for (let i = 0; i < 6 * world.rainF; i++) ctx.fillRect((Math.random() * W) | 0, (Math.random() * H) | 0, 1, 1); ctx.globalAlpha = 1; }
+  if (world.rainF > 0.02) { ctx.globalAlpha = 0.45 * world.rainF; ctx.fillStyle = '#b8d0e8'; const rx0 = vfX0(); for (const d of drops) { ctx.fillRect(Math.round(d.x) + rx0, Math.round(d.y), 1, 3); ctx.fillRect(Math.round(d.x) - 1 + rx0, Math.round(d.y) + 3, 1, 1); } ctx.fillStyle = '#e4f0f8'; for (let i = 0; i < 6 * world.rainF; i++) ctx.fillRect((Math.random() * W) | 0, (Math.random() * H) | 0, 1, 1); ctx.globalAlpha = 1; }
   if (world.flashL > 0) { ctx.fillStyle = `rgba(220,230,255,${0.45 * world.flashL / 12})`; ctx.fillRect(0, 0, W, H); }
   if (feel.bombFx > 0 && RETRO.on) retroNova(64 - feel.bombFx);
   else if (feel.bombFx > 0) {
