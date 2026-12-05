@@ -1,4 +1,4 @@
-# Feuervogel Survival: the run design (v0.2 to v0.7)
+# Feuervogel Survival: the run design (v0.2 to v0.9)
 
 Owner's direction (December 2026): better balancing and game feel, "like an expert game designer that knows the psychology of flow, risk and reward and dopamine release via upgrades"; a bigger hit area; start at the lowest weapon tier; enemy health rising with time; builds from upgrade cards with weapon combinations and synergies when two matching weapons reach level 10; damage numbers; a screen shake when a boss falls; the run going on into the next level with the same build (levels 1 and 2 now); a full run of six levels (about 30 minutes) with a choice of route after level 3.
 
@@ -265,3 +265,88 @@ The build is still full by loop 2's level 4 (0 or 1 cards offered there): loop 2
 
 Loop 2 is the harder run: the veteran bot would have been shot down in every level (it took 72 to 192 HP a level against 100 HP). Its last boss was the long fight (4.5 to 6 minutes for the bots): it now has three quarters of a boss's doubled health (`SV.L2_LAST` 0.75, owner). Measured again: 265 -> 220 s (plain) and 347 -> 272 s (veteran, levels 1 to 4 flown the same as before), the runs about 27 and 30 minutes.
 
+
+## 13. v0.9 (proposal, not built): weapon variety (owner: "most weapons are too similar in survivor mode"; "the distance the shots travel should start much lower, cooldown between shots longer in the beginning, spread of weapon")
+
+### Why the guns feel the same
+
+1. **They all shoot up from the nose.** Scatter, Lance and Arc only hit what is in front. The Seekers also fire a straight pair of lasers, so in practice they are another forward gun. Three guns fire from the same point, so a build becomes one thicker wall of shots.
+2. **Range barely changes.** Scatter and Lance shots stop at 60 to 70 % of the screen's height at every level (`s.rg`, set in update on a shot's first frame). The Arc's reach is 0.65 H for levels 1 to 4. Only the Seekers gain range (`SEEK[].rg` 0.5 to 0.74).
+3. **Fire rate barely changes.** The Scatter fires every 7 frames (8.6 volleys a second) from level 1, the Lance every 4. Only the super forms are faster.
+4. **Levels 8 to 10 add nothing you can see.** A gun's level changes its pattern only at levels 1, 3, 5 and 7 (`SV_TIER`); every other level is +15 % damage (`svGunDmg`), so most picks change a number, not the play.
+
+**The rule for v0.9:** each gun owns one area of the screen to cover and one growth stat you can feel. Every gun starts short-ranged, slow and narrow, so each level visibly widens what it hits. Frames are at 60 fps; the Gun speed card still divides every cooldown (`fcd`).
+
+### The existing guns, level by level
+
+**Scatter: a close-range shotgun.** Fly into swarms. It starts wide and short and grows longer and faster.
+
+| Level | Pellets | Gap between pellets | Range | Cooldown | Extra |
+|---|---|---|---|---|---|
+| 1 | 3 | 0.20 rad | 25 % H | 20 (3/s) | |
+| 2 | 3 | | 30 % | 18 | |
+| 3 | 5 | 0.18 | 30 % | 18 | |
+| 4 | 5 | | 35 % | 16 | x1.5 damage within 32 px |
+| 5 | 7 | 0.16 | 35 % | 14 | |
+| 6 | 7 | | 40 % | 14 | pellets push planes back |
+| 7 | 9 | 0.15 | 45 % | 12 | |
+| 8 | 9 | | 45 % | 10 | |
+| 9 | 11 | | 50 % | 10 | |
+| 10 | 11 | | 55 % | 8 | each pellet passes through one plane |
+
+**Lance: a slow, piercing sniper.** One bolt, straight up, no spread, heavy damage per hit. The only gun that ever reaches the top of the screen.
+
+| Level | Range | Cooldown | Planes pierced | Extra |
+|---|---|---|---|---|
+| 1 | 45 % H | 30 (2/s) | 1 | about 4 damage a bolt |
+| 2 | 55 % | 30 | 1 | |
+| 3 | 55 % | 24 | 2 | |
+| 4 | 65 % | 24 | 2 | a wider bolt |
+| 5 | 65 % | 20 | 3 | |
+| 6 | 80 % | 20 | 3 | |
+| 7 | 80 % | 16 | all | |
+| 8 | 100 % | 16 | all | |
+| 9 | 100 % | 12 | all | |
+| 10 | 100 % | 12 | all | the bolt's line stays and burns for 0.3 s |
+
+**Seekers: the sides and the rear, without aiming.**
+- No straight laser pair in Survival.
+- The missiles launch sideways and may pick targets below the ship (today `targetPos` skips anything behind the missile: `tp[1] > s.y + 6`).
+- Growth: 1 missile every 60 frames that sees 70 px, rising to 6 missiles every 28 frames that see 200 px. A blast from level 7. At level 10 a missile splits into three when it hits.
+
+**Arc: an aura around the ship, the close-range gun.**
+- It hits the nearest planes in any direction within a radius, instead of the forward rope.
+- Growth: a 36 px radius, 1 target, a hit every 14 frames, rising to a 70 px radius, 3 targets, 2 chain jumps and a hit every 6 frames.
+- Level 10: a plane it hits stops firing for 1 s.
+- If the rope stays instead, its reach starts at 0.3 H and grows to 0.65 H.
+
+### New guns
+
+Each covers an area or direction the others don't:
+
+| Gun | Where it hits | Level 1 | What grows | Level 10 |
+|---|---|---|---|---|
+| **Heckschütze** (tail gun) | Behind: aims at the nearest plane below the ship | 1 shot every 30 f, range 25 % H | rate, then a second barrel at ±25° | shots bounce once |
+| **Trabant** (orbiting orbs) | A ring around the ship | 1 orb, radius 20 px | more orbs (up to 4), radius, speed | the orbs also destroy small bullets |
+| **Flak** | Far away: a shell bursts at a set distance and does nothing up close | 1 shell every 60 f, a 14 px blast | blast radius (up to 30 px), rate, 2 shells | a burst leaves a cloud that keeps hurting |
+| **Minenleger** (mine layer) | Where the ship has been | 1 mine every 90 f, lasting 4 s | count, lifetime, blast | the mines drift towards planes |
+| **Breitseite** (broadside) | Left and right, at planes coming in from the sides of the 448 world | 2 shots sideways, range 20 % of the width | range, rate, then angled pairs | volleys alternate with no pause |
+| **Bumerang** | Forward and back: a blade flies out and returns through the ship | 1 blade, out to 30 % H | blades, range, size | the blade circles once at the end |
+| **Flammenwerfer** (flamethrower) | A short cone ahead that sets planes burning | a 30 px cone, damage over 2 s | cone length (up to 70 px), width | burning planes set their neighbours alight |
+| **Feuerspur** (fire trail) | The ship's own path burns | a trail of 0.5 s | trail length, width | the trail now and then throws sparks forward |
+
+Heckschütze and Flak are the cheapest to build first: a `pshot` with another angle or range, and the existing explosion.
+
+### Evolutions and cards
+
+- **New pairs:** Flammenwerfer + Feuerspur -> **PHÖNIX** (the trail sets planes alight, burning planes explode); Flak + Minenleger -> **SPERRFEUER** (barrage: flak bursts scatter mines); Trabant + Breitseite -> **KARUSSELL** (carousel: the orbs fire outward).
+- **A gun plus a passive card may also evolve a gun** (say, Lance + Firepower). With three gun slots a two-gun evolution uses two thirds of the build; this leaves room for more variety.
+- **New passive cards**, which only mean something once range is short: **Reach** (+15 % range), **Calibre** (+20 % size and blast radius), **Ammo** (+1 shot or pellet).
+- **A card names its change** ("Range +20 %", "+2 pellets", "Pierce 3"), written from the difference between two rows of the gun's table, so every pick says what it does.
+
+### How to build it
+
+- One table per gun, `SV_GUNS[w][L] = { cd, rg, n, spread, pierce, dmg }`. In Survival `svFire` reads it instead of `SV_TIER` and `firing()`, so the Campaign's weapons stay as they are.
+- Update sets `s.rg` on every new shot; it becomes `if (s.rg == null)` so a gun's own range is kept.
+- Starting this slow cuts early damage a lot: enemy health (`svHpK`) and the level-1 numbers are retuned with `tests/survival-balance.mjs`.
+- Order: the four existing guns onto their tables first, then Heckschütze and Flak, then the balance bots.
