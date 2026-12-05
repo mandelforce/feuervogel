@@ -263,5 +263,5 @@ The build is still full by loop 2's level 4 (0 or 1 cards offered there): loop 2
 | Loop 2, plain | 7 / 11 / 13 / 15 / 16 | 30:32 | 106 to 265 s | about 30 minutes |
 | Loop 2, veteran | 8 / 11 / 14 / 16 / 18 | 22:37 | 109 to 347 s | about 30 minutes |
 
-Loop 2 is the harder run: the veteran bot would have been shot down in every level (it took 72 to 192 HP a level against 100 HP). Its last boss is the long fight (4.5 to 6 minutes for the bots); the first thing to look at in real play.
+Loop 2 is the harder run: the veteran bot would have been shot down in every level (it took 72 to 192 HP a level against 100 HP). Its last boss was the long fight (4.5 to 6 minutes for the bots): it now has three quarters of a boss's doubled health (`SV.L2_LAST` 0.75, owner). Measured again: 265 -> 220 s (plain) and 347 -> 272 s (veteran, levels 1 to 4 flown the same as before), the runs about 27 and 30 minutes.
 

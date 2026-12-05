@@ -13910,6 +13910,7 @@ const SV = {
   ELITE_CRATE: 3, // v0.7: the first elite of the run and every third after it drops a one-orb crate (and a silver medal); the others two silver medals
   BOSS_K: 5, // the most a boss's health is multiplied by (svBossK)
   BOSS_HP: 2, // v0.7, owner: "double their hit points": a boss's health (and the big pieces it brings) on top of svBossK
+  L2_LAST: 0.75, // v0.8, owner: "lower the hp of boss 6 in loop 2 a bit": loop 2's last boss has this share of SV.BOSS_HP (the bots took 4.5 to 6 minutes on it)
   ESC_WAIT: 8 * 60, ESC_EVERY: 5, ESC_FAST: 0.35, ESC_MIN: 2.2, ESC_AIR: 5, ESC_AIR_K: 2, // a boss's escort (svEscort): from 8 s into the fight a wave of planes every 5 s, 0.35 s sooner for each level flown (at least 2.2 s), at most 5 planes up plus 2 a level (the first boss light, the later ones crowded)
   ESC_MIX: { dive: 3, sweep: 2, strafe: 2, swarm: 2, leader: 1, pfeil: 1 },
   ENC_WAIT: 45, // seconds a level's set piece keeps trying to start (it may need land under it)
@@ -13925,6 +13926,7 @@ const svPartner = w => { for (const k in SV_EVO) { const P = SV_EVO[k]; if (P.in
 const svD = s => s.T - (s.bT | 0); /* v0.7: the difficulty clock: the run's clock without its boss fights (s.bT), so a long boss fight does not make the next level harder */
 const svHpK = () => { const s = run.survival, m = s ? svD(s) / 3600 : 0, L = s && SV_LEVEL[s.lvN]; return (m <= 10 ? 1 + 0.12 * m + 0.025 * m * m : 4.7 + 0.35 * (m - 10)) * (L && L.hp || 1); }; // enemy health over the run's clock (minutes): x2.2 at 5:00, x4.7 at 10:00, then +0.35 a minute (x11.7 at 30:00); a route's level may add its own factor
 const svDmgK = () => { const s = run.survival, m = s ? svD(s) / 3600 : 0; return Math.min(SV.DMG_MAX, 1 + SV.DMG_MIN * m) * (s && s.loop ? SV.LOOP_DMG : 1); }; /* v0.7: what a hit costs rises with the clock (x1.375 at 15:00, x1.6 from 24:00), x1.2 more in the second loop */
+const svBossHP = () => { const s = run.survival; return SV.BOSS_HP * (s && s.loop && s.lvN === 6 ? SV.L2_LAST : 1); }; /* a boss's health on top of svBossK: doubled, loop 2's last a little less */
 const svBossK = () => Math.min(SV.BOSS_K, svHpK()); /* a boss's health: the same, at most x5 (the later bosses are long fights already; uncapped, level 6's took 7 minutes against a full build) */
 // The run's levels: which level follows (the route; after level 3 a choice, later), and each level's set pieces (encounter id, level clock in s).
 // The run: 1, 2, 3, then the route (4 or 5, the player's choice on level 3's results), then 6. 'route' asks; a level without a next ends the run complete.
@@ -15743,7 +15745,7 @@ function E(type, o) {
   const e = Object.assign({ type, x: 0, y: 0, t: 0, hp: 1, hw: 6, hh: 6, score: 100, hit: 0, ground: false, big: false, mt: 0, rad: 10 }, baseStats(type), o);
   if (run.sortie) { const b = ENIG_BOX[type]; if (b) { e.hw = b[0]; e.hh = b[1]; } }
   if (svSq) e.sq = svSq; // (Survival: the squadron a survival wave's plane belongs to)
-  if (run.survival && type !== 'boss' && type !== 'pod') { const k = svHpK() * (e.big && world.enemies.some(q => q.type === 'boss' && !q.dying) ? SV.BOSS_HP : 1); e.hp *= k; if (e.maxhp) e.maxhp *= k; } // (Survival: enemy health K(m); a big piece a boss brings into its fight, e.g. Ravenhold's prototype, doubled like the boss)
+  if (run.survival && type !== 'boss' && type !== 'pod') { const k = svHpK() * (e.big && world.enemies.some(q => q.type === 'boss' && !q.dying) ? svBossHP() : 1); e.hp *= k; if (e.maxhp) e.maxhp *= k; } // (Survival: enemy health K(m); a big piece a boss brings into its fight, e.g. Ravenhold's prototype, doubled like the boss)
   if (encTag) { e.enc = encTag.id; e.encEv = encTag.ev; if (encTag.own === false) e.encOwn = false; } // made by an encounter's event (encDispatch; encEv: its index)
   if (ttDir) ttGhost(e); // (the Campaign's timetable keeps a ghost of what its director makes)
   if (run.sortie) rsSeed(e);
@@ -17540,7 +17542,7 @@ function bossDead(e) { if (!bossHit && rankedCamp()) award('untouch'); world.scr
 function spawnBoss() {
   if (app.rr && app.rr.cur) app.rr.cur.boss = 1;
   bossHit = false;
-  const SB = run.sortie && run.sortie.bossVar, m = 2 * (1 + 0.25 * (run.survival ? 0 : run.loop)) * /* (Survival: no loop factor on the boss; its loop 2 starts from zero, the clock's factor and SV.BOSS_HP are enough) */ DIFF.hp[settings.diff] * (rookieRun() ? bossLoopK() : DIFF.boss[settings.diff]) * (SB && SB.hpK ? SB.hpK : 1) * (run.survival ? svBossK() * SV.BOSS_HP : 1), kind = (SB && SB.kind) || BOSS_KINDS[world.curTheme], def = BOSS[kind];
+  const SB = run.sortie && run.sortie.bossVar, m = 2 * (1 + 0.25 * (run.survival ? 0 : run.loop)) * /* (Survival: no loop factor on the boss; its loop 2 starts from zero, the clock's factor and SV.BOSS_HP are enough) */ DIFF.hp[settings.diff] * (rookieRun() ? bossLoopK() : DIFF.boss[settings.diff]) * (SB && SB.hpK ? SB.hpK : 1) * (run.survival ? svBossK() * svBossHP() : 1), kind = (SB && SB.kind) || BOSS_KINDS[world.curTheme], def = BOSS[kind];
   const ps = def.parts.map((q, i) => {
     const p = Object.assign({}, q);
     p.hp *= m;

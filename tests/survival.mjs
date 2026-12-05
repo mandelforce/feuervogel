@@ -351,10 +351,12 @@ ok(V7.bm0 === 'ggsss' && V7.bm9 === 'ggggggsss', `a boss pays gold, more for eac
 ok(V7.k0 === 1 && Math.abs(V7.k15 - 1.375) < 1e-9 && V7.k30 === 1.6 && Math.abs(V7.kL - 1.92) < 1e-9 && V7.hitS === 16, `hits cost more as the clock runs (x${V7.k0}, x${V7.k15} at 15:00, x${V7.k30} at 30:00, x${V7.kL} in the loop); a bullet at 5:00 costs ${V7.hitS} HP`);
 const BH = await J(`(() => { const s = run.survival, r = {}; const hp = () => { const b = world.enemies.filter(e => e.type === 'boss').pop(); return b.parts.reduce((a, q) => a + q.hp, 0); };
   SV.BOSS_HP = 1; spawnBoss(); r.h1 = hp(); world.enemies = world.enemies.filter(e => e.type !== 'boss'); SV.BOSS_HP = 2; spawnBoss(); r.h2 = hp();
+  s.loop = 1; s.lvN = 6; world.enemies = world.enemies.filter(e => e.type !== 'boss'); spawnBoss(); r.h6 = hp(); s.loop = 0; s.lvN = 1; world.enemies = world.enemies.filter(e => e.type !== 'boss'); spawnBoss();
   world.bossSpawned = true; s.escT = 0; s.escCd = 0; const q0 = s.sqN, T0 = s.T, D0 = svD(s); let air = 0;
   for (let i = 0; i < SV.ESC_WAIT + 600; i++) { player.inv = 999; s.hp = s.max; if (s.pick) svChoose(0); if (s.crate) svCrateClose(); update(); air = Math.max(air, svAirUp()); }
   r.waves = s.sqN - q0; r.air = air; r.dT = s.T - T0; r.dD = svD(s) - D0; r.boss = world.enemies.some(e => e.type === 'boss' && !e.dying); return JSON.stringify(r); })()`);
 ok(Math.abs(BH.h2 / BH.h1 - 2) < 1e-6, `a boss has twice the health (${Math.round(BH.h1)} -> ${Math.round(BH.h2)})`);
+ok(Math.abs(BH.h6 / BH.h2 - 0.75) < 1e-6, `loop 2's level 6 boss has 0.75 of that (the same boss kind and clock: ${Math.round(BH.h2)} -> ${Math.round(BH.h6)})`);
 ok(BH.dT > 1000 && BH.dD === 0, `the difficulty clock stands during a boss fight (run clock +${BH.dT}, difficulty clock +${BH.dD})`);
 ok(BH.boss && BH.waves >= 1 && BH.waves <= 5 && BH.air >= 3, `planes join the boss fight: ${BH.waves} escort waves in 10 s after the first 8, up to ${BH.air} planes up`);
 await peek('(toTitle(), 0)');
