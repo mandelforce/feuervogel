@@ -2,8 +2,8 @@
 // how long the boss took, the ship's level, XP and medals (by kind), and the damage the ship took. The ship can't die (its HP stops at 1),
 // so the run always reaches the end and the damage it would have taken is still counted.
 // Needs Node and Playwright; serve the folder first (python3 -m http.server 8000).
-//   node tests/survival-balance.mjs            the first loop (levels 1, 2, 3, 4, 6)
-//   node tests/survival-balance.mjs --loop     both loops (ten levels)
+//   node tests/survival-balance.mjs            a loop 1 run (levels 1, 2, 3, 4, 6)
+//   node tests/survival-balance.mjs --loop     a loop 2 run (its own run from zero on the Campaign's loop levels)
 //   node tests/survival-balance.mjs --route 5  take the Winter Line instead of the Iron Forest
 //   node tests/survival-balance.mjs --safe     draft Hull, Armour, Field repair and Talons before guns (default: guns first, a glass cannon)
 //   node tests/survival-balance.mjs --skill veteran   a bot with human limits (tests/skill-bot.js: rookie, veteran, ace) instead of the plain dodging bot
@@ -32,7 +32,7 @@ await peek(`(() => {
   B.pick = () => { const s = run.survival, o = s.pick; const pr = k => k[0] === 'g' ? (s.guns.find(g => g.w === k[2]) ? 100 - s.guns.find(g => g.w === k[2]).L : 60) : (B.safe ? { hp: 97, armor: 96, regen: 94, dmg: 50, rate: 45, magnet: 25, talon: 92, laser: 10, nova: 5 } : { dmg: 50, rate: 45, hp: 40, armor: 38, regen: 30, magnet: 25, talon: 20, laser: 10, nova: 5 })[k] || 0;
     let bi = 0; o.forEach((k, i) => { if (pr(k) > pr(o[bi])) bi = i; }); svChoose(bi); };
 })()`);
-await peek(`(SF.setMode('real'), startSurvival(), ${skill ? `SF.skill(SF.SKILL.${skill}), ` : ''}BAL.open(), 0)`);
+await peek(`(SF.setMode('real'), startSurvival(${loop ? 1 : 0}), ${skill ? `SF.skill(SF.SKILL.${skill}), ` : ''}BAL.open(), 0)`);
 const t0 = Date.now();
 for (let k = 0; k < 3000; k++) {
   const r = JSON.parse(await peek(`(() => { const B = BAL;
@@ -41,7 +41,6 @@ for (let k = 0; k < 3000; k++) {
       if (s.pick) { B.pick(); continue; }
       if (s.crate) { svCrateClose(); continue; }
       if (s.route) { svRouteGo(SV_ROUTES.findIndex(r => r.lv === B.route)); B.open(); continue; }
-      if (s.loopAsk) { if (!B.loop) { svLoopGo(false); return JSON.stringify({ end: 'landed' }); } svLoopGo(true); B.open(); continue; }
       const lvN = s.lvN, lp = s.loop | 0;
       if (B.cur && world.bossSpawned && B.cur.boss === null) B.cur.boss = s.T;
       if (B.cur && B.cur.boss !== null && B.cur.bossEnd === null && world.enemies.some(e => e.type === 'boss' && e.dying > 0)) B.cur.bossEnd = s.T;

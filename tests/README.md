@@ -219,9 +219,9 @@ node tests/survival.mjs --verbose   # also print every check that passes, with i
 `survival-balance.mjs` (run by hand, about 6 minutes a loop) is a measuring probe, not a test: a dodging bot flies a whole Survival run that can't die (HP stops at 1) and prints a table per level: when the boss came, how long it took, the ship's level at the start and end, cards and crate orbs taken, XP, medals by kind, the damage taken (and how much of it in the boss fight), and the guns; then where the medals came from and when evolutions happened. Use it before and after tuning Survival's numbers.
 
 ```
-node tests/survival-balance.mjs                   # the first loop with the plain dodging bot (Iron Forest route)
+node tests/survival-balance.mjs                   # a loop 1 run with the plain dodging bot (Iron Forest route)
 node tests/survival-balance.mjs --skill veteran   # a bot with human limits (rookie, veteran, ace: tests/skill-bot.js)
-node tests/survival-balance.mjs --loop --route 5  # both loops, the Winter Line
+node tests/survival-balance.mjs --loop --route 5  # a loop 2 run, the Winter Line
 ```
 
 ## Büchse test (run by hand)

@@ -171,7 +171,7 @@ Measured with the bot that does not dodge (level 1 at 448, 5:42 of play): before
 - **Revenge bullets** (`svRevenge`): a plane shot down fires one aimed shot back, 4 % of the time at 0:00 rising to 45 % at 12:00 (half for popcorn), never within 48 px of the ship, never from off the screen.
 - **Cost:** at minute 25 on an emulated iPhone 13, 99 enemies and 102 bullets at once, 1.1 ms a step and 5.8 ms a frame drawn (was 20, 4, 0.02 ms and 2.5 ms). Not yet measured on a real phone.
 
-## 9. v0.5: the second loop (owner: "Just use the existing campaign loop levels for this. Use the same rules to extend those levels as we had already here.")
+## 9. v0.5: the second loop (replaced in v0.8 by loop 2 as a run of its own: section 12) (owner: "Just use the existing campaign loop levels for this. Use the same rules to extend those levels as we had already here.")
 
 - **The choice:** when level 6's results are done, the run asks (`svLoopShow`, the route dialog's panel): **Land** ends it as before (RUN COMPLETE), **Second loop** flies on with the same build (guns, cards, level, HP, Novas, Talons, score and the run clock).
 - **The levels** are the Campaign's own loop levels (`startEnigma(level, false, 1)`: their seeds, grounds, set pieces and bosses): level 1 at sunset with the carrier flyover, level 2's variant desert, level 3's loop set pieces, the autumn castle with The Moth, the blizzard on the Winter Line, the haze over the moved harbour. The order is the run's: 1, 2, 3, the route choice again, then 6.
@@ -246,4 +246,22 @@ Loop 1 takes about 22 to 25 minutes with its bosses and results, both loops abou
 | veteran | 7 / 11 / 15 / 18 / 22, then 25 / 30 / 33 / 37 / 39 | 21:52 | 95 to 201 s in loop 1, 35 to 89 s in loop 2 |
 
 The build is still full by loop 2's level 4 (0 or 1 cards offered there): loop 2's double XP (`SV.LOOP_XP`) and its 3 or 5 orb boss crates outrun the curve, and loop 2's levels cost less damage than loop 1's last (until its last boss). Next to try: `SV.LOOP_XP` 1.5 and loop 2's boss crates at 2 orbs.
+
+## 12. v0.8: loop 2 is a run of its own (owner: "A successful round in Vampire Survivors is usually 25 minutes long; loop 1 as one experience and loop 2 as a separate, independent one, starting from zero")
+
+- **Why:** carried over, loop 2 was a victory lap. The build was full by its fourth level (0 or 1 cards a level), its bosses fell in 33 to 90 s, and the whole run took about 50 minutes. A survivor round works at about 25 minutes: one arc from weak to strong against a world that keeps up. Two separate runs give two such arcs.
+- **Entry:** Settings > Survival has a **Loop** button beside the width (Loop 1 / Loop 2, `settings.svLoop`). Loop 2 opens once loop 1 has been won (`won1` in the mode's record; an older record's wins count, as they were all loop 1's). The question after loop 1's level 6 is gone: level 6 ends the run, won. A run saved at the old question ends there, won.
+- **Loop 2 from zero:** Scatter level 1, ship level 1, 100 HP, on the Campaign's loop levels (sunset, the variant desert, the autumn castle, the blizzard, the haze), the same route choice. The difficulty clock starts at 0:00 like loop 1's, with loop 2's own rules on top: every plane shot down fires back (popcorn half the time), enemies and bosses have about 20 % more health (the Campaign's own loop factor at its rank 0.8125 in `hpm()` and `spawnBoss`; a first try that added 25 % more on top made a bot's last boss take 8 minutes), hits cost x1.2 (`SV.LOOP_DMG`). The bosses take neither the loop factor nor a heavier escort: with both, the bots' loop 2 bosses took 2 to 6.5 minutes and the run 32 to 34. Medals give 1 XP as in loop 1 (`SV.LOOP_XP` is gone), and a boss's crate holds 2 orbs, so the build grows like loop 1's.
+- **The record** keeps `won1` and `won2`; `last.loop` says which run it was.
+
+**Measured** (`tests/survival-balance.mjs`, the Iron Forest route; the bots can't die and don't fire the laser):
+
+| Run, bot | Ship level at the end of levels 1 / 2 / 3 / 4 / 6 | First evolution | Boss fights | The run, with bosses and results |
+|---|---|---|---|---|
+| Loop 1, plain | 6 / 11 / 14 / 17 / 19 | 21:58 | 84 to 236 s | about 24 minutes |
+| Loop 1, veteran | 7 / 11 / 15 / 18 / 22 | 21:52 | 95 to 201 s | about 25 minutes |
+| Loop 2, plain | 7 / 11 / 13 / 15 / 16 | 30:32 | 106 to 265 s | about 30 minutes |
+| Loop 2, veteran | 8 / 11 / 14 / 16 / 18 | 22:37 | 109 to 347 s | about 30 minutes |
+
+Loop 2 is the harder run: the veteran bot would have been shot down in every level (it took 72 to 192 HP a level against 100 HP). Its last boss is the long fight (4.5 to 6 minutes for the bots); the first thing to look at in real play.
 

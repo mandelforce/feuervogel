@@ -272,29 +272,31 @@ const WF = await J(`(() => { const s = run.survival, w0 = SV_LEVEL[6].wide; SV_L
 ok(WF.vf === false && WF.W === 224 && WF.lvN === 6, `a level marked wide: false flies at 224 inside a wide run (${JSON.stringify(WF)})`);
 const L6 = await J(`(() => { const s = run.survival; svLevelDone(); return JSON.stringify({ lvN: s.lvN, level: run.sortie && run.sortie.level, vf: VF.on, err: localStorage.getItem('starfall-lasterror') }); })()`);
 ok(L6.lvN === 6 && L6.level === 6 && L6.vf === true && !L6.err, `after level 5 comes level 6, back in the wide world (${JSON.stringify(L6)})`);
-const LE = await J(`(() => { const s = run.survival; svLevelDone(); svLoopGo(false); /* (v0.5: level 6 asks; land) */ return JSON.stringify({ state: app.state, end: s.end, rec: JSON.parse(localStorage.getItem('feuervogel-survival') || 'null') }); })()`);
-ok(LE.state === 'over' && LE.end === 'won' && LE.rec && LE.rec.last && LE.rec.last.won === true && LE.rec.last.level === 6, `finishing level 6 ends the run as a win with the record (${LE.state}, ${LE.end}, level ${LE.rec && LE.rec.last && LE.rec.last.level})`);
+const LE = await J(`(() => { const s = run.survival; svLevelDone(); return JSON.stringify({ state: app.state, end: s.end, open: document.getElementById('svAsk').classList.contains('open'), rec: JSON.parse(localStorage.getItem('feuervogel-survival') || 'null') }); })()`);
+ok(LE.state === 'over' && LE.end === 'won' && !LE.open && LE.rec && LE.rec.won1 === true && LE.rec.last && LE.rec.last.won === true && LE.rec.last.level === 6, `finishing level 6 ends the run as a win (no loop question), the record marks loop 1 won (${LE.state}, ${LE.end}, level ${LE.rec && LE.rec.last && LE.rec.last.level})`);
 await peek('(toTitle(), 0)');
 
-// ---------- v0.5: the second loop ----------
-/* level 6 of the first loop asks: land (the run is complete) or fly the Campaign's loop levels with the same build; the loop doubles medal XP,
-   every plane shot down fires back (popcorn half the time), and its level 6 ends the run as a win of loop 2 */
-await peek('(startSurvival(), 0)');
-const LP = await J(`(() => { const s = run.survival; s.lvN = 6; s.guns = [{ w: 'S', L: 7, evo: false }, { w: 'H', L: 5, evo: false }]; s.lv = 12; s.T = 31 * 3600; svLevelDone(); const ask = s.loopAsk; for (let i = 0; i < 3; i++) update();
-  const open = document.getElementById('svAsk').classList.contains('open'), nBtn = document.querySelectorAll('#svAsk button').length; svLoopGo(true);
-  const r = { ask, open, nBtn, loop: s.loop, lvN: s.lvN, level: run.sortie && run.sortie.level, loops: run.loops, W, vf: VF.on, guns: s.guns.map(g => g.w + g.L).join(), lv: s.lv, state: app.state, msg: '' };
+// ---------- v0.8: loop 2, its own run ----------
+/* loop 2 is a run of its own from the title (Settings > Survival, the Loop button, open once loop 1 has been won): from zero (Scatter 1,
+   ship level 1, 100 HP) on the Campaign's loop levels; every plane shot down fires back, enemies have 25 % more health, medals give 1 XP;
+   its level 6 ends the run as a win of loop 2 */
+const UI = await J(`(() => { const rec = localStorage.getItem('feuervogel-survival'), r = {}; const b = document.getElementById('sSurvL');
+  localStorage.setItem('feuervogel-survival', '{}'); settings.svLoop = 1; svLoopUI(); r.lockT = b.textContent; r.lockD = b.disabled; r.lockL = settings.svLoop;
+  localStorage.setItem('feuervogel-survival', rec); svLoopUI(); r.openD = b.disabled; b.click(); r.t1 = b.textContent; r.l1 = settings.svLoop; b.click(); r.t0 = b.textContent; r.l0 = settings.svLoop;
+  return JSON.stringify(r); })()`);
+ok(UI.lockT === 'Loop 1' && UI.lockD && UI.lockL === 0, `before loop 1 is won the Loop button is shut at Loop 1 (${JSON.stringify(UI)})`);
+ok(!UI.openD && UI.t1 === 'Loop 2' && UI.l1 === 1 && UI.t0 === 'Loop 1' && UI.l0 === 0, `after a win it switches Loop 1 <-> Loop 2 and settings.svLoop (${UI.t1}/${UI.l1}, ${UI.t0}/${UI.l0})`);
+await peek('(startSurvival(1), 0)');
+const LP = await J(`(() => { const s = run.survival, r = { loop: s.loop, lvN: s.lvN, level: run.sortie && run.sortie.level, loops: run.loops, W, vf: VF.on, guns: s.guns.map(g => g.w + g.L).join(), lv: s.lv, hp: s.hp, state: app.state };
   const x0 = s.xp; run.medalMul = 1; s.need = 1e9; svMedal(); r.xp = +(s.xp - x0).toFixed(2);
+  const lp = run.loop; r.hk = hpm(); run.loop = 0; r.hk0 = hpm(); run.loop = lp;
   for (let i = 0; i < 60; i++) { player.inv = 999; update(); }
   const b0 = world.ebul.length; for (let i = 0; i < 50; i++) svRevenge({ x: player.x, y: Math.max(20, player.y - 110), pop: 0 }); r.rev = world.ebul.length - b0;
   return JSON.stringify(r); })()`);
-ok(LP.ask && LP.open && LP.nBtn === 2, `after level 6 the run asks: land or fly the second loop (${JSON.stringify({ ask: LP.ask, open: LP.open, n: LP.nBtn })})`);
-ok(LP.loop === 1 && LP.lvN === 1 && LP.level === 1 && LP.loops === 1 && LP.W === 448 && LP.vf && LP.guns === 'S7,H5' && LP.lv === 12 && LP.state === 'play', `the second loop flies the Campaign's loop level 1 at 448 with the same build (${JSON.stringify(LP)})`);
-ok(LP.xp === 2 && LP.rev === 50, `in the loop a medal gives double XP and every plane shot down fires back (xp ${LP.xp}, ${LP.rev}/50)`);
-const LP2 = await J(`(() => { const s = run.survival; s.lvN = 6; svLevelDone(); return JSON.stringify({ ask: s.loopAsk, state: app.state, end: s.end, rec: JSON.parse(localStorage.getItem('feuervogel-survival') || 'null') }); })()`);
-ok(!LP2.ask && LP2.state === 'over' && LP2.end === 'won' && LP2.rec.last.loop === 1, `the loop's level 6 ends the run as a win of loop 2 (${JSON.stringify({ ask: LP2.ask, state: LP2.state, end: LP2.end, loop: LP2.rec.last.loop })})`);
-await peek('(toTitle(), startSurvival(), 0)');
-const LD = await J(`(() => { const s = run.survival; s.lvN = 6; svLevelDone(); svLoopGo(false); return JSON.stringify({ state: app.state, end: s.end, loop: s.loop, rec: JSON.parse(localStorage.getItem('feuervogel-survival') || 'null').last.loop }); })()`);
-ok(LD.state === 'over' && LD.end === 'won' && LD.loop === 0 && LD.rec === 0, `landing ends the run complete after the first loop (${JSON.stringify(LD)})`);
+ok(LP.loop === 1 && LP.lvN === 1 && LP.level === 1 && LP.loops === 1 && LP.W === 448 && LP.vf && LP.guns === 'S1' && LP.lv === 1 && LP.hp === 100 && LP.state === 'play', `loop 2 starts from zero on the Campaign's loop level 1 at 448 (${JSON.stringify(LP)})`);
+ok(LP.xp === 1 && LP.rev === 50 && LP.hk / LP.hk0 > 1.15 && LP.hk / LP.hk0 < 1.3, `in loop 2 a medal gives 1 XP, every plane shot down fires back, enemies have the Campaign's loop health (xp ${LP.xp}, ${LP.rev}/50, x${(LP.hk / LP.hk0).toFixed(2)})`);
+const LP2 = await J(`(() => { const s = run.survival; s.lvN = 6; svLevelDone(); return JSON.stringify({ state: app.state, end: s.end, rec: JSON.parse(localStorage.getItem('feuervogel-survival') || 'null') }); })()`);
+ok(LP2.state === 'over' && LP2.end === 'won' && LP2.rec.last.loop === 1 && LP2.rec.won2 === true, `loop 2's level 6 ends the run as a win of loop 2 (${JSON.stringify({ state: LP2.state, end: LP2.end, loop: LP2.rec.last.loop, won2: LP2.rec.won2 })})`);
 await peek('(toTitle(), 0)');
 
 // ---------- v0.6: feel (small freezes, the shake setting, the run summary) ----------
