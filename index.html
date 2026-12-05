@@ -7222,7 +7222,7 @@ function rsRun(o, k, fn) { const po = rsObj, pk = rsKey; rsObj = o; rsKey = k; t
 const onStream = (on, fn) => function (...a) { const was = simOn; simOn = on; try { return fn.apply(this, a); } finally { simOn = was; } };
 // fx(): run a visual-effect block on the free stream. Used where an effect only runs when lowFX is off (a speed setting that differs between devices).
 const fx = fn => onStream(false, fn)();
-const VERSION = '1.2.6.94'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
+const VERSION = '1.2.6.95'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
 const FRAME2 = document.documentElement.classList.contains('standalone') ? 0 : 12; // the 6px frame on both sides (none in the Home Screen app)
 /* W: the width of the world the game is flown in; SW: the screen's (the canvas, the HUD, the menus). They are the same 224, except in the Vogelfrei demo
    (VF, Settings > Vogelfrei demo), whose world is twice as wide: W is 448 while it runs, and the screen shows a 224 px window of it (vfCam). */
@@ -13360,7 +13360,7 @@ const MEDAL_VALS = [100, 200, 500, 1000, 2000, 5000, 10000];
 
 const MEDAL_BASE = 200, MEDAL_WIN = 240; // (no cap on the chain: each medal in a row is worth one more step than the last)
 const LIFE_CAP = 6; // the most spare ships a player can hold (also all the HUD shows)
-function dropMedals(x, y, n) { for (let i = 0; i < n; i++) world.items.push({ kind: 'M', x: x + (n > 1 ? (i - (n - 1) / 2) * 9 : 0), y, t: (Math.random() * 16) | 0, vy: -1.6 - i * 0.3 }); }
+function dropMedals(x, y, n, mt) { for (let i = 0; i < n; i++) world.items.push(Object.assign({ kind: 'M', x: x + (n > 1 ? (i - (n - 1) / 2) * 9 : 0), y, t: (Math.random() * 16) | 0, vy: -1.6 - i * 0.3 }, mt ? { mt } : null)); } // (mt: Survival's silver 's' or gold 'g'; no key otherwise, so every other mode's items are as before)
 const flakes = []; for (let i = 0; i < 70; i++) flakes.push({ x: Math.random() * W, y: Math.random() * H, z: Math.random() });
 
 const clouds = [];
@@ -13887,24 +13887,31 @@ function startRetro() { setRetroArt(true); startAt(1); run.retro = true; run.ran
    lives), setP2 (one player), fcd, damage and damagePart (the cards, the guns' levels, the damage numbers), E (enemy health K(m): svHpK;
    a squadron's tag), spawnBoss (K(m) too), the medal pickup (svMedal), the items ('R' repair kit, 'C' supply crate; a weapon pod bursts
    into medals), startCrash/killE (svSqKill), the boss's death (svBossDown), the director's own air waves (svTick sends the mode's and
-   steers the scroll so the boss comes at 5:00), updPlayer (the guns fire through svFire; the laser by svLaser, not by holding still),
+   steers the scroll so the boss comes at 3:00; a boss's escort: svEscort), updPlayer (the guns fire through svFire; the laser by svLaser, not by holding still),
    update (waits on the cards and the crate), the HUD (svHUD, svBuildHUD), endEnigmaLevel (the next level: svLevelDone). */
 const SV = {
-  T: 300 * 60, // frames of a level until its boss (5:00)
+  T: 180 * 60, // frames of a level until its boss (3:00; owner: "shorten the level time to 3 minutes": a loop of five levels is 15 minutes plus the bosses)
   HP: 100, INV: 45, HEAL: 25, // starting HP; frames without damage after a hit; a repair kit
   HURT: 2.5, RAM: 3, // the hurtbox: bullets hit this much further out, rams this much (the sprite is unchanged; owner: "a larger hit area")
   arm: false, // set while a Survival run is started or resumed: newGame makes run.survival
-  DMG: { s: 8, b: 10, shell: 16, mega: 20, fbomb: 18, amine: 16, flame: 20, rocket: 24, mortar: 20, ram: 15, ramBig: 25 }, // HP a hit costs, by die()'s cause
-  NEED0: 3, NEED_STEP: 3, // XP to the first level-up (soon: the first reward comes early); how much more each level after it
-  NEED_SQ: 0.08,
-  GRACE: 120 * 60, // the run's opening: hits cost half at 0:00, rising to the full cost at 2:00 (the ship starts at its weakest)
+  DMG: { s: 14, b: 16, shell: 24, mega: 30, fbomb: 26, amine: 22, flame: 28, rocket: 32, mortar: 28, ram: 20, ramBig: 32 }, // HP a hit costs, by die()'s cause (v0.7, owner: "damage of enemy bullets needs to be higher": about 1.6x v0.6's)
+  DMG0: 18, // a hit whose cause is not in DMG
+  DMG_MIN: 0.025, DMG_MAX: 1.6, LOOP_DMG: 1.2, // hits cost 2.5 % more each minute of the run's clock, at most x1.6; the second loop x1.2 on top (svDmgK)
+  NEED0: 8, NEED_STEP: 15, NEED_SQ: 0, // XP for the next level: 8, then 15 more each level (svNeed; fitted to the bots' XP income for about level 6, 10, 14, 18 and 21 at the ends of loop 1's levels: docs/survival-design.md section 11)
+  GRACE: 120 * 60, // the run's opening: hits cost half at 0:00, rising to the full cost at 2:00 (the ship starts at its weakest; v0.7 kept it: a veteran-like bot lost 157 HP in level 1 with 1:00)
   PULL: 18, // the medals' pull radius without the Magnet card; each card adds 22
   LASER_T: 100 / (45 * 60), LASER_MEDAL: 5, // the laser meter: full in 45 s by itself, each medal adds 5 %
   SQ_MIN: 3, // a squadron is at least this many planes; only a whole squadron shot down drops medals (owner)
+  SQ_MEDALS: 3, // ... and at most this many (owner: "a squadron gives max 3 medals"); a popcorn line of 8 or more makes one of them silver
+  MV: { b: 1, s: 3, g: 10 }, // XP of a medal by its kind: bronze (the ordinary one), silver (elites, a long line, the Shadow Wing, boss parts), gold (bosses)
   CHAIN_XP: 0.25, CHAIN_XP_MAX: 4, // a medal in a chain gives 0.25 XP more per step, at most 4 steps (2 XP a medal)
   GUNS: 3, GUN_MAX: 10, // guns carried at once; a gun's top level
   ELITE_HP: 2.5, // an elite Hammer's health over a Hammer's
+  ELITE_CRATE: 3, // v0.7: the first elite of the run and every third after it drops a one-orb crate (and a silver medal); the others two silver medals
   BOSS_K: 5, // the most a boss's health is multiplied by (svBossK)
+  BOSS_HP: 2, // v0.7, owner: "double their hit points": a boss's health (and the big pieces it brings) on top of svBossK
+  ESC_WAIT: 8 * 60, ESC_EVERY: 5, ESC_FAST: 0.35, ESC_MIN: 2.2, ESC_AIR: 5, ESC_AIR_K: 2, // a boss's escort (svEscort): from 8 s into the fight a wave of planes every 5 s, 0.35 s sooner for each level flown (at least 2.2 s), at most 5 planes up plus 2 a level (the first boss light, the later ones crowded)
+  ESC_MIX: { dive: 3, sweep: 2, strafe: 2, swarm: 2, leader: 1, pfeil: 1 },
   ENC_WAIT: 45, // seconds a level's set piece keeps trying to start (it may need land under it)
   TOPUP: 1 / 3, // HP restored between levels, as a share of the maximum
   LOOP_XP: 2, // the second loop (v0.5): medals give this much more XP; and every plane shot down fires a revenge bullet (svRevenge)
@@ -13915,7 +13922,9 @@ const SV_TIER = [1, 1, 2, 2, 3, 3, 4, 4, 4, 4]; // a gun's level (1 to 10) as th
 const svGunDmg = g => g.evo ? 1.25 : 1 + 0.15 * (g.L - 1); // and its damage (an evolved gun is the super form, already strong)
 const SV_EVO = { HORNISSE: ['S', 'H'], GEWITTER: ['L', 'A'] }; // two matching guns at level 10 evolve together into the super weapon forms
 const svPartner = w => { for (const k in SV_EVO) { const P = SV_EVO[k]; if (P.includes(w)) return { name: k, w: P[0] === w ? P[1] : P[0] }; } return null; };
-const svHpK = () => { const s = run.survival, m = s ? s.T / 3600 : 0, L = s && SV_LEVEL[s.lvN]; return (m <= 10 ? 1 + 0.12 * m + 0.025 * m * m : 4.7 + 0.35 * (m - 10)) * (L && L.hp || 1); }; // enemy health over the run's clock (minutes): x2.2 at 5:00, x4.7 at 10:00, then +0.35 a minute (x11.7 at 30:00); a route's level may add its own factor
+const svD = s => s.T - (s.bT | 0); /* v0.7: the difficulty clock: the run's clock without its boss fights (s.bT), so a long boss fight does not make the next level harder */
+const svHpK = () => { const s = run.survival, m = s ? svD(s) / 3600 : 0, L = s && SV_LEVEL[s.lvN]; return (m <= 10 ? 1 + 0.12 * m + 0.025 * m * m : 4.7 + 0.35 * (m - 10)) * (L && L.hp || 1); }; // enemy health over the run's clock (minutes): x2.2 at 5:00, x4.7 at 10:00, then +0.35 a minute (x11.7 at 30:00); a route's level may add its own factor
+const svDmgK = () => { const s = run.survival, m = s ? svD(s) / 3600 : 0; return Math.min(SV.DMG_MAX, 1 + SV.DMG_MIN * m) * (s && s.loop ? SV.LOOP_DMG : 1); }; /* v0.7: what a hit costs rises with the clock (x1.375 at 15:00, x1.6 from 24:00), x1.2 more in the second loop */
 const svBossK = () => Math.min(SV.BOSS_K, svHpK()); /* a boss's health: the same, at most x5 (the later bosses are long fights already; uncapped, level 6's took 7 minutes against a full build) */
 // The run's levels: which level follows (the route; after level 3 a choice, later), and each level's set pieces (encounter id, level clock in s).
 // The run: 1, 2, 3, then the route (4 or 5, the player's choice on level 3's results), then 6. 'route' asks; a level without a next ends the run complete.
@@ -13924,12 +13933,12 @@ const SV_NEXT = { 1: 2, 2: 3, 3: 'route', 4: 6, 5: 6 };
 // is ready for the 448 world (wide: false flies that level at 224 in a wide run, until its ground or arena is reworked: docs/vogelfrei-findings.md),
 // and a route level's character: xp (medals give more), air and bul (the caps), hp (enemy health), elites (two a minute, from the start), crates (dropped from the sky at these seconds).
 const SV_LEVEL = {
-  1: { enc: [['anvil', 135]] },
-  2: { enc: [['flaklane', 95], ['anvil', 205]] },
-  3: { enc: [['refineryraid', 90], ['searchnet', 200]] },
-  4: { enc: [['flaklane', 80], ['formations', 190]], xp: 1.25, bul: 1.15 },
-  5: { enc: [['bomberscreen', 85], ['anvil', 195]], air: 0.8, hp: 1.2, elites: true, crates: [150] },
-  6: { enc: [['formations', 80], ['flaklane', 160], ['anvil', 240]] }
+  1: { enc: [['anvil', 85]] }, /* (v0.7: the levels last 3:00, the set pieces' times scaled to fit) */
+  2: { enc: [['flaklane', 55], ['anvil', 120]] },
+  3: { enc: [['refineryraid', 50], ['searchnet', 115]] },
+  4: { enc: [['flaklane', 45], ['formations', 110]], xp: 1.25, bul: 1.15 },
+  5: { enc: [['bomberscreen', 50], ['anvil', 115]], air: 0.8, hp: 1.2, elites: true, crates: [90] },
+  6: { enc: [['formations', 40], ['flaklane', 90], ['anvil', 140]] }
 };
 // The route choice after level 3 (docs/survival-design.md section 6): grow the build fast and safe, or take risks for crates.
 const SV_ROUTES = [
@@ -13964,12 +13973,13 @@ const SV_CARDS = {
   nova: { ic: 'x', c: '#bba4ff', name: 'Nova', d: '+1 Nova bomb', max: 99, ok: () => run.bombs < 6, apply: () => { run.bombs++; } }
 };
 const SV_GUN_IC = { S: 'S', L: 'L', H: 'H', A: 'A' };
+const SV_MEDAL_RAMP = { b: ['#3a1e0a', '#6a3a16', '#9c5e2a', '#c8864a', '#ecbc88'], s: ['#3a4048', '#646e7a', '#9aa4b0', '#cfd6de', '#ffffff'] }; // v0.7: the bronze (ordinary) and silver medals; gold is RP.yel, bigger and glowing
 const laserBtn = document.getElementById('laserBtn');
 let svPickHold = null, svDmgW = ''; // v0.6: the ship's place held while the cards are up (update puts it back after the step); the gun whose damage is being dealt (the run summary)
 let svSq = 0, svGunK = 1; // while a survival wave is made: its squadron's id (E tags what it makes); while a gun fires: its damage factor (the Arc hurts at once)
 const SVN = [], SVNM = new WeakMap(); // the damage numbers on screen (display only, never in the snapshot) and each enemy's current one
 const svOn = () => !!run.survival;
-const svNeed = lv => Math.floor(SV.NEED0 + SV.NEED_STEP * (lv - 1) + SV.NEED_SQ * (lv - 1) * (lv - 1)); /* XP for the next level: 3, 6, 9 ... and a little more each level (about level 20 at 10:00 for a good collector) */
+const svNeed = lv => Math.floor(SV.NEED0 + SV.NEED_STEP * (lv - 1) + SV.NEED_SQ * (lv - 1) * (lv - 1)); /* XP for the next level: 8, 23, 38 ... (docs/survival-design.md section 11: the targets by level) */
 function svNew() {
   return { hp: SV.HP, max: SV.HP, xp: 0, lv: 1, need: SV.NEED0, t: 0, T: 0, lvN: 1, encI: 0, cd: 120, restKit: -1, eliteP: -1, pick: null, crate: null, crateAt: 0, route: null, crateI: 0, eliteN: 0, w: 448,
     cards: {}, guns: [{ w: 'S', L: 1, evo: false }], evos: [], laser: 0, loop: 0, loopAsk: false,
@@ -13982,7 +13992,7 @@ function svStartShip() { /* the lowest tier: Scatter level 1, no Talons (owner) 
 function startSurvival() {
   if (settings.svWide === false) vfOff(); else vfSetup();
   SV.arm = true; try { startEnigma(1, false); } finally { SV.arm = false; }
-  run.survival.w = VF.on ? 448 : 224; run.lives = 0; svStartShip(); showMsg('SURVIVAL', 'HOLD OUT FOR 5:00' + (VF.on ? '' : '  (224)'), 200);
+  run.survival.w = VF.on ? 448 : 224; run.lives = 0; svStartShip(); showMsg('SURVIVAL', 'HOLD OUT FOR 3:00' + (VF.on ? '' : '  (224)'), 200);
 }
 /* the level's boss is down and the results are done: the next level with the same build, the route choice, or the run is complete */
 function svLevelDone() {
@@ -13998,7 +14008,7 @@ function svLevelGo(nx) {
   const keep = {}; for (const k of ['score', 'bombs', 'stats', 'medalLv', 'frames', 'start']) keep[k] = run[k]; keep.drones = player ? player.drones : 0;
   if (s.w === 448 && SV_LEVEL[nx].wide !== false) vfSetup(); else vfOff(); /* (a level whose ground isn't ready for 448 yet flies at 224) */
   SV.arm = true; try { startEnigma(nx, false, s.loop | 0); } finally { SV.arm = false; } /* (the second loop flies the Campaign's loop levels: their seeds, grounds, set pieces and bosses) */
-  run.survival = s; s.lvN = nx; s.loopAsk = false; s.t = 0; s.encI = 0; s.cd = 150; s.restKit = -1; s.sqs = {}; s.pick = null; s.crate = null; s.crateAt = 0; s.route = null; s.crateI = 0;
+  run.survival = s; s.lvN = nx; s.loopAsk = false; s.t = 0; s.encI = 0; s.cd = 150; s.restKit = -1; s.escT = 0; s.escCd = 0; s.sqs = {}; s.pick = null; s.crate = null; s.crateAt = 0; s.route = null; s.crateI = 0;
   s.hp = Math.min(s.max, s.hp + Math.round(s.max * SV.TOPUP));
   const dr = keep.drones; delete keep.drones; Object.assign(run, keep); run.lives = 0; if (player) player.drones = dr; svStartShip();
   showMsg((s.loop ? 'LOOP 2  ' : '') + 'LEVEL ' + nx, STAGE_NAMES[world.curTheme] + (s.w === 448 && !VF.on ? '  (224)' : ''), 200);
@@ -14028,7 +14038,7 @@ function svRouteGo(i) {
   const s = run.survival, r = SV_ROUTES[i]; if (!s || !s.route || !r) return;
   document.getElementById('svAsk').classList.remove('open'); s.tele.route = r.lv; sfx('power'); haptic('power'); svLevelGo(r.lv);
 }
-function svPhase(s) { const i = (s.T / 3600) | 0; return Math.max(0, i - (s.lvN > 1 && s.t < 3600 ? 1 : 0)); } /* (a new level starts a step down: a breather) */
+function svPhase(s) { const i = (svD(s) / 3600) | 0; return Math.max(0, i - (s.lvN > 1 && s.t < 3600 ? 1 : 0)); } /* (a new level starts a step down: a breather) */
 function svPhaseDef(i) { /* the table's ten minutes; after them its last five repeat, each round a step denser */
   if (i < SV_PHASES.length) return SV_PHASES[i];
   const k = 1 + (((i - SV_PHASES.length) / 5) | 0), P = SV_PHASES[5 + ((i - SV_PHASES.length) % 5)];
@@ -14048,7 +14058,7 @@ function svFire() {
   }
   p.wpn = s.guns[0].w; /* (the Talons fire with the first gun) */
 }
-/* one step of the mode (update, after the director): the clocks, the scroll towards the boss at 5:00, the waves, the set pieces,
+/* one step of the mode (update, after the director): the clocks, the scroll towards the boss at 3:00 (SV.T), the waves, the set pieces,
    regeneration, the magnet, the laser meter, the boss's rolling shake */
 function svTick() {
   const s = run.survival; if (!s || app.results || app.state !== 'play') return;
@@ -14056,9 +14066,9 @@ function svTick() {
   for (const e of world.enemies) if (e.svD0 && e.dying > 0) feel.shake = Math.max(feel.shake, 3 + 15 * e.dying / e.svD0); /* (a falling boss: strong at first, easing) */
   if (s.crateAt && gf >= s.crateAt) { s.crateAt = 0; svCrateOpen(s.bossOrbs || 3); }
   if (!alive && !(p && p.fly > 0)) return;
-  s.t++; s.T++; if (s.T % 3600 === 0) (s.tele.kills || (s.tele.kills = [])).push(run.stats.kills); /* (the summary: kills by the minute) */
+  s.t++; s.T++; if (world.bossSpawned) s.bT = (s.bT | 0) + 1; if (s.T % 3600 === 0) (s.tele.kills || (s.tele.kills = [])).push(run.stats.kills); /* (the summary: kills by the minute) */
   const S = run.sortie, cvOver = !world.carrier || world.carrier.over;
-  if (!world.bossSpawned && S && S.bossAt != null && cvOver) { /* the ground reaches the boss's trigger at 5:00 (the director's own rule spawns it there) */
+  if (!world.bossSpawned && S && S.bossAt != null && cvOver) { /* the ground reaches the boss's trigger at 3:00 (SV.T) (the director's own rule spawns it there) */
     const trig = (S.bossAt + Math.ceil(XH / CH) + world.stageBaseP) * CH, left = Math.max(60, SV.T - s.t);
     world.scrollTarget = clamp((trig - world.scroll) / left, 0.1, 1.2);
   }
@@ -14071,13 +14081,14 @@ function svTick() {
     if (s.hp < 50 && gf % (s.hp < 25 ? 4 : 9) === 0) fx(() => darkSmoke(p.x + rnd(-2, 2), p.y + 8, 0.6));
   }
   for (const k in s.sqs) if (gf - s.sqs[k].at > 1800) delete s.sqs[k]; /* (a squadron that got away no longer counts) */
-  if (world.bossSpawned || world.enc || (world.carrier && !world.carrier.over)) return;
+  if (world.bossSpawned) { svEscort(s); return; }
+  if (world.enc || (world.carrier && !world.carrier.over)) return;
   const L = SV_LEVEL[s.lvN] || { enc: [] }, ev = L.enc[s.encI];
   if (ev && s.t >= ev[1] * 60) { if (encStart(ev[0])) { s.encI++; return; } if (s.t >= (ev[1] + SV.ENC_WAIT) * 60) s.encI++; }
   if (L.crates && L.crates[s.crateI] != null && s.t >= L.crates[s.crateI] * 60) { s.crateI++; svDropCrate(vfX0() + rnd(50, SW - 50), -12); showMsg('SUPPLY DROP', '', 90); }
-  const i = svPhase(s), P = svPhaseDef(i), rest = s.T % 3600 >= 3600 - SV_REST * 60;
+  const i = svPhase(s), P = svPhaseDef(i), D = svD(s), rest = D % 3600 >= 3600 - SV_REST * 60;
   if (rest) { /* the rest: no new waves; once a minute a repair kit when hurt */
-    if (s.restKit !== (s.T / 3600 | 0) && s.hp < s.max) { s.restKit = s.T / 3600 | 0; svDropKit(vfX0() + rnd(40, SW - 40), -10); }
+    if (s.restKit !== (D / 3600 | 0) && s.hp < s.max) { s.restKit = D / 3600 | 0; svDropKit(vfX0() + rnd(40, SW - 40), -10); }
     return;
   }
   if (--s.cd > 0) return;
@@ -14088,6 +14099,19 @@ function svTick() {
     svWave(kind, i);
   }
   s.cd = Math.round(P.every * 60 * rnd(0.8, 1.2));
+}
+/* v0.7, a boss's escort (owner: "have more enemies join them in the fight (planes are easiest)"): from SV.ESC_WAIT into the fight a wave of
+   planes now and then, sooner and more of them for each level flown; whole squadrons still pay their medals */
+function svEscort(s) {
+  const b = world.enemies.find(e => e.type === 'boss'); if (!b || b.dying > 0 || b.dead) return;
+  s.escT = (s.escT | 0) + 1; if (s.escT < SV.ESC_WAIT) return;
+  if ((s.escCd = (s.escCd | 0) - 1) > 0) return;
+  const k = s.tele.lvT.length; /* (levels flown before this one, both loops) */
+  if (svAirUp() >= SV.ESC_AIR + SV.ESC_AIR_K * k || world.ebul.length >= 90 + 10 * k) { s.escCd = 30; return; }
+  let tot = 0; for (const q in SV.ESC_MIX) tot += SV.ESC_MIX[q];
+  let r = Math.random() * tot, kind = 'dive'; for (const q in SV.ESC_MIX) { r -= SV.ESC_MIX[q]; if (r < 0) { kind = q; break; } }
+  svWave(kind, svPhase(s)); if (k >= 4 && Math.random() < 0.25 + 0.05 * k) svWave('dive', svPhase(s)); /* (later bosses: now and then two waves at once) */
+  s.escCd = Math.round(Math.max(SV.ESC_MIN, SV.ESC_EVERY - SV.ESC_FAST * k) * 60 * rnd(0.85, 1.15));
 }
 /* one wave; a wave of SV.SQ_MIN planes or more is a squadron: shot down whole, it drops medals where its last plane fell */
 function svWave(kind, ph) {
@@ -14103,7 +14127,7 @@ function svWave(kind, ph) {
     else if (kind === 'bomber') { need = 1; waveBomber(vfX0() + rnd(50, SW - 50)); }
     else if (kind === 'heavy') {
       need = 1; waveHeavy(vfX0() + rnd(40, SW - 40), Math.random() < 0.5 ? { holdY: H * 0.26, holdT: 360 } : undefined);
-      const e = world.enemies[world.enemies.length - 1], m = (s.T / 3600) | 0;
+      const e = world.enemies[world.enemies.length - 1], m = (svD(s) / 3600) | 0;
       const L = SV_LEVEL[s.lvN] || {}; if (s.eliteP !== m) { s.eliteP = m; s.eliteN = 0; }
       if (e && e.type === 'heavy' && (ph >= 2 || L.elites) && s.eliteN < (L.elites ? 2 : 1)) { s.eliteN++; e.elite = 1; e.hp *= SV.ELITE_HP; if (e.maxhp) e.maxhp *= SV.ELITE_HP; } /* (one elite a minute from phase 2, two on the Winter Line: it carries a crate) */
     }
@@ -14117,39 +14141,42 @@ function svWave(kind, ph) {
 /* popcorn (v0.4): a long line of weak planes, 8 to 16, snaking in from a side or pouring down from the top; they barely shoot (more of them late in a run),
    die to a touch whatever the clock, and pay a squadron's medals only when the whole line is down. Returns the line's length. */
 function svSwarm(ph) {
-  const n = 8 + Math.min(8, ph * 2 + ((Math.random() * 3) | 0)), m = run.survival.T / 3600, hp = 1 + 0.2 * m, side = Math.random() < 0.5 ? -1 : 1, top = Math.random() < 0.45, x0 = rnd(40, SW - 40), y0 = rnd(10, 70), ph0 = Math.random() * TAU;
+  const n = 8 + Math.min(8, ph * 2 + ((Math.random() * 3) | 0)), m = svD(run.survival) / 3600, hp = 1 + 0.2 * m, side = Math.random() < 0.5 ? -1 : 1, top = Math.random() < 0.45, x0 = rnd(40, SW - 40), y0 = rnd(10, 70), ph0 = Math.random() * TAU;
   const pop = e => { e.hp = e.maxhp = hp; e.pop = 1; e.fireAt = ph >= 3 && Math.random() < 0.15 + 0.04 * ph ? (rnd(30, 60) | 0) : -1; e.boom = false; return e; };
   vfInView(() => { for (let i = 0; i < n; i++) world.later.push({ at: gf + i * 7, fn: () => world.enemies.push(pop(top
     ? mkFighter(x0 + Math.sin(ph0 + i * 0.55) * 22, -12, PI / 2 + Math.sin(ph0 + i * 0.55) * 0.18, 2.3)
     : mkFighter(side < 0 ? -12 : W + 12, y0, side < 0 ? 0.35 : PI - 0.35, 2.2, { turn: side < 0 ? 0.0085 : -0.0085 }))) }); });
   return n;
 }
-function svBurst(e) { if (e.pop) return; if (e.bn === undefined) e.bn = Math.min(2, (run.survival.T / 10800) | 0); if (e.bn-- > 0) e.fireAt = e.t + 9; } /* (v0.4: a fighter's shot becomes a burst, 2 shots from 3:00, 3 from 6:00) */
+function svBurst(e) { if (e.pop) return; if (e.bn === undefined) e.bn = Math.min(2, (svD(run.survival) / 10800) | 0); if (e.bn-- > 0) e.fireAt = e.t + 9; } /* (v0.4: a fighter's shot becomes a burst, 2 shots from 3:00, 3 from 6:00) */
 /* v0.4, the arcade's revenge bullet: a plane shot down sometimes fires one aimed shot back as it goes (popcorn less often), more often as the clock runs; never point-blank */
 function svRevenge(e) {
-  const s = run.survival, m = s.T / 3600, pr = s.loop ? (e.pop ? SV.LOOP_POP : 1) : Math.min(0.45, 0.04 + 0.035 * m) * (e.pop ? 0.5 : 1), p = player; /* (the second loop: every plane) */
+  const s = run.survival, m = svD(s) / 3600, pr = s.loop ? (e.pop ? SV.LOOP_POP : 1) : Math.min(0.45, 0.04 + 0.035 * m) * (e.pop ? 0.5 : 1), p = player; /* (the second loop: every plane) */
   if (!p || p.dead || e.y < 0 || e.y > H * 0.8 || vfOffScreen(e.x) || Math.hypot(p.x - e.x, p.y - e.y) < 48 || Math.random() >= pr) return;
   eshot(e.x, e.y, aim(e.x, e.y), bspeed() * 0.85);
 }
 function svSqKill(e) { /* startCrash and killE: a plane is down (a squadron's, a Hammer's kit, an elite's crate) */
   if (!svOn() || e.svk) return; e.svk = 1; svRevenge(e);
-  if (e.type === 'wing') { svBossDown(e, true); return; } /* (the Shadow Wing: a miniboss) */
-  if (e.elite) { svDropCrate(e.x, e.y); feel.hitStop = Math.max(feel.hitStop, 5); feel.flashFx = Math.max(feel.flashFx, 2); } else if (e.type === 'heavy' && Math.random() < 0.5) svDropKit(e.x, e.y); /* (half the Hammers carry a repair kit) */
+  if (e.type === 'wing') { svBossDown(e, true); dropMedals(e.x, e.y + 6, 3, 's'); return; } /* (the Shadow Wing: a miniboss; three silver medals) */
+  if (e.elite) { const s = run.survival; if (((s.eliteK = (s.eliteK | 0) + 1) - 1) % SV.ELITE_CRATE === 0) { svDropCrate(e.x, e.y, 1); dropMedals(e.x, e.y + 8, 1, 's'); } else dropMedals(e.x, e.y, 2, 's'); feel.hitStop = Math.max(feel.hitStop, 5); feel.flashFx = Math.max(feel.flashFx, 2); } else if (e.type === 'heavy' && Math.random() < 0.5) svDropKit(e.x, e.y); /* (half the Hammers carry a repair kit) */
   const s = run.survival, q = e.sq && s.sqs[e.sq]; if (!q) return;
-  if (++q.k >= q.need) { delete s.sqs[e.sq]; s.tele.sq++; feel.hitStop = Math.max(feel.hitStop, q.need >= 8 ? 4 : 3); /* (v0.6: a small freeze, a little longer for a whole popcorn line) */ dropMedals(e.x, e.y, q.need); sfx('power'); world.parts.push({ kind: 'mul', layer: 'a', x: e.x, y: e.y - 14, vx: 0, vy: -0.4, life: 50, max: 50, text: 'SQUADRON' }); }
+  if (++q.k >= q.need) { delete s.sqs[e.sq]; s.tele.sq++; feel.hitStop = Math.max(feel.hitStop, q.need >= 8 ? 4 : 3); /* (v0.6: a small freeze, a little longer for a whole popcorn line) */ { const n = Math.min(SV.SQ_MEDALS, q.need); if (q.need >= 8) { dropMedals(e.x - 5, e.y, n - 1); dropMedals(e.x + 9, e.y, 1, 's'); } else dropMedals(e.x, e.y, n); } sfx('power'); world.parts.push({ kind: 'mul', layer: 'a', x: e.x, y: e.y - 14, vx: 0, vy: -0.4, life: 50, max: 50, text: 'SQUADRON' }); }
 }
 function svBossDown(e, mini) { /* spawnBoss's boss (or the Shadow Wing, a mini boss) begins to fall: a freeze, a flash, a rolling shake (svTick), then a crate */
   if (!svOn()) return; const s = run.survival; mini = mini || (e.dying || 220) <= 90; /* (the Raven, the moth and the like die in 90 frames: mid-level fights) */
   e.svD0 = e.dying || 90; feel.hitStop = Math.max(feel.hitStop, mini ? 6 : 10); feel.flashFx = Math.max(feel.flashFx, mini ? 4 : 8); feel.shake = Math.max(feel.shake, 18); haptic('big');
-  if (mini) svDropCrate(e.x, e.y + 10); else { s.bossOrbs = Math.random() < 0.3 ? 5 : 3; s.crateAt = gf + Math.min(150, e.svD0 + 20); }
+  if (mini) svDropCrate(e.x, e.y + 10, Math.random() < 0.15 ? 3 : 1); else { s.bossOrbs = s.loop ? (Math.random() < 0.3 ? 5 : 3) : 2; s.crateAt = gf + Math.min(150, e.svD0 + 20); }
 }
 function svDropKit(x, y) { world.items.push({ kind: 'R', x: clamp(x, 10, W - 10), y, t: 0, vy: -0.8 }); }
-function svDropCrate(x, y) { world.items.push({ kind: 'C', x: clamp(x, 12, W - 12), y, t: 0, vy: -1 }); }
+function svDropCrate(x, y, n) { world.items.push({ kind: 'C', x: clamp(x, 12, W - 12), y, t: 0, vy: -1, n }); } /* (n: its orbs; none: the roulette's 1, 3 or 5) */
+function svBossMedals() { /* v0.7: a boss's medals: gold, more of them for each level flown (2 at level 1 up to 6 at the second loop's level 6), and three silver */
+  const k = run.survival.tele.lvT.length, out = []; for (let i = 0; i < 2 + (k >> 1); i++) out.push('g'); for (let i = 0; i < 3; i++) out.push('s'); return out;
+}
 function svKit(it) { const s = run.survival; s.tele.kits++; const h = Math.min(SV.HEAL, s.max - s.hp); s.hp = Math.min(s.max, s.hp + SV.HEAL); sfx('power'); haptic('power'); world.parts.push({ kind: 'mul', layer: 'a', x: it.x, y: it.y - 10, vx: 0, vy: -0.4, life: 40, max: 40, text: '+' + Math.round(h) + ' HP' }); }
 /* die(cause): in Survival a hit costs HP; true when the ship lives on (die stops there), false when the HP is gone (the real death, no continue) */
 function svHit(cause) {
   const s = run.survival, p = player, c = String(cause || ''), k = c.startsWith('shot:') ? c.slice(5) : c.startsWith('ram:') ? (ENT[c.slice(4)] && ENT[c.slice(4)].stats && ENT[c.slice(4)].stats.hw > 14 ? 'ramBig' : 'ram') : c;
-  const d = Math.max(1, Math.round((SV.DMG[k] || 12) * (1 - s.armor) * (0.5 + 0.5 * Math.min(1, s.T / SV.GRACE))));
+  const d = Math.max(1, Math.round((SV.DMG[k] || SV.DMG0) * svDmgK() * (1 - s.armor) * (0.5 + 0.5 * Math.min(1, s.T / SV.GRACE))));
   s.hp -= d; s.hitF = gf; s.tele.hits++; if (s.hp > 0 && (!s.tele.low || s.hp < s.tele.low[0])) s.tele.low = [s.hp, s.T, s.lvN, s.loop | 0]; { const m = (s.T / 3600) | 0; s.tele.dmg[m] = (s.tele.dmg[m] || 0) + d; }
   if (run.medalT > 0) endChain(); run.medalMul = 1; run.medalT = 0; /* a hit breaks the medal chain */
   feel.shake = Math.max(feel.shake, 5); feel.hitStop = Math.max(feel.hitStop, 2); haptic('big');
@@ -14161,10 +14188,10 @@ function svHit(cause) {
   s.hp = 0; run.lives = 0; return false;
 }
 function svTally(d, hp) { const g = run.survival.tele.gdmg || (run.survival.tele.gdmg = {}); g[svDmgW] = (g[svDmgW] || 0) + Math.min(d, Math.max(0, hp)); } /* v0.6, the run summary: damage dealt by each gun (no overkill) */
-function svMedal(xp) { /* a medal collected (or a pod's worth): XP (more in a chain), laser charge, perhaps a level-up */
+function svMedal(xp, mt) { /* a medal collected (or a pod's worth): XP (more in a chain; silver and gold worth more: SV.MV), laser charge, perhaps a level-up */
   const s = run.survival;
   if (run.medalMul > (s.tele.chain || 0)) s.tele.chain = run.medalMul;
-  s.xp += (xp || 1 + Math.min(SV.CHAIN_XP_MAX, run.medalMul - 1) * SV.CHAIN_XP) * ((SV_LEVEL[s.lvN] || {}).xp || 1) * (s.loop ? SV.LOOP_XP : 1); s.laser = Math.min(100, s.laser + SV.LASER_MEDAL * s.lchg);
+  s.xp += (xp || (1 + Math.min(SV.CHAIN_XP_MAX, run.medalMul - 1) * SV.CHAIN_XP) * (SV.MV[mt] || 1)) * ((SV_LEVEL[s.lvN] || {}).xp || 1) * (s.loop ? SV.LOOP_XP : 1); s.laser = Math.min(100, s.laser + SV.LASER_MEDAL * s.lchg);
   if (s.xp >= s.need && !s.pick) { s.xp -= s.need; s.lv++; s.need = svNeed(s.lv); s.pick = svOffer(); }
 }
 /* the cards: ids 'g:S' (a gun: new, or its next level) or a passive's key. Weighted (docs/survival-design.md section 2) */
@@ -14234,8 +14261,8 @@ function svCrateOpen(n) {
   const orbs = []; s.tele.crates++;
   for (let i = 0; i < n; i++) {
     const pool = svCardsOK(); if (!pool.length) break;
-    const own = pool.filter(c => c[0][0] === 'g' && s.guns.some(g => 'g:' + g.w === c[0])), mine = pool.filter(c => c[0][0] !== 'g' && s.cards[c[0]]);
-    const k = svDraw(own.length ? own : mine.length ? mine : pool); svApply(k); orbs.push(k); s.tele.orbs++;
+    const mine = pool.filter(c => c[0][0] === 'g' ? s.guns.some(g => 'g:' + g.w === c[0]) : s.cards[c[0]]); /* v0.7: what the build already has, weighted as the cards are (a carried gun x3, a passive x1.5), so orbs no longer all go to the guns and rush an evolution */
+    const k = svDraw(mine.length ? mine : pool); svApply(k); orbs.push(k); s.tele.orbs++;
   }
   s.crate = orbs.length ? orbs : null; if (!s.crate) svMedal(5);
 }
@@ -15728,7 +15755,7 @@ function E(type, o) {
   const e = Object.assign({ type, x: 0, y: 0, t: 0, hp: 1, hw: 6, hh: 6, score: 100, hit: 0, ground: false, big: false, mt: 0, rad: 10 }, baseStats(type), o);
   if (run.sortie) { const b = ENIG_BOX[type]; if (b) { e.hw = b[0]; e.hh = b[1]; } }
   if (svSq) e.sq = svSq; // (Survival: the squadron a survival wave's plane belongs to)
-  if (run.survival && type !== 'boss' && type !== 'pod') { const k = svHpK(); e.hp *= k; if (e.maxhp) e.maxhp *= k; } // (Survival: enemy health K(m))
+  if (run.survival && type !== 'boss' && type !== 'pod') { const k = svHpK() * (e.big && world.enemies.some(q => q.type === 'boss' && !q.dying) ? SV.BOSS_HP : 1); e.hp *= k; if (e.maxhp) e.maxhp *= k; } // (Survival: enemy health K(m); a big piece a boss brings into its fight, e.g. Ravenhold's prototype, doubled like the boss)
   if (encTag) { e.enc = encTag.id; e.encEv = encTag.ev; if (encTag.own === false) e.encOwn = false; } // made by an encounter's event (encDispatch; encEv: its index)
   if (ttDir) ttGhost(e); // (the Campaign's timetable keeps a ghost of what its director makes)
   if (run.sortie) rsSeed(e);
@@ -17525,7 +17552,7 @@ function bossDead(e) { if (!bossHit && rankedCamp()) award('untouch'); world.scr
 function spawnBoss() {
   if (app.rr && app.rr.cur) app.rr.cur.boss = 1;
   bossHit = false;
-  const SB = run.sortie && run.sortie.bossVar, m = 2 * (1 + 0.25 * run.loop) * DIFF.hp[settings.diff] * (rookieRun() ? bossLoopK() : DIFF.boss[settings.diff]) * (SB && SB.hpK ? SB.hpK : 1) * (run.survival ? svBossK() : 1), kind = (SB && SB.kind) || BOSS_KINDS[world.curTheme], def = BOSS[kind];
+  const SB = run.sortie && run.sortie.bossVar, m = 2 * (1 + 0.25 * run.loop) * DIFF.hp[settings.diff] * (rookieRun() ? bossLoopK() : DIFF.boss[settings.diff]) * (SB && SB.hpK ? SB.hpK : 1) * (run.survival ? svBossK() * SV.BOSS_HP : 1), kind = (SB && SB.kind) || BOSS_KINDS[world.curTheme], def = BOSS[kind];
   const ps = def.parts.map((q, i) => {
     const p = Object.assign({}, q);
     p.hp *= m;
@@ -20913,7 +20940,7 @@ function damagePart(e, p, d) {
   if (run.survival) { d *= run.survival.dmg * svGunK; svNum({ x: e.x + p.ox, y: e.y + p.oy, hh: 6, k: p }, d); if (svDmgW) svTally(d, p.hp); } // (Survival: the cards, the gun's level, the number; the summary's tally)
   p.hp -= d; p.hit = 3;
   if (p.hp <= 0) {
-    p.dead = true; boom(px, py, 20, 'g'); sfx('gboom'); feel.shake = Math.max(feel.shake, 6); haptic('part'); dropMedals(px, py, 1); e.panicT = 220; cancelBullets(px, py, 70); feel.hitStop = Math.max(feel.hitStop, 2);
+    p.dead = true; boom(px, py, 20, 'g'); sfx('gboom'); feel.shake = Math.max(feel.shake, 6); haptic('part'); dropMedals(px, py, 1, run.survival ? 's' : undefined); e.panicT = 220; cancelBullets(px, py, 70); feel.hitStop = Math.max(feel.hitStop, 2);
     const v = p.k === 'main' ? 3000 : p.k === 'aa' ? 800 : 0;
     if (v) { addScore(v); label(px, py, String(v)); checkExtend(); }
     revenge(e.x + p.ox, e.y + p.oy, 2);
@@ -20922,7 +20949,7 @@ function damagePart(e, p, d) {
     else if (p.k === 'core') {
       if (e.seenC && !e.kc) { e.kc = true; run.stats.kills++; }
       addScore(e.score); checkExtend(); label(e.x, e.y, String(e.score));
-      e.dying = BOSS[e.kind].dyingFrames || 220; svBossDown(e); e.fl = null; e.ln = null; cancelBullets(e.x, e.y, 0); clearField(); feel.slowT = 110; for (let i = 0; i < 10; i++) { const mx = e.x + rnd(-70, 70), my = e.y + rnd(-50, 40); world.later.push({ at: gf + 10 + i * 14, fn: () => dropMedals(clamp(mx, 12, W - 12), clamp(my, 10, H - 80), 1) }); } feel.hitStop = 6; feel.flashFx = 8;
+      e.dying = BOSS[e.kind].dyingFrames || 220; svBossDown(e); e.fl = null; e.ln = null; cancelBullets(e.x, e.y, 0); clearField(); feel.slowT = 110; const bm = run.survival ? svBossMedals() : null; for (let i = 0; i < (bm ? bm.length : 10); i++) { const mx = e.x + rnd(-70, 70), my = e.y + rnd(-50, 40), mt = bm && bm[i]; world.later.push({ at: gf + 10 + i * 14, fn: () => dropMedals(clamp(mx, 12, W - 12), clamp(my, 10, H - 80), 1, mt) }); } /* (Survival: gold and silver: svBossMedals) */ feel.hitStop = 6; feel.flashFx = 8;
     } else if (p.k === 'main' && e.parts.filter(q => q.k === 'main' && !q.dead).length === 0) {
 
     }
@@ -21532,7 +21559,7 @@ function update() {
       if (it.kind === 'S') { if ((it.x - p.x) ** 2 + (it.y - p.y) ** 2 < 150) { addScore(10); checkExtend(); if (gf % 3 === 0) tone(1400 + (gf % 9) * 90, 0.04, 'triangle', 0.03); world.items.splice(i, 1); } continue; }
       if (!(it.flee !== undefined && it.t < 30) && (it.x - p.x) ** 2 + (it.y - p.y) ** 2 < (it.kind === 'M' || it.kind === 'A' ? 260 : 210)) {
         if (it.kind === 'R') { svKit(it); world.items.splice(i, 1); continue; } // (Survival: a repair kit)
-        if (it.kind === 'C') { world.items.splice(i, 1); svCrateOpen(svCrateRoll()); continue; } // (Survival: a supply crate)
+        if (it.kind === 'C') { world.items.splice(i, 1); svCrateOpen(it.n || svCrateRoll()); continue; } // (Survival: a supply crate)
         if (it.kind === 'A') {
           addScore(20000); run.stats.artifact = true; if (!app.tut) arts.add(world.curTheme); store.setJSON(KEY.arts, [...arts]);
           label(it.x, it.y - 8, arts.size >= 6 ? 'SWAN UNLOCKED' : 'ARTIFACT 20000'); if (arts.size >= 6) award('snow'); sfx('extend'); haptic('drone'); checkExtend(); world.items.splice(i, 1); continue;
@@ -21541,7 +21568,7 @@ function update() {
           run.medalMul = run.medalT > 0 ? run.medalMul + 1 : 1; run.medalT = MEDAL_WIN;
           run.stats.maxMul = Math.max(run.stats.maxMul || 1, run.medalMul); noteChain(); const v = MEDAL_BASE * run.medalMul; addScore(v); label(it.x, it.y - 6, String(v));
           if (run.medalMul > 1) world.parts.push({ kind: 'mul', layer: 'a', x: it.x, y: it.y - 16, vx: 0, vy: -0.45, life: 40, max: 40, text: 'x' + run.medalMul });
-          run.stats.medals++; if (run.survival) svMedal(); app.medalPop = 8; medalSfx(run.medalMul - 1); haptic(run.medalMul >= 6 ? 'medalBig' : 'medal');
+          run.stats.medals++; if (run.survival) { svMedal(0, it.mt); if (it.mt) label(it.x, it.y - 14, '+' + SV.MV[it.mt] + ' XP'); } app.medalPop = 8; medalSfx(run.medalMul - 1); haptic(run.medalMul >= 6 ? 'medalBig' : 'medal');
           checkExtend(); world.items.splice(i, 1); continue;
         }
         if (it.kind === 'T') {
@@ -23357,9 +23384,10 @@ function drawMedal(it) {
     if (it.t % 12 < 3) { ctx.fillStyle = '#fff'; ctx.fillRect(Math.round(it.x) + 5, Math.round(it.y) - 6, 1, 1); }
     return;
   }
-  const fr = (it.t >> 2) & 3, rx = [4, 3, 1, 3][fr], x = Math.round(it.x), y = Math.round(it.y);
-  const ramp = RP.yel;
-  coin(x, y, rx, 5, ramp);
+  const fr = (it.t >> 2) & 3, x = Math.round(it.x), y = Math.round(it.y), mt = run.survival ? it.mt || 'b' : '';
+  if (mt === 'g') { ctx.globalAlpha = 0.3 + 0.15 * ((it.t >> 3) & 1); dk(x, y, 10, '#fff0a0'); ctx.globalAlpha = 1; } /* (Survival's gold medal: a beating glow) */
+  const rx = mt === 'g' ? [5, 4, 1, 4][fr] : [4, 3, 1, 3][fr], ramp = mt === 's' ? SV_MEDAL_RAMP.s : mt === 'b' ? SV_MEDAL_RAMP.b : RP.yel; /* (Survival: bronze, silver, gold; every other mode the one gold-yellow medal) */
+  coin(x, y, rx, mt === 'g' ? 6 : 5, ramp);
   if (rx > 2) { ctx.fillStyle = ramp[0]; ctx.fillRect(x, y - 2, 1, 5); ctx.fillRect(x - 1, y, 3, 1); }
   if (it.t % 30 < 4) { ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 2, y - 4, 1, 1); ctx.fillRect(x + 2, y - 3, 1, 1); }
 }
