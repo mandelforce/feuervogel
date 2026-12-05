@@ -7222,7 +7222,7 @@ function rsRun(o, k, fn) { const po = rsObj, pk = rsKey; rsObj = o; rsKey = k; t
 const onStream = (on, fn) => function (...a) { const was = simOn; simOn = on; try { return fn.apply(this, a); } finally { simOn = was; } };
 // fx(): run a visual-effect block on the free stream. Used where an effect only runs when lowFX is off (a speed setting that differs between devices).
 const fx = fn => onStream(false, fn)();
-const VERSION = '1.2.6.96'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
+const VERSION = '1.2.6.97'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
 const FRAME2 = document.documentElement.classList.contains('standalone') ? 0 : 12; // the 6px frame on both sides (none in the Home Screen app)
 /* W: the width of the world the game is flown in; SW: the screen's (the canvas, the HUD, the menus). They are the same 224, except in the Vogelfrei demo
    (VF, Settings > Vogelfrei demo), whose world is twice as wide: W is 448 while it runs, and the screen shows a 224 px window of it (vfCam). */
@@ -16028,9 +16028,13 @@ function frenzyTick() {
 // The director's attackers use it too (owner: "attackers come at you, targets stay in the world"): dives, sweeps, strafes, chases and leader formations, in
 // spawnWave, the encounters' verbs and the carrier's opening. Bombers, heavies, pods, ground and sea units stay where the world puts them.
 // SCX(): the screen's centre in world x (the world's centre without the demo).
+// A plane that comes in from a side (built beyond the 224 screen's edge) is placed by the camera when it is made, VF_EDGE px further out: the camera
+// slides with the ship, so a sweep's later planes placed by where the camera was could appear on the screen (owner: "the player can see the spawn").
+// Measured with the ship swept fast: 8 px leaves no plane born on the screen (0 px: 28 of 167); more leaves more of the frenzy unseen (28 px: 48 of 270).
+const VF_EDGE = 8;
 function vfInView(fn) {
   if (!VF.on || VF.inView) return fn(); /* (already inside one: the outer call moves it) */
-  const cam = vfCam(), l0 = world.later.length, at224 = f => { const m = world.enemies.length; W = SW; VF.inView = true; try { f(); } finally { W = VF.W; VF.inView = false; } for (let k = m; k < world.enemies.length; k++) { world.enemies[k].x += cam; world.enemies[k].view = 1; } };
+  const cam = vfCam(), l0 = world.later.length, at224 = f => { const m = world.enemies.length; W = SW; VF.inView = true; try { f(); } finally { W = VF.W; VF.inView = false; } const now = vfCam(); for (let k = m; k < world.enemies.length; k++) { const e = world.enemies[k]; e.x = e.x < 0 ? now + e.x - VF_EDGE : e.x > SW ? now + e.x + VF_EDGE : e.x + cam; e.view = 1; } };
   at224(fn);
   for (let k = l0; k < world.later.length; k++) { const it = world.later[k], f = it.fn; it.fn = () => at224(f); }
 }

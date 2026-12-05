@@ -1,6 +1,10 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Vogelfrei: planes from the sides appear beyond the screen's edge, not on it (build 1.2.6.97; owner: "enemies need to spawn further away from the wide screen edges as player can see the spawn when moving"). A wave's later planes (a sweep's, a strafe's) were placed by where the camera had been when the wave began. Steering slid the camera toward them, so they appeared on the screen. A plane from a side is now placed by the camera when it is made, 8 px further out than at 224 (`VF_EDGE`).
+  - Measured with the ship steering fast: air enemies born on the screen 0 of 186 (before: 32 of 182), apart from the carrier's take-offs, which are meant to be seen. 28 px further out was tried: frenzy planes never seen rose from 24 to 48 of 270.
+  - `tests/vogelfrei.mjs` checks it (check 4c).
+  - `tests/survival.mjs`'s clock check closes a supply crate's orbs as it already takes the level-up cards: with planes now coming at the screen, an elite Hammer's crate was picked up and the run waited on it.
 - Survival v0.9, the guns' level tables (build 1.2.6.96; owner: "most weapons are too similar in survivor mode", "the distance the shots travel should start much lower, cooldown between shots longer in the beginning, spread of weapon"). docs/survival-design.md section 13
   - **Every level changes something:** the four guns fire from a table of ten rows (`SV_GUNS`: range, cooldown, pellets or missiles, spread, pierce, radius, damage) instead of the Campaign's four tiers plus +15 % damage. Each gun starts short, slow and narrow. A gun card names its change ("Range +20%, Fire rate +11%", "Pierce 2", "Chains 1"). An evolved gun still fires the super form.
   - **Scatter:** a close-range shotgun, 3 pellets reaching 28 % of the screen at level 1, 11 reaching 58 % at level 10; point-blank x1.5 from level 4, knockback from 6, pellets pierce one plane at 10.
