@@ -7222,7 +7222,7 @@ function rsRun(o, k, fn) { const po = rsObj, pk = rsKey; rsObj = o; rsKey = k; t
 const onStream = (on, fn) => function (...a) { const was = simOn; simOn = on; try { return fn.apply(this, a); } finally { simOn = was; } };
 // fx(): run a visual-effect block on the free stream. Used where an effect only runs when lowFX is off (a speed setting that differs between devices).
 const fx = fn => onStream(false, fn)();
-const VERSION = '1.2.6.92'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
+const VERSION = '1.2.6.93'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
 const FRAME2 = document.documentElement.classList.contains('standalone') ? 0 : 12; // the 6px frame on both sides (none in the Home Screen app)
 /* W: the width of the world the game is flown in; SW: the screen's (the canvas, the HUD, the menus). They are the same 224, except in the Vogelfrei demo
    (VF, Settings > Vogelfrei demo), whose world is twice as wide: W is 448 while it runs, and the screen shows a 224 px window of it (vfCam). */
@@ -16714,7 +16714,8 @@ const CV = { SCENE: [[510, 'v', 0.2], [510, 'v', 0.8], [570, 'pt', 0.35], [800, 
   PARKED: [[-28, 70], [-4, 70], [20, 70], [-28, 92], [-4, 92], [20, 92]], // parked behind the Feuervogel, which stands at v = V0
   SHAPE: 'zeppelin', FINISH: 'dazzle' }; // the carrier's outline and paint: keys of CV_SHAPE and CV_FINISH (below, at its picture)
 // The flyover (owner): when the Campaign loops back to level 1, the Feuervogel no longer starts on the deck. It comes in over the water behind the
-// carrier and overtakes it low, at a scale where the ship fills the screen's width (SPAN native units across W), shooting the planes parked on
+// carrier and overtakes it low, at a scale where the ship fills the screen's width (SPAN native units across SW, the 224 px screen: in the 448 wide
+// world, Vogelfrei and Survival, the scene keeps that size in the world's middle with open water either side), shooting the planes parked on
 // the deck (entity 'cparked'), the ones launching (LAUNCHES by difficulty, plus one a loop up to two more, GAP frames apart, while the bow is in
 // the upper part of the screen) and the deck guns. The sea scrolls at SCROLL while the ship sails on at SAIL, so it passes in about 20 s.
 const CVF = { SPAN: 120, SCROLL: 1.1, SAIL: 0.1, LAUNCHES: [6, 7, 8], GAP: 24, LV0: -72, SMOKE: 10,
@@ -16724,7 +16725,7 @@ const CVF = { SPAN: 120, SCROLL: 1.1, SAIL: 0.1, LAUNCHES: [6, 7, 8], GAP: 24, L
 CVF.PARKED = CVF.ROWS.flatMap(([v, k]) => (k ? CVF.LANES : [CVF.LANES[0], CVF.LANES[2]]).map(u => [u, v])); // 28 planes, spread along the whole deck
 let carrierFlyNext = false; // set by the Campaign's loop for the level 1 that follows
 function carrierFlyStart() {
-  const s = Math.round(W / CVF.SPAN * 128) / 128, C = world.carrier = { t: 0, fly: true, s0: s, alt: CVF.ALT0, x: W / 2 + CV.X, y: -190 * s, s, vy: 0, parked: 0, gunDead: [], burnt: [], nextL: 0, cat: 0, launched: 0, gone: false, over: false };
+  const s = Math.round(SW / CVF.SPAN * 128) / 128, C = world.carrier = { t: 0, fly: true, s0: s, alt: CVF.ALT0, x: W / 2 + CV.X, y: -190 * s, s, vy: 0, parked: 0, gunDead: [], burnt: [], nextL: 0, cat: 0, launched: 0, gone: false, over: false };
   carrierPic(s); // (paints the master at this larger scale, once)
   CV.GUNS.forEach(([u, v], gi) => world.enemies.push(G('cgun', 0, 0, { u, v, gi, ga: u < 0 ? PI : 0, cd: (rnd(150, 230)) | 0, keep: true })));
   CVF.PARKED.forEach(([u, v]) => world.enemies.push(G('cparked', 0, 0, { u, v, keep: true }))); // (keep: the ship starts a screen and more above the top, where the cull would drop them)
