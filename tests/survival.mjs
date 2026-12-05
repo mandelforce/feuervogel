@@ -16,6 +16,7 @@
 //  11. the clock: the boss comes at about 3:00.
 //  12. the 224 option: W 224, no wide camera.
 //  v0.7: medal XP by kind, at most 3 medals a squadron, elite/Wing/boss medals, hits rising with the clock, a boss's doubled health and its escort.
+//  v0.9: the guns' level tables: range, fire rate and spread by level, the Lance's pierce, the Seekers turning to planes below, the Arc's aura and stun, the card lines, the super forms unchanged.
 //  13. nothing left behind: after the title run.survival is null, W 224; a Campaign afterwards has no Survival and a hit kills.
 import { chromium } from 'playwright';
 const PAGE = process.env.STARFALL_URL || 'http://localhost:8000/';
@@ -360,6 +361,42 @@ ok(Math.abs(BH.h6 / BH.h2 - 0.75) < 1e-6, `loop 2's level 6 boss has 0.75 of tha
 ok(BH.dT > 1000 && BH.dD === 0, `the difficulty clock stands during a boss fight (run clock +${BH.dT}, difficulty clock +${BH.dD})`);
 ok(BH.boss && BH.waves >= 1 && BH.waves <= 5 && BH.air >= 3, `planes join the boss fight: ${BH.waves} escort waves in 10 s after the first 8, up to ${BH.air} planes up`);
 await peek('(toTitle(), 0)');
+
+// ---------- v0.9: the guns' level tables (docs/survival-design.md section 13) ----------
+await peek('(startSurvival(), 0)'); await peek(READY);
+/* a plane that holds still where the test puts it (fire: it shoots straight down every 20 frames) */
+await peek(`(ENT.svDummy = Object.assign({}, ENT.fighter, { update(e) { if (e.fire && gf % 20 === 0) eshot(e.x, e.y, PI / 2, 1); } }), 0)`);
+/* F frames with one gun (w, L), planes at [dx, dy] from the ship (dy up), the ship held at 72 % of the screen; damage taken by each plane, shots made, enemy bullets made */
+const GUN = (w, L, pts, F, fire = 0) => J(`(() => { const s = run.survival; s.guns = [{ w: '${w}', L: ${L}, evo: false }]; s.cd = 1e9; world.enemies.length = 0; world.shots.length = 0; world.ebul.length = 0; SVB.length = 0;
+  const px = player.x, py = Math.round(H * 0.72), P = ${JSON.stringify(pts)}, es = P.map(([dx, dy]) => { const e = E('svDummy', { x: px + dx, y: py - dy, hp: 1e6, fire: ${fire} }); world.enemies.push(e); return e; });
+  const hp0 = es.map(e => e.hp), sh0 = run.stats.shots; let eb = 0, maxRg = 0, maxDd = 0;
+  for (let i = 0; i < ${F}; i++) { player.inv = 999; s.hp = s.max; player.x = px; player.y = py; es.forEach((e, k) => { e.x = px + P[k][0]; e.y = py - P[k][1]; }); const b0 = world.ebul.length; update(); eb += Math.max(0, world.ebul.length - b0);
+    for (const q of world.shots) if (q.svg === '${w}' && q.rg) { maxRg = Math.max(maxRg, q.rg); maxDd = Math.max(maxDd, q.dd || 0); } }
+  const r = { dmg: es.map((e, i) => Math.round(hp0[i] - e.hp)), shots: run.stats.shots - sh0, eb, rgH: maxRg / H, ddOver: maxDd > maxRg + 8, svb: SVB.length };
+  world.enemies.length = 0; world.shots.length = 0; world.ebul.length = 0; return JSON.stringify(r); })()`);
+const TB = await J(`(() => { const ok = ['S', 'L', 'H', 'A'].every(w => SV_GUNS[w].length === 10), lines = {}; for (const w of ['S', 'L', 'H', 'A']) lines[w] = [2, 3, 4, 5, 6, 7, 8, 9, 10].map(L => svGunLine(w, L));
+  const s = run.survival; s.guns = [{ w: 'L', L: 6, evo: false }]; const card = svCardInfo('g:L'); return JSON.stringify({ ok, lines, card }); })()`);
+ok(TB.ok && Object.values(TB.lines).every(a => a.every(x => x.length > 0)), `every gun has 10 levels and every level's card names its change (Lance: ${TB.lines.L.join(' / ')})`);
+ok(TB.card[3].startsWith(TB.lines.L[5]), `a carried gun's card shows the next level's change (${TB.card[2]}: ${TB.card[3]})`);
+const S1 = await GUN('S', 1, [], 180), S10 = await GUN('S', 10, [], 180), L1 = await GUN('L', 1, [], 180);
+ok(Math.abs(S1.rgH - SV_RG('S', 1)) < 0.01 && Math.abs(S10.rgH - SV_RG('S', 10)) < 0.01 && Math.abs(L1.rgH - SV_RG('L', 1)) < 0.01 && !S1.ddOver && !L1.ddOver, `the range follows the level: Scatter ${S1.rgH.toFixed(2)} H at level 1, ${S10.rgH.toFixed(2)} at 10; Lance ${L1.rgH.toFixed(2)} at 1 (no shot flies past it)`);
+ok(S1.shots >= 27 && S1.shots <= 33 && S10.shots >= 220 && S10.shots <= 260 && L1.shots >= 5 && L1.shots <= 7, `the fire rate and pellets follow the level (3 s: Scatter 1 ${S1.shots} pellets, Scatter 10 ${S10.shots}, Lance 1 ${L1.shots} bolts)`);
+function SV_RG(w, L) { return { S: [0.28, 0.58], L: [0.45, 1] }[w][L === 1 ? 0 : 1]; }
+const SP = await J(`(() => { const s = run.survival; s.guns = [{ w: 'S', L: 1, evo: false }]; s.guns[0].cd = 0; world.shots.length = 0; svFire(); const a = world.shots.filter(q => q.svg === 'S').map(q => Math.atan2(q.vy, q.vx)); world.shots.length = 0; return JSON.stringify({ n: a.length, fan: Math.max(...a) - Math.min(...a) }); })()`);
+ok(SP.n === 3 && Math.abs(SP.fan - 0.32) < 0.01, `Scatter level 1 fires 3 pellets in a narrow fan (${SP.n}, ${SP.fan.toFixed(2)} rad)`);
+const col = [[0, 40], [0, 62], [0, 84], [0, 106]];
+const P1 = await GUN('L', 1, col, 120), P7 = await GUN('L', 7, col, 120);
+ok(P1.dmg[0] > 0 && P1.dmg[1] > 0 && P1.dmg[2] === 0 && P1.dmg[3] === 0 && P7.dmg.every(d => d > 0), `the Lance pierces: level 1 hurts 2 planes of a column (${P1.dmg}), level 7 all of them (${P7.dmg})`);
+const B10 = await GUN('L', 10, [], 30);
+ok(B10.svb > 0 && (await GUN('L', 1, [], 100)).svb === 0, `the Lance's level 10 leaves burning lines (${B10.svb}), which go out once their bolts are gone`);
+const HB = await GUN('H', 4, [[0, -40]], 300), A1 = await GUN('A', 1, [[0, -30], [0, 80]], 120);
+ok(HB.dmg[0] > 0, `the Seekers turn to a plane below the ship (${HB.dmg[0]} damage)`);
+ok(A1.dmg[0] > 0 && A1.dmg[1] === 0, `the Arc is an aura: it hurts a plane 30 px below the ship (${A1.dmg[0]}), not one 80 px ahead (${A1.dmg[1]})`);
+const ST9 = await GUN('A', 9, [[0, 30]], 120, 1), ST10 = await GUN('A', 10, [[0, 30]], 120, 1);
+ok(ST9.eb >= 4 && ST10.eb === 0, `the Arc's level 10 stuns: the plane it holds stops firing (level 9: ${ST9.eb} bullets, level 10: ${ST10.eb})`);
+const EV9 = await J(`(() => { const s = run.survival; s.guns = [{ w: 'S', L: 10, evo: true }]; s.guns[0].cd = 0; world.shots.length = 0; svFire(); const r = world.shots.filter(q => q.svg === 'S'); const o = { n: r.length, sup: r.every(q => q.bd !== undefined) }; world.shots.length = 0; return JSON.stringify(o); })()`);
+ok(EV9.n >= 13 && EV9.sup, `an evolved gun still fires the super form (${EV9.n} super pellets)`);
+await peek('(delete ENT.svDummy, toTitle(), 0)');
 
 await browser.close();
 console.log(bad ? `${bad} Survival check(s) failed, ${passed} passed.` : `Survival checks pass (${passed}).`);
