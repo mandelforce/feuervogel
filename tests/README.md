@@ -208,12 +208,20 @@ node tests/drilling.mjs --verbose   # also print every check that passes, with i
 
 ## Survival test (run by hand)
 
-`survival.mjs` checks the Survival mode (Settings > Survival): the entry at the title and the 448/224 width button; the start (HP 100, level 1, the wide world, unranked, no lives, one player); a hit costs HP (invulnerability, weapon and Talons kept) and HP 0 is game over with no continue and a lost run in `feuervogel-survival`; medals as XP, the level-up dialog (3 buttons enabled after about 400 ms, the clock stands, a real click applies a card); squadrons (a whole wave shot down drops one medal per plane, a partly destroyed one none); the repair kit; the laser (no charge by holding still, C fires only at a full meter); 3,000 steps of flight; resume in the wide world; the boss at about 5:00; the 224 option; v0.2: the guns (start at Scatter 1, a gun card adds or levels, 3 guns and level 10 at most, the evolutions HORNISSE and GEWITTER, the offer always holding a gun card), enemy health by the run clock (svHpK), damage numbers, the supply crate (applied at once, the game waits until it is closed) and the boss's crate, level 2 (same guns and cards, HP topped up a third, run won after it) and the guns kept by resume; and nothing left behind in the Campaign afterwards. It takes about 20 seconds.
+`survival.mjs` checks the Survival mode (Settings > Survival): the entry at the title and the 448/224 width button; the start (HP 100, level 1, the wide world, unranked, no lives, one player); a hit costs HP (invulnerability, weapon and Talons kept) and HP 0 is game over with no continue and a lost run in `feuervogel-survival`; medals as XP, the level-up dialog (3 buttons enabled after about 400 ms, the clock stands, a real click applies a card); squadrons (a whole wave shot down drops one medal per plane, at most 3; a partly destroyed one none); the repair kit; the laser (no charge by holding still, C fires only at a full meter); 3,000 steps of flight; resume in the wide world; the boss at about 3:00; the 224 option; v0.2: the guns (start at Scatter 1, a gun card adds or levels, 3 guns and level 10 at most, the evolutions HORNISSE and GEWITTER, the offer always holding a gun card), enemy health by the run clock (svHpK), damage numbers, the supply crate (applied at once, the game waits until it is closed) and the boss's crate, level 2 (same guns and cards, HP topped up a third, run won after it) and the guns kept by resume; v0.7: medal XP by kind (bronze 1, silver 3, gold 10), the squadron, elite, Shadow Wing and boss medals, hits costing more as the clock runs, a boss's doubled health and the planes that join its fight; and nothing left behind in the Campaign afterwards. It takes about 20 seconds.
 
 ```
 python3 -m http.server 8000   # in another terminal
 node tests/survival.mjs             # prints only failures and the number that passed
 node tests/survival.mjs --verbose   # also print every check that passes, with its measured values
+```
+
+`survival-balance.mjs` (run by hand, about 6 minutes a loop) is a measuring probe, not a test: a dodging bot flies a whole Survival run that can't die (HP stops at 1) and prints a table per level: when the boss came, how long it took, the ship's level at the start and end, cards and crate orbs taken, XP, medals by kind, the damage taken (and how much of it in the boss fight), and the guns; then where the medals came from and when evolutions happened. Use it before and after tuning Survival's numbers.
+
+```
+node tests/survival-balance.mjs                   # a loop 1 run with the plain dodging bot (Iron Forest route)
+node tests/survival-balance.mjs --skill veteran   # a bot with human limits (rookie, veteran, ace: tests/skill-bot.js)
+node tests/survival-balance.mjs --loop --route 5  # a loop 2 run, the Winter Line
 ```
 
 ## Büchse test (run by hand)
