@@ -14112,6 +14112,8 @@ function svFire() {
 function svGunFire(g, R, two) {
   const p = player, T = SV_TIER[g.L - 1], up = -PI / 2, n0 = world.shots.length;
   if (g.cd > 0) g.cd--;
+  if (R.mark && (g.spot = (g.spot | 0) - 1) <= 0) { const t = svRearTarget(p, 1e4, true); g.spot = t ? SV_MARK.spot : 10; /* (nothing to spot: look again soon) */
+    if (t) { (t.part || t).svMark = gf + SV_MARK.t; if (!lowFX) for (let k = 0; k < 4; k++) world.parts.push({ kind: 'spark', layer: 'a', x: t.x, y: t.y, vx: [1, -1, 0, 0][k] * 1.2, vy: [0, 0, 1, -1][k] * 1.2, life: 8, max: 8, col: WPN.T.ramp[4] }); } }
   if (g.w === 'A') { svAura(g, R, T, two); return; }
   if (g.cd > 0) return;
   let tg = null; if (g.w === 'T' && !(tg = svRearTarget(p, R.rg * H))) return; /* (the tail gun holds its fire until something is behind the ship or to its sides) */
@@ -14156,14 +14158,14 @@ function svAura(g, R, T, two) {
 }
 /* the Heckschütze's target: the nearest plane or boss part behind the ship or to its sides (up to SV_TAIL_UP above sideways: tan 20°) within reach */
 const SV_TAIL_UP = 0.36;
-const SV_MARK = { t: 120, k: 1.25 }; // the Heckschütze's level 10: a plane or boss part it hits is marked for 2 s and takes 25 % more damage from every gun (owner picked it)
-function svRearTarget(p, reach) {
+const SV_MARK = { t: 120, k: 1.25, spot: 120 }; // the Heckschütze's level 10: a plane or boss part it hits is marked for 2 s and takes 25 % more damage from every gun (owner picked it); every 2 s (spot) it also marks the nearest unmarked one behind or beside the ship, at any distance, without firing (the spotter; owner: never ahead)
+function svRearTarget(p, reach, unmarked) { /* (unmarked: the spotter's pick, skipping what is already marked) */
   let best = null, bd = reach * reach;
   const rear = (x, y) => p.y - y <= Math.abs(x - p.x) * SV_TAIL_UP; /* (not ahead of the ship's wings) */
   for (const e of world.enemies) {
     if (!arcOpen(e) || e.type === 'secret' || e.type === 'camo' || e.y < 4) continue;
-    if (e.type === 'boss') { for (const q of e.parts) { if (q.dead || q.off || bossShielded(e, q)) continue; const x = e.x + q.ox, y = e.y + q.oy; if (!rear(x, y)) continue; const d = Math.max(0, Math.hypot(x - p.x, y - p.y) - Math.min(q.hw, q.hh)) ** 2; if (d < bd) { bd = d; best = { x, y }; } } continue; }
-    if (e.ground || !rear(e.x, e.y)) continue;
+    if (e.type === 'boss') { for (const q of e.parts) { if (q.dead || q.off || bossShielded(e, q) || (unmarked && q.svMark > gf)) continue; const x = e.x + q.ox, y = e.y + q.oy; if (!rear(x, y)) continue; const d = Math.max(0, Math.hypot(x - p.x, y - p.y) - Math.min(q.hw, q.hh)) ** 2; if (d < bd) { bd = d; best = { x, y, part: q }; } } continue; }
+    if (e.ground || !rear(e.x, e.y) || (unmarked && e.svMark > gf)) continue;
     const d = (e.x - p.x) ** 2 + (e.y - p.y) ** 2; if (d < bd) { bd = d; best = e; }
   }
   return best;

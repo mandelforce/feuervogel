@@ -390,7 +390,7 @@ Two more rows in `SV_GUNS` (`T`, `F`), offered like the others (`SV_GUN_ALL`). N
 | 7 | 3 | 40 % | 18 | 5.5 | |
 | 8 | 3 | 45 % | 15 | 6 | |
 | 9 | 3 | 50 % | 12 | 6.5 | |
-| 10 | 3 | 50 % | 10 | 7 | marked targets (owner picked it): a plane or boss part it hits is marked for 2 s (red corner brackets) and takes 25 % more damage from every gun (`SV_MARK`) |
+| 10 | 3 | 50 % | 10 | 7 | marked targets (owner picked it): a plane or boss part it hits is marked for 2 s (red corner brackets) and takes 25 % more damage from every gun (`SV_MARK`); every 2 s it also spots: it marks the nearest unmarked plane or boss part behind the ship or to its sides, at any distance, without firing (owner: "only if it spots to the side or behind, it can't mark in the front") |
 
 **Flak: far ahead, in groups, air only.** A shell (4.5 px a frame) can't burst in the first 40 % of its range; past that it bursts when a plane is within 60 % of its blast, and at the end of its range anyway (`SV_FLAK`). The burst hurts every plane and boss part within the blast, never the ground. Never a direct hit. A pale ball that blinks once armed; a burst throws a ring of sparks.
 
@@ -422,7 +422,7 @@ Two more rows in `SV_GUNS` (`T`, `F`), offered like the others (`SV_GUN_ALL`). N
 | S, H, T (`--guns SHT`) | 6 / 10 / 13 / 17 / 19 | 215, 258, 144, 191, 759 s | 26:21 | about 42:10 |
 | S, T, F (`--guns STF`) | 6 / 10 / 13 / 17 / 19 | 320, 589, 230, 266, 369 s | none | about 45:35 |
 
-The last boss with the Seekers and the Heckschütze still took 12.5 minutes (82 hits): a boss is mostly ahead, so the tail gun rarely hits a part and so rarely marks one. With the Lance, the Arc or the Flak as the third gun that fight took 173 to 274 s. The second run is the draft more than the guns: the cards went to the Scatter, so the Flak and the Heckschütze were at levels 1 and 2 after level 2 (the same build earlier: about 28:30). Still open: something for the tail gun in boss fights.
+The last boss with the Seekers and the Heckschütze still took 12.5 minutes (82 hits): a boss is mostly ahead, so the tail gun rarely hits a part and so rarely marks one. With the Lance, the Arc or the Flak as the third gun that fight took 173 to 274 s. The second run is the draft more than the guns: the cards went to the Scatter, so the Flak and the Heckschütze were at levels 1 and 2 after level 2 (the same build earlier: about 28:30). Still open: something for the tail gun in boss fights. The spotter (added after these runs) marks only behind and to the sides too, so it rarely reaches a boss; it spreads the marks over more planes.
 
 ### New guns (proposal)
 

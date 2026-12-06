@@ -412,6 +412,11 @@ const MK = await J(`(() => { const s = run.survival; s.guns = [{ w: 'T', L: 10, 
   s.guns = [{ w: 'T', L: 9, evo: false }]; a.svMark = 0; for (let i = 0; i < 40; i++) { player.inv = 999; player.x = px; player.y = py; a.x = px; a.y = py + 40; update(); }
   const r = { marked, other, k: +(ma / mb).toFixed(3), nine: a.svMark > gf }; world.enemies.length = 0; world.shots.length = 0; s.guns = [{ w: 'S', L: 1, evo: false }]; return JSON.stringify(r); })()`);
 ok(MK.marked && !MK.other && Math.abs(MK.k - 1.25) < 0.001 && !MK.nine, `at level 10 what it hits is marked and takes 25 % more from every hit (x${MK.k}); a plane it hasn't hit isn't, and level 9 marks nothing`);
+const SPOT = await J(`(() => { const s = run.survival; s.guns = [{ w: 'T', L: 10, evo: false }]; world.enemies.length = 0; world.shots.length = 0; const px = player.x, py = Math.round(H * 0.72);
+  const P = [[0, -40], [-100, 5], [100, 80]], es = P.map(([dx, dy]) => { const e = E('svDummy', { x: px + dx, y: py - dy, hp: 1e9 }); world.enemies.push(e); return e; });
+  for (let i = 0; i < 130; i++) { player.inv = 999; s.hp = s.max; player.x = px; player.y = py; es.forEach((e, k) => { e.x = px + P[k][0]; e.y = py - P[k][1]; }); update(); }
+  const r = es.map(e => e.svMark > gf ? 1 : 0).join(''); world.enemies.length = 0; world.shots.length = 0; s.guns = [{ w: 'S', L: 1, evo: false }]; return JSON.stringify({ r }); })()`);
+ok(SPOT.r === '110', `the spotter also marks a plane beside the ship it isn't shooting at, never one ahead (behind, beside, ahead: ${SPOT.r})`);
 const F1 = await GUN('F', 1, [[0, 30]], 120), F1f = await GUN('F', 1, [[0, 120], [8, 124], [-8, 116]], 120);
 ok(F1.dmg[0] === 0 && F1f.dmg.every(d => d > 0), `the Flak does nothing up close (a plane 30 px ahead: ${F1.dmg[0]}) and bursts among planes further out (${F1f.dmg})`);
 const FG = await J(`(() => { const s = run.survival; s.guns = [{ w: 'F', L: 1, evo: false }]; world.enemies.length = 0; world.shots.length = 0; const px = player.x, py = Math.round(H * 0.72);

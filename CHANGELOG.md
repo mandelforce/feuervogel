@@ -2,7 +2,7 @@
 
 ## 1.2.5 beta (Unreleased)
 - Survival v0.9, two new guns (build 1.2.6.97; owner: "Go to Heckschütze and Flak"). docs/survival-design.md section 13
-  - **Heckschütze** (the tail gunner): fires at planes and boss parts behind the ship and to its sides, up to 20° above sideways, never forward (up to 3 barrels, range 25 % to 50 % of the screen); at level 10 it marks what it hits for 2 s (red brackets), and a marked plane or boss part takes 25 % more damage from every gun (owner picked it).
+  - **Heckschütze** (the tail gunner): fires at planes and boss parts behind the ship and to its sides, up to 20° above sideways, never forward (up to 3 barrels, range 25 % to 50 % of the screen); at level 10 it marks what it hits for 2 s (red brackets), and a marked plane or boss part takes 25 % more damage from every gun (owner picked it); every 2 s it also spots the nearest unmarked target behind or beside the ship, at any distance, and marks it without firing (never ahead).
   - **Flak:** shells that can't burst close to the ship; further out they burst by planes or at the end of their range, hurting every plane and boss part in the blast (16 to 32 px), never the ground. Up to 2 shells; at level 10 a burst leaves a cloud for a second.
   - Both are offered as gun cards like the other four, with their own colours and card lines; neither evolves yet.
 - Survival v0.9, the guns' level tables (build 1.2.6.96; owner: "most weapons are too similar in survivor mode", "the distance the shots travel should start much lower, cooldown between shots longer in the beginning, spread of weapon"). docs/survival-design.md section 13
