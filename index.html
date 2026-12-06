@@ -7222,7 +7222,7 @@ function rsRun(o, k, fn) { const po = rsObj, pk = rsKey; rsObj = o; rsKey = k; t
 const onStream = (on, fn) => function (...a) { const was = simOn; simOn = on; try { return fn.apply(this, a); } finally { simOn = was; } };
 // fx(): run a visual-effect block on the free stream. Used where an effect only runs when lowFX is off (a speed setting that differs between devices).
 const fx = fn => onStream(false, fn)();
-const VERSION = '1.2.6.102'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
+const VERSION = '1.2.6.103'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
 const FRAME2 = document.documentElement.classList.contains('standalone') ? 0 : 12; // the 6px frame on both sides (none in the Home Screen app)
 /* W: the width of the world the game is flown in; SW: the screen's (the canvas, the HUD, the menus). They are the same 224, except in the Vogelfrei demo
    (VF, Settings > Vogelfrei demo), whose world is twice as wide: W is 448 while it runs, and the screen shows a 224 px window of it (vfCam). */
@@ -9130,9 +9130,11 @@ function setLook(pct) {
 // enemy bullets look the same everywhere: a steady deep orange with a hot core, darker than the gold medals
 { const eb = (n, rr, core) => sprite(n, n, x => { ellS(x, RP.fire, rr, rr, rr, rr, 0.02); x.fillStyle = '#fff2a8'; x.fillRect(core[0], core[1], core[2], core[2]); });
   const s = eb(5, 2.5, [2, 2, 1]), b = eb(7, 3.5, [2, 2, 2]); SPR.eb = [s, s]; SPR.ebB = [b, b];
-  /* Survival (owner: "give the red bullets a yellow ring before the black ring", so they don't read as medals): the same bullet inside a yellow ring */
-  const ey = (n, rr, ri, core) => sprite(n, n, x => { ellS(x, ['#f0c020', '#ffe040', '#fff070'], rr, rr, rr, rr, 0.1); ellS(x, RP.fire, rr, rr, ri, ri, 0.02); x.fillStyle = '#fff2a8'; x.fillRect(core[0], core[1], core[2], core[2]); });
-  const sy = ey(7, 3.5, 2.4, [3, 3, 1]), by = ey(9, 4.5, 3.3, [3, 3, 2]); SPR.ebY = [sy, sy]; SPR.ebBY = [by, by]; }
+  /* Survival (owner: "give the red bullets a yellow ring before the black ring", so they don't read as medals; then "a yellow core, mostly red around it"): a red body, an orange middle and a small yellow core, so no yellow ring is left to read as a medal */
+  const RED = ['#3a0808', '#8e1612', '#d8281e', '#ff4a3a', '#ff9a84'], YEL = '#ffd23f', YELH = '#fff2a8';
+  const ey = (n, rr, plus) => sprite(n, n, x => { const c = n === 7 ? 3 : 4; ellS(x, RED, rr, rr, rr, rr, 0.02); ellS(x, RP.fire, rr, rr, rr - 1.1, rr - 1.1, 0.04); x.fillStyle = YEL; x.fillRect(c, c, 1, 1);
+    if (plus) { x.fillRect(c - 1, c, 3, 1); x.fillRect(c, c - 1, 1, 3); x.fillStyle = YELH; x.fillRect(c, c, 1, 1); } });
+  const sy = ey(7, 3.5, false), by = ey(9, 4.5, true); SPR.ebY = [sy, sy]; SPR.ebBY = [by, by]; }
 SPR.shell = rotSet(sprite(3, 7, x => ellS(x, RP.yel, 1.5, 3.5, 1.5, 3.5, 0.3), { oc: '#e0281e' }));
 SPR.flak = sprite(5, 5, x => ellS(x, RP.smoke, 2.5, 2.5, 2.5, 2.5, 0.2));
 SPR.ps = rotSet(sprite(3, 8, x => ellS(x, RP.crys, 1.5, 4, 1.5, 4, 0.4)));
