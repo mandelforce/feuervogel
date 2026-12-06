@@ -403,8 +403,15 @@ ok(T1.shots === 0 && T1.dmg[0] === 0, `the Heckschütze holds its fire with noth
 ok(T1b.dmg[0] > 0 && T1b.shots >= 5 && T1b.shots <= 7 && T1s.dmg[0] > 0, `it shoots a plane behind (${T1b.dmg[0]} damage, ${T1b.shots} shots in 3 s) and one beside the ship (${T1s.dmg[0]})`);
 const Tw = await GUN('T', 1, [[60, 15]], 180), Tf = await GUN('T', 1, [[45, 45]], 180);
 ok(Tw.dmg[0] > 0 && Tf.dmg[0] === 0, `it reaches a plane just ahead of the wing (14° above sideways: ${Tw.dmg[0]}) but not one ahead at 45° (${Tf.dmg[0]})`);
-const T4 = await GUN('T', 4, [[0, -40]], 120), T10 = await GUN('T', 10, [[0, -40], [50, -60]], 120);
-ok(T4.shots >= 2 * 4 && T10.dmg[1] > 0, `more barrels from level 4 (${T4.shots} shots in 2 s), and at level 10 a shot bounces on to a second plane (${T10.dmg})`);
+const T4 = await GUN('T', 4, [[0, -40]], 120);
+ok(T4.shots >= 2 * 4, `more barrels from level 4 (${T4.shots} shots in 2 s)`);
+const MK = await J(`(() => { const s = run.survival; s.guns = [{ w: 'T', L: 10, evo: false }]; world.enemies.length = 0; world.shots.length = 0; const px = player.x, py = Math.round(H * 0.72);
+  const a = E('svDummy', { x: px, y: py + 40, hp: 1e6 }), b = E('svDummy', { x: px - 60, y: py - 150, hp: 1e6 }); world.enemies.push(a, b);
+  for (let i = 0; i < 40; i++) { player.inv = 999; s.hp = s.max; player.x = px; player.y = py; a.x = px; a.y = py + 40; b.x = px - 60; b.y = py - 150; update(); }
+  const marked = a.svMark > gf, other = b.svMark > gf; let h = a.hp; damage(a, 10); const ma = h - a.hp; h = b.hp; damage(b, 10); const mb = h - b.hp;
+  s.guns = [{ w: 'T', L: 9, evo: false }]; a.svMark = 0; for (let i = 0; i < 40; i++) { player.inv = 999; player.x = px; player.y = py; a.x = px; a.y = py + 40; update(); }
+  const r = { marked, other, k: +(ma / mb).toFixed(3), nine: a.svMark > gf }; world.enemies.length = 0; world.shots.length = 0; s.guns = [{ w: 'S', L: 1, evo: false }]; return JSON.stringify(r); })()`);
+ok(MK.marked && !MK.other && Math.abs(MK.k - 1.25) < 0.001 && !MK.nine, `at level 10 what it hits is marked and takes 25 % more from every hit (x${MK.k}); a plane it hasn't hit isn't, and level 9 marks nothing`);
 const F1 = await GUN('F', 1, [[0, 30]], 120), F1f = await GUN('F', 1, [[0, 120], [8, 124], [-8, 116]], 120);
 ok(F1.dmg[0] === 0 && F1f.dmg.every(d => d > 0), `the Flak does nothing up close (a plane 30 px ahead: ${F1.dmg[0]}) and bursts among planes further out (${F1f.dmg})`);
 const FG = await J(`(() => { const s = run.survival; s.guns = [{ w: 'F', L: 1, evo: false }]; world.enemies.length = 0; world.shots.length = 0; const px = player.x, py = Math.round(H * 0.72);

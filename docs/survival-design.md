@@ -390,7 +390,7 @@ Two more rows in `SV_GUNS` (`T`, `F`), offered like the others (`SV_GUN_ALL`). N
 | 7 | 3 | 40 % | 18 | 5.5 | |
 | 8 | 3 | 45 % | 15 | 6 | |
 | 9 | 3 | 50 % | 12 | 6.5 | |
-| 10 | 3 | 50 % | 10 | 7 | a shot that hits turns once to the nearest plane within 90 px (`svBounce`) |
+| 10 | 3 | 50 % | 10 | 7 | marked targets (owner picked it): a plane or boss part it hits is marked for 2 s (red corner brackets) and takes 25 % more damage from every gun (`SV_MARK`) |
 
 **Flak: far ahead, in groups, air only.** A shell (4.5 px a frame) can't burst in the first 40 % of its range; past that it bursts when a plane is within 60 % of its blast, and at the end of its range anyway (`SV_FLAK`). The burst hurts every plane and boss part within the blast, never the ground. Never a direct hit. A pale ball that blinks once armed; a burst throws a ring of sparks.
 
@@ -415,7 +415,14 @@ Two more rows in `SV_GUNS` (`T`, `F`), offered like the others (`SV_GUN_ALL`). N
 | S, F, H (the draft's own) | 6 / 11 / 14 / 19 / 20 | 200, 118, 96, 261, 274 s | 19:39 | about 31:50 |
 | S, H, T (the draft's own) | 6 / 10 / 14 / 17 / 20 | 191, 303, 159, 214, 836 s | 30:29 | about 44:20 |
 
-**Open: the Heckschütze in boss fights.** These runs were flown before it could shoot boss parts and planes just ahead of its wings. A boss is usually ahead, so the tail gun added little to its fight (only to the escorts that come from behind). In the third run the Seekers evolved only 3 s into the last fight and the bot took 82 hits; that fight took 14 minutes. Its level 10 is open too (the owner's question: what would make it more interesting); the bounce is a placeholder.
+**Open: the Heckschütze in boss fights.** These runs were flown before it could shoot boss parts and planes just ahead of its wings. A boss is usually ahead, so the tail gun added little to its fight (only to the escorts that come from behind). In the third run the Seekers evolved only 3 s into the last fight and the bot took 82 hits; that fight took 14 minutes. Measured again with the wider aim and the marks (one run each):
+
+| Build | Ship level at the end of levels 1 / 2 / 3 / 4 / 6 | Boss fights (levels 1, 2, 3, 4, 6) | First evolution | The run, with the last boss |
+|---|---|---|---|---|
+| S, H, T (`--guns SHT`) | 6 / 10 / 13 / 17 / 19 | 215, 258, 144, 191, 759 s | 26:21 | about 42:10 |
+| S, T, F (`--guns STF`) | 6 / 10 / 13 / 17 / 19 | 320, 589, 230, 266, 369 s | none | about 45:35 |
+
+The last boss with the Seekers and the Heckschütze still took 12.5 minutes (82 hits): a boss is mostly ahead, so the tail gun rarely hits a part and so rarely marks one. With the Lance, the Arc or the Flak as the third gun that fight took 173 to 274 s. The second run is the draft more than the guns: the cards went to the Scatter, so the Flak and the Heckschütze were at levels 1 and 2 after level 2 (the same build earlier: about 28:30). Still open: something for the tail gun in boss fights.
 
 ### New guns (proposal)
 

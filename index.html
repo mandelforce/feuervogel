@@ -13932,7 +13932,7 @@ const svPartner = w => { for (const k in SV_EVO) { const P = SV_EVO[k]; if (P.in
    Lance: one bolt, w wide, through pierce planes (99: all), burn (level 10: its line burns behind it). Seekers: n missiles from the sides that also
    turn to planes below the ship, sees (px), turn and top (the homing), splash (a burst's radius), split (level 10). Arc: an aura, r px round the
    ship, n targets, jumps of up to hop px from each, stun (level 10: frames a plane it hits holds its fire). Heckschütze (T, the tail gunner): n barrels sp apart,
-   aimed at the nearest plane or boss part behind the ship or to its sides within its range (no target, no fire), bounce (level 10). Flak (F): n shells sp apart that burst at
+   aimed at the nearest plane or boss part behind the ship or to its sides within its range (no target, no fire), mark (level 10: what it hits is marked, SV_MARK). Flak (F): n shells sp apart that burst at
    their range or near a plane once armed (SV_FLAK), blast px round the burst, planes and boss parts only (no ground), cloud (level 10). */
 const svCols = o => Array.from({ length: 10 }, (_, i) => { const r = {}; for (const k in o) r[k] = Array.isArray(o[k]) ? o[k][i] : o[k]; return r; });
 const SV_GUNS = {
@@ -13946,7 +13946,7 @@ const SV_GUNS = {
   A: svCols({ r: [44, 50, 54, 58, 62, 66, 70, 76, 80, 84], n: [1, 1, 2, 2, 3, 3, 3, 3, 3, 3], jumps: [0, 0, 0, 1, 1, 1, 2, 2, 2, 2], hop: 40, cd: [14, 13, 12, 11, 10, 9, 8, 8, 6, 6],
     dmg: [3.4, 3.6, 3.6, 3.9, 3.9, 4.2, 4.4, 4.7, 5.2, 5.7], stun: [0, 0, 0, 0, 0, 0, 0, 0, 0, 60] }),
   T: svCols({ n: [1, 1, 1, 2, 2, 2, 3, 3, 3, 3], sp: 0.44, rg: [0.25, 0.28, 0.32, 0.32, 0.36, 0.4, 0.4, 0.45, 0.5, 0.5], cd: [30, 27, 24, 24, 21, 18, 18, 15, 12, 10],
-    dmg: [4, 4, 4.5, 4.5, 5, 5, 5.5, 6, 6.5, 7], bounce: [0, 0, 0, 0, 0, 0, 0, 0, 0, 1] }),
+    dmg: [4, 4, 4.5, 4.5, 5, 5, 5.5, 6, 6.5, 7], mark: [0, 0, 0, 0, 0, 0, 0, 0, 0, 1] }),
   F: svCols({ n: [1, 1, 1, 1, 1, 2, 2, 2, 2, 2], sp: 0.25, rg: [0.45, 0.45, 0.5, 0.5, 0.55, 0.55, 0.6, 0.6, 0.65, 0.65], blast: [16, 18, 20, 22, 24, 24, 26, 28, 30, 32],
     cd: [60, 56, 52, 48, 44, 42, 38, 34, 30, 26], dmg: [10, 10.5, 11, 11.5, 12, 13, 14, 15, 16, 17], cloud: [0, 0, 0, 0, 0, 0, 0, 0, 0, 1] })
 };
@@ -13964,7 +13964,7 @@ function svGunLine(w, L) {
   if (b.burn && !a.burn) out.push('Burning line');
   if (b.split && !a.split) out.push('Missiles split');
   if (b.stun && !a.stun) out.push('Stuns planes');
-  if (b.bounce && !a.bounce) out.push('Shots bounce');
+  if (b.mark && !a.mark) out.push('Marks targets');
   if (b.cloud && !a.cloud) out.push('Flak clouds');
   if (b.pb && !a.pb) out.push('Point-blank x' + SV_PB.k);
   if (b.kb && !a.kb) out.push('Knockback');
@@ -14116,7 +14116,7 @@ function svGunFire(g, R, two) {
   if (g.cd > 0) return;
   let tg = null; if (g.w === 'T' && !(tg = svRearTarget(p, R.rg * H))) return; /* (the tail gun holds its fire until something is behind the ship or to its sides) */
   g.cd = fcd(R.cd);
-  if (g.w === 'T') { const a0 = Math.atan2(tg.y - p.y, tg.x - p.x); for (let i = 0; i < R.n; i++) { const a = a0 + (i - (R.n - 1) / 2) * R.sp; world.shots.push({ x: p.x, y: p.y + 4, vx: Math.cos(a) * 6, vy: Math.sin(a) * 6, a, dmg: R.dmg, k: 't', w: 3, h: 4, pierce: R.bounce, bounce: R.bounce }); } }
+  if (g.w === 'T') { const a0 = Math.atan2(tg.y - p.y, tg.x - p.x); for (let i = 0; i < R.n; i++) { const a = a0 + (i - (R.n - 1) / 2) * R.sp; world.shots.push({ x: p.x, y: p.y + 4, vx: Math.cos(a) * 6, vy: Math.sin(a) * 6, a, dmg: R.dmg, k: 't', w: 3, h: 4, mark: R.mark }); } }
   else if (g.w === 'F') for (let i = 0; i < R.n; i++) { const a = up + (i - (R.n - 1) / 2) * R.sp; world.shots.push({ x: p.x, y: p.y - 8, vx: Math.cos(a) * SV_FLAK.sp, vy: Math.sin(a) * SV_FLAK.sp, a, dmg: R.dmg, k: 'f', w: 4, h: 4, blast: R.blast, arm: R.rg * H * SV_FLAK.arm, cloud: R.cloud }); }
   else if (g.w === 'S') for (let i = 0; i < R.n; i++) { const o = i - (R.n - 1) / 2; Object.assign(pshot(p.x, p.y - 8, up + o * R.sp, 6, R.dmg), { sl: T, rk: R.n > 1 ? Math.abs(o) / ((R.n - 1) / 2) : 0, pb: R.pb, kb: R.kb, pierce: R.pierce }); }
   else if (g.w === 'L') { const b = { x: p.x, y: p.y - 12, vx: 0, vy: -7.5, dmg: R.dmg, k: 'l', w: R.w, h: 14, lv: T, pierce: R.pierce }; world.shots.push(b); if (R.burn) SVB.push({ s: b, x: b.x, y1: b.y, top: b.y, t: 18, age: 0, dmg: R.dmg * 0.12 }); }
@@ -14156,6 +14156,7 @@ function svAura(g, R, T, two) {
 }
 /* the Heckschütze's target: the nearest plane or boss part behind the ship or to its sides (up to SV_TAIL_UP above sideways: tan 20°) within reach */
 const SV_TAIL_UP = 0.36;
+const SV_MARK = { t: 120, k: 1.25 }; // the Heckschütze's level 10: a plane or boss part it hits is marked for 2 s and takes 25 % more damage from every gun (owner picked it)
 function svRearTarget(p, reach) {
   let best = null, bd = reach * reach;
   const rear = (x, y) => p.y - y <= Math.abs(x - p.x) * SV_TAIL_UP; /* (not ahead of the ship's wings) */
@@ -14166,13 +14167,6 @@ function svRearTarget(p, reach) {
     const d = (e.x - p.x) ** 2 + (e.y - p.y) ** 2; if (d < bd) { bd = d; best = e; }
   }
   return best;
-}
-/* the Heckschütze's level 10: a shot that hits turns to the nearest plane within 90 px it has not hit, once */
-function svBounce(s) {
-  const hs = SVPH.get(s) || []; let best = null, bd = 90 * 90;
-  for (const e of world.enemies) { if (!arcOpen(e) || e.type === 'boss' || e.y < 4 || hs.includes(e)) continue; const d = (e.x - s.x) ** 2 + (e.y - s.y) ** 2; if (d < bd) { bd = d; best = e; } }
-  s.bounce = 0; if (!best) { s.dead = true; return; }
-  const a = Math.atan2(best.y - s.y, best.x - s.x), v = Math.hypot(s.vx, s.vy); s.vx = Math.cos(a) * v; s.vy = Math.sin(a) * v; s.a = a; s.dd = 0; s.rg = 100;
 }
 /* a Flak shell near a plane once armed (its fuse) */
 function svFlakNear(s) {
@@ -14231,6 +14225,9 @@ function drawSvGuns() {
   const s = run.survival; if (!s || !player || player.dead) return;
   const g = s.guns.find(q => q.w === 'A' && !q.evo);
   if (g && !lowFX) { const r = SV_GUNS.A[g.L - 1].r, c = WPN.A.ramp; ctx.globalAlpha = 0.22 + 0.08 * Math.sin(gf * 0.08); ctx.fillStyle = c[3]; for (let a = 0; a < 40; a++) { const an = a * TAU / 40 + gf * 0.01; ctx.fillRect(Math.round(player.x + Math.cos(an) * r), Math.round(player.y + Math.sin(an) * r), 1, 1); } ctx.globalAlpha = 1; }
+  { const c = WPN.T.ramp, pl = (gf >> 3) & 1, br = (x, y, w, h) => { x = Math.round(x); y = Math.round(y); w = Math.round(w) + 2; h = Math.round(h) + 2; ctx.fillStyle = pl ? '#ffffff' : c[3];
+      for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { ctx.fillRect(x + sx * w - (sx > 0 ? 2 : 0), y + sy * h - (sy > 0 ? 0 : 0), 3, 1); ctx.fillRect(x + sx * w - (sx > 0 ? 0 : 0), y + sy * h - (sy > 0 ? 2 : 0), 1, 3); } };
+    for (const e of world.enemies) { if (e.dead || e.dying) continue; if (e.svMark > gf) br(e.x, e.y, e.hw, e.hh); if (e.type === 'boss') for (const q of e.parts) if (q.svMark > gf && !q.dead) br(e.x + q.ox, e.y + q.oy, q.hw, q.hh); } } /* (a mark: red corner brackets, blinking) */
   for (const f of SVF) { const k = Math.min(1, f.t / 20), cc = WPN.F.ramp; ctx.globalAlpha = 0.28 * k; ctx.fillStyle = cc[2]; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, TAU); ctx.fill();
     ctx.globalAlpha = 0.35 * k; ctx.fillStyle = cc[3]; for (let j = 0; j < 6; j++) { const a = j * 1.05 + gf * 0.03 + f.x; ctx.beginPath(); ctx.arc(f.x + Math.cos(a) * f.r * 0.5, f.y + Math.sin(a) * f.r * 0.5, f.r * 0.35, 0, TAU); ctx.fill(); } }
   ctx.globalAlpha = 1;
@@ -21075,7 +21072,7 @@ function startCrash(e) {
 }
 function damage(e, d) {
   if (e.dying || e.dead) return;
-  if (run.survival) d *= run.survival.dmg * svGunK; // (Survival: the Firepower card; the Arc's gun level)
+  if (run.survival) d *= run.survival.dmg * svGunK * (e.svMark > gf ? SV_MARK.k : 1); // (Survival: the Firepower card; the Arc's gun level; a mark)
   if (e.type === 'camo' || e.untarget) return;
   if (svDmgW && run.survival) svTally(d, e.hp);
   if (e.type === 'protoDuel' && e.castle) { /* the castle's prototype: it cannot be killed; down to a tenth it flees (no points), and it comes back whole later */
@@ -21120,7 +21117,7 @@ function damagePart(e, p, d) {
   if (BOSS[e.kind].deflect && BOSS[e.kind].deflect(e, p)) return;
   const px = e.x + p.ox, py = e.y + p.oy;
   if (BOSS[e.kind].damageScale) d *= BOSS[e.kind].damageScale(e, p);
-  if (run.survival) { d *= run.survival.dmg * svGunK; svNum({ x: e.x + p.ox, y: e.y + p.oy, hh: 6, k: p }, d); if (svDmgW) svTally(d, p.hp); } // (Survival: the cards, the gun's level, the number; the summary's tally)
+  if (run.survival) { d *= run.survival.dmg * svGunK * (p.svMark > gf ? SV_MARK.k : 1); svNum({ x: e.x + p.ox, y: e.y + p.oy, hh: 6, k: p }, d); if (svDmgW) svTally(d, p.hp); } // (Survival: the cards, the gun's level, the number; the summary's tally)
   p.hp -= d; p.hit = 3;
   if (p.hp <= 0) {
     p.dead = true; boom(px, py, 20, 'g'); sfx('gboom'); feel.shake = Math.max(feel.shake, 6); haptic('part'); dropMedals(px, py, 1, run.survival ? 's' : undefined); e.panicT = 220; cancelBullets(px, py, 70); feel.hitStop = Math.max(feel.hitStop, 2);
@@ -21721,7 +21718,7 @@ function update() {
       if (e.type === 'boss') {
         let hitPart = null;
         for (const p of e.parts) { if (p.dead || e.y + p.oy < 4 || bossShielded(e, p)) continue; if (Math.abs(s.x - e.x - p.ox) < p.hw + s.w / 2 && Math.abs(s.y - e.y - p.oy) < p.hh + s.h / 2) { hitPart = p; break; } }
-        if (hitPart) { s.dead = true; world.parts.push({ kind: 'spark', layer: 'a', x: s.x, y: s.y, vx: rnd(-0.6, 0.6), vy: rnd(-0.8, 0), life: 7, max: 7, col: '#fff2a8' }); svDmgW = s.svg || ''; damagePart(e, hitPart, supHit(s, e, true) * dmgK() * (s.svk || 1)); svDmgW = ''; run.stats.hits++; break; }
+        if (hitPart) { s.dead = true; if (s.mark) hitPart.svMark = gf + SV_MARK.t; world.parts.push({ kind: 'spark', layer: 'a', x: s.x, y: s.y, vx: rnd(-0.6, 0.6), vy: rnd(-0.8, 0), life: 7, max: 7, col: '#fff2a8' }); svDmgW = s.svg || ''; damagePart(e, hitPart, supHit(s, e, true) * dmgK() * (s.svk || 1)); svDmgW = ''; run.stats.hits++; break; }
         continue;
       }
       if (Math.abs(s.x - e.x) < e.hw + s.w / 2 && Math.abs(s.y - e.y) < e.hh + s.h / 2) {
@@ -21732,7 +21729,7 @@ function update() {
         if (s.kb && !e.big && !e.ground && !e.dying && !e.dead) { const v = Math.hypot(s.vx, s.vy) || 1; e.x += s.vx / v * s.kb; e.y += s.vy / v * s.kb; } // (the Scatter's knockback, along the pellet)
         if (s.k === 'h' && (s.sk || SEEK[s.lv || 1]).splash) seekBurst(s, e);
         if (s.split) svSplit(s, e);
-        if (s.bounce && !s.dead) svBounce(s);
+        if (s.mark) e.svMark = gf + SV_MARK.t; // (Survival: the Heckschütze's level 10)
         break;
       }
     }
