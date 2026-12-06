@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Survival: red bullets with an orange middle and a yellow core, no ring (build 1.2.6.103; owner: "a yellow core, mostly red around it"). The yellow ring made the enemy bullets read as gold medals. They now have a red body, an orange middle and a small yellow core; the big bullet gets a 5-pixel plus with a pale centre. Campaign and Enigma bullets are unchanged.
 - Survival v0.9e, the Heckschütze in boss fights (build 1.2.6.102). While a boss is up and nothing is behind the ship or to its sides, the tail gunner hands ammunition forward: the other guns fire 15 % faster at its level 1, up to 35 % at level 10. It still never shoots forward. Small red sparks run up the ship while it loads. Balance run (veteran bot, Scatter, Heckschütze, Seekers): the last three bosses took 155, 187 and 151 s, before this 179, 234 and 292 s. docs/survival-design.md section 13
 - Survival v0.9d, evolutions and cards (build 1.2.6.101; owner: "Go on"). docs/survival-design.md section 13
   - **PHOENIX** (Flammenwerfer + Feuerspur at level 10): the trail sets planes alight, and a burning plane going down bursts and sets its neighbours alight.
