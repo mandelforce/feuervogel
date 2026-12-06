@@ -368,7 +368,7 @@ await peek('(startSurvival(), 0)'); await peek(READY);
 /* a plane that holds still where the test puts it (fire: it shoots straight down every 20 frames) */
 await peek(`(ENT.svDummy = Object.assign({}, ENT.fighter, { update(e) { if (e.fire && gf % 20 === 0) eshot(e.x, e.y, PI / 2, 1); } }), 0)`);
 /* F frames with one gun (w, L), planes at [dx, dy] from the ship (dy up), the ship held at 72 % of the screen; damage taken by each plane, shots made, enemy bullets made */
-const GUN = (w, L, pts, F, fire = 0) => J(`(() => { const s = run.survival; s.guns = [{ w: '${w}', L: ${L}, evo: false }]; s.cd = 1e9; world.enemies.length = 0; world.shots.length = 0; world.ebul.length = 0; SVB.length = 0;
+const GUN = (w, L, pts, F, fire = 0) => J(`(() => { const s = run.survival; s.guns = [{ w: '${w}', L: ${L}, evo: false }]; s.cd = 1e9; world.enemies.length = 0; world.shots.length = 0; world.ebul.length = 0; SVB.length = 0; SVM.length = 0; SVU.length = 0; SVZ.length = 0;
   const px = player.x, py = Math.round(H * 0.72), P = ${JSON.stringify(pts)}, es = P.map(([dx, dy]) => { const e = E('svDummy', { x: px + dx, y: py - dy, hp: 1e6, fire: ${fire} }); world.enemies.push(e); return e; });
   const hp0 = es.map(e => e.hp), sh0 = run.stats.shots; let eb = 0, maxRg = 0, maxDd = 0;
   for (let i = 0; i < ${F}; i++) { player.inv = 999; s.hp = s.max; player.x = px; player.y = py; es.forEach((e, k) => { e.x = px + P[k][0]; e.y = py - P[k][1]; }); const b0 = world.ebul.length; update(); eb += Math.max(0, world.ebul.length - b0);
@@ -463,6 +463,41 @@ const TK = await J(`(() => { world.enemies.length = 0; const sc = Math.floor(wor
   for (let i = 0; i < 4; i++) add(); const r = { four: tankRoom() }; add(); r.five = tankRoom(); r.p = SV.TANKS; world.enemies.length = 0; return JSON.stringify(r); })()`);
 ok(TK.four && !TK.five && TK.p > 0, `Survival has room for 5 tanks (3 elsewhere) and tries a road convoy first on some of its ground spawns (${JSON.stringify(TK)})`);
 await peek('(toTitle(), 0)');
+
+// ---------- v0.9c: the other six guns (Trabant, Minenleger, Breitseite, Bumerang, Flammenwerfer, Feuerspur) ----------
+await peek('(startSurvival(), 0)'); await peek(READY);
+await peek(`(ENT.svDummy = Object.assign({}, ENT.fighter, { update(e) { if (e.fire && gf % 20 === 0) eshot(e.x, e.y, PI / 2, 1); } }), 0)`);
+const O1 = await GUN('O', 1, [[20, 0], [0, 80]], 150);
+ok(O1.dmg[0] > 0 && O1.dmg[1] === 0, `the Trabant's orb hurts a plane on its circle (${O1.dmg[0]}) and nothing further out (${O1.dmg[1]})`);
+const OE = await J(`(() => { const s = run.survival, r = {}; for (const L of [9, 10]) { s.guns = [{ w: 'O', L, evo: false }]; s.cd = 1e9; world.enemies.length = 0; world.ebul.length = 0; const px = player.x, py = Math.round(H * 0.72), R = SV_GUNS.O[L - 1].r;
+    for (let i = 0; i < 40; i++) { const a = i * TAU / 40; world.ebul.push({ x: px + Math.cos(a) * R, y: py + Math.sin(a) * R, vx: 0, vy: 0, r: 2, kind: 's', a: 0 }); }
+    for (let i = 0; i < 100; i++) { player.inv = 999; s.hp = s.max; player.x = px; player.y = py; for (const b of world.ebul) { b.vx = 0; b.vy = 0; } update(); } r['L' + L] = world.ebul.length; } world.ebul.length = 0; return JSON.stringify(r); })()`);
+ok(OE.L10 < OE.L9 / 2, `the Trabant's level 10 orbs eat small bullets on their circle (bullets left of 40: level 9 ${OE.L9}, level 10 ${OE.L10})`);
+const M1 = await GUN('M', 1, [[0, -30], [0, 150]], 180);
+ok(M1.dmg[0] > 0 && M1.dmg[1] === 0, `the Minenleger's mines burst by a plane where the ship has been (behind: ${M1.dmg[0]}) and not far ahead (${M1.dmg[1]})`);
+const B1 = await GUN('B', 1, [[30, 0], [0, 60]], 120), BS9 = await GUN('B', 9, [[60, -36]], 120), BS10 = await GUN('B', 10, [[60, -36]], 120);
+ok(B1.dmg[0] > 0 && B1.dmg[1] === 0, `the Breitseite fires to the sides (${B1.dmg[0]}), not ahead (${B1.dmg[1]})`);
+ok(BS10.dmg[0] > 0 && BS9.dmg[0] === 0, `the Breitseite's level 10 turns its volley to a plane off its line (level 9 ${BS9.dmg[0]}, level 10 ${BS10.dmg[0]})`);
+const U1 = await GUN('U', 1, [[0, 60], [0, -40]], 140);
+ok(U1.dmg[0] >= 2 * 5 && U1.dmg[1] === 0, `the Bumerang's blade hits a plane ahead on its way out and back (${U1.dmg[0]}), nothing behind (${U1.dmg[1]})`);
+const W1 = await GUN('W', 1, [[0, 25], [0, 80]], 60);
+ok(W1.dmg[0] > 0 && W1.dmg[1] === 0, `the Flammenwerfer burns a plane close ahead (${W1.dmg[0]}), not one beyond its cone (${W1.dmg[1]})`);
+const WB = await J(`(() => { const s = run.survival; s.guns = [{ w: 'W', L: 10, evo: false }]; world.enemies.length = 0; const px = player.x, py = Math.round(H * 0.72);
+  const a = E('svDummy', { x: px, y: py - 30, hp: 1e6 }), b = E('svDummy', { x: px + 12, y: py - 120, hp: 1e6 }); world.enemies.push(a, b);
+  for (let i = 0; i < 20; i++) { player.inv = 999; s.hp = s.max; player.x = px; player.y = py; a.x = px; a.y = py - 30; b.x = px + 12; b.y = py - 120; update(); }
+  const lit = !!a.svFire; a.x = px + 6; a.y = py - 112; s.guns = [{ w: 'S', L: 1, evo: false }]; player.x = px + 90; const h0 = a.hp;
+  for (let i = 0; i < 40; i++) { player.inv = 999; s.hp = s.max; player.x = px + 90; a.x = px + 6; a.y = py - 112; b.x = px + 12; b.y = py - 120; update(); }
+  const r = { lit, after: Math.round(h0 - a.hp), spread: !!b.svFire }; world.enemies.length = 0; return JSON.stringify(r); })()`);
+ok(WB.lit && WB.after > 0 && WB.spread, `a plane the Flammenwerfer hits burns on, and at level 10 sets the plane next to it alight (${JSON.stringify(WB)})`);
+const Z1 = await GUN('Z', 1, [[0, -14], [0, 60]], 120);
+ok(Z1.dmg[0] > 0 && Z1.dmg[1] === 0, `the Feuerspur's trail burns a plane just behind the ship (${Z1.dmg[0]}), not one ahead (${Z1.dmg[1]})`);
+const MIX2 = await J(`(() => { const s = run.survival; world.enemies.length = 0; let err = '', snap = true;
+  for (const set of [['O', 'M', 'B'], ['U', 'W', 'Z']]) { s.guns = set.map(w => ({ w, L: 10, evo: false })); s.cd = 0;
+    try { for (let i = 0; i < 900; i++) { player.inv = 999; s.hp = s.max; if (s.pick) svChoose(0); if (s.crate) svCrateClose(); update(); render(); } } catch (e) { err = String(e); }
+    world.later.length = 0; if (!takeSnapshot()) snap = false; } /* (a pending wave's callback holds a snapshot back in any run: cleared, what is left is the guns' own state) */
+  const g = s.tele.gdmg; s.guns = [{ w: 'S', L: 1, evo: false }]; return JSON.stringify({ err, snap, g: Object.fromEntries(Object.entries(g).map(([k, v]) => [k, Math.round(v)])) }); })()`);
+ok(!MIX2.err && MIX2.snap && ['O', 'M', 'B', 'U', 'W', 'Z'].every(w => MIX2.g[w] > 0), `15 s each of a live level with the six new guns at level 10, drawn every frame: no error, a snapshot can be taken, every gun does damage (${MIX2.err || JSON.stringify(MIX2.g)})`);
+await peek('(delete ENT.svDummy, toTitle(), 0)');
 
 await browser.close();
 console.log(bad ? `${bad} Survival check(s) failed, ${passed} passed.` : `Survival checks pass (${passed}).`);

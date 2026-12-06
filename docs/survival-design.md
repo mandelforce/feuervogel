@@ -424,7 +424,7 @@ Two more rows in `SV_GUNS` (`T`, `F`), offered like the others (`SV_GUN_ALL`). N
 
 The last boss with the Seekers and the Heckschütze still took 12.5 minutes (82 hits): a boss is mostly ahead, so the tail gun rarely hits a part and so rarely marks one. With the Lance, the Arc or the Flak as the third gun that fight took 173 to 274 s. The second run is the draft more than the guns: the cards went to the Scatter, so the Flak and the Heckschütze were at levels 1 and 2 after level 2 (the same build earlier: about 28:30). Still open: something for the tail gun in boss fights. The spotter (added after these runs) marks only behind and to the sides too, so it rarely reaches a boss; it spreads the marks over more planes.
 
-### New guns (proposal)
+### New guns (proposal; all built by v0.9c, below)
 
 Each covers an area or direction the others don't:
 
@@ -458,8 +458,23 @@ The rear gun had little to do; these give it targets and widen where trouble com
 - **More tanks:** room for 5 tanks (+ loop) instead of 3, and a quarter of Survival's ground spawns (`SV.TANKS`) first try a tank convoy on the road below (when there is none, the spawn goes on as before).
 - **Popcorn broken up:** a swarm of 8 to 16 is now 2 to 4 groups, each its own squadron (medals when that group is down whole). The first comes down from the top or snakes in high from a side, as before; each other group takes one of: across the middle from a flank (30 % to 55 % of the screen down, climbing gently), from the top, from a side, or (from phase 1, 30 %) climbing from below at the screen's outer edges (within 26 px of the side), where a third or more of them fire up at the ship. Groups alternate sides.
 
+### The other six (v0.9c, built; owner: "Go to the other new guns")
+
+Each has its own table in `SV_GUNS` and is fired from `svGunFire` (the ones that are no plain shots through `SV_OWN`); what they leave on screen (mines, blades, the trail) lives in `SVM`, `SVU`, `SVZ`, outside the snapshot. They hurt planes and boss parts; only the Bumerang's blade and the Breitseite's shots also hit the ground. Each level 10 adds a trait, named on its card.
+
+| Gun | Level 1 | Level 10 | Level 10 trait |
+|---|---|---|---|
+| **Trabant** (O) | 1 orb, 20 px out, 4 px, 3 a touch (each thing once every 12 f) | 4 orbs, 38 px out, 7 px, 5.4 | the orbs eat small bullets |
+| **Minenleger** (M) | 1 mine every 90 f, lasts 4 s, blast 14 px, 9 | 3 mines every 44 f, 7 s, 26 px, 15 | the mines drift towards planes within 70 px |
+| **Breitseite** (B) | 1 shot a side every 40 f, 20 % of the screen's width, 5 | 3 a side every 20 f, 48 %, 8 | each side's volley turns to the nearest plane on that side |
+| **Bumerang** (U) | 1 blade every 70 f, out to 30 % of the screen and back, 5 each pass | 3 blades every 40 f, 55 %, 9 | a circle at the far end |
+| **Flammenwerfer** (W) | a cone 30 px long, ±16°, 1.4 every 10 f; a plane it hits burns 1 s | 70 px, ±26°, 2.6 every 6 f, burns 2 s | a burning plane sets those within 22 px alight |
+| **Feuerspur** (Z) | the path burns 0.5 s, 5 px wide, 2 every 8 f | 1.5 s, 10 px, 4.2 every 5 f | the trail throws sparks forward |
+
+The balance bot (`tests/survival-balance.mjs`) closes in to the Trabant's circle, the Flammenwerfer's cone and the Bumerang's reach; the Minenleger, the Feuerspur and the Breitseite don't move it.
+
 ### What comes next
 
 - Decide the Heckschütze's boss fights (above).
-- The other new guns: a row table each, fired from `svGunFire`.
-- Then the evolutions and cards above.
+- Tune the six new guns from the balance runs and play.
+- Then the evolutions and cards above (PHÖNIX, SPERRFEUER, KARUSSELL now have their guns).

@@ -1,6 +1,14 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Survival v0.9c, six more guns (build 1.2.6.99; owner: "Go to the other new guns"). docs/survival-design.md section 13
+  - **Trabant:** orbs circling the ship (1 to 4) that hurt what they touch; at level 10 they eat small bullets.
+  - **Minenleger:** mines left where the ship has been, bursting by a plane; at level 10 they drift towards planes.
+  - **Breitseite:** shots to both sides (1 to 3 a side); at level 10 each side's volley turns to a plane on that side.
+  - **Bumerang:** blades thrown ahead that come back through the ship, hitting on the way out and back, ground too; at level 10 they circle at the far end.
+  - **Flammenwerfer:** a short cone ahead that sets planes burning; at level 10 the fire spreads to planes next to a burning one.
+  - **Feuerspur:** the ship's path burns behind it; at level 10 the trail throws sparks forward.
+  - All six are offered as gun cards with their own colours and card lines; none evolves yet.
 - Survival v0.9b, more from behind and below (build 1.2.6.98; owner: "Enemy planes that exit the screen come back and shoot at the player, a rear gun is very handy here. There should also be more tanks in general, more trains with tanks. Some squadrons flew in a long line, break those up"). docs/survival-design.md section 13
   - **Returners:** from level 1, 25 % of fighters come back (rising to 50 % with the clock) and fire a burst of three as they turn back on the ship.
   - **Tank cars:** a new train car, a tank on a flatcar whose turret shells the ship while the train rolls (30 % of Survival's train cars, up to 50 %). Trains come more often in Survival.
