@@ -473,6 +473,10 @@ Each has its own table in `SV_GUNS` and is fired from `svGunFire` (the ones that
 
 The balance bot (`tests/survival-balance.mjs`) closes in to the Trabant's circle, the Flammenwerfer's cone and the Bumerang's reach; the Minenleger, the Feuerspur and the Breitseite don't move it.
 
+**Measured** (`tests/survival-balance.mjs --skill veteran`, loop 1): the first runs, with the bot drafting only the new gun, left the Scatter at level 1 to 4 and took 13 to 25 minutes a boss (Minenleger and Flammenwerfer). Two fixes: mines are tossed ahead, the flame reaches boss parts from 1.4 times its length; and with twelve guns the new-gun cards share a fixed weight (`SV.NEW_GUNS_W` 10; an owned gun's level weighs 3), so a gun you have still comes up. After them, Scatter, Flammenwerfer, Minenleger: bosses in 56 to 183 s; the default bot (Scatter, Heckschütze, Minenleger: two rear guns) 302 to 403 s.
+
+**Medals and bullets** (owner: "only use silver and gold medals as bronze looks too close to bullets"): the ordinary medal is drawn silver, the 3 XP one gold, the 10 XP one the big glowing gold (the codes stay b, s, g); in Survival an enemy's round bullet has a yellow ring between its red core and the black outline.
+
 ### What comes next
 
 - Decide the Heckschütze's boss fights (above).

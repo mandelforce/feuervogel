@@ -7222,7 +7222,7 @@ function rsRun(o, k, fn) { const po = rsObj, pk = rsKey; rsObj = o; rsKey = k; t
 const onStream = (on, fn) => function (...a) { const was = simOn; simOn = on; try { return fn.apply(this, a); } finally { simOn = was; } };
 // fx(): run a visual-effect block on the free stream. Used where an effect only runs when lowFX is off (a speed setting that differs between devices).
 const fx = fn => onStream(false, fn)();
-const VERSION = '1.2.6.99'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
+const VERSION = '1.2.6.100'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
 const FRAME2 = document.documentElement.classList.contains('standalone') ? 0 : 12; // the 6px frame on both sides (none in the Home Screen app)
 /* W: the width of the world the game is flown in; SW: the screen's (the canvas, the HUD, the menus). They are the same 224, except in the Vogelfrei demo
    (VF, Settings > Vogelfrei demo), whose world is twice as wide: W is 448 while it runs, and the screen shows a 224 px window of it (vfCam). */
@@ -9129,7 +9129,10 @@ function setLook(pct) {
 }
 // enemy bullets look the same everywhere: a steady deep orange with a hot core, darker than the gold medals
 { const eb = (n, rr, core) => sprite(n, n, x => { ellS(x, RP.fire, rr, rr, rr, rr, 0.02); x.fillStyle = '#fff2a8'; x.fillRect(core[0], core[1], core[2], core[2]); });
-  const s = eb(5, 2.5, [2, 2, 1]), b = eb(7, 3.5, [2, 2, 2]); SPR.eb = [s, s]; SPR.ebB = [b, b]; }
+  const s = eb(5, 2.5, [2, 2, 1]), b = eb(7, 3.5, [2, 2, 2]); SPR.eb = [s, s]; SPR.ebB = [b, b];
+  /* Survival (owner: "give the red bullets a yellow ring before the black ring", so they don't read as medals): the same bullet inside a yellow ring */
+  const ey = (n, rr, ri, core) => sprite(n, n, x => { ellS(x, ['#f0c020', '#ffe040', '#fff070'], rr, rr, rr, rr, 0.1); ellS(x, RP.fire, rr, rr, ri, ri, 0.02); x.fillStyle = '#fff2a8'; x.fillRect(core[0], core[1], core[2], core[2]); });
+  const sy = ey(7, 3.5, 2.4, [3, 3, 1]), by = ey(9, 4.5, 3.3, [3, 3, 2]); SPR.ebY = [sy, sy]; SPR.ebBY = [by, by]; }
 SPR.shell = rotSet(sprite(3, 7, x => ellS(x, RP.yel, 1.5, 3.5, 1.5, 3.5, 0.3), { oc: '#e0281e' }));
 SPR.flak = sprite(5, 5, x => ellS(x, RP.smoke, 2.5, 2.5, 2.5, 2.5, 0.2));
 SPR.ps = rotSet(sprite(3, 8, x => ellS(x, RP.crys, 1.5, 4, 1.5, 4, 0.4)));
@@ -13913,7 +13916,7 @@ const SV = {
   TANKS: 0.25, // v0.9b: the share of ground spawns that first try a tank convoy on the road below (when it has room: 5 tanks + loop)
   SQ_MIN: 3, // a squadron is at least this many planes; only a whole squadron shot down drops medals (owner)
   SQ_MEDALS: 3, // ... and at most this many (owner: "a squadron gives max 3 medals"); a popcorn line of 8 or more makes one of them silver
-  MV: { b: 1, s: 3, g: 10 }, // XP of a medal by its kind: bronze (the ordinary one), silver (elites, a long line, the Shadow Wing, boss parts), gold (bosses)
+  MV: { b: 1, s: 3, g: 10 }, // XP of a medal by its kind: b the ordinary one (drawn silver), s (elites, a long line, the Shadow Wing, boss parts; drawn gold), g (bosses; the big gold with a glow). The codes stay b, s, g
   CHAIN_XP: 0.25, CHAIN_XP_MAX: 4, // a medal in a chain gives 0.25 XP more per step, at most 4 steps (2 XP a medal)
   GUNS: 3, GUN_MAX: 10, // guns carried at once; a gun's top level
   ELITE_HP: 2.5, // an elite Hammer's health over a Hammer's
@@ -23744,7 +23747,7 @@ function drawMedal(it) {
   }
   const fr = (it.t >> 2) & 3, x = Math.round(it.x), y = Math.round(it.y), mt = run.survival ? it.mt || 'b' : '';
   if (mt === 'g') { ctx.globalAlpha = 0.3 + 0.15 * ((it.t >> 3) & 1); dk(x, y, 10, '#fff0a0'); ctx.globalAlpha = 1; } /* (Survival's gold medal: a beating glow) */
-  const rx = mt === 'g' ? [5, 4, 1, 4][fr] : [4, 3, 1, 3][fr], ramp = mt === 's' ? SV_MEDAL_RAMP.s : mt === 'b' ? SV_MEDAL_RAMP.b : RP.yel; /* (Survival: bronze, silver, gold; every other mode the one gold-yellow medal) */
+  const rx = mt === 'g' ? [5, 4, 1, 4][fr] : [4, 3, 1, 3][fr], ramp = mt === 'b' ? SV_MEDAL_RAMP.s : RP.yel; /* (owner: "only use silver and gold medals as bronze looks too close to bullets": the ordinary one silver, the 3 XP one gold, the 10 XP one the big gold with a glow) */ /* (Survival: bronze, silver, gold; every other mode the one gold-yellow medal) */
   coin(x, y, rx, mt === 'g' ? 6 : 5, ramp);
   if (rx > 2) { ctx.fillStyle = ramp[0]; ctx.fillRect(x, y - 2, 1, 5); ctx.fillRect(x - 1, y, 3, 1); }
   if (it.t % 30 < 4) { ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 2, y - 4, 1, 1); ctx.fillRect(x + 2, y - 3, 1, 1); }
@@ -24264,7 +24267,7 @@ function renderMain() {
     ctx.globalAlpha = 1; }
   { let hv = false; for (const b of world.ebul) if (b.big) { if (!hv) { hv = true; ctx.globalAlpha = 0.6; } dk(b.x, b.y, b.r + 1.5, '#ffb070'); } if (hv) ctx.globalAlpha = 1; } /* (Nova storm: the heavy bullets glow orange under their sprite) */
   for (const b of world.ebul) {
-    if (b.kind === 'B') spr(SPR.ebB[fr], b.x, b.y);
+    if (b.kind === 'B') spr((run.survival ? SPR.ebBY : SPR.ebB)[fr], b.x, b.y);
     else if (b.kind === 'shell') spr(SPR.shell[dirIdx(b.a)], b.x, b.y);
     else if (b.kind === 'flak') spr(SPR.flak, b.x, b.y);
     else if (b.kind === 'amine') { if (b.life > 40 || (gf >> 2) & 1) { const x0 = Math.round(b.x), y0 = Math.round(b.y); ctx.fillStyle = '#16141a'; ctx.fillRect(x0 - 2, y0 - 2, 5, 5); ctx.fillRect(x0 - 3, y0, 7, 1); ctx.fillRect(x0, y0 - 3, 1, 7); ctx.fillRect(x0 - 3, y0 - 3, 1, 1); ctx.fillRect(x0 + 3, y0 - 3, 1, 1); ctx.fillRect(x0 - 3, y0 + 3, 1, 1); ctx.fillRect(x0 + 3, y0 + 3, 1, 1); // a spiked aerial mine, its red light blinking
@@ -24289,7 +24292,7 @@ function renderMain() {
       ctx.globalAlpha = 0.35; dk(b.x, b.y, 2, '#0a0812'); ctx.globalAlpha = 1;
       const sz = 1 + hgt * 1.4; ctx.drawImage(SPR.mortarShell.c, Math.round(b.x - 4 * sz), Math.round(b.y - 4 * sz - hgt * 40), Math.round(8 * sz), Math.round(8 * sz));
     }
-    else spr(SPR.eb[fr], b.x, b.y);
+    else spr((run.survival ? SPR.ebY : SPR.eb)[fr], b.x, b.y);
   }
 
   for (const it of world.items) if (it.kind !== 'M' && it.kind !== 'A') drawItem(it);

@@ -1,6 +1,8 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Survival: medals and bullets told apart (build 1.2.6.100; owner: "only use silver and gold medals as bronze looks too close to bullets. Maybe give the red bullets a yellow ring before the black ring"). The ordinary medal (1 XP) is now silver, the 3 XP one gold, the 10 XP one the big glowing gold. In Survival the enemies' round bullets have a yellow ring between their red core and the black outline (their hit size is unchanged; the Campaign's bullets are as before).
+- Survival v0.9c, card weights: with twelve guns, new-gun cards now share a fixed weight (10 in all; an owned gun's next level weighs 3), so a gun you have still comes up to level. Balance runs (veteran bot): a Scatter, Flammenwerfer and Minenleger build took its bosses in 1 to 3 minutes; before this, with the Scatter left at level 1 to 4, 13 to 25.
 - Survival v0.9c, six more guns (build 1.2.6.99; owner: "Go to the other new guns"). docs/survival-design.md section 13
   - **Trabant:** orbs circling the ship (1 to 4) that hurt what they touch; at level 10 they eat small bullets.
   - **Minenleger:** mines tossed a little ahead of the ship that hang there and drift back, bursting by a plane; at level 10 they drift towards planes.
