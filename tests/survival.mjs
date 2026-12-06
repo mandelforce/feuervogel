@@ -515,6 +515,14 @@ ok(EVO9.phx && EVO9.burst > 0 && EVO9.lit, `PHOENIX: the Flammenwerfer and the F
 ok(EVO9.sperr && EVO9.mines === 3, `SPERRFEUER: a Flak burst scatters 3 mines (${EVO9.mines})`);
 ok(EVO9.kar && EVO9.orbShots > 0, `KARUSSELL: the Trabant's orbs fire outward (${EVO9.orbShots} shots in flight)`);
 ok(!EVO9.err, `10 s of a live level with each new evolution, drawn every frame: no error (${EVO9.err || 'ok'})`);
+// ---------- v0.9e: the Heckschütze loads the other guns in a boss fight ----------
+const LD = await J(`(() => { const s = run.survival, r = {}; world.enemies.length = 0; world.shots.length = 0; const px = player.x, py = Math.round(H * 0.72); player.x = px; player.y = py;
+  s.guns = [{ w: 'S', L: 1, evo: false }, { w: 'T', L: 1, evo: false }]; r.none = svLoader(s); spawnBoss(); r.l1 = +svLoader(s).toFixed(3); s.guns[1].L = 10; r.l10 = +svLoader(s).toFixed(3);
+  const d = E('svDummy', { x: px + 30, y: py + 40, hp: 1e6 }); world.enemies.push(d); r.behind = svLoader(s); world.enemies = world.enemies.filter(e => e !== d);
+  const cd = k => { s.guns = [{ w: 'S', L: 1, evo: false, cd: 60 }].concat(k ? [{ w: 'T', L: 10, evo: false }] : []); for (let i = 0; i < 20; i++) { player.x = px; player.y = py; svFire(); } return s.guns[0].cd; };
+  r.cdOff = cd(false); r.cdOn = cd(true); world.enemies.length = 0; world.shots.length = 0; s.guns = [{ w: 'S', L: 1, evo: false }]; return JSON.stringify(r); })()`);
+ok(LD.none === 0 && LD.l1 === 0.15 && LD.l10 === 0.35 && LD.behind === 0, `the Heckschütze loads only in a boss fight with nothing behind the ship: 15 % at level 1, 35 % at level 10 (${JSON.stringify(LD)})`);
+ok(LD.cdOff === 40 && LD.cdOn >= 33 && LD.cdOn <= 34, `while it loads, another gun's cooldown runs 35 % faster (60 frames, after 20: ${LD.cdOff} alone, ${LD.cdOn} loaded)`);
 await peek('(delete ENT.svDummy, toTitle(), 0)');
 
 await browser.close();

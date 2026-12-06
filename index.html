@@ -7222,7 +7222,7 @@ function rsRun(o, k, fn) { const po = rsObj, pk = rsKey; rsObj = o; rsKey = k; t
 const onStream = (on, fn) => function (...a) { const was = simOn; simOn = on; try { return fn.apply(this, a); } finally { simOn = was; } };
 // fx(): run a visual-effect block on the free stream. Used where an effect only runs when lowFX is off (a speed setting that differs between devices).
 const fx = fn => onStream(false, fn)();
-const VERSION = '1.2.6.101'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
+const VERSION = '1.2.6.102'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
 const FRAME2 = document.documentElement.classList.contains('standalone') ? 0 : 12; // the 6px frame on both sides (none in the Home Screen app)
 /* W: the width of the world the game is flown in; SW: the screen's (the canvas, the HUD, the menus). They are the same 224, except in the Vogelfrei demo
    (VF, Settings > Vogelfrei demo), whose world is twice as wide: W is 448 while it runs, and the screen shows a 224 px window of it (vfCam). */
@@ -14154,9 +14154,10 @@ function svPhaseDef(i) { /* the table's ten minutes; after them its last five re
 function svAirUp() { let n = 0; for (const e of world.enemies) if (!e.ground && !e.dead && !e.dying && !e.crash && !e.big && e.type !== 'pod' && e.type !== 'missile' && e.type !== 'boss') n++; return n; }
 /* the guns: each is a ship-like object riding on the player, fired through the game's own firing() (as player 2's ship is) */
 function svFire() {
-  const s = run.survival, p = player;
+  const s = run.survival, p = player, ld = svLoader(s);
   for (let i = 0; i < s.guns.length; i++) {
     const g = s.guns[i]; g.x = p.x; g.y = p.y; g.bank = p.bank; g.wpn = g.w;
+    if (ld && g.w !== 'T' && g.cd > 0 && (g.ld = (g.ld || 0) + ld) >= 1) { g.ld--; g.cd--; } /* (the loader: the other guns' cooldowns run faster) */
     if (SV_GUNS[g.w] && !(g.evo && 'SLHA'.includes(g.w))) { if (g.cd === undefined) g.cd = 0; svDmgW = g.w; try { svGunFire(g, svRow(g), i > 0); } finally { svDmgW = ''; } continue; } /* (v0.9: the level tables; v0.9d: an evolved gun of Survival's own fires its level 10, svRow) */
     if (g.evo) { g.lvl = 4; g.sup = SUP_MAX; g.supT = 1e9; } else { g.lvl = SV_TIER[g.L - 1]; g.sup = 0; g.supT = 0; }
     if (g.cd === undefined) { g.cd = 0; g.mcd = 0; }
@@ -14215,6 +14216,17 @@ function svAura(g, R, T, two) {
   g.cd = fcd(R.cd); run.stats.shots += pick.length;
   for (const t of pick) { arcHit(t, R.dmg); if (R.stun && t.e.type !== 'boss') t.e.svStun = gf + R.stun; }
   for (const [, b] of links) { arcHit(b, R.dmg * 0.5); if (R.stun) b.e.svStun = gf + R.stun; }
+}
+/* the Heckschütze in a boss fight (v0.9e): while a boss is up and nothing is behind the ship or to its sides, the gunner hands ammunition forward:
+   the other guns' cooldowns run k faster (k0 at level 1 up to k10 at level 10). It still never shoots forward (owner) */
+const SV_LOAD = { k0: 0.15, k10: 0.35, sparkEvery: 14 };
+function svLoader(s) {
+  const t = s.guns.find(g => g.w === 'T'); if (!t) return 0;
+  let boss = false; for (const e of world.enemies) if (e.type === 'boss' && !e.dead && !e.dying) { boss = true; break; }
+  if (!boss || svRearTarget(player, svRow(t).rg * H)) { t.loading = false; return 0; }
+  t.loading = true;
+  if (!lowFX && gf % SV_LOAD.sparkEvery === 0) world.parts.push({ kind: 'spark', layer: 'a', x: player.x + (gf % 28 ? 3 : -3), y: player.y + 6, vx: 0, vy: -1.6, life: 10, max: 10, col: WPN.T.ramp[3] });
+  return SV_LOAD.k0 + (SV_LOAD.k10 - SV_LOAD.k0) * (t.L - 1) / 9;
 }
 /* the Heckschütze's target: the nearest plane or boss part behind the ship or to its sides (up to SV_TAIL_UP above sideways: tan 20°) within reach */
 const SV_TAIL_UP = 0.36;

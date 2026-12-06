@@ -415,7 +415,7 @@ Two more rows in `SV_GUNS` (`T`, `F`), offered like the others (`SV_GUN_ALL`). N
 | S, F, H (the draft's own) | 6 / 11 / 14 / 19 / 20 | 200, 118, 96, 261, 274 s | 19:39 | about 31:50 |
 | S, H, T (the draft's own) | 6 / 10 / 14 / 17 / 20 | 191, 303, 159, 214, 836 s | 30:29 | about 44:20 |
 
-**Open: the Heckschütze in boss fights.** These runs were flown before it could shoot boss parts and planes just ahead of its wings. A boss is usually ahead, so the tail gun added little to its fight (only to the escorts that come from behind). In the third run the Seekers evolved only 3 s into the last fight and the bot took 82 hits; that fight took 14 minutes. Measured again with the wider aim and the marks (one run each):
+**Open (answered in v0.9e, below): the Heckschütze in boss fights.** These runs were flown before it could shoot boss parts and planes just ahead of its wings. A boss is usually ahead, so the tail gun added little to its fight (only to the escorts that come from behind). In the third run the Seekers evolved only 3 s into the last fight and the bot took 82 hits; that fight took 14 minutes. Measured again with the wider aim and the marks (one run each):
 
 | Build | Ship level at the end of levels 1 / 2 / 3 / 4 / 6 | Boss fights (levels 1, 2, 3, 4, 6) | First evolution | The run, with the last boss |
 |---|---|---|---|---|
@@ -486,8 +486,21 @@ The balance bot (`tests/survival-balance.mjs`) closes in to the Trabant's circle
 - **Three new passive cards** (`SV_CARDS`), applied to every gun's row as it fires (`svRow`), never to its table or to an evolved Campaign form: **Reach** (range +15 %, 3 times; also the Arc's and the orbs' radius, the flame's length, the Seekers' sight), **Calibre** (blasts, orbs, blades, bolts and the trail +20 %, 3 times), **Ammo** (+1 pellet, missile, target, barrel, shell, orb, mine, shot a side or blade, 2 times; offered once a gun has a count).
 - Not built: a gun plus a passive card evolving a gun (the proposal above).
 
+**Measured** (v0.9d, `--skill veteran`, loop 1, one run each): Scatter, Feuerspur, Flammenwerfer: bosses 172, 109, 162, 173, 209 s; Scatter, Breitseite, Trabant: 172, 104, 117, 232, 313 s; the default bot (Scatter, Flak, Arc): 136, 56, 59, 140, 94 s. None of these runs reached a new evolution: the second gun of the pair was at level 8 or 9 when loop 1 ended.
+
+### The Heckschütze in boss fights (v0.9e, built; the open item above)
+
+The tail gun never shoots forward (owner), and a boss is mostly ahead. So in a boss fight it does something else: **while a boss is up and nothing is behind the ship or to its sides within its range, the gunner hands ammunition forward**, and the other guns' cooldowns run faster: 15 % at its level 1, rising evenly to 35 % at level 10 (`SV_LOAD`, `svLoader`). As soon as a plane or boss part comes behind or beside the ship it turns round and fires as before. Small red sparks run up the ship while it loads. Its level 10 marks and spotter are unchanged.
+
+**Measured** (`--skill veteran --guns SHT`, loop 1; the same seed before and after, the runs part after level 2):
+
+| Build | Boss fights (levels 1, 2, 3, 4, 6) | Guns at the end | First evolution |
+|---|---|---|---|
+| before (1.2.6.101) | 172, 104, 179, 234, 292 s | S10, T7, H3 | none |
+| with the loader (1.2.6.102) | 172, 104, 155, 187, 151 s | S10, T6, H10 | HORNISSE at 28:54 |
+
 ### What comes next
 
-- Decide the Heckschütze's boss fights (above).
-- Tune the six new guns from the balance runs and play.
-- Then the evolutions and cards above (PHÖNIX, SPERRFEUER, KARUSSELL now have their guns).
+- Tune the new guns from play.
+- A gun plus a passive card evolving a gun (the proposal above; not built).
+- The new evolutions are not reached in loop 1 by the bot: if play shows the same, make a pair's second gun come up sooner once the first is at level 10.
