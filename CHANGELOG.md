@@ -1,6 +1,31 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Survival v0.9e, the Heckschütze in boss fights (build 1.2.6.102). While a boss is up and nothing is behind the ship or to its sides, the tail gunner hands ammunition forward: the other guns fire 15 % faster at its level 1, up to 35 % at level 10. It still never shoots forward. Small red sparks run up the ship while it loads. Balance run (veteran bot, Scatter, Heckschütze, Seekers): the last three bosses took 155, 187 and 151 s, before this 179, 234 and 292 s. docs/survival-design.md section 13
+- Survival v0.9d, evolutions and cards (build 1.2.6.101; owner: "Go on"). docs/survival-design.md section 13
+  - **PHOENIX** (Flammenwerfer + Feuerspur at level 10): the trail sets planes alight, and a burning plane going down bursts and sets its neighbours alight.
+  - **SPERRFEUER** (Flak + Minenleger): every Flak burst scatters 3 hunting mines.
+  - **KARUSSELL** (Trabant + Breitseite): the orbs fire outward as they circle.
+  - New cards: **Reach** (gun range +15 %), **Calibre** (blasts, orbs, blades, bolts and the trail +20 %), **Ammo** (+1 pellet, missile, orb, mine and so on).
+- Survival: medals and bullets told apart (build 1.2.6.100; owner: "only use silver and gold medals as bronze looks too close to bullets. Maybe give the red bullets a yellow ring before the black ring"). The ordinary medal (1 XP) is now silver, the 3 XP one gold, the 10 XP one the big glowing gold. In Survival the enemies' round bullets have a yellow ring between their red core and the black outline (their hit size is unchanged; the Campaign's bullets are as before).
+- Survival v0.9c, card weights: with twelve guns, new-gun cards now share a fixed weight (10 in all; an owned gun's next level weighs 3), so a gun you have still comes up to level. Balance runs (veteran bot): a Scatter, Flammenwerfer and Minenleger build took its bosses in 1 to 3 minutes; before this, with the Scatter left at level 1 to 4, 13 to 25.
+- Survival v0.9c, six more guns (build 1.2.6.99; owner: "Go to the other new guns"). docs/survival-design.md section 13
+  - **Trabant:** orbs circling the ship (1 to 4) that hurt what they touch; at level 10 they eat small bullets.
+  - **Minenleger:** mines tossed a little ahead of the ship that hang there and drift back, bursting by a plane; at level 10 they drift towards planes.
+  - **Breitseite:** shots to both sides (1 to 3 a side); at level 10 each side's volley turns to a plane on that side.
+  - **Bumerang:** blades thrown ahead that come back through the ship, hitting on the way out and back, ground too; at level 10 they circle at the far end.
+  - **Flammenwerfer:** a short cone ahead that sets planes burning; at level 10 the fire spreads to planes next to a burning one.
+  - **Feuerspur:** the ship's path burns behind it; at level 10 the trail throws sparks forward.
+  - All six are offered as gun cards with their own colours and card lines; none evolves yet.
+- Survival v0.9b, more from behind and below (build 1.2.6.98; owner: "Enemy planes that exit the screen come back and shoot at the player, a rear gun is very handy here. There should also be more tanks in general, more trains with tanks. Some squadrons flew in a long line, break those up"). docs/survival-design.md section 13
+  - **Returners:** from level 1, 25 % of fighters come back (rising to 50 % with the clock) and fire a burst of three as they turn back on the ship.
+  - **Tank cars:** a new train car, a tank on a flatcar whose turret shells the ship while the train rolls (30 % of Survival's train cars, up to 50 %). Trains come more often in Survival.
+  - **More tanks:** room for 5 instead of 3, and a quarter of Survival's ground spawns try a tank convoy first.
+  - **Popcorn broken up:** a swarm comes as 2 to 4 groups, each its own squadron, from different sides: some cross the middle from a flank, some climb from below at the screen's outer edges.
+- Survival v0.9, two new guns (build 1.2.6.97; owner: "Go to Heckschütze and Flak"). docs/survival-design.md section 13
+  - **Heckschütze** (the tail gunner): fires at planes and boss parts behind the ship and to its sides, up to 20° above sideways, never forward (up to 3 barrels, range 25 % to 50 % of the screen); at level 10 it marks what it hits for 2 s (red brackets), and a marked plane or boss part takes 25 % more damage from every gun (owner picked it); every 2 s it also spots the nearest unmarked target behind or beside the ship, at any distance, and marks it without firing (never ahead).
+  - **Flak:** shells that can't burst close to the ship; further out they burst by planes or at the end of their range, hurting every plane and boss part in the blast (16 to 32 px), never the ground. Up to 2 shells; at level 10 a burst leaves a cloud for a second.
+  - Both are offered as gun cards like the other four, with their own colours and card lines; neither evolves yet.
 - Survival v0.9, the guns' level tables (build 1.2.6.96; owner: "most weapons are too similar in survivor mode", "the distance the shots travel should start much lower, cooldown between shots longer in the beginning, spread of weapon"). docs/survival-design.md section 13
   - **Every level changes something:** the four guns fire from a table of ten rows (`SV_GUNS`: range, cooldown, pellets or missiles, spread, pierce, radius, damage) instead of the Campaign's four tiers plus +15 % damage. Each gun starts short, slow and narrow. A gun card names its change ("Range +20%, Fire rate +11%", "Pierce 2", "Chains 1"). An evolved gun still fires the super form.
   - **Scatter:** a close-range shotgun, 3 pellets reaching 28 % of the screen at level 1, 11 reaching 58 % at level 10; point-blank x1.5 from level 4, knockback from 6, pellets pierce one plane at 10.
