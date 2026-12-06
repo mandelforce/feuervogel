@@ -473,8 +473,8 @@ const OE = await J(`(() => { const s = run.survival, r = {}; for (const L of [9,
     for (let i = 0; i < 40; i++) { const a = i * TAU / 40; world.ebul.push({ x: px + Math.cos(a) * R, y: py + Math.sin(a) * R, vx: 0, vy: 0, r: 2, kind: 's', a: 0 }); }
     for (let i = 0; i < 100; i++) { player.inv = 999; s.hp = s.max; player.x = px; player.y = py; for (const b of world.ebul) { b.vx = 0; b.vy = 0; } update(); } r['L' + L] = world.ebul.length; } world.ebul.length = 0; return JSON.stringify(r); })()`);
 ok(OE.L10 < OE.L9 / 2, `the Trabant's level 10 orbs eat small bullets on their circle (bullets left of 40: level 9 ${OE.L9}, level 10 ${OE.L10})`);
-const M1 = await GUN('M', 1, [[0, -30], [0, 150]], 180);
-ok(M1.dmg[0] > 0 && M1.dmg[1] === 0, `the Minenleger's mines burst by a plane where the ship has been (behind: ${M1.dmg[0]}) and not far ahead (${M1.dmg[1]})`);
+const M1 = await GUN('M', 1, [[0, 36], [0, 150]], 180);
+ok(M1.dmg[0] > 0 && M1.dmg[1] === 0, `the Minenleger's mines, tossed a little ahead, burst by a plane there (${M1.dmg[0]}) and not far ahead (${M1.dmg[1]})`);
 const B1 = await GUN('B', 1, [[30, 0], [0, 60]], 120), BS9 = await GUN('B', 9, [[60, -36]], 120), BS10 = await GUN('B', 10, [[60, -36]], 120);
 ok(B1.dmg[0] > 0 && B1.dmg[1] === 0, `the Breitseite fires to the sides (${B1.dmg[0]}), not ahead (${B1.dmg[1]})`);
 ok(BS10.dmg[0] > 0 && BS9.dmg[0] === 0, `the Breitseite's level 10 turns its volley to a plane off its line (level 9 ${BS9.dmg[0]}, level 10 ${BS10.dmg[0]})`);

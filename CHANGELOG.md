@@ -3,7 +3,7 @@
 ## 1.2.5 beta (Unreleased)
 - Survival v0.9c, six more guns (build 1.2.6.99; owner: "Go to the other new guns"). docs/survival-design.md section 13
   - **Trabant:** orbs circling the ship (1 to 4) that hurt what they touch; at level 10 they eat small bullets.
-  - **Minenleger:** mines left where the ship has been, bursting by a plane; at level 10 they drift towards planes.
+  - **Minenleger:** mines tossed a little ahead of the ship that hang there and drift back, bursting by a plane; at level 10 they drift towards planes.
   - **Breitseite:** shots to both sides (1 to 3 a side); at level 10 each side's volley turns to a plane on that side.
   - **Bumerang:** blades thrown ahead that come back through the ship, hitting on the way out and back, ground too; at level 10 they circle at the far end.
   - **Flammenwerfer:** a short cone ahead that sets planes burning; at level 10 the fire spreads to planes next to a burning one.

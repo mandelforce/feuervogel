@@ -465,10 +465,10 @@ Each has its own table in `SV_GUNS` and is fired from `svGunFire` (the ones that
 | Gun | Level 1 | Level 10 | Level 10 trait |
 |---|---|---|---|
 | **Trabant** (O) | 1 orb, 20 px out, 4 px, 3 a touch (each thing once every 12 f) | 4 orbs, 38 px out, 7 px, 5.4 | the orbs eat small bullets |
-| **Minenleger** (M) | 1 mine every 90 f, lasts 4 s, blast 14 px, 9 | 3 mines every 44 f, 7 s, 26 px, 15 | the mines drift towards planes within 70 px |
+| **Minenleger** (M) | 1 mine every 90 f, tossed a little ahead, lasts 4 s, blast 14 px, 9 | 3 mines every 44 f, 7 s, 26 px, 15 | the mines drift towards planes within 70 px |
 | **Breitseite** (B) | 1 shot a side every 40 f, 20 % of the screen's width, 5 | 3 a side every 20 f, 48 %, 8 | each side's volley turns to the nearest plane on that side |
 | **Bumerang** (U) | 1 blade every 70 f, out to 30 % of the screen and back, 5 each pass | 3 blades every 40 f, 55 %, 9 | a circle at the far end |
-| **Flammenwerfer** (W) | a cone 30 px long, ±16°, 1.4 every 10 f; a plane it hits burns 1 s | 70 px, ±26°, 2.6 every 6 f, burns 2 s | a burning plane sets those within 22 px alight |
+| **Flammenwerfer** (W) | a cone 40 px long (boss parts from 1.4 times as far), ±16°, 1.4 every 10 f; a plane it hits burns 1 s | 80 px, ±26°, 2.6 every 6 f, burns 2 s | a burning plane sets those within 22 px alight |
 | **Feuerspur** (Z) | the path burns 0.5 s, 5 px wide, 2 every 8 f | 1.5 s, 10 px, 4.2 every 5 f | the trail throws sparks forward |
 
 The balance bot (`tests/survival-balance.mjs`) closes in to the Trabant's circle, the Flammenwerfer's cone and the Bumerang's reach; the Minenleger, the Feuerspur and the Breitseite don't move it.

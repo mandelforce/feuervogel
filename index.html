@@ -13972,13 +13972,13 @@ const SV_GUNS = {
     dmg: [5, 5, 5.5, 5.5, 6, 6, 6.5, 7, 7.5, 8], aim: [0, 0, 0, 0, 0, 0, 0, 0, 0, 1] }),
   U: svCols({ n: [1, 1, 1, 2, 2, 2, 2, 3, 3, 3], sp: 0.35, rg: [0.3, 0.33, 0.36, 0.38, 0.4, 0.43, 0.46, 0.5, 0.52, 0.55], sz: [6, 6, 7, 7, 8, 8, 9, 9, 10, 10],
     cd: [70, 66, 62, 60, 56, 52, 50, 46, 42, 40], dmg: [5, 5.5, 6, 6, 6.5, 7, 7.5, 8, 8.5, 9], loop: [0, 0, 0, 0, 0, 0, 0, 0, 0, 1] }),
-  W: svCols({ len: [30, 34, 38, 42, 46, 50, 55, 60, 65, 70], ha: [0.28, 0.3, 0.32, 0.34, 0.36, 0.38, 0.4, 0.42, 0.44, 0.46], cd: [10, 10, 9, 9, 8, 8, 8, 7, 7, 6],
+  W: svCols({ len: [40, 44, 48, 52, 56, 60, 64, 68, 74, 80], ha: [0.28, 0.3, 0.32, 0.34, 0.36, 0.38, 0.4, 0.42, 0.44, 0.46], cd: [10, 10, 9, 9, 8, 8, 8, 7, 7, 6],
     dmg: [1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2, 2.2, 2.4, 2.6], burn: [60, 60, 70, 70, 80, 90, 100, 110, 120, 120], spread: [0, 0, 0, 0, 0, 0, 0, 0, 0, 1] }),
   Z: svCols({ life: [30, 36, 42, 48, 54, 60, 66, 72, 80, 90], wd: [5, 5, 6, 6, 7, 7, 8, 8, 9, 10], cd: [8, 8, 8, 7, 7, 7, 6, 6, 6, 5],
     dmg: [2, 2.2, 2.4, 2.6, 2.8, 3, 3.2, 3.5, 3.8, 4.2], spark: [0, 0, 0, 0, 0, 0, 0, 0, 0, 1] })
 };
 const SVM = [], SVU = [], SVZ = [], SVHIT = {}, svHitMap = w => SVHIT[w] || (SVHIT[w] = new WeakMap()); // v0.9c: the Minenleger's mines, the Bumerang's blades, the Feuerspur's trail, and the orbs' and the trail's last hit on each (display and damage, never in the snapshot: a gun in run.survival holds plain data only)
-const SV_GFX = { mineArm: 20, mineCap: 16, mineSeek: 70, blade: 3.5, loopT: 36, loopR: 14, burnEvery: 15, burnK: 0.33, spreadR: 22, trailDrift: 0.5, sparkEvery: 30 }; // (the frames a mine needs to arm, at most this many mines, how far a hunting mine sees; a blade's speed px a frame, level 10's circle; a burning plane hurts a third of a hit every 15 frames, sets alight within 22 px; the trail drifts back 0.5 px a frame, throws sparks every 30)
+const SV_GFX = { mineToss: -1.8, flameBoss: 1.4, mineArm: 20, mineCap: 16, mineSeek: 70, blade: 3.5, loopT: 36, loopR: 14, burnEvery: 15, burnK: 0.33, spreadR: 22, trailDrift: 0.5, sparkEvery: 30 }; // (a mine is tossed ahead at 1.8 px a frame and slows; the flame reaches boss parts from 1.4 times its length; the frames a mine needs to arm, at most this many mines, how far a hunting mine sees; a blade's speed px a frame, level 10's circle; a burning plane hurts a third of a hit every 15 frames, sets alight within 22 px; the trail drifts back 0.5 px a frame, throws sparks every 30)
 const SV_FLAK = { arm: 0.4, fuse: 0.6, sp: 4.5, cloudT: 60, cloudK: 0.15 }; // Flak: a shell can't burst in the first 40 % of its range; past it, it bursts when a plane is within 60 % of the blast; 4.5 px a frame; level 10's cloud lasts 1 s and hurts 15 % of a burst every 10 frames
 const SV_ARC_BOSS = 1.5; // the Arc's aura reaches a boss's parts from this much further than its radius
 const SV_PB = { r: 32, k: 1.5 }; // the Scatter's point-blank bonus (from level 4): x1.5 for a pellet that hits within 32 px of the ship
@@ -14278,7 +14278,7 @@ const SV_OWN = {
   },
   M(g, R, two) { /* Minenleger: n mines where the ship is every cd frames */
     const p = player; if (g.cd > 0) return; g.cd = fcd(R.cd);
-    for (let i = 0; i < R.n; i++) { SVM.push({ x: p.x + (i - (R.n - 1) / 2) * 12, y: p.y + 6, t: R.life, life: R.life, arm: SV_GFX.mineArm, blast: R.blast, dmg: R.dmg, seek: R.seek }); }
+    for (let i = 0; i < R.n; i++) { SVM.push({ x: p.x + (i - (R.n - 1) / 2) * 12, y: p.y - 4, vy: SV_GFX.mineToss, t: R.life, life: R.life, arm: SV_GFX.mineArm, blast: R.blast, dmg: R.dmg, seek: R.seek }); }
     while (SVM.length > SV_GFX.mineCap) SVM.shift();
     if (!two) sfx('clunk');
   },
@@ -14289,12 +14289,12 @@ const SV_OWN = {
   },
   W(g, R) { /* Flammenwerfer: a cone ahead; fires only while something is in it (or nearly) */
     const p = player, x0 = p.x, y0 = p.y - 8, up = -PI / 2, inCone = (x, y, hw, hh, k) => { const d = Math.hypot(x - x0, y - y0); return d < R.len * k + Math.min(hw, hh) && Math.abs(angDiff(up, Math.atan2(y - y0, x - x0))) < R.ha + Math.min(0.6, Math.min(hw, hh) / Math.max(8, d)); };
-    let any = false; for (const e of world.enemies) { if (!arcOpen(e) || e.y < 4) continue; if (e.type === 'boss') { if (e.parts.some(q => !q.dead && !q.off && inCone(e.x + q.ox, e.y + q.oy, q.hw, q.hh, 1.3))) { any = true; break; } continue; } if (!e.ground && inCone(e.x, e.y, e.hw || 6, e.hh || 6, 1.3)) { any = true; break; } }
+    let any = false; for (const e of world.enemies) { if (!arcOpen(e) || e.y < 4) continue; if (e.type === 'boss') { if (e.parts.some(q => !q.dead && !q.off && inCone(e.x + q.ox, e.y + q.oy, q.hw, q.hh, SV_GFX.flameBoss * 1.2))) { any = true; break; } continue; } if (!e.ground && inCone(e.x, e.y, e.hw || 6, e.hh || 6, 1.3)) { any = true; break; } }
     g.flame = any ? 6 : Math.max(0, (g.flame | 0) - 1);
     if (g.flame && !lowFX) for (let k = 0; k < 3; k++) { const a = up + rnd(-R.ha, R.ha), v = R.len / rnd(9, 13); world.parts.push({ kind: 'spark', layer: 'a', x: x0 + rnd(-1.5, 1.5), y: y0, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 10, max: 10, col: RP.fire[2 + ((Math.random() * 3) | 0)] }); }
     if (g.cd > 0 || !any) return; g.cd = fcd(R.cd); svDmgW = 'W'; let n = 0;
     for (const e of world.enemies) { if (!arcOpen(e) || e.y < 4 || e.type === 'secret' || e.type === 'camo') continue;
-      if (e.type === 'boss') { for (const q of e.parts) if (!q.dead && !q.off && !bossShielded(e, q) && inCone(e.x + q.ox, e.y + q.oy, q.hw, q.hh, 1)) { damagePart(e, q, R.dmg * dmgK()); n++; } continue; }
+      if (e.type === 'boss') { for (const q of e.parts) if (!q.dead && !q.off && !bossShielded(e, q) && inCone(e.x + q.ox, e.y + q.oy, q.hw, q.hh, SV_GFX.flameBoss)) { damagePart(e, q, R.dmg * dmgK()); n++; } continue; } /* (a boss's parts are big: the flame reaches them from further, as the Arc's aura does) */
       if (e.ground || vfOffScreen(e.x) || !inCone(e.x, e.y, e.hw || 6, e.hh || 6, 1)) continue;
       damage(e, R.dmg * dmgK()); n++; if (!e.dead && !e.dying) e.svFire = { t: R.burn, dmg: R.dmg * SV_GFX.burnK * (SV_GFX.burnEvery / R.cd) * 3, sp: R.spread }; }
     svDmgW = ''; run.stats.hits += n;
@@ -14316,7 +14316,7 @@ function svBroadside(p, R) {
 /* each step (svTick): the mines, the blades and the burning planes */
 function svOwnTick() {
   const p = player, alive = p && !p.dead;
-  for (let i = SVM.length - 1; i >= 0; i--) { const m = SVM[i]; m.y += 0.25; if (m.arm > 0) m.arm--;
+  for (let i = SVM.length - 1; i >= 0; i--) { const m = SVM[i]; m.vy = m.vy < 0.25 ? Math.min(0.25, m.vy * 0.96 + 0.012) : 0.25; m.y += m.vy; if (m.arm > 0) m.arm--; /* (tossed ahead, it slows and then drifts back as the ground does) */
     if (m.seek && m.arm <= 0) { const t = svNearPlane(m.x, m.y, SV_GFX.mineSeek); if (t) { const d = Math.hypot(t.x - m.x, t.y - m.y) || 1; m.x += (t.x - m.x) / d * 0.8; m.y += (t.y - m.y) / d * 0.8; } }
     const near = m.arm <= 0 && svNearPlane(m.x, m.y, m.blast * 0.6 + 6);
     let bossNear = false; if (m.arm <= 0 && !near) for (const e of world.enemies) if (e.type === 'boss' && !e.dying && !e.dead) for (const q of e.parts) if (!q.dead && !q.off && Math.abs(e.x + q.ox - m.x) < q.hw + 4 && Math.abs(e.y + q.oy - m.y) < q.hh + 4) bossNear = true;
