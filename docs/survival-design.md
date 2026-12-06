@@ -268,7 +268,7 @@ Loop 2 is the harder run: the veteran bot would have been shot down in every lev
 
 ## 13. v0.9: weapon variety (owner: "most weapons are too similar in survivor mode"; "the distance the shots travel should start much lower, cooldown between shots longer in the beginning, spread of weapon")
 
-The four existing guns are built (build 1.2.6.96): each fires from its own level table. The new guns, evolutions and cards further down are still a proposal.
+The four existing guns are built (build 1.2.6.96): each fires from its own level table. The first two new guns, the Heckschütze and the Flak, are built too (build 1.2.6.97). The other new guns, the evolutions and the cards further down are still a proposal.
 
 ### Why the guns feel the same
 
@@ -373,7 +373,58 @@ The four existing guns are built (build 1.2.6.96): each fires from its own level
 
 The plain bot's runs keep loop 1's length (about 26 to 29 minutes with the bosses). The first boss is the slow one now (130 to 180 s, was about 110): the ship starts weak, as asked. The veteran bot, which closes in with human limits, is about two ship levels behind the old guns and about 3.5 minutes longer; if playtests agree, the first levels' damage is the dial (the Scatter's and the Lance's levels 1 to 4).
 
-### New guns (proposal)
+### The Heckschütze and the Flak (built)
+
+Two more rows in `SV_GUNS` (`T`, `F`), offered like the others (`SV_GUN_ALL`). Neither has an evolution yet; at level 10 they stay as they are. Neither has a Talon form: the Talons keep the first gun's (the Scatter's).
+
+**Heckschütze (tail gunner): behind and beside the ship.** It aims at the nearest plane or boss part behind the ship or to its sides, up to 20° above sideways (`SV_TAIL_UP`), within its range, and holds its fire while there is none: it never shoots forward (owner: "allow it to shoot everywhere behind the plane, even on sides"; a boss is usually ahead, not always). A red tracer. In-game name HECKSCHUETZE (the pixel font has no Ü).
+
+| Level | Barrels (0.44 rad apart) | Range | Cooldown | Damage | Extra |
+|---|---|---|---|---|---|
+| 1 | 1 | 25 % H | 30 | 4 | |
+| 2 | 1 | 28 % | 27 | 4 | |
+| 3 | 1 | 32 % | 24 | 4.5 | |
+| 4 | 2 | 32 % | 24 | 4.5 | |
+| 5 | 2 | 36 % | 21 | 5 | |
+| 6 | 2 | 40 % | 18 | 5 | |
+| 7 | 3 | 40 % | 18 | 5.5 | |
+| 8 | 3 | 45 % | 15 | 6 | |
+| 9 | 3 | 50 % | 12 | 6.5 | |
+| 10 | 3 | 50 % | 10 | 7 | marked targets (owner picked it): a plane or boss part it hits is marked for 2 s (red corner brackets) and takes 25 % more damage from every gun (`SV_MARK`); every 2 s it also spots: it marks the nearest unmarked plane or boss part behind the ship or to its sides, at any distance, without firing (owner: "only if it spots to the side or behind, it can't mark in the front") |
+
+**Flak: far ahead, in groups, air only.** A shell (4.5 px a frame) can't burst in the first 40 % of its range; past that it bursts when a plane is within 60 % of its blast, and at the end of its range anyway (`SV_FLAK`). The burst hurts every plane and boss part within the blast, never the ground. Never a direct hit. A pale ball that blinks once armed; a burst throws a ring of sparks.
+
+| Level | Shells (0.25 rad apart) | Range | Blast | Cooldown | Damage a burst | Extra |
+|---|---|---|---|---|---|---|
+| 1 | 1 | 45 % H | 16 px | 60 | 10 | |
+| 2 | 1 | 45 % | 18 | 56 | 10.5 | |
+| 3 | 1 | 50 % | 20 | 52 | 11 | |
+| 4 | 1 | 50 % | 22 | 48 | 11.5 | |
+| 5 | 1 | 55 % | 24 | 44 | 12 | |
+| 6 | 2 | 55 % | 24 | 42 | 13 | |
+| 7 | 2 | 60 % | 26 | 38 | 14 | |
+| 8 | 2 | 60 % | 28 | 34 | 15 | |
+| 9 | 2 | 65 % | 30 | 30 | 16 | |
+| 10 | 2 | 65 % | 32 | 26 | 17 | a burst leaves a cloud for 1 s that hurts the planes in it (15 % of a burst every 10 frames) |
+
+**Measured** (`tests/survival-balance.mjs`, loop 1, the Iron Forest route, plain bot, one run each):
+
+| Build | Ship level at the end of levels 1 / 2 / 3 / 4 / 6 | Boss fights (levels 1, 2, 3, 4, 6) | First evolution | The run, with the last boss |
+|---|---|---|---|---|
+| S, F, T (`--guns STF`) | 5 / 11 / 14 / 18 / 19 | 217, 118, 120, 146, 147 s | none | about 28:30 |
+| S, F, H (the draft's own) | 6 / 11 / 14 / 19 / 20 | 200, 118, 96, 261, 274 s | 19:39 | about 31:50 |
+| S, H, T (the draft's own) | 6 / 10 / 14 / 17 / 20 | 191, 303, 159, 214, 836 s | 30:29 | about 44:20 |
+
+**Open (answered in v0.9e, below): the Heckschütze in boss fights.** These runs were flown before it could shoot boss parts and planes just ahead of its wings. A boss is usually ahead, so the tail gun added little to its fight (only to the escorts that come from behind). In the third run the Seekers evolved only 3 s into the last fight and the bot took 82 hits; that fight took 14 minutes. Measured again with the wider aim and the marks (one run each):
+
+| Build | Ship level at the end of levels 1 / 2 / 3 / 4 / 6 | Boss fights (levels 1, 2, 3, 4, 6) | First evolution | The run, with the last boss |
+|---|---|---|---|---|
+| S, H, T (`--guns SHT`) | 6 / 10 / 13 / 17 / 19 | 215, 258, 144, 191, 759 s | 26:21 | about 42:10 |
+| S, T, F (`--guns STF`) | 6 / 10 / 13 / 17 / 19 | 320, 589, 230, 266, 369 s | none | about 45:35 |
+
+The last boss with the Seekers and the Heckschütze still took 12.5 minutes (82 hits): a boss is mostly ahead, so the tail gun rarely hits a part and so rarely marks one. With the Lance, the Arc or the Flak as the third gun that fight took 173 to 274 s. The second run is the draft more than the guns: the cards went to the Scatter, so the Flak and the Heckschütze were at levels 1 and 2 after level 2 (the same build earlier: about 28:30). Still open: something for the tail gun in boss fights. The spotter (added after these runs) marks only behind and to the sides too, so it rarely reaches a boss; it spreads the marks over more planes.
+
+### New guns (proposal; all built by v0.9c, below)
 
 Each covers an area or direction the others don't:
 
@@ -390,14 +441,66 @@ Each covers an area or direction the others don't:
 
 Heckschütze and Flak are the cheapest to build first: a `pshot` with another angle or range, and the existing explosion.
 
-### Evolutions and cards (proposal)
+### Evolutions and cards (proposal; the pairs and the cards built in v0.9d, below)
 
 - **New pairs:** Flammenwerfer + Feuerspur -> **PHÖNIX** (the trail sets planes alight, burning planes explode); Flak + Minenleger -> **SPERRFEUER** (barrage: flak bursts scatter mines); Trabant + Breitseite -> **KARUSSELL** (carousel: the orbs fire outward).
 - **A gun plus a passive card may also evolve a gun** (say, Lance + Firepower). With three gun slots a two-gun evolution uses two thirds of the build; this leaves room for more variety.
 - **New passive cards**, which only mean something once range is short: **Reach** (+15 % range), **Calibre** (+20 % size and blast radius), **Ammo** (+1 shot or pellet).
 - **A card names its change** ("Range +20 %", "+2 pellets", "Pierce 3"), written from the difference between two rows of the gun's table, so every pick says what it does.
 
+### More from behind and below (v0.9b, built; owner: "Enemy planes that exit the screen come back and shoot at the player, a rear gun is very handy here. There should also be more tanks in general, more trains with tanks. Some squadrons flew in a long line, break those up and have some attack more from the sides or sometimes from below on the outer edges")
+
+The rear gun had little to do; these give it targets and widen where trouble comes from.
+
+- **Returners** (owner picked "more, rising with clock"): in Survival a fighter comes back from level 1 (the Campaign: from stage 2). The share is 25 % at the start of the difficulty clock, +2.5 % a minute, up to 50 %. A returner turns back on the ship from the bottom or a side (as before) and now fires a burst of three (9 frames apart) as it lines up. `mkFighter`, the fighter's `e.back` code.
+- **Tank cars** (owner picked "tanks ride on flatcars"): `tankcar`, a flatcar carrying a tank (16 HP, 900 points). Its turret aims like a tank's and fires a shell every 1.5 to 2 s while the train rolls; shot off, the car rolls on harmless; the tank goes down with its car. In Survival `carKind` makes 30 % of a train's cars tank cars, rising 2 % a minute to 50 %; the rest flak flatcars and boxcars as before. All Survival trains use it: the plans' railways (levels 2 and 6), the country railway, level 3's arena rails and level 5's supply trains.
+- **More trains:** a plan's railway gets a train every 500 px of a run instead of every 900, and a ground spawn tries one on 35 % of rolls instead of 20 %.
+- **More tanks:** room for 5 tanks (+ loop) instead of 3, and a quarter of Survival's ground spawns (`SV.TANKS`) first try a tank convoy on the road below (when there is none, the spawn goes on as before).
+- **Popcorn broken up:** a swarm of 8 to 16 is now 2 to 4 groups, each its own squadron (medals when that group is down whole). The first comes down from the top or snakes in high from a side, as before; each other group takes one of: across the middle from a flank (30 % to 55 % of the screen down, climbing gently), from the top, from a side, or (from phase 1, 30 %) climbing from below at the screen's outer edges (within 26 px of the side), where a third or more of them fire up at the ship. Groups alternate sides.
+
+### The other six (v0.9c, built; owner: "Go to the other new guns")
+
+Each has its own table in `SV_GUNS` and is fired from `svGunFire` (the ones that are no plain shots through `SV_OWN`); what they leave on screen (mines, blades, the trail) lives in `SVM`, `SVU`, `SVZ`, outside the snapshot. They hurt planes and boss parts; only the Bumerang's blade and the Breitseite's shots also hit the ground. Each level 10 adds a trait, named on its card.
+
+| Gun | Level 1 | Level 10 | Level 10 trait |
+|---|---|---|---|
+| **Trabant** (O) | 1 orb, 20 px out, 4 px, 3 a touch (each thing once every 12 f) | 4 orbs, 38 px out, 7 px, 5.4 | the orbs eat small bullets |
+| **Minenleger** (M) | 1 mine every 90 f, tossed a little ahead, lasts 4 s, blast 14 px, 9 | 3 mines every 44 f, 7 s, 26 px, 15 | the mines drift towards planes within 70 px |
+| **Breitseite** (B) | 1 shot a side every 40 f, 20 % of the screen's width, 5 | 3 a side every 20 f, 48 %, 8 | each side's volley turns to the nearest plane on that side |
+| **Bumerang** (U) | 1 blade every 70 f, out to 30 % of the screen and back, 5 each pass | 3 blades every 40 f, 55 %, 9 | a circle at the far end |
+| **Flammenwerfer** (W) | a cone 40 px long (boss parts from 1.4 times as far), ±16°, 1.4 every 10 f; a plane it hits burns 1 s | 80 px, ±26°, 2.6 every 6 f, burns 2 s | a burning plane sets those within 22 px alight |
+| **Feuerspur** (Z) | the path burns 0.5 s, 5 px wide, 2 every 8 f | 1.5 s, 10 px, 4.2 every 5 f | the trail throws sparks forward |
+
+The balance bot (`tests/survival-balance.mjs`) closes in to the Trabant's circle, the Flammenwerfer's cone and the Bumerang's reach; the Minenleger, the Feuerspur and the Breitseite don't move it.
+
+**Measured** (`tests/survival-balance.mjs --skill veteran`, loop 1): the first runs, with the bot drafting only the new gun, left the Scatter at level 1 to 4 and took 13 to 25 minutes a boss (Minenleger and Flammenwerfer). Two fixes: mines are tossed ahead, the flame reaches boss parts from 1.4 times its length; and with twelve guns the new-gun cards share a fixed weight (`SV.NEW_GUNS_W` 10; an owned gun's level weighs 3), so a gun you have still comes up. After them, Scatter, Flammenwerfer, Minenleger: bosses in 56 to 183 s; the default bot (Scatter, Heckschütze, Minenleger: two rear guns) 302 to 403 s.
+
+**Medals and bullets** (owner: "only use silver and gold medals as bronze looks too close to bullets"): the ordinary medal is drawn silver, the 3 XP one gold, the 10 XP one the big glowing gold (the codes stay b, s, g); in Survival an enemy's round bullet has a yellow ring between its red core and the black outline.
+
+### Evolutions and cards (v0.9d, built; owner: "Go on")
+
+- **Three new evolutions**, each when both guns of a pair reach level 10. Unlike HORNISSE and GEWITTER (which become the Campaign's super weapon forms), both guns keep firing their level 10 row and the pair gains a trait (`SV_EVOX`):
+  - **PHOENIX** (Flammenwerfer + Feuerspur): the trail sets planes alight (1.5 s); a burning plane going down bursts (26 px, 4 x the flame's level 10 hit) and sets what is round it alight.
+  - **SPERRFEUER** (Flak + Minenleger): every Flak burst scatters 3 hunting mines round it (2.5 s, 60 % of a level 10 mine's hit).
+  - **KARUSSELL** (Trabant + Breitseite): each orb fires a shot outward every 14 frames (35 % of the screen's width, 1.5 x an orb's touch).
+- **Three new passive cards** (`SV_CARDS`), applied to every gun's row as it fires (`svRow`), never to its table or to an evolved Campaign form: **Reach** (range +15 %, 3 times; also the Arc's and the orbs' radius, the flame's length, the Seekers' sight), **Calibre** (blasts, orbs, blades, bolts and the trail +20 %, 3 times), **Ammo** (+1 pellet, missile, target, barrel, shell, orb, mine, shot a side or blade, 2 times; offered once a gun has a count).
+- Not built: a gun plus a passive card evolving a gun (the proposal above).
+
+**Measured** (v0.9d, `--skill veteran`, loop 1, one run each): Scatter, Feuerspur, Flammenwerfer: bosses 172, 109, 162, 173, 209 s; Scatter, Breitseite, Trabant: 172, 104, 117, 232, 313 s; the default bot (Scatter, Flak, Arc): 136, 56, 59, 140, 94 s. None of these runs reached a new evolution: the second gun of the pair was at level 8 or 9 when loop 1 ended.
+
+### The Heckschütze in boss fights (v0.9e, built; the open item above)
+
+The tail gun never shoots forward (owner), and a boss is mostly ahead. So in a boss fight it does something else: **while a boss is up and nothing is behind the ship or to its sides within its range, the gunner hands ammunition forward**, and the other guns' cooldowns run faster: 15 % at its level 1, rising evenly to 35 % at level 10 (`SV_LOAD`, `svLoader`). As soon as a plane or boss part comes behind or beside the ship it turns round and fires as before. Small red sparks run up the ship while it loads. Its level 10 marks and spotter are unchanged.
+
+**Measured** (`--skill veteran --guns SHT`, loop 1; the same seed before and after, the runs part after level 2):
+
+| Build | Boss fights (levels 1, 2, 3, 4, 6) | Guns at the end | First evolution |
+|---|---|---|---|
+| before (1.2.6.101) | 172, 104, 179, 234, 292 s | S10, T7, H3 | none |
+| with the loader (1.2.6.102) | 172, 104, 155, 187, 151 s | S10, T6, H10 | HORNISSE at 28:54 |
+
 ### What comes next
 
-- The new guns, Heckschütze and Flak first: a row table each, fired from `svGunFire`.
-- Then the evolutions and cards above.
+- Tune the new guns from play.
+- A gun plus a passive card evolving a gun (the proposal above; not built).
+- The new evolutions are not reached in loop 1 by the bot: if play shows the same, make a pair's second gun come up sooner once the first is at level 10.
