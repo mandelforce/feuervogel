@@ -401,6 +401,8 @@ ok(TB.lines.T.length === 9 && TB.lines.F.length === 9, `the Heckschütze's and t
 const T1 = await GUN('T', 1, [[0, 60]], 180), T1b = await GUN('T', 1, [[20, -40]], 180), T1s = await GUN('T', 1, [[-70, 5]], 180);
 ok(T1.shots === 0 && T1.dmg[0] === 0, `the Heckschütze holds its fire with nothing behind (a plane ahead: ${T1.shots} shots)`);
 ok(T1b.dmg[0] > 0 && T1b.shots >= 5 && T1b.shots <= 7 && T1s.dmg[0] > 0, `it shoots a plane behind (${T1b.dmg[0]} damage, ${T1b.shots} shots in 3 s) and one beside the ship (${T1s.dmg[0]})`);
+const Tw = await GUN('T', 1, [[60, 15]], 180), Tf = await GUN('T', 1, [[45, 45]], 180);
+ok(Tw.dmg[0] > 0 && Tf.dmg[0] === 0, `it reaches a plane just ahead of the wing (14° above sideways: ${Tw.dmg[0]}) but not one ahead at 45° (${Tf.dmg[0]})`);
 const T4 = await GUN('T', 4, [[0, -40]], 120), T10 = await GUN('T', 10, [[0, -40], [50, -60]], 120);
 ok(T4.shots >= 2 * 4 && T10.dmg[1] > 0, `more barrels from level 4 (${T4.shots} shots in 2 s), and at level 10 a shot bounces on to a second plane (${T10.dmg})`);
 const F1 = await GUN('F', 1, [[0, 30]], 120), F1f = await GUN('F', 1, [[0, 120], [8, 124], [-8, 116]], 120);

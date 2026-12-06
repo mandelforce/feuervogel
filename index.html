@@ -13932,7 +13932,7 @@ const svPartner = w => { for (const k in SV_EVO) { const P = SV_EVO[k]; if (P.in
    Lance: one bolt, w wide, through pierce planes (99: all), burn (level 10: its line burns behind it). Seekers: n missiles from the sides that also
    turn to planes below the ship, sees (px), turn and top (the homing), splash (a burst's radius), split (level 10). Arc: an aura, r px round the
    ship, n targets, jumps of up to hop px from each, stun (level 10: frames a plane it hits holds its fire). Heckschütze (T, the tail gunner): n barrels sp apart,
-   aimed at the nearest plane behind or beside the ship within its range (no target, no fire), bounce (level 10). Flak (F): n shells sp apart that burst at
+   aimed at the nearest plane or boss part behind the ship or to its sides within its range (no target, no fire), bounce (level 10). Flak (F): n shells sp apart that burst at
    their range or near a plane once armed (SV_FLAK), blast px round the burst, planes and boss parts only (no ground), cloud (level 10). */
 const svCols = o => Array.from({ length: 10 }, (_, i) => { const r = {}; for (const k in o) r[k] = Array.isArray(o[k]) ? o[k][i] : o[k]; return r; });
 const SV_GUNS = {
@@ -14114,7 +14114,7 @@ function svGunFire(g, R, two) {
   if (g.cd > 0) g.cd--;
   if (g.w === 'A') { svAura(g, R, T, two); return; }
   if (g.cd > 0) return;
-  let tg = null; if (g.w === 'T' && !(tg = svRearTarget(p, R.rg * H))) return; /* (the tail gun holds its fire until a plane is behind or beside the ship) */
+  let tg = null; if (g.w === 'T' && !(tg = svRearTarget(p, R.rg * H))) return; /* (the tail gun holds its fire until something is behind the ship or to its sides) */
   g.cd = fcd(R.cd);
   if (g.w === 'T') { const a0 = Math.atan2(tg.y - p.y, tg.x - p.x); for (let i = 0; i < R.n; i++) { const a = a0 + (i - (R.n - 1) / 2) * R.sp; world.shots.push({ x: p.x, y: p.y + 4, vx: Math.cos(a) * 6, vy: Math.sin(a) * 6, a, dmg: R.dmg, k: 't', w: 3, h: 4, pierce: R.bounce, bounce: R.bounce }); } }
   else if (g.w === 'F') for (let i = 0; i < R.n; i++) { const a = up + (i - (R.n - 1) / 2) * R.sp; world.shots.push({ x: p.x, y: p.y - 8, vx: Math.cos(a) * SV_FLAK.sp, vy: Math.sin(a) * SV_FLAK.sp, a, dmg: R.dmg, k: 'f', w: 4, h: 4, blast: R.blast, arm: R.rg * H * SV_FLAK.arm, cloud: R.cloud }); }
@@ -14154,10 +14154,17 @@ function svAura(g, R, T, two) {
   for (const t of pick) { arcHit(t, R.dmg); if (R.stun && t.e.type !== 'boss') t.e.svStun = gf + R.stun; }
   for (const [, b] of links) { arcHit(b, R.dmg * 0.5); if (R.stun) b.e.svStun = gf + R.stun; }
 }
-/* the Heckschütze's target: the nearest plane behind or beside the ship (no more than 8 px ahead of it) within reach */
+/* the Heckschütze's target: the nearest plane or boss part behind the ship or to its sides (up to SV_TAIL_UP above sideways: tan 20°) within reach */
+const SV_TAIL_UP = 0.36;
 function svRearTarget(p, reach) {
   let best = null, bd = reach * reach;
-  for (const e of world.enemies) { if (!arcOpen(e) || e.ground || e.type === 'boss' || e.type === 'secret' || e.type === 'camo' || e.y < 4 || e.y < p.y - 8) continue; const d = (e.x - p.x) ** 2 + (e.y - p.y) ** 2; if (d < bd) { bd = d; best = e; } }
+  const rear = (x, y) => p.y - y <= Math.abs(x - p.x) * SV_TAIL_UP; /* (not ahead of the ship's wings) */
+  for (const e of world.enemies) {
+    if (!arcOpen(e) || e.type === 'secret' || e.type === 'camo' || e.y < 4) continue;
+    if (e.type === 'boss') { for (const q of e.parts) { if (q.dead || q.off || bossShielded(e, q)) continue; const x = e.x + q.ox, y = e.y + q.oy; if (!rear(x, y)) continue; const d = Math.max(0, Math.hypot(x - p.x, y - p.y) - Math.min(q.hw, q.hh)) ** 2; if (d < bd) { bd = d; best = { x, y }; } } continue; }
+    if (e.ground || !rear(e.x, e.y)) continue;
+    const d = (e.x - p.x) ** 2 + (e.y - p.y) ** 2; if (d < bd) { bd = d; best = e; }
+  }
   return best;
 }
 /* the Heckschütze's level 10: a shot that hits turns to the nearest plane within 90 px it has not hit, once */

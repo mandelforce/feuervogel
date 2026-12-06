@@ -377,7 +377,7 @@ The plain bot's runs keep loop 1's length (about 26 to 29 minutes with the bosse
 
 Two more rows in `SV_GUNS` (`T`, `F`), offered like the others (`SV_GUN_ALL`). Neither has an evolution yet; at level 10 they stay as they are. Neither has a Talon form: the Talons keep the first gun's (the Scatter's).
 
-**Heckschütze (tail gunner): behind and beside the ship.** It aims at the nearest plane behind the ship or beside it (no more than 8 px ahead) within its range, and holds its fire while there is none: it never shoots forward and never at a boss. A red tracer. In-game name HECKSCHUETZE (the pixel font has no Ü).
+**Heckschütze (tail gunner): behind and beside the ship.** It aims at the nearest plane or boss part behind the ship or to its sides, up to 20° above sideways (`SV_TAIL_UP`), within its range, and holds its fire while there is none: it never shoots forward (owner: "allow it to shoot everywhere behind the plane, even on sides"; a boss is usually ahead, not always). A red tracer. In-game name HECKSCHUETZE (the pixel font has no Ü).
 
 | Level | Barrels (0.44 rad apart) | Range | Cooldown | Damage | Extra |
 |---|---|---|---|---|---|
@@ -415,7 +415,7 @@ Two more rows in `SV_GUNS` (`T`, `F`), offered like the others (`SV_GUN_ALL`). N
 | S, F, H (the draft's own) | 6 / 11 / 14 / 19 / 20 | 200, 118, 96, 261, 274 s | 19:39 | about 31:50 |
 | S, H, T (the draft's own) | 6 / 10 / 14 / 17 / 20 | 191, 303, 159, 214, 836 s | 30:29 | about 44:20 |
 
-**Open: the Heckschütze in boss fights.** A boss is always ahead, so the tail gun adds nothing to its fight (only to the escorts that come from behind). In the third run the Seekers evolved only 3 s into the last fight and the bot took 82 hits; that fight took 14 minutes. Options: leave it (a rear gun is a choice with a cost), let it turn to the nearest plane anywhere when nothing is behind, or give it something against bosses at level 10.
+**Open: the Heckschütze in boss fights.** These runs were flown before it could shoot boss parts and planes just ahead of its wings. A boss is usually ahead, so the tail gun added little to its fight (only to the escorts that come from behind). In the third run the Seekers evolved only 3 s into the last fight and the bot took 82 hits; that fight took 14 minutes. Its level 10 is open too (the owner's question: what would make it more interesting); the bounce is a placeholder.
 
 ### New guns (proposal)
 
