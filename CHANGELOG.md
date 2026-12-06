@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Fix (build 1.2.6.105): in Survival, shooting down a tank car on a train froze the picture for the rest of the run while the sound played on (the crash report: `undefined is not an object (evaluating 's.burnt')` in `drawDecals`). Its wreck asked for a sprite of its own that does not exist; it now leaves its flatcar's wreck, and a wreck without a sprite is skipped rather than stopping the drawing.
 - Vogelfrei: planes from the sides appear beyond the screen's edge, not on it (build 1.2.6.104; owner: "enemies need to spawn further away from the wide screen edges as player can see the spawn when moving"). A wave's later planes (a sweep's, a strafe's) were placed by where the camera had been when the wave began. Steering slid the camera toward them, so they appeared on the screen. A plane from a side is now placed by the camera when it is made, 8 px further out than at 224 (`VF_EDGE`).
   - Measured with the ship steering fast: air enemies born on the screen 0 of 186 (before: 32 of 182), apart from the carrier's take-offs, which are meant to be seen. 28 px further out was tried: frenzy planes never seen rose from 24 to 48 of 270.
   - `tests/vogelfrei.mjs` checks it (check 4c).
