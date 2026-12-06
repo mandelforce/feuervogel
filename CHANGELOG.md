@@ -1,6 +1,10 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Survival v0.9, two new guns (build 1.2.6.97; owner: "Go to Heckschütze and Flak"). docs/survival-design.md section 13
+  - **Heckschütze** (the tail gunner): fires only at planes behind or beside the ship (up to 3 barrels, range 25 % to 50 % of the screen); at level 10 its shots bounce on to a second plane. No help against a boss, which is always ahead.
+  - **Flak:** shells that can't burst close to the ship; further out they burst by planes or at the end of their range, hurting every plane and boss part in the blast (16 to 32 px), never the ground. Up to 2 shells; at level 10 a burst leaves a cloud for a second.
+  - Both are offered as gun cards like the other four, with their own colours and card lines; neither evolves yet.
 - Survival v0.9, the guns' level tables (build 1.2.6.96; owner: "most weapons are too similar in survivor mode", "the distance the shots travel should start much lower, cooldown between shots longer in the beginning, spread of weapon"). docs/survival-design.md section 13
   - **Every level changes something:** the four guns fire from a table of ten rows (`SV_GUNS`: range, cooldown, pellets or missiles, spread, pierce, radius, damage) instead of the Campaign's four tiers plus +15 % damage. Each gun starts short, slow and narrow. A gun card names its change ("Range +20%, Fire rate +11%", "Pierce 2", "Chains 1"). An evolved gun still fires the super form.
   - **Scatter:** a close-range shotgun, 3 pellets reaching 28 % of the screen at level 1, 11 reaching 58 % at level 10; point-blank x1.5 from level 4, knockback from 6, pellets pierce one plane at 10.

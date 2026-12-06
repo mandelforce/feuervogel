@@ -7,7 +7,7 @@
 //   node tests/survival-balance.mjs --route 5  take the Winter Line instead of the Iron Forest
 //   node tests/survival-balance.mjs --safe     draft Hull, Armour, Field repair and Talons before guns (default: guns first, a glass cannon)
 //   node tests/survival-balance.mjs --skill veteran   a bot with human limits (tests/skill-bot.js: rookie, veteran, ace) instead of the plain dodging bot
-//   node tests/survival-balance.mjs --guns SHA  take only these guns (S Scatter, L Lance, H Seekers, A Arc): one build, for comparing guns
+//   node tests/survival-balance.mjs --guns SHA  take only these guns (S Scatter, L Lance, H Seekers, A Arc, T Heckschütze, F Flak): one build, for comparing guns
 import { chromium } from 'playwright';
 import { readFileSync } from 'fs';
 const PAGE = process.env.STARFALL_URL || 'http://localhost:8000/';
@@ -24,9 +24,9 @@ await peek(readFileSync(new URL('./harness.js', import.meta.url), 'utf8'));
 if (skill) await peek(readFileSync(new URL('./skill-bot.js', import.meta.url), 'utf8'));
 await peek(`(() => {
   /* v0.9: the guns' range starts short, so the bot closes in as a player would: to 70 % of its longest gun's reach below the lowest plane above it, and in a boss
-     fight (a long one, worth the risk) to its shortest gun's reach below the boss's lowest part (at least 50 px); never above 30 % of the screen */
+     fight (a long one, worth the risk) to its shortest gun's reach below the boss's lowest part (at least 50 px); never above 30 % of the screen. The Heckschütze covers the rear: it doesn't count */
   SF.prefY = ty => { const s = run.survival, p = player; if (!s || !p) return ty;
-    let hi = 0, lo = 1e9; for (const g of s.guns) { const r = g.evo ? H * 0.6 : g.w === 'A' ? SV_GUNS.A[g.L - 1].r : SV_GUNS[g.w][g.L - 1].rg * H; hi = Math.max(hi, r); lo = Math.min(lo, r); }
+    let hi = 0, lo = 1e9; for (const g of s.guns) { if (g.w === 'T') continue; const r = g.evo ? H * 0.6 : g.w === 'A' ? SV_GUNS.A[g.L - 1].r : SV_GUNS[g.w][g.L - 1].rg * H; hi = Math.max(hi, r); lo = Math.min(lo, r); }
     let y = -1, boss = false; for (const e of world.enemies) { if (e.dying || e.dead || e.y < 10) continue;
       if (e.type === 'boss') { boss = true; for (const q of e.parts || []) if (!q.dead && !q.off) y = Math.max(y, e.y + (q.oy || 0) + (q.hh || 0)); } else if (!boss && !e.ground && e.y < p.y - 20) y = Math.max(y, e.y); }
     return y < 0 ? ty : clamp(Math.min(ty, y + (boss ? Math.max(50, lo * 0.7) : hi * 0.7)), H * 0.3, ty); };

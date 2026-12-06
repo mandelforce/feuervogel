@@ -7222,7 +7222,7 @@ function rsRun(o, k, fn) { const po = rsObj, pk = rsKey; rsObj = o; rsKey = k; t
 const onStream = (on, fn) => function (...a) { const was = simOn; simOn = on; try { return fn.apply(this, a); } finally { simOn = was; } };
 // fx(): run a visual-effect block on the free stream. Used where an effect only runs when lowFX is off (a speed setting that differs between devices).
 const fx = fn => onStream(false, fn)();
-const VERSION = '1.2.6.96'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
+const VERSION = '1.2.6.97'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
 const FRAME2 = document.documentElement.classList.contains('standalone') ? 0 : 12; // the 6px frame on both sides (none in the Home Screen app)
 /* W: the width of the world the game is flown in; SW: the screen's (the canvas, the HUD, the menus). They are the same 224, except in the Vogelfrei demo
    (VF, Settings > Vogelfrei demo), whose world is twice as wide: W is 448 while it runs, and the screen shows a 224 px window of it (vfCam). */
@@ -7349,7 +7349,9 @@ const WPN = {
   S: { name: 'SCATTER', ramp: RP.crys, hud: ['#a8f6dc', '#4ccfae'] },
   L: { name: 'LANCE', ramp: ['#1e3a0a', '#3e6a10', '#6aa818', '#a8e040', '#eaffb0'], hud: ['#eaffb0', '#a8e040'] },
   H: { name: 'SEEKERS', ramp: RP.pinkb, hud: ['#ffd0e8', '#ff8ac0'] },
-  A: { name: 'ARC', ramp: ['#0a1a52', '#14389c', '#2a64e8', '#64a8ff', '#d4ecff'], hud: ['#d4ecff', '#64a8ff'] }
+  A: { name: 'ARC', ramp: ['#0a1a52', '#14389c', '#2a64e8', '#64a8ff', '#d4ecff'], hud: ['#d4ecff', '#64a8ff'] },
+  T: { name: 'HECKSCHUETZE', ramp: ['#3a0a0a', '#7a1a18', '#c83a30', '#ff7a64', '#ffe0d8'], hud: ['#ffe0d8', '#ff7a64'] }, // Survival's guns only (v0.9): the tail gunner
+  F: { name: 'FLAK', ramp: ['#2e2a1a', '#5a5232', '#8e845a', '#c8bc8a', '#f4eed4'], hud: ['#f4eed4', '#c8bc8a'] }
 };
 const TR = {
   sea: ['#0b2240', '#10325a', '#164474', '#1f5890', '#2e72aa', '#4a92c4', '#76b4d8'],
@@ -13929,7 +13931,9 @@ const svPartner = w => { for (const k in SV_EVO) { const P = SV_EVO[k]; if (P.in
    Scatter: n pellets sp radians apart, pb (from level 4: x SV_PB.k within SV_PB.r px), kb (from level 6: px a pellet pushes a plane back), pierce.
    Lance: one bolt, w wide, through pierce planes (99: all), burn (level 10: its line burns behind it). Seekers: n missiles from the sides that also
    turn to planes below the ship, sees (px), turn and top (the homing), splash (a burst's radius), split (level 10). Arc: an aura, r px round the
-   ship, n targets, jumps of up to hop px from each, stun (level 10: frames a plane it hits holds its fire). */
+   ship, n targets, jumps of up to hop px from each, stun (level 10: frames a plane it hits holds its fire). Heckschütze (T, the tail gunner): n barrels sp apart,
+   aimed at the nearest plane behind or beside the ship within its range (no target, no fire), bounce (level 10). Flak (F): n shells sp apart that burst at
+   their range or near a plane once armed (SV_FLAK), blast px round the burst, planes and boss parts only (no ground), cloud (level 10). */
 const svCols = o => Array.from({ length: 10 }, (_, i) => { const r = {}; for (const k in o) r[k] = Array.isArray(o[k]) ? o[k][i] : o[k]; return r; });
 const SV_GUNS = {
   S: svCols({ n: [3, 3, 5, 5, 7, 7, 9, 9, 11, 11], sp: [0.16, 0.16, 0.16, 0.16, 0.15, 0.15, 0.14, 0.14, 0.13, 0.13], rg: [0.28, 0.32, 0.34, 0.38, 0.4, 0.44, 0.48, 0.5, 0.54, 0.58],
@@ -13940,21 +13944,28 @@ const SV_GUNS = {
     sees: [70, 85, 100, 115, 130, 145, 160, 175, 190, 200], turn: [0.08, 0.08, 0.09, 0.09, 0.1, 0.1, 0.12, 0.12, 0.12, 0.12], top: [3.4, 3.4, 3.8, 3.8, 4.1, 4.1, 4.4, 4.4, 4.4, 4.4],
     splash: [0, 0, 0, 0, 0, 0, 16, 16, 20, 20], split: [0, 0, 0, 0, 0, 0, 0, 0, 0, 1] }),
   A: svCols({ r: [44, 50, 54, 58, 62, 66, 70, 76, 80, 84], n: [1, 1, 2, 2, 3, 3, 3, 3, 3, 3], jumps: [0, 0, 0, 1, 1, 1, 2, 2, 2, 2], hop: 40, cd: [14, 13, 12, 11, 10, 9, 8, 8, 6, 6],
-    dmg: [3.4, 3.6, 3.6, 3.9, 3.9, 4.2, 4.4, 4.7, 5.2, 5.7], stun: [0, 0, 0, 0, 0, 0, 0, 0, 0, 60] })
+    dmg: [3.4, 3.6, 3.6, 3.9, 3.9, 4.2, 4.4, 4.7, 5.2, 5.7], stun: [0, 0, 0, 0, 0, 0, 0, 0, 0, 60] }),
+  T: svCols({ n: [1, 1, 1, 2, 2, 2, 3, 3, 3, 3], sp: 0.44, rg: [0.25, 0.28, 0.32, 0.32, 0.36, 0.4, 0.4, 0.45, 0.5, 0.5], cd: [30, 27, 24, 24, 21, 18, 18, 15, 12, 10],
+    dmg: [4, 4, 4.5, 4.5, 5, 5, 5.5, 6, 6.5, 7], bounce: [0, 0, 0, 0, 0, 0, 0, 0, 0, 1] }),
+  F: svCols({ n: [1, 1, 1, 1, 1, 2, 2, 2, 2, 2], sp: 0.25, rg: [0.45, 0.45, 0.5, 0.5, 0.55, 0.55, 0.6, 0.6, 0.65, 0.65], blast: [16, 18, 20, 22, 24, 24, 26, 28, 30, 32],
+    cd: [60, 56, 52, 48, 44, 42, 38, 34, 30, 26], dmg: [10, 10.5, 11, 11.5, 12, 13, 14, 15, 16, 17], cloud: [0, 0, 0, 0, 0, 0, 0, 0, 0, 1] })
 };
+const SV_FLAK = { arm: 0.4, fuse: 0.6, sp: 4.5, cloudT: 60, cloudK: 0.15 }; // Flak: a shell can't burst in the first 40 % of its range; past it, it bursts when a plane is within 60 % of the blast; 4.5 px a frame; level 10's cloud lasts 1 s and hurts 15 % of a burst every 10 frames
 const SV_ARC_BOSS = 1.5; // the Arc's aura reaches a boss's parts from this much further than its radius
 const SV_PB = { r: 32, k: 1.5 }; // the Scatter's point-blank bonus (from level 4): x1.5 for a pellet that hits within 32 px of the ship
 const SV_MINI = { turn: 0.12, top: 4, sees: 80, splash: 0 }; // the Seekers' level 10: the three small missiles a missile splits into
-const SVB = [], SVPH = new WeakMap(); // the Lance's burning lines (level 10; display and damage, never in the snapshot); the planes a piercing shot or a split missile has already hit
+const SVB = [], SVF = [], SVPH = new WeakMap(); // the Lance's burning lines and the Flak's clouds (level 10; display and damage, never in the snapshot); the planes a piercing shot or a split missile has already hit
 let svArcKey = null; // what the Arc's aura held last frame (a new target crackles)
 /* a gun level's card line, from the difference between its row and the one below it (owner: "a card names its change") */
 function svGunLine(w, L) {
   const T = SV_GUNS[w]; if (!T || L < 2) return '';
   const a = T[L - 2], b = T[L - 1], out = [], pc = (x, y) => Math.round((y / x - 1) * 100);
-  const unit = { S: ' pellets', H: ' missiles', A: ' targets' }[w];
+  const unit = { S: ' pellets', H: ' missiles', A: ' targets', T: ' barrels', F: ' shells' }[w];
   if (b.burn && !a.burn) out.push('Burning line');
   if (b.split && !a.split) out.push('Missiles split');
   if (b.stun && !a.stun) out.push('Stuns planes');
+  if (b.bounce && !a.bounce) out.push('Shots bounce');
+  if (b.cloud && !a.cloud) out.push('Flak clouds');
   if (b.pb && !a.pb) out.push('Point-blank x' + SV_PB.k);
   if (b.kb && !a.kb) out.push('Knockback');
   if (b.n > a.n) out.push(b.n + unit);
@@ -13962,6 +13973,7 @@ function svGunLine(w, L) {
   if (b.jumps > a.jumps) out.push('Chains ' + b.jumps);
   if (b.rg > a.rg) out.push('Range +' + pc(a.rg, b.rg) + '%');
   if (b.r > a.r) out.push('Radius +' + pc(a.r, b.r) + '%');
+  if (b.blast > a.blast) out.push('Blast +' + pc(a.blast, b.blast) + '%');
   if (b.cd < a.cd) out.push('Fire rate +' + pc(b.cd, a.cd) + '%');
   if (b.splash > a.splash) out.push(a.splash ? 'Burst +' + pc(a.splash, b.splash) + '%' : 'Missiles burst');
   if (b.w > a.w && !out.length) out.push('Wider bolt');
@@ -14020,7 +14032,7 @@ const SV_CARDS = {
   talon: { ic: 'v', c: '#a8f6dc', name: 'Talon', d: 'A wing drone', max: 2, ok: () => !!player && player.drones < 2, apply: () => { const p = player, d = p.dr[p.drones]; d.x = p.x; d.y = p.y; p.drones++; sfx('drone'); } },
   nova: { ic: 'x', c: '#bba4ff', name: 'Nova', d: '+1 Nova bomb', max: 99, ok: () => run.bombs < 6, apply: () => { run.bombs++; } }
 };
-const SV_GUN_IC = { S: 'S', L: 'L', H: 'H', A: 'A' };
+const SV_GUN_IC = { S: 'S', L: 'L', H: 'H', A: 'A', T: 'T', F: 'F' }, SV_GUN_ALL = ['S', 'L', 'H', 'A', 'T', 'F']; // (v0.9: T the Heckschütze, F the Flak, Survival's own)
 const SV_MEDAL_RAMP = { b: ['#3a1e0a', '#6a3a16', '#9c5e2a', '#c8864a', '#ecbc88'], s: ['#3a4048', '#646e7a', '#9aa4b0', '#cfd6de', '#ffffff'] }; // v0.7: the bronze (ordinary) and silver medals; gold is RP.yel, bigger and glowing
 const laserBtn = document.getElementById('laserBtn');
 let svPickHold = null, svDmgW = ''; // v0.6: the ship's place held while the cards are up (update puts it back after the step); the gun whose damage is being dealt (the run summary)
@@ -14029,7 +14041,7 @@ const SVN = [], SVNM = new WeakMap(); // the damage numbers on screen (display o
 const svOn = () => !!run.survival;
 const svNeed = lv => Math.floor(SV.NEED0 + SV.NEED_STEP * (lv - 1) + SV.NEED_SQ * (lv - 1) * (lv - 1)); /* XP for the next level: 8, 23, 38 ... (docs/survival-design.md section 11: the targets by level) */
 function svNew() {
-  SVB.length = 0; svArcKey = null;
+  SVB.length = 0; SVF.length = 0; svArcKey = null;
   return { hp: SV.HP, max: SV.HP, xp: 0, lv: 1, need: SV.NEED0, t: 0, T: 0, lvN: 1, encI: 0, cd: 120, restKit: -1, eliteP: -1, pick: null, crate: null, crateAt: 0, route: null, crateI: 0, eliteN: 0, w: 448,
     cards: {}, guns: [{ w: 'S', L: 1, evo: false }], evos: [], laser: 0, loop: 0,
     armor: 0, regen: 0, dmg: 1, rate: 1, magnet: 0, lchg: 1, hitF: -999, sqN: 0, sqs: {}, end: null,
@@ -14094,7 +14106,7 @@ function svFire() {
     svDmgW = g.w; try { firing(g, i > 0); } finally { svGunK = 1; svDmgW = ''; } /* (svDmgW: the Arc's instant hits count for it) */
     for (let j = n0; j < world.shots.length; j++) { world.shots[j].svk = k; world.shots[j].svg = g.w; }
   }
-  p.wpn = s.guns[0].w; /* (the Talons fire with the first gun) */
+  p.wpn = 'SLHA'.includes(s.guns[0].w) ? s.guns[0].w : 'S'; /* (the Talons fire with the first gun; Survival's own guns have no Talon form) */
 }
 /* one gun's volley from its level's row (v0.9; an evolved gun still fires the super form through firing()). two: not the first gun (no sound) */
 function svGunFire(g, R, two) {
@@ -14102,15 +14114,18 @@ function svGunFire(g, R, two) {
   if (g.cd > 0) g.cd--;
   if (g.w === 'A') { svAura(g, R, T, two); return; }
   if (g.cd > 0) return;
+  let tg = null; if (g.w === 'T' && !(tg = svRearTarget(p, R.rg * H))) return; /* (the tail gun holds its fire until a plane is behind or beside the ship) */
   g.cd = fcd(R.cd);
-  if (g.w === 'S') for (let i = 0; i < R.n; i++) { const o = i - (R.n - 1) / 2; Object.assign(pshot(p.x, p.y - 8, up + o * R.sp, 6, R.dmg), { sl: T, rk: R.n > 1 ? Math.abs(o) / ((R.n - 1) / 2) : 0, pb: R.pb, kb: R.kb, pierce: R.pierce }); }
+  if (g.w === 'T') { const a0 = Math.atan2(tg.y - p.y, tg.x - p.x); for (let i = 0; i < R.n; i++) { const a = a0 + (i - (R.n - 1) / 2) * R.sp; world.shots.push({ x: p.x, y: p.y + 4, vx: Math.cos(a) * 6, vy: Math.sin(a) * 6, a, dmg: R.dmg, k: 't', w: 3, h: 4, pierce: R.bounce, bounce: R.bounce }); } }
+  else if (g.w === 'F') for (let i = 0; i < R.n; i++) { const a = up + (i - (R.n - 1) / 2) * R.sp; world.shots.push({ x: p.x, y: p.y - 8, vx: Math.cos(a) * SV_FLAK.sp, vy: Math.sin(a) * SV_FLAK.sp, a, dmg: R.dmg, k: 'f', w: 4, h: 4, blast: R.blast, arm: R.rg * H * SV_FLAK.arm, cloud: R.cloud }); }
+  else if (g.w === 'S') for (let i = 0; i < R.n; i++) { const o = i - (R.n - 1) / 2; Object.assign(pshot(p.x, p.y - 8, up + o * R.sp, 6, R.dmg), { sl: T, rk: R.n > 1 ? Math.abs(o) / ((R.n - 1) / 2) : 0, pb: R.pb, kb: R.kb, pierce: R.pierce }); }
   else if (g.w === 'L') { const b = { x: p.x, y: p.y - 12, vx: 0, vy: -7.5, dmg: R.dmg, k: 'l', w: R.w, h: 14, lv: T, pierce: R.pierce }; world.shots.push(b); if (R.burn) SVB.push({ s: b, x: b.x, y1: b.y, top: b.y, t: 18, age: 0, dmg: R.dmg * 0.12 }); }
   else if (g.w === 'H') for (let i = 0; i < R.n; i++) { /* (from the sides, alternating; more missiles leave at wider angles) */
     const side = R.n === 1 ? ((g.seekN = (g.seekN || 0) + 1) % 2 ? 1 : -1) : i % 2 ? 1 : -1, k = 1 + 0.5 * (i >> 1);
     seekMissile(p.x + side * 6, p.y, side * k, -0.8, T, { dmg: R.dmg, bd: undefined, sk: R, all: true, split: R.split });
   }
   for (let j = n0; j < world.shots.length; j++) { const q = world.shots[j]; q.rg = H * R.rg; q.svg = g.w; q.svk = 1; }
-  if (!two) chipPlay(g.w === 'L' ? 'lance' : g.w === 'H' ? 'missile' : 'shot');
+  if (!two) chipPlay(g.w === 'L' ? 'lance' : g.w === 'H' || g.w === 'F' ? 'missile' : 'shot');
 }
 /* the Arc in Survival: an aura. Bolts from the ship to the nearest planes within R.r in any direction, jumps on from each, and on the gun's beat they hurt */
 function svAura(g, R, T, two) {
@@ -14139,8 +14154,47 @@ function svAura(g, R, T, two) {
   for (const t of pick) { arcHit(t, R.dmg); if (R.stun && t.e.type !== 'boss') t.e.svStun = gf + R.stun; }
   for (const [, b] of links) { arcHit(b, R.dmg * 0.5); if (R.stun) b.e.svStun = gf + R.stun; }
 }
+/* the Heckschütze's target: the nearest plane behind or beside the ship (no more than 8 px ahead of it) within reach */
+function svRearTarget(p, reach) {
+  let best = null, bd = reach * reach;
+  for (const e of world.enemies) { if (!arcOpen(e) || e.ground || e.type === 'boss' || e.type === 'secret' || e.type === 'camo' || e.y < 4 || e.y < p.y - 8) continue; const d = (e.x - p.x) ** 2 + (e.y - p.y) ** 2; if (d < bd) { bd = d; best = e; } }
+  return best;
+}
+/* the Heckschütze's level 10: a shot that hits turns to the nearest plane within 90 px it has not hit, once */
+function svBounce(s) {
+  const hs = SVPH.get(s) || []; let best = null, bd = 90 * 90;
+  for (const e of world.enemies) { if (!arcOpen(e) || e.type === 'boss' || e.y < 4 || hs.includes(e)) continue; const d = (e.x - s.x) ** 2 + (e.y - s.y) ** 2; if (d < bd) { bd = d; best = e; } }
+  s.bounce = 0; if (!best) { s.dead = true; return; }
+  const a = Math.atan2(best.y - s.y, best.x - s.x), v = Math.hypot(s.vx, s.vy); s.vx = Math.cos(a) * v; s.vy = Math.sin(a) * v; s.a = a; s.dd = 0; s.rg = 100;
+}
+/* a Flak shell near a plane once armed (its fuse) */
+function svFlakNear(s) {
+  const r = s.blast * SV_FLAK.fuse;
+  for (const e of world.enemies) { if (!arcOpen(e) || e.ground || e.y < 4 || e.type === 'secret' || e.type === 'camo') continue;
+    if (e.type === 'boss') { for (const q of e.parts) if (!q.dead && !q.off && Math.abs(s.x - e.x - q.ox) < q.hw + r && Math.abs(s.y - e.y - q.oy) < q.hh + r) return true; continue; }
+    if (Math.abs(s.x - e.x) < e.hw + r && Math.abs(s.y - e.y) < e.hh + r) return true; }
+  return false;
+}
+/* a Flak burst: it hurts every plane and boss part within its blast (not the ground), and at level 10 leaves a cloud */
+function svFlakBurst(s) {
+  const r = s.blast, c = WPN.F.ramp; svDmgW = 'F';
+  for (const e of world.enemies) { if (!arcOpen(e) || e.y < 4 || e.type === 'secret' || e.type === 'camo') continue;
+    if (e.type === 'boss') { for (const q of e.parts) { if (q.dead || q.off || bossShielded(e, q)) continue; if (Math.hypot(e.x + q.ox - s.x, e.y + q.oy - s.y) < r + Math.min(q.hw, q.hh)) { damagePart(e, q, s.dmg * dmgK()); run.stats.hits++; } } continue; }
+    if (e.ground) continue;
+    if (Math.hypot(e.x - s.x, e.y - s.y) < r + Math.min(e.hw, e.hh)) { damage(e, s.dmg * dmgK()); run.stats.hits++; } }
+  svDmgW = '';
+  boom(s.x, s.y, Math.max(6, Math.round(r * 0.45)), 'a');
+  if (!lowFX) for (let k = 0; k < 12; k++) { const a = k * TAU / 12; world.parts.push({ kind: 'spark', layer: 'a', x: s.x + Math.cos(a) * r * 0.5, y: s.y + Math.sin(a) * r * 0.5, vx: Math.cos(a) * r / 14, vy: Math.sin(a) * r / 14, life: 8, max: 8, col: k % 2 ? c[3] : c[4] }); }
+  sfx('gun');
+  if (s.cloud) SVF.push({ x: s.x, y: s.y, r: r * 0.8, t: SV_FLAK.cloudT, dmg: s.dmg * SV_FLAK.cloudK });
+}
 /* the Lance's level 10: the line a bolt leaves burns for 0.3 s after it has gone (a hit every 6 frames on what is on it) */
 function svBurnTick() {
+  for (let i = SVF.length - 1; i >= 0; i--) { /* (the Flak's clouds: they drift with the scroll and hurt the planes in them every 10 frames) */
+    const f = SVF[i]; f.y += world.scrollV || 0; if (--f.t <= 0) { SVF.splice(i, 1); continue; }
+    if (f.t % 10) continue;
+    svDmgW = 'F'; for (const e of world.enemies) { if (!arcOpen(e) || e.ground || e.type === 'boss' || e.y < 4) continue; if (Math.hypot(e.x - f.x, e.y - f.y) < f.r + Math.min(e.hw, e.hh)) damage(e, f.dmg * dmgK()); } svDmgW = '';
+  }
   for (let i = SVB.length - 1; i >= 0; i--) {
     const b = SVB[i];
     if (b.s && !b.s.dead && ++b.age < 90) b.top = b.s.y; else { /* (age: a bolt crosses the screen in about 60 frames; one taken off the list without being marked dead must not leave its line burning) */ b.s = null; if (--b.t <= 0) { SVB.splice(i, 1); continue; } }
@@ -14155,11 +14209,24 @@ function svSplit(s, e) {
   const a0 = Math.atan2(s.vy, s.vx);
   for (const k of [-1, 0, 1]) { const a = a0 + k * 1.1; const m = { dmg: s.dmg * 0.4, sk: SV_MINI, all: true, svg: 'H', svk: 1, rg: 70 }; seekMissile(s.x, s.y, Math.cos(a) * 1.6, Math.sin(a) * 1.6, 1, m); SVPH.set(world.shots[world.shots.length - 1], [e]); }
 }
+/* Survival's own shots: the Heckschütze's tracer (a short red streak along its flight) and the Flak's shell (a dark-ringed pale ball, blinking once armed) */
+function drawSvShot(s) {
+  if (s.k === 't') { const c = WPN.T.ramp, v = Math.hypot(s.vx, s.vy) || 1, ux = s.vx / v, uy = s.vy / v;
+    for (let i = 0; i < 5; i++) { ctx.fillStyle = i === 0 ? '#ffffff' : i < 2 ? c[4] : i < 4 ? c[3] : c[2]; ctx.fillRect(Math.round(s.x - ux * i) - (i < 2 ? 1 : 0), Math.round(s.y - uy * i) - (i < 2 ? 1 : 0), i < 2 ? 2 : 1, i < 2 ? 2 : 1); }
+    return; }
+  const c = WPN.F.ramp, x = Math.round(s.x), y = Math.round(s.y), armed = (s.dd || 0) >= s.arm;
+  ctx.fillStyle = c[2]; ctx.fillRect(x - Math.round(s.vx), y - Math.round(s.vy) + 1, 1, 2);
+  ctx.fillStyle = OUT; ctx.fillRect(x - 2, y - 2, 5, 5);
+  ctx.fillStyle = armed && (gf >> 2) & 1 ? '#ffffff' : c[3]; ctx.fillRect(x - 1, y - 1, 3, 3); ctx.fillStyle = c[4]; ctx.fillRect(x - 1, y - 1, 1, 1);
+}
 /* drawn with the ship's arcs: the Arc's reach (a faint dotted ring while the aura holds nothing) and the Lance's burning lines */
 function drawSvGuns() {
   const s = run.survival; if (!s || !player || player.dead) return;
   const g = s.guns.find(q => q.w === 'A' && !q.evo);
   if (g && !lowFX) { const r = SV_GUNS.A[g.L - 1].r, c = WPN.A.ramp; ctx.globalAlpha = 0.22 + 0.08 * Math.sin(gf * 0.08); ctx.fillStyle = c[3]; for (let a = 0; a < 40; a++) { const an = a * TAU / 40 + gf * 0.01; ctx.fillRect(Math.round(player.x + Math.cos(an) * r), Math.round(player.y + Math.sin(an) * r), 1, 1); } ctx.globalAlpha = 1; }
+  for (const f of SVF) { const k = Math.min(1, f.t / 20), cc = WPN.F.ramp; ctx.globalAlpha = 0.28 * k; ctx.fillStyle = cc[2]; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, TAU); ctx.fill();
+    ctx.globalAlpha = 0.35 * k; ctx.fillStyle = cc[3]; for (let j = 0; j < 6; j++) { const a = j * 1.05 + gf * 0.03 + f.x; ctx.beginPath(); ctx.arc(f.x + Math.cos(a) * f.r * 0.5, f.y + Math.sin(a) * f.r * 0.5, f.r * 0.35, 0, TAU); ctx.fill(); } }
+  ctx.globalAlpha = 1;
   const c = WPN.L.ramp;
   for (const b of SVB) { const k = b.s ? 1 : b.t / 18, x = Math.round(b.x), y0 = Math.round(b.top), h = Math.round(b.y1 - b.top); if (h <= 0) continue;
     ctx.globalAlpha = 0.35 * k; ctx.fillStyle = c[2]; ctx.fillRect(x - 2, y0, 5, h); ctx.globalAlpha = 0.7 * k; ctx.fillStyle = c[4]; ctx.fillRect(x, y0, 1, h);
@@ -14306,7 +14373,7 @@ function svMedal(xp, mt) { /* a medal collected (or a pod's worth): XP (more in 
 /* the cards: ids 'g:S' (a gun: new, or its next level) or a passive's key. Weighted (docs/survival-design.md section 2) */
 function svCardsOK() {
   const s = run.survival, out = [];
-  for (const w of ['S', 'L', 'H', 'A']) { const g = s.guns.find(q => q.w === w); if (g ? g.L < SV.GUN_MAX && !g.evo : s.guns.length < SV.GUNS) out.push(['g:' + w, g ? 3 : 2]); }
+  for (const w of SV_GUN_ALL) { const g = s.guns.find(q => q.w === w); if (g ? g.L < SV.GUN_MAX && !g.evo : s.guns.length < SV.GUNS) out.push(['g:' + w, g ? 3 : 2]); }
   for (const k in SV_CARDS) if ((s.cards[k] || 0) < SV_CARDS[k].max && (!SV_CARDS[k].ok || SV_CARDS[k].ok())) out.push([k, s.cards[k] ? 1.5 : 1]);
   return out;
 }
@@ -21490,7 +21557,8 @@ function update() {
     { let hitC = null; for (const c of chutes) if (!c.falling && c.t >= 0 && Math.abs(s.x - c.x) < 7 && s.y > c.y - 12 && s.y < c.y + 6) { hitC = c; break; }
       if (hitC) { hitC.falling = 1; s.dead = true; addScore(100); label(hitC.x, hitC.y - 12, '100'); for (let i = 0; i < 6; i++) world.parts.push({ kind: 'spark', layer: 'a', x: hitC.x + rnd(-5, 5), y: hitC.y - 8, vx: rnd(-0.8, 0.8), vy: rnd(-0.6, 0.4), life: 14, max: 14, col: '#f6f4ee' }); sfx('hit'); continue; } }
     s.t = (s.t || 0) + 1; // (frames in flight: the Lance look animates by it)
-    { s.dd += Math.hypot(s.vx, s.vy); if (s.dd > s.rg) { s.dead = true; if (s.k === 's' || s.k === 'l') groundPuff(s.x, s.y); else world.parts.push({ kind: 'spark', layer: 'a', x: s.x, y: s.y, vx: 0, vy: 0, life: 8, max: 8, col: '#ffd0e8' }); continue; } }
+    { s.dd += Math.hypot(s.vx, s.vy); if (s.dd > s.rg) { s.dead = true; if (s.k === 'f') svFlakBurst(s); else if (s.k === 's' || s.k === 'l') groundPuff(s.x, s.y); else world.parts.push({ kind: 'spark', layer: 'a', x: s.x, y: s.y, vx: 0, vy: 0, life: 8, max: 8, col: s.k === 't' ? WPN.T.ramp[3] : '#ffd0e8' }); continue; } }
+    if (s.k === 'f' && s.dd >= s.arm && svFlakNear(s)) { s.dead = true; svFlakBurst(s); continue; } // (Survival's Flak: past its arming distance it bursts by a plane)
     if (s.k === 'h') {
       const sk = s.sk || SEEK[s.lv || 1], c = WPN.H.ramp; // (Survival: the gun level's own row)
       s.sp = Math.min(sk.top, s.sp + 0.12);
@@ -21639,7 +21707,7 @@ function update() {
 
   const vx0 = VF.on ? vfCam() : -1e9, vx1 = VF.on ? vx0 + SW : 1e9; // the Vogelfrei demo: as above the screen's top edge, nothing wholly beyond its sides can be hit (the shots fly on into the wide world)
   for (const s of world.shots) {
-    if (s.dead) continue;
+    if (s.dead || s.k === 'f') continue; // (the Flak's shells never hit directly: they burst, svFlakBurst)
     scorer = s.o || 1;
     for (const e of world.enemies) {
       if (e.dead || e.dying || (e.y < 4 && e.type !== 'boss') || e.untarget || (e.type !== 'boss' && (e.x + (e.hw || 0) < vx0 || e.x - (e.hw || 0) > vx1))) continue;
@@ -21657,6 +21725,7 @@ function update() {
         if (s.kb && !e.big && !e.ground && !e.dying && !e.dead) { const v = Math.hypot(s.vx, s.vy) || 1; e.x += s.vx / v * s.kb; e.y += s.vy / v * s.kb; } // (the Scatter's knockback, along the pellet)
         if (s.k === 'h' && (s.sk || SEEK[s.lv || 1]).splash) seekBurst(s, e);
         if (s.split) svSplit(s, e);
+        if (s.bounce && !s.dead) svBounce(s);
         break;
       }
     }
@@ -23997,7 +24066,8 @@ function renderMain() {
         ctx.fillStyle = c[4]; ctx.fillRect(x, y, w, 14);
         ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(s.x) - Math.max(0, (w >> 2)), y, Math.max(1, w >> 1), 14);
       } else drawLance(s);
-    } else drawSeeker(s);
+    } else if (s.k === 't' || s.k === 'f') drawSvShot(s);
+    else drawSeeker(s);
   }
   drawBeam();
   drawPlayerArcs();

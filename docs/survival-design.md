@@ -268,7 +268,7 @@ Loop 2 is the harder run: the veteran bot would have been shot down in every lev
 
 ## 13. v0.9: weapon variety (owner: "most weapons are too similar in survivor mode"; "the distance the shots travel should start much lower, cooldown between shots longer in the beginning, spread of weapon")
 
-The four existing guns are built (build 1.2.6.96): each fires from its own level table. The new guns, evolutions and cards further down are still a proposal.
+The four existing guns are built (build 1.2.6.96): each fires from its own level table. The first two new guns, the Heckschütze and the Flak, are built too (build 1.2.6.97). The other new guns, the evolutions and the cards further down are still a proposal.
 
 ### Why the guns feel the same
 
@@ -373,6 +373,50 @@ The four existing guns are built (build 1.2.6.96): each fires from its own level
 
 The plain bot's runs keep loop 1's length (about 26 to 29 minutes with the bosses). The first boss is the slow one now (130 to 180 s, was about 110): the ship starts weak, as asked. The veteran bot, which closes in with human limits, is about two ship levels behind the old guns and about 3.5 minutes longer; if playtests agree, the first levels' damage is the dial (the Scatter's and the Lance's levels 1 to 4).
 
+### The Heckschütze and the Flak (built)
+
+Two more rows in `SV_GUNS` (`T`, `F`), offered like the others (`SV_GUN_ALL`). Neither has an evolution yet; at level 10 they stay as they are. Neither has a Talon form: the Talons keep the first gun's (the Scatter's).
+
+**Heckschütze (tail gunner): behind and beside the ship.** It aims at the nearest plane behind the ship or beside it (no more than 8 px ahead) within its range, and holds its fire while there is none: it never shoots forward and never at a boss. A red tracer. In-game name HECKSCHUETZE (the pixel font has no Ü).
+
+| Level | Barrels (0.44 rad apart) | Range | Cooldown | Damage | Extra |
+|---|---|---|---|---|---|
+| 1 | 1 | 25 % H | 30 | 4 | |
+| 2 | 1 | 28 % | 27 | 4 | |
+| 3 | 1 | 32 % | 24 | 4.5 | |
+| 4 | 2 | 32 % | 24 | 4.5 | |
+| 5 | 2 | 36 % | 21 | 5 | |
+| 6 | 2 | 40 % | 18 | 5 | |
+| 7 | 3 | 40 % | 18 | 5.5 | |
+| 8 | 3 | 45 % | 15 | 6 | |
+| 9 | 3 | 50 % | 12 | 6.5 | |
+| 10 | 3 | 50 % | 10 | 7 | a shot that hits turns once to the nearest plane within 90 px (`svBounce`) |
+
+**Flak: far ahead, in groups, air only.** A shell (4.5 px a frame) can't burst in the first 40 % of its range; past that it bursts when a plane is within 60 % of its blast, and at the end of its range anyway (`SV_FLAK`). The burst hurts every plane and boss part within the blast, never the ground. Never a direct hit. A pale ball that blinks once armed; a burst throws a ring of sparks.
+
+| Level | Shells (0.25 rad apart) | Range | Blast | Cooldown | Damage a burst | Extra |
+|---|---|---|---|---|---|---|
+| 1 | 1 | 45 % H | 16 px | 60 | 10 | |
+| 2 | 1 | 45 % | 18 | 56 | 10.5 | |
+| 3 | 1 | 50 % | 20 | 52 | 11 | |
+| 4 | 1 | 50 % | 22 | 48 | 11.5 | |
+| 5 | 1 | 55 % | 24 | 44 | 12 | |
+| 6 | 2 | 55 % | 24 | 42 | 13 | |
+| 7 | 2 | 60 % | 26 | 38 | 14 | |
+| 8 | 2 | 60 % | 28 | 34 | 15 | |
+| 9 | 2 | 65 % | 30 | 30 | 16 | |
+| 10 | 2 | 65 % | 32 | 26 | 17 | a burst leaves a cloud for 1 s that hurts the planes in it (15 % of a burst every 10 frames) |
+
+**Measured** (`tests/survival-balance.mjs`, loop 1, the Iron Forest route, plain bot, one run each):
+
+| Build | Ship level at the end of levels 1 / 2 / 3 / 4 / 6 | Boss fights (levels 1, 2, 3, 4, 6) | First evolution | The run, with the last boss |
+|---|---|---|---|---|
+| S, F, T (`--guns STF`) | 5 / 11 / 14 / 18 / 19 | 217, 118, 120, 146, 147 s | none | about 28:30 |
+| S, F, H (the draft's own) | 6 / 11 / 14 / 19 / 20 | 200, 118, 96, 261, 274 s | 19:39 | about 31:50 |
+| S, H, T (the draft's own) | 6 / 10 / 14 / 17 / 20 | 191, 303, 159, 214, 836 s | 30:29 | about 44:20 |
+
+**Open: the Heckschütze in boss fights.** A boss is always ahead, so the tail gun adds nothing to its fight (only to the escorts that come from behind). In the third run the Seekers evolved only 3 s into the last fight and the bot took 82 hits; that fight took 14 minutes. Options: leave it (a rear gun is a choice with a cost), let it turn to the nearest plane anywhere when nothing is behind, or give it something against bosses at level 10.
+
 ### New guns (proposal)
 
 Each covers an area or direction the others don't:
@@ -399,5 +443,6 @@ Heckschütze and Flak are the cheapest to build first: a `pshot` with another an
 
 ### What comes next
 
-- The new guns, Heckschütze and Flak first: a row table each, fired from `svGunFire`.
+- Decide the Heckschütze's boss fights (above).
+- The other new guns: a row table each, fired from `svGunFire`.
 - Then the evolutions and cards above.

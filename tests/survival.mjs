@@ -16,7 +16,8 @@
 //  11. the clock: the boss comes at about 3:00.
 //  12. the 224 option: W 224, no wide camera.
 //  v0.7: medal XP by kind, at most 3 medals a squadron, elite/Wing/boss medals, hits rising with the clock, a boss's doubled health and its escort.
-//  v0.9: the guns' level tables: range, fire rate and spread by level, the Lance's pierce, the Seekers turning to planes below, the Arc's aura and stun, the card lines, the super forms unchanged.
+//  v0.9: the guns' level tables: range, fire rate and spread by level, the Lance's pierce, the Seekers turning to planes below, the Arc's aura and stun, the card lines, the super forms unchanged;
+//        the new guns: the Heckschütze (fires only behind and beside the ship, more barrels, the bounce) and the Flak (no burst up close, bursts by planes, air only, clouds).
 //  13. nothing left behind: after the title run.survival is null, W 224; a Campaign afterwards has no Survival and a hit kills.
 import { chromium } from 'playwright';
 const PAGE = process.env.STARFALL_URL || 'http://localhost:8000/';
@@ -374,7 +375,7 @@ const GUN = (w, L, pts, F, fire = 0) => J(`(() => { const s = run.survival; s.gu
     for (const q of world.shots) if (q.svg === '${w}' && q.rg) { maxRg = Math.max(maxRg, q.rg); maxDd = Math.max(maxDd, q.dd || 0); } }
   const r = { dmg: es.map((e, i) => Math.round(hp0[i] - e.hp)), shots: run.stats.shots - sh0, eb, rgH: maxRg / H, ddOver: maxDd > maxRg + 8, svb: SVB.length };
   world.enemies.length = 0; world.shots.length = 0; world.ebul.length = 0; return JSON.stringify(r); })()`);
-const TB = await J(`(() => { const ok = ['S', 'L', 'H', 'A'].every(w => SV_GUNS[w].length === 10), lines = {}; for (const w of ['S', 'L', 'H', 'A']) lines[w] = [2, 3, 4, 5, 6, 7, 8, 9, 10].map(L => svGunLine(w, L));
+const TB = await J(`(() => { const ok = SV_GUN_ALL.every(w => SV_GUNS[w].length === 10), lines = {}; for (const w of SV_GUN_ALL) lines[w] = [2, 3, 4, 5, 6, 7, 8, 9, 10].map(L => svGunLine(w, L));
   const s = run.survival; s.guns = [{ w: 'L', L: 6, evo: false }]; const card = svCardInfo('g:L'); return JSON.stringify({ ok, lines, card }); })()`);
 ok(TB.ok && Object.values(TB.lines).every(a => a.every(x => x.length > 0)), `every gun has 10 levels and every level's card names its change (Lance: ${TB.lines.L.join(' / ')})`);
 ok(TB.card[3].startsWith(TB.lines.L[5]), `a carried gun's card shows the next level's change (${TB.card[2]}: ${TB.card[3]})`);
@@ -396,6 +397,28 @@ const ST9 = await GUN('A', 9, [[0, 30]], 120, 1), ST10 = await GUN('A', 10, [[0,
 ok(ST9.eb >= 4 && ST10.eb === 0, `the Arc's level 10 stuns: the plane it holds stops firing (level 9: ${ST9.eb} bullets, level 10: ${ST10.eb})`);
 const EV9 = await J(`(() => { const s = run.survival; s.guns = [{ w: 'S', L: 10, evo: true }]; s.guns[0].cd = 0; world.shots.length = 0; svFire(); const r = world.shots.filter(q => q.svg === 'S'); const o = { n: r.length, sup: r.every(q => q.bd !== undefined) }; world.shots.length = 0; return JSON.stringify(o); })()`);
 ok(EV9.n >= 13 && EV9.sup, `an evolved gun still fires the super form (${EV9.n} super pellets)`);
+ok(TB.lines.T.length === 9 && TB.lines.F.length === 9, `the Heckschütze's and the Flak's cards too (Flak: ${TB.lines.F.join(' / ')})`);
+const T1 = await GUN('T', 1, [[0, 60]], 180), T1b = await GUN('T', 1, [[20, -40]], 180), T1s = await GUN('T', 1, [[-70, 5]], 180);
+ok(T1.shots === 0 && T1.dmg[0] === 0, `the Heckschütze holds its fire with nothing behind (a plane ahead: ${T1.shots} shots)`);
+ok(T1b.dmg[0] > 0 && T1b.shots >= 5 && T1b.shots <= 7 && T1s.dmg[0] > 0, `it shoots a plane behind (${T1b.dmg[0]} damage, ${T1b.shots} shots in 3 s) and one beside the ship (${T1s.dmg[0]})`);
+const T4 = await GUN('T', 4, [[0, -40]], 120), T10 = await GUN('T', 10, [[0, -40], [50, -60]], 120);
+ok(T4.shots >= 2 * 4 && T10.dmg[1] > 0, `more barrels from level 4 (${T4.shots} shots in 2 s), and at level 10 a shot bounces on to a second plane (${T10.dmg})`);
+const F1 = await GUN('F', 1, [[0, 30]], 120), F1f = await GUN('F', 1, [[0, 120], [8, 124], [-8, 116]], 120);
+ok(F1.dmg[0] === 0 && F1f.dmg.every(d => d > 0), `the Flak does nothing up close (a plane 30 px ahead: ${F1.dmg[0]}) and bursts among planes further out (${F1f.dmg})`);
+const FG = await J(`(() => { const s = run.survival; s.guns = [{ w: 'F', L: 1, evo: false }]; world.enemies.length = 0; world.shots.length = 0; const px = player.x, py = Math.round(H * 0.72);
+  const a = E('svDummy', { x: px, y: py - 120, hp: 1e6 }), g = E('svDummy', { x: px + 6, y: py - 120, hp: 1e6, ground: true }); world.enemies.push(a, g); const a0 = a.hp, g0 = g.hp;
+  for (let i = 0; i < 120; i++) { player.inv = 999; s.hp = s.max; player.x = px; player.y = py; a.x = px; a.y = py - 120; g.x = px + 6; g.y = py - 120; update(); }
+  const r = { air: Math.round(a0 - a.hp), ground: Math.round(g0 - g.hp) }; world.enemies.length = 0; return JSON.stringify(r); })()`);
+ok(FG.air > 0 && FG.ground === 0, `the Flak's bursts hurt planes, not the ground (air ${FG.air}, ground ${FG.ground})`);
+const F10 = await J(`(() => { const s = run.survival; s.guns = [{ w: 'F', L: 10, evo: false }]; world.enemies.length = 0; world.shots.length = 0; SVF.length = 0; const px = player.x, py = Math.round(H * 0.72);
+  const a = E('svDummy', { x: px, y: py - 200, hp: 1e6 }); world.enemies.push(a); let n = 0;
+  for (let i = 0; i < 90; i++) { player.inv = 999; s.hp = s.max; player.x = px; player.y = py; a.x = px; a.y = py - 200; update(); n = Math.max(n, SVF.length); }
+  world.enemies.length = 0; world.shots.length = 0; s.guns = [{ w: 'S', L: 1, evo: false }]; for (let i = 0; i < 80; i++) { player.inv = 999; update(); } const left = SVF.length; return JSON.stringify({ n, left }); })()`);
+ok(F10.n > 0 && F10.left === 0, `the Flak's level 10 leaves clouds (${F10.n} at once) that clear after a second (${F10.left} left)`);
+const MIX = await J(`(() => { const s = run.survival; s.guns = [{ w: 'S', L: 5, evo: false }, { w: 'T', L: 6, evo: false }, { w: 'F', L: 6, evo: false }]; world.enemies.length = 0; s.cd = 0;
+  let err = ''; try { for (let i = 0; i < 1200; i++) { player.inv = 999; s.hp = s.max; if (s.pick) svChoose(0); if (s.crate) svCrateClose(); update(); render(); } } catch (e) { err = String(e); }
+  return JSON.stringify({ err, g: s.tele.gdmg, wpn: player.wpn }); })()`);
+ok(!MIX.err && MIX.wpn === 'S', `20 s of a live level with Scatter, Heckschütze and Flak, drawn every frame: no error, the Talons keep the Scatter (${MIX.err || JSON.stringify(MIX.g)})`);
 await peek('(delete ENT.svDummy, toTitle(), 0)');
 
 await browser.close();
