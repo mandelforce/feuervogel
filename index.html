@@ -13909,6 +13909,7 @@ const SV = {
   GRACE: 120 * 60, // the run's opening: hits cost half at 0:00, rising to the full cost at 2:00 (the ship starts at its weakest; v0.7 kept it: a veteran-like bot lost 157 HP in level 1 with 1:00)
   PULL: 18, // the medals' pull radius without the Magnet card; each card adds 22
   LASER_T: 100 / (45 * 60), LASER_MEDAL: 5, // the laser meter: full in 45 s by itself, each medal adds 5 %
+  NEW_GUNS_W: 10, // v0.9c: the weight all new-gun cards share in a draw (an owned gun's next level weighs 3; with six guns, five new ones weighed 2 each)
   TANKS: 0.25, // v0.9b: the share of ground spawns that first try a tank convoy on the road below (when it has room: 5 tanks + loop)
   SQ_MIN: 3, // a squadron is at least this many planes; only a whole squadron shot down drops medals (owner)
   SQ_MEDALS: 3, // ... and at most this many (owner: "a squadron gives max 3 medals"); a popcorn line of 8 or more makes one of them silver
@@ -14528,7 +14529,8 @@ function svMedal(xp, mt) { /* a medal collected (or a pod's worth): XP (more in 
 /* the cards: ids 'g:S' (a gun: new, or its next level) or a passive's key. Weighted (docs/survival-design.md section 2) */
 function svCardsOK() {
   const s = run.survival, out = [];
-  for (const w of SV_GUN_ALL) { const g = s.guns.find(q => q.w === w); if (g ? g.L < SV.GUN_MAX && !g.evo : s.guns.length < SV.GUNS) out.push(['g:' + w, g ? 3 : 2]); }
+  const nNew = SV_GUN_ALL.filter(w => !s.guns.some(q => q.w === w)).length, wNew = Math.min(2, SV.NEW_GUNS_W / Math.max(1, nNew)); /* (v0.9c: twelve guns; the new ones share a fixed weight, so a gun you have still comes up to level) */
+  for (const w of SV_GUN_ALL) { const g = s.guns.find(q => q.w === w); if (g ? g.L < SV.GUN_MAX && !g.evo : s.guns.length < SV.GUNS) out.push(['g:' + w, g ? 3 : wNew]); }
   for (const k in SV_CARDS) if ((s.cards[k] || 0) < SV_CARDS[k].max && (!SV_CARDS[k].ok || SV_CARDS[k].ok())) out.push([k, s.cards[k] ? 1.5 : 1]);
   return out;
 }
