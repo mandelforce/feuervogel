@@ -7222,7 +7222,7 @@ function rsRun(o, k, fn) { const po = rsObj, pk = rsKey; rsObj = o; rsKey = k; t
 const onStream = (on, fn) => function (...a) { const was = simOn; simOn = on; try { return fn.apply(this, a); } finally { simOn = was; } };
 // fx(): run a visual-effect block on the free stream. Used where an effect only runs when lowFX is off (a speed setting that differs between devices).
 const fx = fn => onStream(false, fn)();
-const VERSION = '1.2.6.100'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
+const VERSION = '1.2.6.101'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
 const FRAME2 = document.documentElement.classList.contains('standalone') ? 0 : 12; // the 6px frame on both sides (none in the Home Screen app)
 /* W: the width of the world the game is flown in; SW: the screen's (the canvas, the HUD, the menus). They are the same 224, except in the Vogelfrei demo
    (VF, Settings > Vogelfrei demo), whose world is twice as wide: W is 448 while it runs, and the screen shows a 224 px window of it (vfCam). */
@@ -13934,7 +13934,7 @@ const SV = {
 };
 const SV_TIER = [1, 1, 2, 2, 3, 3, 4, 4, 4, 4]; // a gun's level (1 to 10) as the weapon's own tier (its look and pattern)
 const svGunDmg = g => g.evo ? 1.25 : 1 + 0.15 * (g.L - 1); // and its damage (an evolved gun is the super form, already strong)
-const SV_EVO = { HORNISSE: ['S', 'H'], GEWITTER: ['L', 'A'] }; // two matching guns at level 10 evolve together into the super weapon forms
+const SV_EVO = { HORNISSE: ['S', 'H'], GEWITTER: ['L', 'A'], PHOENIX: ['W', 'Z'], SPERRFEUER: ['F', 'M'], KARUSSELL: ['O', 'B'] }; // two matching guns at level 10 evolve together: the first two into the super weapon forms; v0.9d's three keep their level 10 and gain a trait together (svEvoOn)
 const svPartner = w => { for (const k in SV_EVO) { const P = SV_EVO[k]; if (P.includes(w)) return { name: k, w: P[0] === w ? P[1] : P[0] }; } return null; };
 /* v0.9 (docs/survival-design.md section 13): each gun's levels as a table, one row a level (1 to 10). A gun that has not evolved fires from its
    row (svGunFire), not through the Campaign's firing(): every level changes something you can see, and every gun starts short, slow and narrow.
@@ -13981,6 +13981,15 @@ const SV_GUNS = {
   Z: svCols({ life: [30, 36, 42, 48, 54, 60, 66, 72, 80, 90], wd: [5, 5, 6, 6, 7, 7, 8, 8, 9, 10], cd: [8, 8, 8, 7, 7, 7, 6, 6, 6, 5],
     dmg: [2, 2.2, 2.4, 2.6, 2.8, 3, 3.2, 3.5, 3.8, 4.2], spark: [0, 0, 0, 0, 0, 0, 0, 0, 0, 1] })
 };
+const svEvoOn = n => { const s = run.survival; return !!s && s.evos.includes(n); }; /* (v0.9d: PHOENIX, SPERRFEUER, KARUSSELL: the trait an evolved pair adds) */
+const SV_EVOX = { phxR: 26, phxK: 4, phxT: 90, sperrN: 3, sperrT: 150, sperrK: 0.6, karCd: 14, karRg: 0.35, karK: 1.5 }; // PHOENIX: a burning plane going down bursts (26 px, 4 x the flame's hit at level 10) and the trail sets planes alight for 1.5 s; SPERRFEUER: a Flak burst leaves 3 hunting mines (2.5 s, 60 % of a level 10 mine); KARUSSELL: each orb fires outward every 14 frames (35 % of the width, 1.5 x an orb's touch)
+/* a gun's row as it fires (v0.9d): its level's (an evolved gun: level 10's), with the Reach, Calibre and Ammo cards applied */
+const SVROW = new Map();
+function svRow(g) {
+  const s = run.survival, L = g.evo ? SV.GUN_MAX : g.L, B = SV_GUNS[g.w][L - 1], rc = s.reach || 1, cc = s.cal || 1, am = s.ammo | 0; if (rc === 1 && cc === 1 && !am) return B;
+  const k = g.w + L + ':' + rc + ':' + cc + ':' + am; let R = SVROW.get(k); if (R) return R; R = Object.assign({}, B);
+  for (const f of ['rg', 'r', 'len', 'sees']) if (R[f]) R[f] *= rc; for (const f of ['blast', 'sz', 'splash', 'w', 'wd']) if (R[f]) R[f] *= cc; if (R.n && am) R.n += am; SVROW.set(k, R); return R;
+}
 const SVM = [], SVU = [], SVZ = [], SVHIT = {}, svHitMap = w => SVHIT[w] || (SVHIT[w] = new WeakMap()); // v0.9c: the Minenleger's mines, the Bumerang's blades, the Feuerspur's trail, and the orbs' and the trail's last hit on each (display and damage, never in the snapshot: a gun in run.survival holds plain data only)
 const SV_GFX = { mineToss: -1.8, flameBoss: 1.4, mineArm: 20, mineCap: 16, mineSeek: 70, blade: 3.5, loopT: 36, loopR: 14, burnEvery: 15, burnK: 0.33, spreadR: 22, trailDrift: 0.5, sparkEvery: 30 }; // (a mine is tossed ahead at 1.8 px a frame and slows; the flame reaches boss parts from 1.4 times its length; the frames a mine needs to arm, at most this many mines, how far a hunting mine sees; a blade's speed px a frame, level 10's circle; a burning plane hurts a third of a hit every 15 frames, sets alight within 22 px; the trail drifts back 0.5 px a frame, throws sparks every 30)
 const SV_FLAK = { arm: 0.4, fuse: 0.6, sp: 4.5, cloudT: 60, cloudK: 0.15 }; // Flak: a shell can't burst in the first 40 % of its range; past it, it bursts when a plane is within 60 % of the blast; 4.5 px a frame; level 10's cloud lasts 1 s and hurts 15 % of a burst every 10 frames
@@ -14075,7 +14084,11 @@ const SV_CARDS = {
   magnet: { ic: 'o', c: '#f4d050', name: 'Magnet', d: 'Pulls medals in', max: 3, apply: s => { s.magnet++; } },
   laser: { ic: '|', c: '#4ccfae', name: 'Capacitor', d: 'Laser charges 35% faster', max: 3, apply: s => { s.lchg += 0.35; } },
   talon: { ic: 'v', c: '#a8f6dc', name: 'Talon', d: 'A wing drone', max: 2, ok: () => !!player && player.drones < 2, apply: () => { const p = player, d = p.dr[p.drones]; d.x = p.x; d.y = p.y; p.drones++; sfx('drone'); } },
-  nova: { ic: 'x', c: '#bba4ff', name: 'Nova', d: '+1 Nova bomb', max: 99, ok: () => run.bombs < 6, apply: () => { run.bombs++; } }
+  nova: { ic: 'x', c: '#bba4ff', name: 'Nova', d: '+1 Nova bomb', max: 99, ok: () => run.bombs < 6, apply: () => { run.bombs++; } },
+  /* v0.9d (docs/survival-design.md section 13): cards that mean something now that range is short; they change every gun's row as it fires (svRow), not an evolved Campaign form */
+  reach: { ic: '^', c: '#9ad8ff', name: 'Reach', d: 'Gun range +15%', max: 3, apply: s => { s.reach = +((s.reach || 1) + 0.15).toFixed(2); } },
+  cal: { ic: '@', c: '#ffb070', name: 'Calibre', d: 'Blasts, orbs and bolts +20%', max: 3, apply: s => { s.cal = +((s.cal || 1) + 0.2).toFixed(2); } },
+  ammo: { ic: '=', c: '#e8e8a0', name: 'Ammo', d: '+1 pellet, missile, orb or mine', max: 2, ok: () => run.survival.guns.some(g => !(g.evo && 'SLHA'.includes(g.w)) && SV_GUNS[g.w] && SV_GUNS[g.w][0].n), apply: s => { s.ammo = (s.ammo | 0) + 1; } }
 };
 const SV_GUN_IC = { S: 'S', L: 'L', H: 'H', A: 'A', T: 'T', F: 'F', O: 'O', M: 'M', B: 'B', U: 'U', W: 'W', Z: 'Z' }, SV_GUN_ALL = ['S', 'L', 'H', 'A', 'T', 'F', 'O', 'M', 'B', 'U', 'W', 'Z']; // (v0.9: T the Heckschütze, F the Flak; v0.9c: O Trabant, M Minenleger, B Breitseite, U Bumerang, W Flammenwerfer, Z Feuerspur; Survival's own)
 const SV_MEDAL_RAMP = { b: ['#3a1e0a', '#6a3a16', '#9c5e2a', '#c8864a', '#ecbc88'], s: ['#3a4048', '#646e7a', '#9aa4b0', '#cfd6de', '#ffffff'] }; // v0.7: the bronze (ordinary) and silver medals; gold is RP.yel, bigger and glowing
@@ -14089,7 +14102,7 @@ function svNew() {
   SVB.length = 0; SVF.length = 0; SVM.length = 0; SVU.length = 0; SVZ.length = 0; for (const k in SVHIT) delete SVHIT[k]; svArcKey = null;
   return { hp: SV.HP, max: SV.HP, xp: 0, lv: 1, need: SV.NEED0, t: 0, T: 0, lvN: 1, encI: 0, cd: 120, restKit: -1, eliteP: -1, pick: null, crate: null, crateAt: 0, route: null, crateI: 0, eliteN: 0, w: 448,
     cards: {}, guns: [{ w: 'S', L: 1, evo: false }], evos: [], laser: 0, loop: 0,
-    armor: 0, regen: 0, dmg: 1, rate: 1, magnet: 0, lchg: 1, hitF: -999, sqN: 0, sqs: {}, end: null,
+    armor: 0, regen: 0, dmg: 1, rate: 1, magnet: 0, lchg: 1, reach: 1, cal: 1, ammo: 0, hitF: -999, sqN: 0, sqs: {}, end: null,
     tele: { dmg: [], crit: 0, kits: 0, hits: 0, sq: 0, picks: [], wpn: {}, lasers: 0, crates: 0, orbs: 0, evo: [], lvT: [], gdmg: {}, kills: [], chain: 0, low: null } };
 }
 function svStartShip() { /* the lowest tier: Scatter level 1, no Talons (owner) */
@@ -14144,7 +14157,7 @@ function svFire() {
   const s = run.survival, p = player;
   for (let i = 0; i < s.guns.length; i++) {
     const g = s.guns[i]; g.x = p.x; g.y = p.y; g.bank = p.bank; g.wpn = g.w;
-    if (!g.evo && SV_GUNS[g.w]) { if (g.cd === undefined) g.cd = 0; svDmgW = g.w; try { svGunFire(g, SV_GUNS[g.w][g.L - 1], i > 0); } finally { svDmgW = ''; } continue; } /* (v0.9: the level tables) */
+    if (SV_GUNS[g.w] && !(g.evo && 'SLHA'.includes(g.w))) { if (g.cd === undefined) g.cd = 0; svDmgW = g.w; try { svGunFire(g, svRow(g), i > 0); } finally { svDmgW = ''; } continue; } /* (v0.9: the level tables; v0.9d: an evolved gun of Survival's own fires its level 10, svRow) */
     if (g.evo) { g.lvl = 4; g.sup = SUP_MAX; g.supT = 1e9; } else { g.lvl = SV_TIER[g.L - 1]; g.sup = 0; g.supT = 0; }
     if (g.cd === undefined) { g.cd = 0; g.mcd = 0; }
     const n0 = world.shots.length, k = svGunDmg(g); svGunK = k;
@@ -14166,7 +14179,7 @@ function svGunFire(g, R, two) {
   let tg = null; if (g.w === 'T' && !(tg = svRearTarget(p, R.rg * H))) return; /* (the tail gun holds its fire until something is behind the ship or to its sides) */
   g.cd = fcd(R.cd);
   if (g.w === 'T') { const a0 = Math.atan2(tg.y - p.y, tg.x - p.x); for (let i = 0; i < R.n; i++) { const a = a0 + (i - (R.n - 1) / 2) * R.sp; world.shots.push({ x: p.x, y: p.y + 4, vx: Math.cos(a) * 6, vy: Math.sin(a) * 6, a, dmg: R.dmg, k: 't', w: 3, h: 4, mark: R.mark }); } }
-  else if (g.w === 'F') for (let i = 0; i < R.n; i++) { const a = up + (i - (R.n - 1) / 2) * R.sp; world.shots.push({ x: p.x, y: p.y - 8, vx: Math.cos(a) * SV_FLAK.sp, vy: Math.sin(a) * SV_FLAK.sp, a, dmg: R.dmg, k: 'f', w: 4, h: 4, blast: R.blast, arm: R.rg * H * SV_FLAK.arm, cloud: R.cloud }); }
+  else if (g.w === 'F') for (let i = 0; i < R.n; i++) { const a = up + (i - (R.n - 1) / 2) * R.sp; world.shots.push({ x: p.x, y: p.y - 8, vx: Math.cos(a) * SV_FLAK.sp, vy: Math.sin(a) * SV_FLAK.sp, a, dmg: R.dmg, k: 'f', w: 4, h: 4, blast: R.blast, arm: R.rg * H * SV_FLAK.arm, cloud: R.cloud, sperr: svEvoOn('SPERRFEUER') }); }
   else if (g.w === 'S') for (let i = 0; i < R.n; i++) { const o = i - (R.n - 1) / 2; Object.assign(pshot(p.x, p.y - 8, up + o * R.sp, 6, R.dmg), { sl: T, rk: R.n > 1 ? Math.abs(o) / ((R.n - 1) / 2) : 0, pb: R.pb, kb: R.kb, pierce: R.pierce }); }
   else if (g.w === 'L') { const b = { x: p.x, y: p.y - 12, vx: 0, vy: -7.5, dmg: R.dmg, k: 'l', w: R.w, h: 14, lv: T, pierce: R.pierce }; world.shots.push(b); if (R.burn) SVB.push({ s: b, x: b.x, y1: b.y, top: b.y, t: 18, age: 0, dmg: R.dmg * 0.12 }); }
   else if (g.w === 'H') for (let i = 0; i < R.n; i++) { /* (from the sides, alternating; more missiles leave at wider angles) */
@@ -14237,6 +14250,9 @@ function svFlakBurst(s) {
   if (!lowFX) for (let k = 0; k < 12; k++) { const a = k * TAU / 12; world.parts.push({ kind: 'spark', layer: 'a', x: s.x + Math.cos(a) * r * 0.5, y: s.y + Math.sin(a) * r * 0.5, vx: Math.cos(a) * r / 14, vy: Math.sin(a) * r / 14, life: 8, max: 8, col: k % 2 ? c[3] : c[4] }); }
   sfx('gun');
   if (s.cloud) SVF.push({ x: s.x, y: s.y, r: r * 0.8, t: SV_FLAK.cloudT, dmg: s.dmg * SV_FLAK.cloudK });
+  if (s.sperr) { const M = svRow({ w: 'M', L: SV.GUN_MAX }); for (let k = 0; k < SV_EVOX.sperrN; k++) { const a = k * TAU / SV_EVOX.sperrN + rnd(-0.4, 0.4); /* (SPERRFEUER: the burst scatters hunting mines) */
+      SVM.push({ x: s.x + Math.cos(a) * r * 0.7, y: s.y + Math.sin(a) * r * 0.7, vy: 0, t: SV_EVOX.sperrT, life: SV_EVOX.sperrT, arm: 8, blast: M.blast, dmg: M.dmg * SV_EVOX.sperrK, seek: 1 }); }
+    while (SVM.length > SV_GFX.mineCap + 8) SVM.shift(); }
 }
 /* the Lance's level 10: the line a bolt leaves burns for 0.3 s after it has gone (a hit every 6 frames on what is on it) */
 function svBurnTick() {
@@ -14272,6 +14288,12 @@ function svZone(x, y, r, dmg, w, o) {
 }
 /* the nearest plane to (x, y) within r px that passes ok(e) (no ground, no boss) */
 function svNearPlane(x, y, r, ok) { let best = null, bd = r * r; for (const e of world.enemies) { if (!arcOpen(e) || e.ground || e.type === 'boss' || e.type === 'secret' || e.type === 'camo' || e.y < 4 || vfOffScreen(e.x) || (ok && !ok(e))) continue; const d = (e.x - x) ** 2 + (e.y - y) ** 2; if (d < bd) { bd = d; best = e; } } return best; }
+/* PHOENIX: a burning plane going down bursts, hurting and setting alight what is round it (each burst once: svSqKill marks the plane) */
+function svPhoenix(e) {
+  const x = e.x, y = e.y, d = SV_GUNS.W[9].dmg * SV_EVOX.phxK; e.svFire = null;
+  svZone(x, y, SV_EVOX.phxR, d, 'W', { on: (o, q) => { if (!q && !o.svFire && !o.dead && !o.dying) o.svFire = { t: SV_EVOX.phxT, dmg: SV_GUNS.W[9].dmg * SV_GFX.burnK * (SV_GFX.burnEvery / SV_GUNS.W[9].cd) * 3, sp: 0 }; } });
+  boom(x, y, 10, 'a'); if (!lowFX) for (let k = 0; k < 10; k++) { const a = k * TAU / 10; world.parts.push({ kind: 'spark', layer: 'a', x, y, vx: Math.cos(a) * 1.8, vy: Math.sin(a) * 1.8, life: 12, max: 12, col: RP.fire[3 + (k & 1)] }); }
+}
 const SV_OWN = {
   O(g, R) { /* Trabant: the orbs circle the ship; each hurts what it touches once every cd frames (Gun speed: more often); level 10 eats small bullets */
     const p = player; g.ang = ((g.ang || 0) + R.spin) % TAU; g.orbs = [];
@@ -14279,6 +14301,8 @@ const SV_OWN = {
       if (svZone(x, y, R.sz, R.dmg, 'O', { key: svHitMap('O'), every: fcd(R.cd) }) && !lowFX) world.parts.push({ kind: 'spark', layer: 'a', x, y, vx: Math.cos(a) * 0.8, vy: Math.sin(a) * 0.8, life: 7, max: 7, col: WPN.O.ramp[4] });
       if (R.eat) for (const b of world.ebul) if (!b.dead && (b.kind === 's' || b.kind === 'B') && !b.big && (b.x - x) ** 2 + (b.y - y) ** 2 < (R.sz + 2) ** 2) { b.dead = true; world.parts.push({ kind: 'spark', layer: 'a', x: b.x, y: b.y, vx: 0, vy: 0, life: 6, max: 6, col: '#ffffff' }); } }
     g.sz = R.sz;
+    if (g.evo && svEvoOn('KARUSSELL') && (g.kc = (g.kc | 0) - 1) <= 0) { g.kc = fcd(SV_EVOX.karCd); /* (KARUSSELL: each orb fires outward) */
+      for (let i = 0; i < R.n; i++) { const a = g.ang + i * TAU / R.n, [x, y] = g.orbs[i]; world.shots.push({ x, y, vx: Math.cos(a) * 5, vy: Math.sin(a) * 5, a, dmg: R.dmg * SV_EVOX.karK, k: 'b', w: 5, h: 4, rg: SV_EVOX.karRg * SW, svg: 'O', svk: 1 }); } }
   },
   M(g, R, two) { /* Minenleger: n mines where the ship is every cd frames */
     const p = player; if (g.cd > 0) return; g.cd = fcd(R.cd);
@@ -14306,8 +14330,8 @@ const SV_OWN = {
   Z(g, R) { /* Feuerspur: the ship leaves a burning trail; what touches it is hurt every cd frames; level 10 throws sparks forward */
     const p = player; if (gf % 2 === 0) SVZ.push({ x: p.x + rnd(-1, 1), y: p.y + 10, t: R.life, life: R.life, wd: R.wd });
     for (let i = SVZ.length - 1; i >= 0; i--) { const z = SVZ[i]; z.y += SV_GFX.trailDrift; if (--z.t <= 0 || z.y > H + 10) SVZ.splice(i, 1); }
-    if (g.cd > 0) return; g.cd = fcd(R.cd);
-    for (let i = 0; i < SVZ.length; i += 2) { const z = SVZ[i]; svZone(z.x, z.y, z.wd * (0.5 + 0.5 * z.t / z.life), R.dmg, 'Z', { key: svHitMap('Z'), every: fcd(R.cd) }); }
+    if (g.cd > 0) return; g.cd = fcd(R.cd); const phx = g.evo && svEvoOn('PHOENIX'); /* (PHOENIX: the trail sets planes alight) */
+    for (let i = 0; i < SVZ.length; i += 2) { const z = SVZ[i]; svZone(z.x, z.y, z.wd * (0.5 + 0.5 * z.t / z.life), R.dmg, 'Z', { key: svHitMap('Z'), every: fcd(R.cd), on: phx ? (e, q) => { if (!q && !e.svFire && !e.dead && !e.dying) e.svFire = { t: SV_EVOX.phxT, dmg: SV_GUNS.W[9].dmg * SV_GFX.burnK * (SV_GFX.burnEvery / SV_GUNS.W[9].cd) * 3, sp: 1 }; } : null }); }
     if (R.spark && SVZ.length && (g.sk = (g.sk | 0) + R.cd) >= SV_GFX.sparkEvery) { g.sk = 0; for (let k = 0; k < 3; k++) { const z = SVZ[(Math.random() * SVZ.length) | 0], a = -PI / 2 + rnd(-0.35, 0.35); world.shots.push({ x: z.x, y: z.y, vx: Math.cos(a) * 4.5, vy: Math.sin(a) * 4.5, a, dmg: R.dmg * 1.5, k: 'z', w: 3, h: 3, rg: H * 0.35, svg: 'Z', svk: 1 }); } }
   }
 };
@@ -14357,7 +14381,7 @@ function drawSvShot(s) {
 function drawSvGuns() {
   const s = run.survival; if (!s || !player || player.dead) return;
   const g = s.guns.find(q => q.w === 'A' && !q.evo);
-  if (g && !lowFX) { const r = SV_GUNS.A[g.L - 1].r, c = WPN.A.ramp; ctx.globalAlpha = 0.22 + 0.08 * Math.sin(gf * 0.08); ctx.fillStyle = c[3]; for (let a = 0; a < 40; a++) { const an = a * TAU / 40 + gf * 0.01; ctx.fillRect(Math.round(player.x + Math.cos(an) * r), Math.round(player.y + Math.sin(an) * r), 1, 1); } ctx.globalAlpha = 1; }
+  if (g && !lowFX) { const r = svRow(g).r, c = WPN.A.ramp; ctx.globalAlpha = 0.22 + 0.08 * Math.sin(gf * 0.08); ctx.fillStyle = c[3]; for (let a = 0; a < 40; a++) { const an = a * TAU / 40 + gf * 0.01; ctx.fillRect(Math.round(player.x + Math.cos(an) * r), Math.round(player.y + Math.sin(an) * r), 1, 1); } ctx.globalAlpha = 1; }
   { const c = WPN.T.ramp, pl = (gf >> 3) & 1, br = (x, y, w, h) => { x = Math.round(x); y = Math.round(y); w = Math.round(w) + 2; h = Math.round(h) + 2; ctx.fillStyle = pl ? '#ffffff' : c[3];
       for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { ctx.fillRect(x + sx * w - (sx > 0 ? 2 : 0), y + sy * h - (sy > 0 ? 0 : 0), 3, 1); ctx.fillRect(x + sx * w - (sx > 0 ? 0 : 0), y + sy * h - (sy > 0 ? 2 : 0), 1, 3); } };
     for (const e of world.enemies) { if (e.dead || e.dying) continue; if (e.svMark > gf) br(e.x, e.y, e.hw, e.hh); if (e.type === 'boss') for (const q of e.parts) if (q.svMark > gf && !q.dead) br(e.x + q.ox, e.y + q.oy, q.hw, q.hh); } } /* (a mark: red corner brackets, blinking) */
@@ -14492,6 +14516,7 @@ function svRevenge(e) {
 }
 function svSqKill(e) { /* startCrash and killE: a plane is down (a squadron's, a Hammer's kit, an elite's crate) */
   if (!svOn() || e.svk) return; e.svk = 1; svRevenge(e);
+  if (e.svFire && svEvoOn('PHOENIX')) svPhoenix(e); /* (v0.9d: a burning plane going down bursts) */
   if (e.type === 'wing') { svBossDown(e, true); dropMedals(e.x, e.y + 6, 3, 's'); return; } /* (the Shadow Wing: a miniboss; three silver medals) */
   if (e.elite) { const s = run.survival; if (((s.eliteK = (s.eliteK | 0) + 1) - 1) % SV.ELITE_CRATE === 0) { svDropCrate(e.x, e.y, 1); dropMedals(e.x, e.y + 8, 1, 's'); } else dropMedals(e.x, e.y, 2, 's'); feel.hitStop = Math.max(feel.hitStop, 5); feel.flashFx = Math.max(feel.flashFx, 2); } else if (e.type === 'heavy' && Math.random() < 0.5) svDropKit(e.x, e.y); /* (half the Hammers carry a repair kit) */
   const s = run.survival, q = e.sq && s.sqs[e.sq]; if (!q) return;

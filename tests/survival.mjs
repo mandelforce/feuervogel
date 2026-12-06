@@ -497,6 +497,24 @@ const MIX2 = await J(`(() => { const s = run.survival; world.enemies.length = 0;
     world.later.length = 0; if (!takeSnapshot()) snap = false; } /* (a pending wave's callback holds a snapshot back in any run: cleared, what is left is the guns' own state) */
   const g = s.tele.gdmg; s.guns = [{ w: 'S', L: 1, evo: false }]; return JSON.stringify({ err, snap, g: Object.fromEntries(Object.entries(g).map(([k, v]) => [k, Math.round(v)])) }); })()`);
 ok(!MIX2.err && MIX2.snap && ['O', 'M', 'B', 'U', 'W', 'Z'].every(w => MIX2.g[w] > 0), `15 s each of a live level with the six new guns at level 10, drawn every frame: no error, a snapshot can be taken, every gun does damage (${MIX2.err || JSON.stringify(MIX2.g)})`);
+// ---------- v0.9d: the evolutions PHOENIX, SPERRFEUER, KARUSSELL; the Reach, Calibre and Ammo cards ----------
+const RW = await J(`(() => { const s = run.survival, g = { w: 'S', L: 1, evo: false }, f = { w: 'F', L: 1, evo: false }, b0 = svRow(g), r = { rg0: b0.rg, n0: b0.n, bl0: svRow(f).blast };
+  s.reach = 1.3; s.cal = 1.4; s.ammo = 1; const b1 = svRow(g); r.rg1 = +b1.rg.toFixed(3); r.n1 = b1.n; r.bl1 = +svRow(f).blast.toFixed(1); r.same = SV_GUNS.S[0].rg === b0.rg; s.reach = 1; s.cal = 1; s.ammo = 0;
+  s.guns = [{ w: 'S', L: 1, evo: false }]; r.cards = ['reach', 'cal', 'ammo'].every(k => svCardsOK().some(c => c[0] === k)); return JSON.stringify(r); })()`);
+ok(Math.abs(RW.rg1 - RW.rg0 * 1.3) < 0.002 && RW.n1 === RW.n0 + 1 && Math.abs(RW.bl1 - RW.bl0 * 1.4) < 0.11 && RW.same && RW.cards, `the Reach, Calibre and Ammo cards change a gun's row as it fires, not its table, and are offered (${JSON.stringify(RW)})`);
+const EVO9 = await J(`(() => { const s = run.survival, r = {}; world.enemies.length = 0; world.shots.length = 0; SVM.length = 0; const px = player.x, py = Math.round(H * 0.72);
+  s.guns = [{ w: 'W', L: 10, evo: false }, { w: 'Z', L: 10, evo: false }]; s.evos = []; svEvoCheck(s.guns[0]); r.phx = s.evos.includes('PHOENIX') && s.guns.every(g => g.evo);
+  const a = E('svDummy', { x: px, y: py - 100, hp: 1e6 }), b = E('svDummy', { x: px + 10, y: py - 104, hp: 1e6 }); world.enemies.push(a, b); a.svFire = { t: 60, dmg: 1, sp: 0 }; const h0 = b.hp; svSqKill(a); r.burst = Math.round(h0 - b.hp); r.lit = !!b.svFire;
+  world.enemies.length = 0; s.guns = [{ w: 'F', L: 10, evo: false }, { w: 'M', L: 10, evo: false }]; s.evos = []; svEvoCheck(s.guns[1]); r.sperr = s.evos.includes('SPERRFEUER'); const m0 = SVM.length; svFlakBurst({ x: px, y: py - 120, blast: 24, dmg: 10, sperr: true }); r.mines = SVM.length - m0;
+  SVM.length = 0; s.guns = [{ w: 'O', L: 10, evo: false }, { w: 'B', L: 10, evo: false }]; s.evos = []; svEvoCheck(s.guns[0]); r.kar = s.evos.includes('KARUSSELL'); s.cd = 1e9;
+  for (let i = 0; i < 40; i++) { player.inv = 999; s.hp = s.max; update(); } r.orbShots = world.shots.filter(q => q.svg === 'O').length;
+  let err = ''; try { for (const set of [['W', 'Z', 'PHOENIX'], ['F', 'M', 'SPERRFEUER'], ['O', 'B', 'KARUSSELL']]) { s.guns = [{ w: 'S', L: 4, evo: false }, { w: set[0], L: 10, evo: true }, { w: set[1], L: 10, evo: true }]; s.evos = [set[2]]; s.cd = 0;
+    for (let i = 0; i < 600; i++) { player.inv = 999; s.hp = s.max; if (s.pick) svChoose(0); if (s.crate) svCrateClose(); update(); render(); } } } catch (e) { err = String(e); }
+  r.err = err; s.guns = [{ w: 'S', L: 1, evo: false }]; s.evos = []; world.enemies.length = 0; return JSON.stringify(r); })()`);
+ok(EVO9.phx && EVO9.burst > 0 && EVO9.lit, `PHOENIX: the Flammenwerfer and the Feuerspur at level 10 evolve, and a burning plane going down bursts and sets its neighbour alight (${JSON.stringify(EVO9)})`);
+ok(EVO9.sperr && EVO9.mines === 3, `SPERRFEUER: a Flak burst scatters 3 mines (${EVO9.mines})`);
+ok(EVO9.kar && EVO9.orbShots > 0, `KARUSSELL: the Trabant's orbs fire outward (${EVO9.orbShots} shots in flight)`);
+ok(!EVO9.err, `10 s of a live level with each new evolution, drawn every frame: no error (${EVO9.err || 'ok'})`);
 await peek('(delete ENT.svDummy, toTitle(), 0)');
 
 await browser.close();

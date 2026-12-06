@@ -441,7 +441,7 @@ Each covers an area or direction the others don't:
 
 Heckschütze and Flak are the cheapest to build first: a `pshot` with another angle or range, and the existing explosion.
 
-### Evolutions and cards (proposal)
+### Evolutions and cards (proposal; the pairs and the cards built in v0.9d, below)
 
 - **New pairs:** Flammenwerfer + Feuerspur -> **PHÖNIX** (the trail sets planes alight, burning planes explode); Flak + Minenleger -> **SPERRFEUER** (barrage: flak bursts scatter mines); Trabant + Breitseite -> **KARUSSELL** (carousel: the orbs fire outward).
 - **A gun plus a passive card may also evolve a gun** (say, Lance + Firepower). With three gun slots a two-gun evolution uses two thirds of the build; this leaves room for more variety.
@@ -476,6 +476,15 @@ The balance bot (`tests/survival-balance.mjs`) closes in to the Trabant's circle
 **Measured** (`tests/survival-balance.mjs --skill veteran`, loop 1): the first runs, with the bot drafting only the new gun, left the Scatter at level 1 to 4 and took 13 to 25 minutes a boss (Minenleger and Flammenwerfer). Two fixes: mines are tossed ahead, the flame reaches boss parts from 1.4 times its length; and with twelve guns the new-gun cards share a fixed weight (`SV.NEW_GUNS_W` 10; an owned gun's level weighs 3), so a gun you have still comes up. After them, Scatter, Flammenwerfer, Minenleger: bosses in 56 to 183 s; the default bot (Scatter, Heckschütze, Minenleger: two rear guns) 302 to 403 s.
 
 **Medals and bullets** (owner: "only use silver and gold medals as bronze looks too close to bullets"): the ordinary medal is drawn silver, the 3 XP one gold, the 10 XP one the big glowing gold (the codes stay b, s, g); in Survival an enemy's round bullet has a yellow ring between its red core and the black outline.
+
+### Evolutions and cards (v0.9d, built; owner: "Go on")
+
+- **Three new evolutions**, each when both guns of a pair reach level 10. Unlike HORNISSE and GEWITTER (which become the Campaign's super weapon forms), both guns keep firing their level 10 row and the pair gains a trait (`SV_EVOX`):
+  - **PHOENIX** (Flammenwerfer + Feuerspur): the trail sets planes alight (1.5 s); a burning plane going down bursts (26 px, 4 x the flame's level 10 hit) and sets what is round it alight.
+  - **SPERRFEUER** (Flak + Minenleger): every Flak burst scatters 3 hunting mines round it (2.5 s, 60 % of a level 10 mine's hit).
+  - **KARUSSELL** (Trabant + Breitseite): each orb fires a shot outward every 14 frames (35 % of the screen's width, 1.5 x an orb's touch).
+- **Three new passive cards** (`SV_CARDS`), applied to every gun's row as it fires (`svRow`), never to its table or to an evolved Campaign form: **Reach** (range +15 %, 3 times; also the Arc's and the orbs' radius, the flame's length, the Seekers' sight), **Calibre** (blasts, orbs, blades, bolts and the trail +20 %, 3 times), **Ammo** (+1 pellet, missile, target, barrel, shell, orb, mine, shot a side or blade, 2 times; offered once a gun has a count).
+- Not built: a gun plus a passive card evolving a gun (the proposal above).
 
 ### What comes next
 

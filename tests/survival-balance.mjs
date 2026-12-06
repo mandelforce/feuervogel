@@ -37,7 +37,7 @@ await peek(`(() => {
   const dm0 = dropMedals; B.src = {};
   dropMedals = function (x, y, n, mt) { const st = (new Error().stack || '').split(String.fromCharCode(10))[2] || '', f = (st.match(/at ([A-Za-z0-9_]+)/) || [])[1] || '?'; B.src[f] = (B.src[f] || 0) + n; return dm0(x, y, n, mt); };
   B.open = () => { const s = run.survival; B.cur = { lvN: s.lvN, loop: s.loop | 0, T0: s.T, boss: null, bossEnd: null, bdmg: 0, orbs0: s.tele.orbs, orbs: 0, cards0: s.tele.picks.length, cards: 0, lv0: s.lv, lv: 0, xp: 0, med: {}, dmg: 0, hits: 0, hp: 0, max: 0, guns: '' }; B.lv.push(B.cur); };
-  B.pick = () => { const s = run.survival, o = s.pick; const pr = k => k[0] === 'g' ? (s.guns.find(g => g.w === k[2]) ? 100 - s.guns.find(g => g.w === k[2]).L : ${JSON.stringify(only)} && !${JSON.stringify(only)}.includes(k[2]) ? -1 : 60) : (B.safe ? { hp: 97, armor: 96, regen: 94, dmg: 50, rate: 45, magnet: 25, talon: 92, laser: 10, nova: 5 } : { dmg: 50, rate: 45, hp: 40, armor: 38, regen: 30, magnet: 25, talon: 20, laser: 10, nova: 5 })[k] || 0;
+  B.pick = () => { const s = run.survival, o = s.pick; const pr = k => k[0] === 'g' ? (s.guns.find(g => g.w === k[2]) ? 100 - s.guns.find(g => g.w === k[2]).L : ${JSON.stringify(only)} && !${JSON.stringify(only)}.includes(k[2]) ? -1 : 60) : (B.safe ? { hp: 97, armor: 96, regen: 94, dmg: 50, rate: 45, magnet: 25, talon: 92, laser: 10, nova: 5 } : { dmg: 50, rate: 45, ammo: 48, reach: 44, cal: 42, hp: 40, armor: 38, regen: 30, magnet: 25, talon: 20, laser: 10, nova: 5 })[k] || 0;
     let bi = 0; o.forEach((k, i) => { if (pr(k) > pr(o[bi])) bi = i; }); svChoose(bi); };
 })()`);
 await peek(`(SF.setMode('real'), startSurvival(${loop ? 1 : 0}), ${skill ? `SF.skill(SF.SKILL.${skill}), ` : ''}BAL.open(), 0)`);
