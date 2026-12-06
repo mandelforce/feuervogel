@@ -7222,7 +7222,7 @@ function rsRun(o, k, fn) { const po = rsObj, pk = rsKey; rsObj = o; rsKey = k; t
 const onStream = (on, fn) => function (...a) { const was = simOn; simOn = on; try { return fn.apply(this, a); } finally { simOn = was; } };
 // fx(): run a visual-effect block on the free stream. Used where an effect only runs when lowFX is off (a speed setting that differs between devices).
 const fx = fn => onStream(false, fn)();
-const VERSION = '1.2.6.97'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
+const VERSION = '1.2.6.98'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
 const FRAME2 = document.documentElement.classList.contains('standalone') ? 0 : 12; // the 6px frame on both sides (none in the Home Screen app)
 /* W: the width of the world the game is flown in; SW: the screen's (the canvas, the HUD, the menus). They are the same 224, except in the Vogelfrei demo
    (VF, Settings > Vogelfrei demo), whose world is twice as wide: W is 448 while it runs, and the screen shows a 224 px window of it (vfCam). */
@@ -7424,7 +7424,7 @@ function yardXover(k, yard) {
 // Level 5's gorge (owner: option 1, spec 20.7): four tracks on two hillside viaducts, the boss trains on the inner two (x 68, 156), the supply
 // trains on the outer two (x 36, 188). A boss train steps out to its outer track and back on crossovers within its viaduct, never across the
 // chasm; none lies under a gallery or in a spur's tunnel, or by the supply trains' bridge.
-const GORGE_T = [36, 68, 156, 188], XO_SEQ5 = [[1, 0], [0, 1], [2, 3], [3, 2]], GORGE_ARENA = 48, ICE_ARENA = 11, RAIL_ARENA = 11, TRAIN_CARS = new Set(['loco', 'boxcar', 'flatcar', 'ammocar']);
+const GORGE_T = [36, 68, 156, 188], XO_SEQ5 = [[1, 0], [0, 1], [2, 3], [3, 2]], GORGE_ARENA = 48, ICE_ARENA = 11, RAIL_ARENA = 11, TRAIN_CARS = new Set(['loco', 'boxcar', 'flatcar', 'ammocar', 'tankcar']);
 function gorgeArena() { const S = run.sortie; return !!(S && S.level === 5 && S.plan && S.plan.gorge && S.planFor === world.stageBaseP); }
 function gorgeXover(k) {
   const [from, to] = XO_SEQ5[((k % 4) + 4) % 4], y0 = k * XO_P + XO_A, y1 = y0 + XO_L, S = run.sortie, G = S.plan.gorge, s = from < 2 ? -1 : 1, pa = S.planY0 - y1 - 24, pb = S.planY0 - y0 + 24;
@@ -7476,14 +7476,14 @@ function supplyTrain(wx, up, br) {
   const sc = Math.floor(world.scroll), m2 = hpm(), tid = ++world.trainId, n = 2 + ((Math.random() * 2) | 0), v = up ? -1.2 : 0.6, wy = up ? H + 30 - sc : -40 - sc, dir = up ? 1 : -1, ammo = Math.random() < 0.45 ? (Math.random() * n) | 0 : -1;
   world.trainLeft[tid] = n + 1; trainBonus[tid] = 1500 * (n + 1);
   world.enemies.push(G('loco', wx, wy, { train: tid, diesel: Math.random() < 0.4, hp: 16 * m2, hh: 20, v, up, br }));
-  for (let k = 0; k < n; k++) { const kind = k === ammo ? 'ammocar' : Math.random() < 0.5 ? 'flatcar' : 'boxcar', flak = kind === 'flatcar';
-    world.enemies.push(G(kind, wx, wy + dir * (36 + k * 30), { train: tid, hp: (flak ? 10 : 8) * m2, hw: 6, hh: 13, score: kind === 'ammocar' ? 800 : flak ? 700 : 500, rad: 10, v, up, br, ga: up ? -PI / 2 : PI / 2, cd: flak ? rnd(60, 120) | 0 : 999 })); }
+  for (let k = 0; k < n; k++) { const kind = k === ammo ? 'ammocar' : carKind(0.5), tk = kind === 'tankcar', flak = kind === 'flatcar' || tk;
+    world.enemies.push(G(kind, wx, wy + dir * (36 + k * 30), { train: tid, hp: (tk ? 16 : flak ? 10 : 8) * m2, hw: 6, hh: 13, score: kind === 'ammocar' ? 800 : tk ? 900 : flak ? 700 : 500, rad: 10, v, up, br, ga: up ? -PI / 2 : PI / 2, cd: flak ? rnd(60, 120) | 0 : 999 })); }
   sfx('whistle');
 }
 function overChasm(o) { const Z = run.sortie.plan.gz || CityGen.GZ, y = run.sortie.planY0 - o.wy; return !!o.br && o.wx > Z.f0 && o.wx < Z.f1 && y >= o.br.ya && y <= o.br.yb; }
 function gorgeFall(e) {
   if (!overChasm(e)) return false; const S = run.sortie, Z = S.plan.gorge, row = clamp(Math.round(S.planY0 - e.wy) - Z.y0, 0, Z.cx.length - 1), F = S.falls || (S.falls = []);
-  const s2 = e.type === 'flatcar' ? SPR.flatcar : SPR[e.type] || SPR.boxcar; F.push({ s: s2, x: e.wx, wy: e.wy, a: (e.ang || 0) + (e.up ? PI : 0), spin: rnd(-3, 3), t: 0, ex: Z.cx[row] + rnd(-1.5, 1.5), ewy: e.wy + rnd(14, 24) });
+  const s2 = e.type === 'flatcar' || e.type === 'tankcar' ? SPR.flatcar : SPR[e.type] || SPR.boxcar; F.push({ s: s2, x: e.wx, wy: e.wy, a: (e.ang || 0) + (e.up ? PI : 0), spin: rnd(-3, 3), t: 0, ex: Z.cx[row] + rnd(-1.5, 1.5), ewy: e.wy + rnd(14, 24) });
   let k = 0; for (const o of world.enemies) if (o !== e && o.train && o.train === e.train && !o.dead && !o.dying && overChasm(o)) world.later.push({ at: gf + 8 + 7 * k++, fn: () => { if (!o.dead && !o.dying) kill(o); } }); // the cars coupled to it go down too
   return true;
 }
@@ -13903,6 +13903,7 @@ const SV = {
   GRACE: 120 * 60, // the run's opening: hits cost half at 0:00, rising to the full cost at 2:00 (the ship starts at its weakest; v0.7 kept it: a veteran-like bot lost 157 HP in level 1 with 1:00)
   PULL: 18, // the medals' pull radius without the Magnet card; each card adds 22
   LASER_T: 100 / (45 * 60), LASER_MEDAL: 5, // the laser meter: full in 45 s by itself, each medal adds 5 %
+  TANKS: 0.25, // v0.9b: the share of ground spawns that first try a tank convoy on the road below (when it has room: 5 tanks + loop)
   SQ_MIN: 3, // a squadron is at least this many planes; only a whole squadron shot down drops medals (owner)
   SQ_MEDALS: 3, // ... and at most this many (owner: "a squadron gives max 3 medals"); a popcorn line of 8 or more makes one of them silver
   MV: { b: 1, s: 3, g: 10 }, // XP of a medal by its kind: bronze (the ordinary one), silver (elites, a long line, the Shadow Wing, boss parts), gold (bosses)
@@ -14314,20 +14315,32 @@ function svWave(kind, ph) {
       if (e && e.type === 'heavy' && (ph >= 2 || L.elites) && s.eliteN < (L.elites ? 2 : 1)) { s.eliteN++; e.elite = 1; e.hp *= SV.ELITE_HP; if (e.maxhp) e.maxhp *= SV.ELITE_HP; } /* (one elite a minute from phase 2, two on the Winter Line: it carries a crate) */
     }
     else if (kind === 'kolibri') { need = 2; waveKolibri(); }
-    else if (kind === 'swarm') { need = svSwarm(ph); }
+    else if (kind === 'swarm') { svSwarm(ph); } /* (its groups are squadrons of their own) */
   } finally { svSq = 0; }
   void n0;
   for (let k = l0; k < world.later.length; k++) { const it = world.later[k], f = it.fn; it.fn = () => { svSq = id; try { f(); } finally { svSq = 0; } }; }
   if (need >= SV.SQ_MIN) s.sqs[id] = { need, k: 0, at: gf };
 }
-/* popcorn (v0.4): a long line of weak planes, 8 to 16, snaking in from a side or pouring down from the top; they barely shoot (more of them late in a run),
-   die to a touch whatever the clock, and pay a squadron's medals only when the whole line is down. Returns the line's length. */
+/* popcorn (v0.4; v0.9b broken up): 8 to 16 weak planes in 2 to 4 groups, each group its own squadron (medals when it is down whole). The first
+   comes down from the top or snakes in high from a side; the others also cross the middle from a flank or (from phase 1, sometimes) climb from
+   below at the screen's outer edges, firing up at the ship. They barely shoot otherwise (more late in a run) and die to a touch. Returns the planes' count. */
 function svSwarm(ph) {
-  const n = 8 + Math.min(8, ph * 2 + ((Math.random() * 3) | 0)), m = svD(run.survival) / 3600, hp = 1 + 0.2 * m, side = Math.random() < 0.5 ? -1 : 1, top = Math.random() < 0.45, x0 = rnd(40, SW - 40), y0 = rnd(10, 70), ph0 = Math.random() * TAU;
-  const pop = e => { e.hp = e.maxhp = hp; e.pop = 1; e.fireAt = ph >= 3 && Math.random() < 0.15 + 0.04 * ph ? (rnd(30, 60) | 0) : -1; e.boom = false; return e; };
-  vfInView(() => { for (let i = 0; i < n; i++) world.later.push({ at: gf + i * 7, fn: () => world.enemies.push(pop(top
-    ? mkFighter(x0 + Math.sin(ph0 + i * 0.55) * 22, -12, PI / 2 + Math.sin(ph0 + i * 0.55) * 0.18, 2.3)
-    : mkFighter(side < 0 ? -12 : W + 12, y0, side < 0 ? 0.35 : PI - 0.35, 2.2, { turn: side < 0 ? 0.0085 : -0.0085 }))) }); });
+  const s = run.survival, n = 8 + Math.min(8, ph * 2 + ((Math.random() * 3) | 0)), m = svD(s) / 3600, hp = 1 + 0.2 * m, side0 = Math.random() < 0.5 ? -1 : 1;
+  const g = n >= 14 && Math.random() < 0.5 ? 4 : n >= 11 ? 3 : 2, sizes = Array(g).fill((n / g) | 0); for (let i = 0; i < n % g; i++) sizes[i]++;
+  const pop = (e, md) => { e.hp = e.maxhp = hp; e.pop = 1; e.boom = false; const pf = 0.15 + 0.04 * ph;
+    e.fireAt = md === 'rise' ? (Math.random() < Math.max(0.3, pf) ? (rnd(18, 34) | 0) : -1) : ph >= 3 && Math.random() < pf ? (rnd(30, 60) | 0) : -1; return e; };
+  let delay = 0;
+  vfInView(() => sizes.forEach((sz, j) => {
+    const r = Math.random(), md = j === 0 ? (r < 0.5 ? 'top' : 'side') : ph >= 1 && r < 0.3 ? 'rise' : r < 0.6 ? 'flank' : r < 0.8 ? 'side' : 'top';
+    const side = j % 2 ? -side0 : side0, gid = ++s.sqN, x0 = rnd(40, SW - 40), y0 = rnd(10, 70), yF = rnd(H * 0.3, H * 0.55), ph0 = Math.random() * TAU, xE = side < 0 ? rnd(6, 26) : SW - rnd(6, 26);
+    const mk = i => md === 'top' ? mkFighter(x0 + Math.sin(ph0 + i * 0.55) * 22, -12, PI / 2 + Math.sin(ph0 + i * 0.55) * 0.18, 2.3)
+      : md === 'side' ? mkFighter(side < 0 ? -12 : W + 12, y0, side < 0 ? 0.35 : PI - 0.35, 2.2, { turn: side < 0 ? 0.0085 : -0.0085 })
+      : md === 'flank' ? mkFighter(side < 0 ? -12 : W + 12, yF, side < 0 ? -0.12 : PI + 0.12, 2.1, { turn: side < 0 ? -0.004 : 0.004 })
+      : mkFighter(xE, H + 12, -PI / 2 - side * 0.12, 2.0, { rise: 1 });
+    if (sz >= SV.SQ_MIN) s.sqs[gid] = { need: sz, k: 0, at: gf };
+    for (let i = 0; i < sz; i++) world.later.push({ at: gf + delay + i * 7, fn: () => { const o = svSq; svSq = gid; try { world.enemies.push(pop(mk(i), md)); } finally { svSq = o; } } });
+    delay += sz * 7 + 14;
+  }));
   return n;
 }
 function svBurst(e) { if (e.pop) return; if (e.bn === undefined) e.bn = Math.min(2, (svD(run.survival) / 10800) | 0); if (e.bn-- > 0) e.fireAt = e.t + 9; } /* (v0.4: a fighter's shot becomes a burst, 2 shots from 3:00, 3 from 6:00) */
@@ -16249,7 +16262,8 @@ function directorInner() {
   if (!encHeld('pod') && --world.podCd <= 0 && !big) { ttSeed(3); world.enemies.push(E('pod', { x: rnd(30, W - 30), y: -16 })); world.podCd = rnd(520, 700); }
 }
 function mkFighter(x, y, h, v, o) {
-  const boom = (run.stage >= 2 || run.endless || settings.mode === 'gen') && Math.random() < 0.18 + run.loop * 0.08;
+  const boom = run.survival ? Math.random() < Math.min(0.5, 0.25 + 0.025 * svD(run.survival) / 3600) /* (Survival v0.9b: from level 1, a quarter of the fighters come back, half late in a run) */
+    : (run.stage >= 2 || run.endless || settings.mode === 'gen') && Math.random() < 0.18 + run.loop * 0.08;
   const e = E('fighter', Object.assign({ x, y, h, v, turn: 0, boom,
     fireAt: Math.random() < (run.survival ? Math.min(0.9, 0.55 + 0.035 * run.survival.T / 3600) /* (Survival v0.4: most fighters shoot, more as the clock runs) */ : DIFF.fighterFire[settings.diff] + run.loop * 0.12) ? (rnd(25, 70) | 0) : -1 }, o));
   if (rookieRun() && (e.fireAt >= 0 || e.strafe)) rkFighter(e);
@@ -16619,16 +16633,18 @@ function encTick() {
 // Enigma Run (levels 2 and 6): a train on one of the settlement plan's train runs (the straight stretches its railway lays for the game's trains)
 // as the run comes up above the screen: a locomotive (a diesel in the desert, as in the Campaign) and three to five cars, one train at a time,
 // each 900 px of a run at most once. It rolls south along the run and stops where the rails end (trainMove).
+/* a train's car: a flak flatcar with chance pf, else a boxcar; in Survival (v0.9b) a tank on a flatcar takes 30 % of the cars, up to half as the clock runs */
+function carKind(pf) { if (svOn()) { const pt = Math.min(0.5, 0.3 + 0.02 * svD(run.survival) / 3600), r = Math.random(); if (r < pt) return 'tankcar'; return (r - pt) / (1 - pt) < pf ? 'flatcar' : 'boxcar'; } return Math.random() < pf ? 'flatcar' : 'boxcar'; }
 function planTrain(wy) {
   const S = run.sortie, P = S && S.plan; if (!P || S.planFor !== world.stageBaseP || !P.trainRuns || !P.trainRuns.length || count('loco') > 0) return false;
   const used = S.trainUsed || (S.trainUsed = new Set()), m2 = hpm(), railHere = (x, y) => { const t = terrainType(x, y); return t === 'rail' || t === 'railbridge' || planRail(x, y); };
   for (let i = 0; i < P.trainRuns.length; i++) { const rn = P.trainRuns[i], top = S.planY0 - rn.y1, bot = S.planY0 - rn.y0; if (wy < top + 160 || wy > bot - 40) continue;
-    const key = i + ':' + Math.floor((wy - top) / 900); if (used.has(key)) continue;
+    const key = i + ':' + Math.floor((wy - top) / (svOn() ? 500 : 900)); /* (Survival: trains come more often) */ if (used.has(key)) continue;
     const nCars = 3 + ((Math.random() * 3) | 0), x = rn.x; let ok = railHere(x, wy) && placeOK(x, wy, 14); for (let k = 0; ok && k < nCars; k++) { const y = wy - 36 - k * 30; if (y - 14 < top || !railHere(x, y) || !placeOK(x, y, 14)) ok = false; }
     if (!ok) continue; used.add(key);
     const v = 0.3, tid = ++world.trainId, diesel = S.theme === 2 || S.theme === 3; world.trainLeft[tid] = nCars + 1; trainBonus[tid] = 1500 * (nCars + 1);
     world.enemies.push(G('loco', x, wy, { train: tid, diesel, hp: (diesel ? 26 : 20) * m2, hh: diesel ? 19 : 20, v }));
-    for (let k = 0; k < nCars; k++) { const flak = Math.random() < 0.4; world.enemies.push(G(flak ? 'flatcar' : 'boxcar', x, wy - 36 - k * 30, { train: tid, v, ga: PI / 2, cd: flak ? rnd(60, 120) | 0 : 999 })); }
+    for (let k = 0; k < nCars; k++) { const kd = carKind(0.4); world.enemies.push(G(kd, x, wy - 36 - k * 30, { train: tid, v, ga: PI / 2, cd: kd !== 'boxcar' ? rnd(60, 120) | 0 : 999 })); }
     return true; }
   return false;
 }
@@ -16746,13 +16762,13 @@ function planTrains(sc) {
   const P = S.plan; if (!P || S.planFor !== world.stageBaseP) return;
   if ((S.trainCd = (S.trainCd || 240) - 1) > 0 || world.enemies.some(o => o.type === 'loco' && !o.dead && o.y < H + 60)) return;
   const wy = -60 - sc; if (wy > S.planY0 - P.L) return; // over the arena only
-  const free = S.arenaRails.filter(x => !world.enemies.some(o => !o.dead && (o.type === 'boxcar' || o.type === 'flatcar') && Math.abs(o.wx - x) < 3 && o.y > -220 && o.y < H + 40));
+  const free = S.arenaRails.filter(x => !world.enemies.some(o => !o.dead && (o.type === 'boxcar' || o.type === 'flatcar' || o.type === 'tankcar') && Math.abs(o.wx - x) < 3 && o.y > -220 && o.y < H + 40));
   S.trainCd = 300 + ((Math.random() * 240) | 0); if (!free.length) return;
   const wx = free[(Math.random() * free.length) | 0], m2 = hpm(), tid = ++world.trainId, n = 2 + ((Math.random() * 3) | 0), v = 0.3;
   if (![0, 1, 2, 3, 4].slice(0, n + 1).every(k => placeOK(wx, wy - k * 30, 14))) return;
   world.trainLeft[tid] = n + 1; trainBonus[tid] = 1500 * (n + 1);
   world.enemies.push(G('loco', wx, wy, { train: tid, diesel: true, hp: 26 * m2, hh: 19, v }));
-  for (let k = 0; k < n; k++) { const flak = Math.random() < 0.45; world.enemies.push(G(flak ? 'flatcar' : 'boxcar', wx, wy - 36 - k * 30, { train: tid, v, ga: PI / 2, cd: flak ? rnd(60, 120) | 0 : 999 })); }
+  for (let k = 0; k < n; k++) { const kd = carKind(0.45); world.enemies.push(G(kd, wx, wy - 36 - k * 30, { train: tid, v, ga: PI / 2, cd: kd !== 'boxcar' ? rnd(60, 120) | 0 : 999 })); }
 }
 // Whether the director may surface a submarine at wy. Level 1 (owner): one in the whole level, not before the island chain (the open sea
 // after the carrier is for planes and ships); the boss sends one more at half its health. Elsewhere: one at a time early on, then two.
@@ -17178,7 +17194,8 @@ function spawnGround(b) {
     else world.enemies.push(G('bunker', sl.x, sl.y, { ga: PI / 2, cd: rnd(60, 120) | 0 }));
     return true; };
   if (FORCE_GROUND === 'encFlak') { const sl = slotAt(['flak', 'arty', 'aatower', 'bunker'], encFlakX); if (sl) makeFlak(sl.x, sl.y); else { const wx = tryLand(['field', 'grass', 'mud', 'forest', 'concrete', 'apron', 'roof', 'sand', 'yard'], 14, true, encFlakX); if (wx !== null) makeFlak(wx, wy); } return; } // an encounter's flak (encounter plan, section 6): only flak, before the branches below can place something else ('flak' is checked after them); in a plan's free gun site where there is one (a plan keeps its ground for its gun sites; slotGun puts flak in an arty site too)
-  { const S = run.sortie; if (S && S.gen && r >= 0.75 && r < 0.95 && planTrain(wy)) return; } // Enigma Run levels 2 and 6: a train on the plan's railway
+  { const S = run.sortie; if (S && S.gen && r >= (svOn() ? 0.6 : 0.75) && r < 0.95 && planTrain(wy)) return; } // Enigma Run levels 2 and 6: a train on the plan's railway (Survival: more often)
+  if (svOn() && !FORCE_GROUND && b !== 'sea' && b !== 'coastUp' && b !== 'coastDown' && b !== 'bossland' && Math.random() < SV.TANKS && tankRoom()) { const n0 = world.enemies.length; convoy(wy, false); if (world.enemies.length > n0) return; } /* Survival v0.9b: more tanks on the roads */
   // Enigma Run level 2: every gun slot of the desert plan (pits, sangars, bunkers, nests on flat roofs, planes in the pens; tanks dug in: planDrills) gets its unit as it comes up
   { const S = run.sortie; if (S && (S.level === 2 || S.level === 4 || S.level === 5) && S.gen && r < 0.75) { const ks = ['parked']; if (S.level === 4 && count('aatower') < 1 + run.loop) ks.push('aatower'); /* (level 4: the forest's gun sites too, spec 19.1; level 5 its slots) */ if (!capF) ks.push('flak'); if (avail('arty') ? count('arty') < 3 : !capF) ks.push('arty'); if (!capB) ks.push('bunker'); /* (tank pits: planDrills) */
     const sl = slotAt(ks); if (sl) { if (sl.kind === 'flak' || (sl.kind === 'arty' && !avail('arty'))) makeFlak(sl.x, sl.y); else if (sl.kind === 'arty') spawnArty(sl.x, sl.y);
@@ -17215,7 +17232,7 @@ function spawnGround(b) {
     if (r < 0.16 && count('casemate') < 2) { const wx = tryLand(['mud', 'grass'], 24); if (wx !== null) world.enemies.push(G('casemate', wx, wy - 8, { ga: PI / 2, cd: rnd(60, 120) | 0 })); }
     else if (r < 0.28 && count('aatower') < 1 + run.loop) { const wx = tryLand(['mud', 'grass'], 22); if (wx !== null) world.enemies.push(G('aatower', wx, wy - 8, { cd: 60 })); }
     else if (r < 0.48) squad(wy, ['mud', 'grass', 'road']);
-    else if (r < 0.66 && count('tank') + count('htank') < 3 + run.loop) convoy(wy, false);
+    else if (r < 0.66 && tankRoom()) convoy(wy, false);
     else if (r < 0.82) { const wx = tryLand(['mud', 'grass']); if (wx !== null) flak(wx); }
     else { const wx = tryLand(['mud', 'grass']); if (wx !== null) bunker(wx); }
   } else if (b === 'secret') {
@@ -17224,7 +17241,7 @@ function spawnGround(b) {
     else { const wx = tryLand(['apron']); if (wx !== null) bunker(wx); }
   } else if (b === 'factory') {
     if (run.sortie && run.sortie.gen && r >= 0.26 && slotGun()) return;
-    if (r < 0.26 && count('tank') + count('htank') < 3 + run.loop) convoy(wy, Math.random() < 0.4);
+    if (r < 0.26 && tankRoom()) convoy(wy, Math.random() < 0.4);
     else if (r < 0.46) { const sl = capF ? null : slotAt(['flak']); if (sl) makeFlak(sl.x, sl.y); else { const wx = tryLand(['roof']); if (wx !== null) flak(wx); } }
     else if (r < 0.58 && count('aatower') < 1 + run.loop) { const wx = tryLand(['yard'], 20); if (wx !== null) world.enemies.push(G('aatower', wx, wy - 8, { cd: 60 })); }
     else if (r < 0.7) { const wx = tryLand(['yard']); if (wx !== null) for (let i = 0; i < 3; i++) if (placeOK(wx + (i - 1) * 17, wy, 9)) world.enemies.push(G('fuel', wx + (i - 1) * 17, wy + (i % 2) * 10, {})); }
@@ -17234,7 +17251,7 @@ function spawnGround(b) {
     const S6 = run.sortie && run.sortie.gen;
     if (S6 && r >= 0.82 && r < 0.9 && drillStreet(wy)) return; // Enigma Run cities: a Drilling patrolling a side street
     if (S6 && r >= 0.3 && r < 0.82 && slotGun()) return; // a gun slot of the plan coming up: it gets its gun before anything else // Enigma Run level 6: the city's open and garden blocks are fields, so guns also stand on them
-    if (r < 0.3 && count('tank') + count('htank') < 3 + run.loop) convoy(wy, Math.random() < 0.3);
+    if (r < 0.3 && tankRoom()) convoy(wy, Math.random() < 0.3);
     else if (r < 0.5) { const sl = capF ? null : slotAt(avail('arty') ? ['flak', 'arty'] : ['flak']); if (sl) { if (sl.kind === 'arty') spawnArty(sl.x, sl.y); else makeFlak(sl.x, sl.y); } else { const wx = tryLand(S6 ? ['roof', 'field', 'grass'] : ['roof']); if (wx !== null) flak(wx); } }
     else if (r < 0.62 && count('aatower') < 1 + run.loop) { const sl = slotAt(['aatower']); if (sl) world.enemies.push(G('aatower', sl.x, sl.y - 8, { cd: 60 })); else { const wx = tryLand(['park', 'yard'], 20); if (wx !== null) world.enemies.push(G('aatower', wx, wy - 8, { cd: 60 })); } }
     else if (r < 0.82) squad(wy, S6 ? ['street', 'park', 'yard', 'field'] : ['street', 'park', 'yard']);
@@ -17251,18 +17268,18 @@ function spawnGround(b) {
       const v = 0.3, m2 = hpm(), tid = ++world.trainId, diesel = world.curTheme === 2 || world.curTheme === 3; world.trainLeft[tid] = nCars + 1; trainBonus[tid] = 1500 * (nCars + 1); world.trainDone = true;
       world.enemies.push(G('loco', RAILX, wy, { train: tid, diesel, hp: (diesel ? 26 : 20) * m2, hh: diesel ? 19 : 20, v }));
       for (let k = 0; k < nCars; k++) {
-        const flak = Math.random() < 0.4;
-        world.enemies.push(G(flak ? 'flatcar' : 'boxcar', RAILX, wy - 36 - k * 30, { train: tid, v, ga: PI / 2, cd: flak ? rnd(60, 120) | 0 : 999 }));
+        const kd = carKind(0.4);
+        world.enemies.push(G(kd, RAILX, wy - 36 - k * 30, { train: tid, v, ga: PI / 2, cd: kd !== 'boxcar' ? rnd(60, 120) | 0 : 999 }));
       }
       return;
     }
     if (world.curTheme === 3 && r > 0.82 && count('search') < 2) { const wx = tryLand(['field', 'forest']); if (wx !== null) { world.enemies.push(G('search', wx, wy, { ba: PI / 2, ph: Math.random() * 6 })); if (avail('gen') && !world.enemies.some(o => o.type === 'gen' && !o.dead && Math.abs(o.wy - wy) < 170)) { const gx = tryLand(['field', 'forest', 'grass'], 12); if (gx !== null) world.enemies.push(G('gen', gx, wy - 24, {})); } return; } }
-    if (r < 0.42 && count('tank') + count('htank') < 3 + run.loop) convoy(wy, false);
+    if (r < 0.42 && tankRoom()) convoy(wy, false);
     else if (r < 0.6) { const wx = tryLand(['field', 'forest']); if (wx !== null) flak(wx); }
     else if (r < 0.72) { const wx = tryLand(['field']); if (wx !== null) bunker(wx); }
     else if (r < 0.8) convoy(wy, true);
     else if (r < 0.9) squad(wy, ['field', 'road']);
-    else if (count('tank') + count('htank') < 3 + run.loop) convoy(wy, false);
+    else if (tankRoom()) convoy(wy, false);
   } else if (b === 'base') {
     const PB = info(-Math.floor(wy / CH)).plan, CON = PB ? ['apron'] : ['concrete']; // Enigma level 3: the plan's airbase has its own hangars, its hard standing is apron
     const crew = (cx, cy, n) => { for (let i = 0; i < n; i++) world.enemies.push(G('troop', cx + rnd(-12, 12), cy + rnd(-6, 10), { hd: Math.random() * TAU, scared: 0, home: [cx, cy + 14], ff: Math.random() < 0.6 })); };
@@ -17390,6 +17407,7 @@ function squad(wy, types) {
   }
 }
 const DRUM_AS_CRATE = { hw: 3, hh: 3, score: 150, rad: 5 }; // (the drum in a crate pile has always been a crate-sized, crate-priced barrel; a drum anywhere else is the 200-point one)
+const tankRoom = () => count('tank') + count('htank') < (svOn() ? 5 : 3) + run.loop; /* (Survival v0.9b: room for more tanks) */
 function tankStats(o) { return Object.assign({ ta: PI / 2, cd: rnd(60, 140) | 0 }, o); }
 function convoy(wy, trucks) {
   const dir = 1, n = 1 + ((Math.random() * 3) | 0), lane = 0, S = run.sortie, rt = S ? routePick(S, wy) : null; if (S && !rt) return; // Enigma Run: on a route, its vehicles further apart
@@ -18314,7 +18332,7 @@ function yardSupport(e) {
   world.enemies.push(G('loco', wx, wy, { train: tid, diesel: Math.random() < 0.4, hp: 16 * m2, hh: 20, v, up }));
   const ammo = gz && Math.random() < 0.45 ? (Math.random() * n) | 0 : -1;
   for (let k = 0; k < n; k++) { if (k === ammo) { world.enemies.push(G('ammocar', wx, wy + dir * (36 + k * 30), { train: tid, v, up, ga: up ? -PI / 2 : PI / 2, cd: 999 })); continue; }
-    const flak = Math.random() < 0.5; world.enemies.push(G(flak ? 'flatcar' : 'boxcar', wx, wy + dir * (36 + k * 30), { train: tid, v, up, ga: up ? -PI / 2 : PI / 2, cd: flak ? rnd(60, 120) | 0 : 999 })); }
+    const kd = carKind(0.5); world.enemies.push(G(kd, wx, wy + dir * (36 + k * 30), { train: tid, v, up, ga: up ? -PI / 2 : PI / 2, cd: kd !== 'boxcar' ? rnd(60, 120) | 0 : 999 })); }
   sfx('whistle');
 }
 // Winter Wolf, "Wolf Pack": at 70% and 35% of a train's core it howls, raises its rocket rack and ripples six rockets that climb,
@@ -19681,16 +19699,17 @@ const ENT = {
       const tg = nearShip(e.x, e.y), tgt = !hasT() ? -PI / 2 : Math.atan2(tg.y - 60 - e.y, tg.x - e.x);
       e.h += clamp(angDiff(e.h, tgt), -0.055, 0.055); e.v = Math.min(2.2, e.v + 0.01);
       if (gf % 2 === 0) world.parts.push({ kind: 'trail', layer: 'a', x: e.x - Math.cos(e.h) * 7, y: e.y - Math.sin(e.h) * 7, vx: 0, vy: 0, life: 16, max: 16 });
-      if (Math.abs(angDiff(e.h, tgt)) < 0.25 && e.y < H - 10) { e.back = 2; if (hasT() && e.y > 0) { eshot(e.x, e.y, aim(e.x, e.y), bspeed()); sfx('gun'); } }
+      if (Math.abs(angDiff(e.h, tgt)) < 0.25 && e.y < H - 10) { e.back = 2; if (hasT() && e.y > 0) { eshot(e.x, e.y, aim(e.x, e.y), bspeed()); sfx('gun'); } if (run.survival) { e.rb = 2; e.rbT = e.t + 9; } } /* (Survival: a returner fires a burst of three) */
     }
     e.h += e.back ? 0 : e.turn; e.x += Math.cos(e.h) * e.v; e.y += Math.sin(e.h) * e.v;
     if (e.back === 1) { e.x = clamp(e.x, X0 - 26, X1 + 26); e.y = Math.min(e.y, H + 26); }
-    if (e.t === e.fireAt && e.y > 0 && e.y < H * 0.6 && hasT()) { if (volleyOK(1)) { eshot(e.x, e.y, aim(e.x, e.y), bspeed()); sfx('gun'); if (run.survival) svBurst(e); } else e.fireAt++; }
+    if (e.rb > 0 && e.t >= e.rbT) { e.rb--; e.rbT = e.t + 9; if (hasT() && e.y > 0 && e.y < H - 4 && volleyOK(1)) { eshot(e.x, e.y, aim(e.x, e.y), bspeed()); sfx('gun'); } }
+    if (e.t === e.fireAt && e.y > 0 && (e.y < H * 0.6 || e.rise) && hasT()) { if (volleyOK(1)) { eshot(e.x, e.y, aim(e.x, e.y), bspeed()); sfx('gun'); if (run.survival) svBurst(e); } else e.fireAt++; }
     if (e.strafe && !e.fired && Math.abs(e.x - (X0 + X1) / 2) < 40 && hasT() && volleyOK(run.loop >= 1 ? 3 : 1)) {
       e.fired = true; const a = aim(e.x, e.y);
       eshot(e.x, e.y, a, bspeed()); if (run.loop >= 1) { eshot(e.x, e.y, a - 0.2, bspeed()); eshot(e.x, e.y, a + 0.2, bspeed()); }
     }
-    if (e.t > 40 && e.back !== 1 && (e.x < X0 - 30 || e.x > X1 + 30 || e.y > H + 30 || (e.back === 2 && e.y < -40))) e.dead = true;
+    if (e.t > 40 && e.back !== 1 && (e.x < X0 - 30 || e.x > X1 + 30 || e.y > H + 30 || ((e.back === 2 || e.rise) && e.y < -40))) e.dead = true; /* (e.rise: a Survival popcorn plane climbing from below) */
   } },
   heavy: { revenge: 2, medals: 1, stats: { hp: 12, hw: 13, hh: 10, score: 1200 }, update(e) {
     const hold = e.holdT > 0 && e.y >= e.holdY; if (hold) e.holdT--; // an encounter's Heavy (holdY, holdT) stops there for a while, firing as usual, then sinks on
@@ -20115,6 +20134,16 @@ const ENT = {
     if (hasT()) e.ga += clamp(angDiff(e.ga, aim(e.x, e.y)), -0.06, 0.06);
     if (roofAt(e.x, e.wy)) { e.cd = Math.max(e.cd, 30); return; } // under the train shed's roof, a gallery or in a tunnel: holds fire, and not at once on coming out
     if (--e.cd <= 0 && canFire(e, 90)) { e.cd = Math.round((Math.max(80, 130 - run.loop * 15)) * fireSlow()); flakShot(e.x + Math.cos(e.ga) * 10, e.y + Math.sin(e.ga) * 10); flash(e.x + Math.cos(e.ga) * 10, e.y + Math.sin(e.ga) * 10, 2); sfx('gun'); }
+  } },
+  tankcar: { turret: true, medals: 1, stats: { hp: 16, hw: 6, hh: 13, score: 900, rad: 10 }, update(e) { /* Survival v0.9b: a tank chained down on a flatcar; its turret fires shells while the train rolls, and it goes down with its car */
+    trainMove(e); if (e.ta === undefined) e.ta = e.ga === undefined ? PI / 2 : e.ga;
+    if (hasT()) e.ta += clamp(angDiff(e.ta, aim(e.x, e.y)), -0.04, 0.04);
+    if (e.turDead) return;
+    if (roofAt(e.x, e.wy)) { e.cd = Math.max(e.cd, 30); return; }
+    if (--e.cd <= 0 && canFire(e, 90) && volleyOK(1)) {
+      e.cd = Math.round((Math.max(90, 160 - run.loop * 20) + rnd(0, 30)) * fireSlow());
+      const a = e.ta, bx = e.x + Math.cos(a) * 14, by = e.y + Math.sin(a) * 14; eshot(bx, by, a, bspeed() * 1.1, 'shell'); flash(bx, by, 3); smokePuff(bx, by); sfx('cannon');
+    }
   } },
   hangar: { harmless: true, guarded: true, medals: 2, treesInFront: true, stats: { hp: 45, hw: 19, hh: 17, score: 500, rad: 26 }, update(e) { groundPos(e); } },
   cgate: { medals: 1.5, treesInFront: true, stats: { hw: 34, hh: 13, score: 3000, rad: 30 }, update(e) {
@@ -21057,7 +21086,7 @@ function popTurretE(e) {
   sfx('gboom'); haptic('gkill'); feel.hitStop = Math.max(feel.hitStop, 1);
   if (ENT[e.type].revenge) revenge(tx, ty, ENT[e.type].revenge, DIFF.turRevengeP[run.diff]);
   const pts = Math.round(e.score * 0.3 / 10) * 10; addScore(pts); label(tx, ty - 8, String(pts)); checkExtend();
-  const set = e.drill ? (e.silver ? SPR.drillS : SPR.drillG).t : e.buechse ? (e.silver ? SPR.buechseN : SPR.buechseD).t : e.type === 'tank' ? SPR.tankTur : e.type === 'htank' ? SPR.htankTur : e.type === 'flak' && ENIG_GUN.on && e.barrels >= 2 ? SPR.aaZw : e.type === 'flak' && e.barrels === 4 ? SPR.flakGun4 : e.type === 'flak' && e.barrels === 2 ? SPR.flakGun2 : e.type === 'flak' || e.type === 'flatcar' ? SPR.flakGun : e.type === 'bunker' || e.type === 'casemate' ? SPR.bunkerGun : e.type === 'aatower' ? (ENIG_GUN.on ? SPR.aaQ : SPR.bAA) : e.type === 'fortgun' ? SPR.fortGun : e.type === 'sam' ? SPR.samRack : e.type === 'destroyer' ? SPR.dGun : SPR.ptGun;
+  const set = e.drill ? (e.silver ? SPR.drillS : SPR.drillG).t : e.buechse ? (e.silver ? SPR.buechseN : SPR.buechseD).t : e.type === 'tank' || e.type === 'tankcar' ? SPR.tankTur : e.type === 'htank' ? SPR.htankTur : e.type === 'flak' && ENIG_GUN.on && e.barrels >= 2 ? SPR.aaZw : e.type === 'flak' && e.barrels === 4 ? SPR.flakGun4 : e.type === 'flak' && e.barrels === 2 ? SPR.flakGun2 : e.type === 'flak' || e.type === 'flatcar' ? SPR.flakGun : e.type === 'bunker' || e.type === 'casemate' ? SPR.bunkerGun : e.type === 'aatower' ? (ENIG_GUN.on ? SPR.aaQ : SPR.bAA) : e.type === 'fortgun' ? SPR.fortGun : e.type === 'sam' ? SPR.samRack : e.type === 'destroyer' ? SPR.dGun : SPR.ptGun;
   world.parts.push({ kind: 'turfly', layer: 'g', x: tx, y: ty, vx: rnd(-0.9, 0.9), vy: rnd(-2.2, -1.4), g: 0.09, z: 0, vz: 2.2, set, a: e.ta || e.ga || PI / 2, spin: rnd(-0.3, 0.3), life: 46, max: 46 });
   if ((e.type === 'tank' || e.type === 'htank') && Math.random() < 0.7) for (let i = 0; i < 2; i++) world.enemies.push(G('troop', e.wx + rnd(-6, 6), e.wy + rnd(-6, 6), { hd: Math.random() * TAU, scared: 90 }));
 }
@@ -21257,6 +21286,7 @@ const DEATHS = {
   ammocar: { blast: 40, wreck(e) { DEATHS.loco.wreck(e); gorgeBlast(e.x, e.wy); feel.shake = Math.max(feel.shake, 8); sfx('bigboom'); haptic('big'); for (let i = 0; i < 3; i++) world.later.push({ at: gf + 3 + i * 4, fn: () => boom(e.x + rnd(-10, 10), e.y + rnd(-14, 14), 26, 'g') });
     world.later.push({ at: gf + 6, fn: () => { for (const o of world.enemies) if (o !== e && !o.dead && !o.dying && o.ground && o.type !== 'boss' && Math.hypot(o.x - e.x, o.y - e.y) < 44) damage(o, 40); } }); } },
   flatcar: { blast: 16, wreck(e) { DEATHS.loco.wreck(e); } },
+  tankcar: { blast: 18, wreck(e) { DEATHS.loco.wreck(e); } },
   hangar: {
     blast: 34,
     wreck(e) {
@@ -22623,6 +22653,9 @@ const LOOKS = {
   boxcar(e, fl) { LOOKS.loco(e, fl); },
   ammocar(e, fl) { LOOKS.loco(e, fl); },
   flatcar(e, fl) { if (e.ang) { ctx.save(); ctx.translate(Math.round(e.x), Math.round(e.y)); ctx.rotate(e.ang); ctx.drawImage(fl ? SPR.flatcar.f : SPR.flatcar.c, -Math.round(SPR.flatcar.w / 2), -Math.round(SPR.flatcar.h / 2)); ctx.restore(); } else spr(SPR.flatcar, e.x, e.y, fl); if (!e.turDead) spr(SPR.flakGun[dirIdx(e.ga)], e.x, e.y, fl); else turStub(e.x, e.y, 3); },
+  tankcar(e, fl) { const F = SPR.flatcar, hd = (e.up ? -PI / 2 : PI / 2) + (e.ang || 0);
+    if (e.ang) { ctx.save(); ctx.translate(Math.round(e.x), Math.round(e.y)); ctx.rotate(e.ang); ctx.drawImage(fl ? F.f : F.c, -Math.round(F.w / 2), -Math.round(F.h / 2)); ctx.restore(); } else spr(F, e.x, e.y, fl);
+    spr(SPR.tank[0][dirIdx(hd)], e.x, e.y, fl); if (!e.turDead) spr(SPR.tankTur[dirIdx(e.ta === undefined ? hd : e.ta)], e.x, e.y, fl); else turStub(e.x, e.y, 4); },
   parked(e, fl) {
     if (e.taxi > 0) prop(e.x, e.y, e.hd, 4);
     shadow(SPR.fighter[dirIdx(e.hd)], e.x, e.y, 2, 2, 0.4); spr(SPR.fighter[dirIdx(e.hd)], e.x, e.y, fl);

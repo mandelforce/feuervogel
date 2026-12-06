@@ -328,7 +328,7 @@ const PC = await J(`(() => { const s = run.survival; s.T = 6 * 3600; const n = s
   for (let i = 0; i < 400; i++) svRevenge({ x: ex, y: Math.max(20, ey - 110), pop: 0 }); far = world.ebul.length - b0; const b1 = world.ebul.length;
   for (let i = 0; i < 200; i++) svRevenge({ x: ex + 10, y: ey - 20, pop: 0 }); near = world.ebul.length - b1;
   return JSON.stringify({ n, pops: pops.length, hp: pops.length ? +Math.max(...pops.map(e => e.maxhp)).toFixed(2) : 0, burst, far, near }); })()`);
-ok(PC.n >= 8 && PC.n <= 16 && PC.pops >= PC.n - 3 && PC.hp > 0 && PC.hp <= 2.21, `a popcorn swarm is a line of 8 to 16 weak planes, health 1 + 0.2 a minute whatever the clock's factor (${JSON.stringify(PC)})`);
+ok(PC.n >= 8 && PC.n <= 16 && PC.pops >= PC.n - 3 && PC.hp > 0 && PC.hp <= 2.21, `a popcorn swarm is 8 to 16 weak planes, health 1 + 0.2 a minute whatever the clock's factor (${JSON.stringify(PC)})`);
 ok(PC.burst.bn === 1 && PC.burst.next === 14, `at 6:00 a fighter's shot is a burst: two more, 9 frames apart (${JSON.stringify(PC.burst)})`);
 ok(PC.far >= 130 && PC.far <= 230 && PC.near === 0, `a plane shot down at 12:00 fires back about 45 % of the time, never point-blank (${PC.far}/400, near ${PC.near})`);
 await peek('(toTitle(), 0)');
@@ -434,6 +434,35 @@ const MIX = await J(`(() => { const s = run.survival; s.guns = [{ w: 'S', L: 5, 
   return JSON.stringify({ err, g: s.tele.gdmg, wpn: player.wpn }); })()`);
 ok(!MIX.err && MIX.wpn === 'S', `20 s of a live level with Scatter, Heckschütze and Flak, drawn every frame: no error, the Talons keep the Scatter (${MIX.err || JSON.stringify(MIX.g)})`);
 await peek('(delete ENT.svDummy, toTitle(), 0)');
+
+// ---------- v0.9b: returners, tank trains, more tanks, popcorn broken up ----------
+await peek('(startSurvival(), 0)'); await peek(READY);
+const RET = await J(`(() => { const s = run.survival, sh = T => { s.T = T; s.bT = 0; let n = 0; for (let i = 0; i < 3000; i++) if (mkFighter(100, 50, PI / 2, 2).boom) n++; return +(n / 3000).toFixed(2); };
+  const r = { early: sh(0), late: sh(12 * 3600) }; s.T = 3600; world.enemies.length = 0; world.ebul.length = 0;
+  const f = mkFighter(player.x, player.y + 50, -PI / 2, 2, { boom: true }); f.t = 50; f.back = 1; f.fireAt = -1; world.enemies.push(f); const b0 = world.ebul.length;
+  for (let i = 0; i < 40; i++) { player.inv = 999; s.hp = s.max; f.t++; ENT.fighter.update(f); gf++; }
+  r.back = f.back; r.shots = world.ebul.length - b0; world.enemies.length = 0; world.ebul.length = 0; return JSON.stringify(r); })()`);
+ok(RET.early >= 0.2 && RET.early <= 0.3 && RET.late >= 0.45 && RET.late <= 0.55, `a quarter of the fighters come back from level 1, half late in a run (${RET.early}, ${RET.late})`);
+ok(RET.back === 2 && RET.shots === 3, `a returner fires a burst of three as it turns back on the ship (back ${RET.back}, ${RET.shots} shots)`);
+const TC = await J(`(() => { const s = run.survival, r = {}; s.T = 0; s.bT = 0; const k = {}; for (let i = 0; i < 4000; i++) { const t = carKind(0.4); k[t] = (k[t] | 0) + 1; } r.tank = +(k.tankcar / 4000).toFixed(2);
+  world.enemies.length = 0; world.ebul.length = 0; const px = player.x, sc = Math.floor(world.scroll), c = G('tankcar', px + 40, Math.round(H * 0.3) - sc, { train: 999, v: 0, ga: PI / 2, cd: 5 }); world.enemies.push(c);
+  let err = ''; try { for (let i = 0; i < 300; i++) { player.inv = 999; s.hp = s.max; c.wx = px + 40; c.wy = Math.round(H * 0.3) - Math.floor(world.scroll); c.v = 0; ENT.tankcar.update(c); gf++; } render(); } catch (e) { err = String(e); }
+  r.shots = world.ebul.length; r.err = err; r.train = TRAIN_CARS.has('tankcar');
+  damage(c, 0.5); r.tur = !!c.turDead; const b1 = world.ebul.length; for (let i = 0; i < 300; i++) { ENT.tankcar.update(c); gf++; } r.after = world.ebul.length - b1; render();
+  world.enemies.length = 0; world.ebul.length = 0; return JSON.stringify(r); })()`);
+ok(TC.tank >= 0.25 && TC.tank <= 0.35, `in Survival a train's cars are tanks on flatcars about 30 % of the time early on (${TC.tank})`);
+ok(!TC.err && TC.train && TC.shots >= 2 && TC.tur && TC.after === 0, `a tank car is a train car whose turret shells the ship while it rolls, and stops once its turret is shot off (${JSON.stringify(TC)})`);
+const SW2 = await J(`(() => { const s = run.survival, r = { groups: [], rise: 0, flank: 0, sq: 0 }; s.T = 6 * 3600; s.bT = 0;
+  for (let w = 0; w < 14; w++) { world.enemies.length = 0; world.later.length = 0; const q0 = s.sqN, n = svSwarm(3), seen = new Set(), sqs = new Set();
+    for (let i = 0; i < 160; i++) { player.inv = 999; s.hp = s.max; update(); for (const e of world.enemies) if (e.pop && !seen.has(e)) { seen.add(e); sqs.add(e.sq); if (e.rise) r.rise++; else if ((e.x < vfX0() || e.x > vfX0() + SW) && e.y > H * 0.25) r.flank++; } }
+    let need = 0; for (let id = q0 + 1; id <= s.sqN; id++) if (s.sqs[id] || sqs.has(id)) need++; r.groups.push(sqs.size); r.sq += sqs.size >= 2 && [...sqs].every(id => id > q0) ? 1 : 0; void need; void n; }
+  world.enemies.length = 0; world.later.length = 0; return JSON.stringify(r); })()`);
+ok(SW2.groups.every(g => g >= 2 && g <= 4) && SW2.sq === 14, `a popcorn swarm comes as 2 to 4 groups, each its own squadron (${SW2.groups.join(',')})`);
+ok(SW2.rise > 0 && SW2.flank > 0, `some popcorn groups cross the middle from a flank (${SW2.flank} planes) and some climb from below at the edges (${SW2.rise})`);
+const TK = await J(`(() => { world.enemies.length = 0; const sc = Math.floor(world.scroll), add = () => world.enemies.push(G('tank', 40, -300 - sc, tankStats({ v: 0 })));
+  for (let i = 0; i < 4; i++) add(); const r = { four: tankRoom() }; add(); r.five = tankRoom(); r.p = SV.TANKS; world.enemies.length = 0; return JSON.stringify(r); })()`);
+ok(TK.four && !TK.five && TK.p > 0, `Survival has room for 5 tanks (3 elsewhere) and tries a road convoy first on some of its ground spawns (${JSON.stringify(TK)})`);
+await peek('(toTitle(), 0)');
 
 await browser.close();
 console.log(bad ? `${bad} Survival check(s) failed, ${passed} passed.` : `Survival checks pass (${passed}).`);

@@ -448,6 +448,16 @@ Heckschütze and Flak are the cheapest to build first: a `pshot` with another an
 - **New passive cards**, which only mean something once range is short: **Reach** (+15 % range), **Calibre** (+20 % size and blast radius), **Ammo** (+1 shot or pellet).
 - **A card names its change** ("Range +20 %", "+2 pellets", "Pierce 3"), written from the difference between two rows of the gun's table, so every pick says what it does.
 
+### More from behind and below (v0.9b, built; owner: "Enemy planes that exit the screen come back and shoot at the player, a rear gun is very handy here. There should also be more tanks in general, more trains with tanks. Some squadrons flew in a long line, break those up and have some attack more from the sides or sometimes from below on the outer edges")
+
+The rear gun had little to do; these give it targets and widen where trouble comes from.
+
+- **Returners** (owner picked "more, rising with clock"): in Survival a fighter comes back from level 1 (the Campaign: from stage 2). The share is 25 % at the start of the difficulty clock, +2.5 % a minute, up to 50 %. A returner turns back on the ship from the bottom or a side (as before) and now fires a burst of three (9 frames apart) as it lines up. `mkFighter`, the fighter's `e.back` code.
+- **Tank cars** (owner picked "tanks ride on flatcars"): `tankcar`, a flatcar carrying a tank (16 HP, 900 points). Its turret aims like a tank's and fires a shell every 1.5 to 2 s while the train rolls; shot off, the car rolls on harmless; the tank goes down with its car. In Survival `carKind` makes 30 % of a train's cars tank cars, rising 2 % a minute to 50 %; the rest flak flatcars and boxcars as before. All Survival trains use it: the plans' railways (levels 2 and 6), the country railway, level 3's arena rails and level 5's supply trains.
+- **More trains:** a plan's railway gets a train every 500 px of a run instead of every 900, and a ground spawn tries one on 35 % of rolls instead of 20 %.
+- **More tanks:** room for 5 tanks (+ loop) instead of 3, and a quarter of Survival's ground spawns (`SV.TANKS`) first try a tank convoy on the road below (when there is none, the spawn goes on as before).
+- **Popcorn broken up:** a swarm of 8 to 16 is now 2 to 4 groups, each its own squadron (medals when that group is down whole). The first comes down from the top or snakes in high from a side, as before; each other group takes one of: across the middle from a flank (30 % to 55 % of the screen down, climbing gently), from the top, from a side, or (from phase 1, 30 %) climbing from below at the screen's outer edges (within 26 px of the side), where a third or more of them fire up at the ship. Groups alternate sides.
+
 ### What comes next
 
 - Decide the Heckschütze's boss fights (above).
