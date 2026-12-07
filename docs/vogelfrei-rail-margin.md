@@ -93,3 +93,26 @@ Generate the plan 368 wide, unchanged, draw it 80 px to the right, and paint a s
 The mockups show B on level 1 (the screen, the beach end, the village and wood) and on level 3. On level 6, A and B give the same picture, and both work.
 
 **Question for the owner:** build A, B or C (B recommended)? And is 80 px right, or should the line go to x 130 (`AX(18)`, the 224 layout centred) as the boss arenas are?
+
+## 4. Decision and status (build 1.2.6.105)
+
+The owner picked **B at x 98**. It is built.
+
+- **Old ground:**
+  - `RAILX` is a `let`: 18, or 98 while the wide world flies level 1 or 2.
+  - The old road's `roadOff` gives it the same offset.
+  - Both are kept in step with the running level by `vfRailSync()` (called by `predictInfo` and `roadXl`), so a start, a next level, a resume and a snapshot all get it.
+  - The river island's bound follows the road.
+- **Generator:** `railMargin` moves:
+  - the main line (`xA`), the airbase (`X(o)`), the forest (across the margin, skipping the line's corridor) and the old town's edge room;
+  - level 2's port and the two ends of its desert line (`sandSea`);
+  - gun-slot candidates: none within r + 11 px of the main line.
+
+  The Vogelfrei `CityGen.generate` wrapper passes `railMargin: 80` with `W: 448`.
+- **Measured at 448:**
+  - The line is at x 98 in levels 1, 2 (the beach town and the boss ground), 3 and 6.
+  - Trains run at 98, level 1's stations stand at 115 and the train sheds moved with the line.
+  - Levels 1, 2, 3 and 6 fly to their bosses and on without an error.
+  - No gun slot stands by the main line. One flak at x 293 in level 3 stands beside the yard's outer track (x 281); it was already there on main at 448 and is not part of this change.
+- **At 224:** unchanged. Generator hashes, Enigma 213, fixed seed 41, smoke, Survival 141 and composer 112 all pass.
+- **Tests:** `tests/vogelfrei.mjs` section 9, 4 checks (38 in all).

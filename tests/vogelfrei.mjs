@@ -17,6 +17,8 @@
 //   6d. level 4's arena: Ravenhold, its gates, its wall guns and the road to it are the 224 layout moved into the middle at 448 (the forest at both sides has its own tanks, on a dirt track each side, and fighters); at 224 nothing moved.
 //   6e. level 5's arena: the gorge, its tunnels and the boss trains' tracks are the 224 layout moved into the middle at 448 with mountains either side, as they were at 224.
 //   7. nothing left behind: the Campaign started afterwards is 224 wide, its plan too.
+//   9. the railway 80 px in from the world's edge at 448 (docs/vogelfrei-rail-margin.md): level 1's old line and its road, level 2's beach town and boss ground, the generated main line
+//      of levels 3 and 6 with the airbase and forest beside it, the trains on it, no gun slot beside it; at 224 all of it at x 18 as before.
 import { chromium } from 'playwright';
 const PAGE = process.env.STARFALL_URL || 'http://localhost:8000/';
 const verbose = process.argv.includes('--verbose');
@@ -182,6 +184,26 @@ ok(L6w.W === 448 && L6w.kind === 'skyfort' && L6w.bx === 224 && L6w.bwx === 224 
 ok(L6w.hl.join() === 'apron,roof' && L6w.side.join() === 'roof,roof,apron' && L6w.flakX === '130,318', `level 6 at 448: the arena's hangar (from x 148) and gun discs (130, 318) are moved 112 px in, a hangar row on each side (${L6w.hl}, ${L6w.side}, ${L6w.flakX})`);
 ok(L6w.planesL >= 8 && L6w.planesR >= 8 && L6w.tanks >= 4, `level 6 at 448: planes on the stands of both side airfields, tanks on the sides (${L6w.planesL} left, ${L6w.planesR} right, ${L6w.tanks} tanks)`);
 ok(L6n.W === 224 && L6n.bx === 112 && L6n.bwx === 112 && L6n.pad === '216,214,204' && L6n.hl.join() === 'apron,roof' && L6n.side.join() === 'roof,roof,apron' && L6n.planesL + L6n.planesR === 0 && L6n.tanks === 0 && L6n.flakX === '18,206', `level 6 at 224 is as before: the fortress at x 112, the hangar from x 36, no side airbase (${JSON.stringify(L6n)})`);
+
+// ---------- 9. the railway 80 px in from the left edge at 448, as before at 224 ----------
+/* level 1's old ground: the line on every chunk from the beach to the coast, the road kept as far from it as at 224; level 2: the beach town's line and the boss ground's; levels 3 and 6: the
+   generator's main line and its train run, every row of it on the track (the airbase and the forest laid beside it, not over it); a train made by the old ground's spawner runs on the line */
+const RAILS = wide => J(`(() => { const out = {}; let err = null; try {
+    ${wide ? 'vfSetup();' : ''} startEnigma(1, false); { const S = run.sortie, B = world.stageBaseP; const seg = t => S.segs.find(g => g.t === t), a = seg('beach_fortified').start, b = seg('coast_down').start; let ok = 0, n = 0, dmin = 1e9;
+      for (let q = a; q <= b; q++) { const I = info(B + q); n++; if (I.rails.length === 1 && I.rails[0] === RAILX) ok++; for (let k = 0; k < CH; k += 8) dmin = Math.min(dmin, Math.abs(roadX(-(B + q) * CH - k) - RAILX)); }
+      out.l1 = { railx: RAILX, ok, n, dmin: Math.round(dmin) };
+      const tid = ++world.trainId; world.enemies.push(G('loco', RAILX, 40 - world.scroll, { train: tid, hp: 20, hh: 20, v: 0.3 })); for (let i = 0; i < 30; i++) { player.inv = 999; update(); } const lo = world.enemies.find(e => e.type === 'loco'); out.l1.loco = lo ? Math.round(lo.x) : null; }
+    toTitle(); ${wide ? 'vfSetup();' : ''} startEnigma(2, false); { const S = run.sortie, P = S.plan, K = CityGen.K, B = world.stageBaseP, g = S.segs.find(q => q.t === 'beach_town'), yr = Math.round((g.start + g.n / 2) * CH), at = x => P.K[yr * P.W + x] === K.RAIL;
+      out.l2 = { town: [98, 18].map(at).join(), boss: info(B + S.len + 2).rails.join() }; }
+    for (const L of [3, 6]) { toTitle(); ${wide ? 'vfSetup();' : ''} startEnigma(L, false); const P = run.sortie.plan, R = P.trainRuns[0]; let on = 0, n = 0;
+      for (let y = R.y0; y <= R.y1; y += 16) { n++; if (P.RM[y * P.W + R.x - 3] === 2 || P.RM[y * P.W + R.x + 3] === 2) on++; } /* (the rails' mask: it stays under level crossings and the train shed) */
+      out['l' + L] = { xA: P.railway.xA, run: R.x, on, n, ab: P.airbase ? P.airbase.x0 : null, fo: P.forest ? P.forest.x0 : null, guns: P.slots.filter(q => q.kind !== 'parked' && q.y >= R.y0 && q.y <= R.y1 && Math.abs(q.x - R.x) < q.r + 11).length }; }
+    toTitle(); } catch (e) { err = e.message; } out.err = err; out.W = W; return JSON.stringify(out); })()`);
+const RW = await RAILS(true), RN = await RAILS(false);
+ok(!RW.err && RW.l1.railx === 98 && RW.l1.ok === RW.l1.n && RW.l1.dmin >= 20 && RW.l1.loco === 98, `level 1 at 448: the old line at x 98 on every chunk from the beach to the coast, the road kept clear of it, a train on it (${JSON.stringify(RW.l1)}${RW.err ? ' ' + RW.err : ''})`);
+ok(!RW.err && RW.l2.town === 'true,false' && RW.l2.boss === '98', `level 2 at 448: the beach town's line and the boss ground's at x 98 (${JSON.stringify(RW.l2)})`);
+ok(!RW.err && [RW.l3, RW.l6].every(r => r.xA === 98 && r.run === 98 && r.on === r.n && r.guns === 0) && RW.l3.ab >= 107, `levels 3 and 6 at 448: the main line and its train run at x 98, its rails on every row, no gun slot beside it (level 3's airbase beside it from x ${RW.l3.ab}) (${JSON.stringify([RW.l3, RW.l6])})`);
+ok(!RN.err && RN.W === 224 && RN.l1.railx === 18 && RN.l1.ok === RN.l1.n && RN.l1.loco === 18 && RN.l2.town === 'false,true' && RN.l2.boss === '18' && RN.l3.xA === 18 && RN.l6.xA === 18 && RN.l3.ab === 27, `at 224 every line is at x 18 as before (${JSON.stringify(RN)})`);
 
 await browser.close();
 console.log(bad ? `${bad} Vogelfrei check(s) failed, ${passed} passed.` : `Vogelfrei checks pass (${passed}).`);
