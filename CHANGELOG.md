@@ -1,7 +1,15 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
-- Fix (build 1.2.6.105): in Survival, shooting down a tank car on a train froze the picture for the rest of the run while the sound played on (the crash report: `undefined is not an object (evaluating 's.burnt')` in `drawDecals`). Its wreck asked for a sprite of its own that does not exist; it now leaves its flatcar's wreck, and a wreck without a sprite is skipped rather than stopping the drawing.
+- Fix (build 1.2.6.106): in Survival, shooting down a tank car on a train froze the picture for the rest of the run while the sound played on (the crash report: `undefined is not an object (evaluating 's.burnt')` in `drawDecals`). Its wreck asked for a sprite of its own that does not exist; it now leaves its flatcar's wreck, and a wreck without a sprite is skipped rather than stopping the drawing.
+- Vogelfrei: the railway 80 px in from the world's left edge (build 1.2.6.105; owner: "the train tracks in some levels are all the way on the left edge and should be a bit further to the right (80px) ... without disrupting the level architecture too much", then picked option B of `docs/vogelfrei-rail-margin.md`). At 448 the line ran at x 18, so with the ship beside it the camera had already slid and a train was cut by the screen's edge.
+  - **The old ground** (level 1 from the beach to the coast, level 2's boss ground): the line is at x 98 and its road moves with it by 80 (`RAILX` and `roadOff`, kept in step with the running level by `vfRailSync`). The station, goods, buffer stops, rail bridges and trains follow the line. The 80 px to its left are the level's own fields and farmsteads.
+  - **The generated levels** (levels 2, 3 and 6): a new `railMargin` in `tools/citygen.js` (80, passed by the Vogelfrei wrapper with `W`).
+    - It moves the main line, the searchlight airbase, the forest and the old town's room by the margin. The yard's pair bends from the moved line.
+    - Level 2's beach town and its desert line's two ends move with it, so the line meets the boss ground at x 98.
+    - No gun slot is laid within its radius plus 11 px of the main line, now that the line runs through the town (level 6 had one courtyard gun and one lot beside it).
+    - Level 3's arena keeps its centred tracks.
+  - At 224 nothing changes: the margin is 0, and the plan hashes and the Enigma, fixed-seed, smoke and Survival tests are as before. Survival at 448 gets the same railway. `tests/vogelfrei.mjs` checks it (section 9).
 - Vogelfrei: planes from the sides appear beyond the screen's edge, not on it (build 1.2.6.104; owner: "enemies need to spawn further away from the wide screen edges as player can see the spawn when moving"). A wave's later planes (a sweep's, a strafe's) were placed by where the camera had been when the wave began. Steering slid the camera toward them, so they appeared on the screen. A plane from a side is now placed by the camera when it is made, 8 px further out than at 224 (`VF_EDGE`).
   - Measured with the ship steering fast: air enemies born on the screen 0 of 186 (before: 32 of 182), apart from the carrier's take-offs, which are meant to be seen. 28 px further out was tried: frenzy planes never seen rose from 24 to 48 of 270.
   - `tests/vogelfrei.mjs` checks it (check 4c).

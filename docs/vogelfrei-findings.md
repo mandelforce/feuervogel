@@ -56,7 +56,7 @@ Levels 1 to 6 were each flown from start to boss at 448, by fast-forwarding the 
 
 ## The tests
 
-`tests/vogelfrei.mjs` (18 checks, in CI with the other browser tests):
+`tests/vogelfrei.mjs` (38 checks, in CI with the other browser tests):
 - the entry, at the title only;
 - level 1, unranked, the plan 448 wide, the canvas 224;
 - the camera at the left edge, the middle and the right edge;
@@ -69,4 +69,5 @@ Levels 1 to 6 were each flown from start to boss at 448, by fast-forwarding the 
 - no air enemy born on the screen while the ship steers fast;
 - the end at the title, back at 224;
 - quitting;
-- the Campaign afterwards at 224.
+- the Campaign afterwards at 224;
+- the railway 80 px in from the left edge at 448 (levels 1, 2, 3 and 6, no gun beside it), at x 18 at 224 (`docs/vogelfrei-rail-margin.md`).
