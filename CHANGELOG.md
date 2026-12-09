@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Fix (build 1.2.6.106): in Survival, shooting down a tank car on a train froze the picture for the rest of the run while the sound played on (the crash report: `undefined is not an object (evaluating 's.burnt')` in `drawDecals`). Its wreck asked for a sprite of its own that does not exist; it now leaves its flatcar's wreck, and a wreck without a sprite is skipped rather than stopping the drawing.
 - Vogelfrei: the railway 80 px in from the world's left edge (build 1.2.6.105; owner: "the train tracks in some levels are all the way on the left edge and should be a bit further to the right (80px) ... without disrupting the level architecture too much", then picked option B of `docs/vogelfrei-rail-margin.md`). At 448 the line ran at x 18, so with the ship beside it the camera had already slid and a train was cut by the screen's edge.
   - **The old ground** (level 1 from the beach to the coast, level 2's boss ground): the line is at x 98 and its road moves with it by 80 (`RAILX` and `roadOff`, kept in step with the running level by `vfRailSync`). The station, goods, buffer stops, rail bridges and trains follow the line. The 80 px to its left are the level's own fields and farmsteads.
   - **The generated levels** (levels 2, 3 and 6): a new `railMargin` in `tools/citygen.js` (80, passed by the Vogelfrei wrapper with `W`).

@@ -449,9 +449,12 @@ const TC = await J(`(() => { const s = run.survival, r = {}; s.T = 0; s.bT = 0; 
   let err = ''; try { for (let i = 0; i < 300; i++) { player.inv = 999; s.hp = s.max; c.wx = px + 40; c.wy = Math.round(H * 0.3) - Math.floor(world.scroll); c.v = 0; ENT.tankcar.update(c); gf++; } render(); } catch (e) { err = String(e); }
   r.shots = world.ebul.length; r.err = err; r.train = TRAIN_CARS.has('tankcar');
   damage(c, 0.5); r.tur = !!c.turDead; const b1 = world.ebul.length; for (let i = 0; i < 300; i++) { ENT.tankcar.update(c); gf++; } r.after = world.ebul.length - b1; render();
-  world.enemies.length = 0; world.ebul.length = 0; return JSON.stringify(r); })()`);
+  const d0 = world.decals.length; damage(c, 999); for (let i = 0; i < 10; i++) { world.later = world.later.filter(l => { if (l.at <= gf) { l.fn(); return false; } return true; }); gf++; }
+  const wr = world.decals.slice(d0).find(d => d.kind === 'wreck'); r.wreck = !!(wr && wr.s && wr.s.w); try { render(); r.wreckDrawn = true; } catch (e) { r.wreckDrawn = String(e); }
+  world.enemies.length = 0; world.ebul.length = 0; world.decals.length = 0; return JSON.stringify(r); })()`);
 ok(TC.tank >= 0.25 && TC.tank <= 0.35, `in Survival a train's cars are tanks on flatcars about 30 % of the time early on (${TC.tank})`);
 ok(!TC.err && TC.train && TC.shots >= 2 && TC.tur && TC.after === 0, `a tank car is a train car whose turret shells the ship while it rolls, and stops once its turret is shot off (${JSON.stringify(TC)})`);
+ok(TC.wreck && TC.wreckDrawn === true, `a tank car shot down leaves a wreck with a sprite (its flatcar), and the frame still draws (${JSON.stringify({ wreck: TC.wreck, drawn: TC.wreckDrawn })})`);
 const SW2 = await J(`(() => { const s = run.survival, r = { groups: [], rise: 0, flank: 0, sq: 0 }; s.T = 6 * 3600; s.bT = 0;
   for (let w = 0; w < 14; w++) { world.enemies.length = 0; world.later.length = 0; const q0 = s.sqN, n = svSwarm(3), seen = new Set(), sqs = new Set();
     for (let i = 0; i < 160; i++) { player.inv = 999; s.hp = s.max; update(); for (const e of world.enemies) if (e.pop && !seen.has(e)) { seen.add(e); sqs.add(e.sq); if (e.rise) r.rise++; else if ((e.x < vfX0() || e.x > vfX0() + SW) && e.y > H * 0.25) r.flank++; } }
