@@ -400,7 +400,7 @@ function generate(opts) {
         else for (let y = cy - ry * 0.85; ok && y <= cy + ry * 0.85; y += 8) { const t = (y - cy) / ry; if (Math.abs(MX(y) - cx) > rx * Math.sqrt(1 - t * t) * 0.55) ok = false; } // the main road runs well inside
         if (ok && CO && (past(cy + ry + O.ring + 24, 0) || past(cy - ry - O.ring - 24, 0))) ok = false;
         if (ok && CO) for (let y = Math.max(0, cy - ry); ok && y <= Math.min(L - 1, cy + ry); y += 4) if (CO.cs * (cx + CO.cs * (rx + O.ring / 2 + 10) - CO.wf[y]) > 0) ok = false; // inland of the waterfront, a row of houses between
-        if (ok && P.railway && !O.green && cx - rx - O.ring / 2 < 27 && W - 1 - (cx + rx + O.ring / 2) < 27) ok = false; // leave one edge for the railway
+        if (ok && P.railway && !O.green && cx - rx - O.ring / 2 < 27 + (P.railMargin | 0) && W - 1 - (cx + rx + O.ring / 2) < 27 + (P.railMargin | 0)) ok = false; // leave one edge for the railway
         if (ok) OT = { cx, cy, rx, ry, rw: O.ring, green: !!O.green, round: !!O.round };
       } }
     if (OT && !OT.green) { // the zone for the square and its buildings, on the roomier side of the main road
@@ -446,7 +446,7 @@ function generate(opts) {
   let RL = null, ST = null; const edgeBusy = (ya, yb) => { for (let y = Math.max(0, Math.floor(ya)); y <= Math.min(L - 1, yb); y += 4) if (edgeW[y] > 0.001) return true; return false; }; // the road is at the far edge there: no station, no branch line
   (() => { if (!P.railway) return; const belt = P.oldTown && P.oldTown.belt ? P.oldTown.belt[1] : 0;
     const clearOf = (x, y, m) => x > 9 && x < W - 10 && !(CO && (CO.cs * (x - CO.xs[clamp(Math.round(y), 0, L - 1)]) > -6 || past(y, 10))) && !(OT && inOval(x, y, OT.rw / 2 + m)) /* through the green belt is fine */ && !(HB && x >= HB.x0 - m && x <= HB.x1 + m && y >= HB.yLo - m && y <= HB.yHi + m);
-    for (const sr of railSide ? [railSide] : []) { if (RL) break; const xA = (sr > 0 ? W - 19 : 18) - sr * (P.railShift | 0); let ok = true;
+    for (const sr of railSide ? [railSide] : []) { if (RL) break; const xA = (sr > 0 ? W - 19 : 18) - sr * ((P.railShift | 0) + (P.railMargin | 0)); let ok = true; /* railMargin: the wide world's line further in from the edge (the game's Vogelfrei: 80 at 448; 0 at 224), with what is laid out from it (airbase, forest, the old town's room) */
       const yTop = CO && CO.hd > 0 ? Math.min(L, Math.round(CO.wfH) - 12) : L, yBot = CO && CO.hd < 0 && CO.yC !== null ? Math.max(0, Math.round(CO.wfH) + 12) : 0; // in a port the line ends at a buffer stop before the end quay's street
       for (let y = yBot; ok && y < yTop; y += 3) if (!clearOf(xA, y, 8)) ok = false; // the 8 px corridor
       if (!ok) continue;
@@ -484,7 +484,7 @@ function generate(opts) {
   // forest track into a clearing with a woodcutter's hut. Claimed before the streets, so no town grows there; the trees are planted after the
   // town's (6b').
   const FO = (() => { const fa = P.forestAt; if (!fa) return null; const sr = (RL && RL.sr) || P.railSide || -1, ya = Math.round(L * fa[0]), yb = Math.min(L - 1, Math.round(L * fa[1]));
-    const x0 = sr < 0 ? 27 : 0, x1 = sr < 0 ? W - 1 : W - 28; for (let x = x0; x <= x1; x++) { const ea = ya + Math.round(noise1(T.TREE + 7, x * 0.12) * 16 - 4), eb = yb - Math.round(noise1(T.TREE + 8, x * 0.12) * 16 - 4); // ragged ends
+    const mg = P.railMargin | 0, x0 = sr < 0 && !mg ? 27 : 0, x1 = sr > 0 && !mg ? W - 28 : W - 1; for (let x = x0; x <= x1; x++) { if (mg && RL && Math.abs(x - RL.xA) < 10) continue; /* (with a margin the wood covers it too, on both sides of the line's corridor) */ const ea = ya + Math.round(noise1(T.TREE + 7, x * 0.12) * 16 - 4), eb = yb - Math.round(noise1(T.TREE + 8, x * 0.12) * 16 - 4); // ragged ends
       for (let y = Math.max(0, ea); y <= Math.min(L - 1, eb); y++) { const i = idx(x, y); if (Kr[i] === K.NONE) { Kr[i] = K.WOOD; Br[i] = -1; } } }
     const cy = Math.round(lerp(ya, yb, 0.55 + (rnd(T.TREE, 1, 70) - 0.5) * 0.2)), side = MX(cy) > W / 2 ? -1 : 1, cx = Math.round(clamp(MX(cy) + side * (48 + rnd(T.TREE, 1, 71) * 16), x0 + 26, x1 - 26)), rx = 22 + ((rnd(T.TREE, 1, 72) * 8) | 0), ry = 18 + ((rnd(T.TREE, 1, 73) * 6) | 0);
     for (let y = cy - ry; y <= cy + ry; y++) for (let x = cx - rx; x <= cx + rx; x++) if (inB(x, y) && ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 < 1 && Kr[idx(x, y)] === K.WOOD) Kr[idx(x, y)] = K.MEADOW;
@@ -496,7 +496,7 @@ function generate(opts) {
   // searchlight posts stand on the grass (each with two flak positions and a generator; see the slots).
   function airfield() {
     const AP = P.airbase; if (!AP) return null;
-    const sr = (RL && RL.sr) || P.railSide || -1, X = o => sr < 0 ? o : W - 1 - o, xr = (o0, o1) => [Math.min(X(o0), X(o1)), Math.max(X(o0), X(o1))];
+    const sr = (RL && RL.sr) || P.railSide || -1, mg = P.railMargin | 0, X = o => sr < 0 ? o + mg : W - 1 - o - mg, xr = (o0, o1) => [Math.min(X(o0), X(o1)), Math.max(X(o0), X(o1))];
     const ya = Math.round(L * AP.at[0]), yb = Math.min(L - 1, Math.round(L * AP.at[1])), set = (o0, o1, y0, y1, k) => { const [a, b] = xr(o0, o1); for (let y = Math.max(0, y0); y <= Math.min(L - 1, y1); y++) for (let x = a; x <= b; x++) { const i = idx(x, y); Kr[i] = k; Br[i] = -1; } };
     const out = { sr, ya, yb, x0: xr(27, 199)[0], x1: xr(27, 199)[1], pens: [], planes: [], lamps: [], posts: [], rx: xr(96, 127)[0] + 16, rw: 32, y0: ya + 16, y1: yb - 16, tx: X(155) }; // rx, rw, y0, y1: the runway as the shared RUNWAY painter reads it
     set(27, 199, ya, yb, K.TURF);
@@ -1488,6 +1488,7 @@ function generate(opts) {
         for (let k = 0; k < 12 && nf < 2; k++) { const a = k * 2.618 + rnd(T.SLOT, pt.x, pt.y) * 6.283, x = Math.round(pt.x + Math.cos(a) * 14), y = Math.round(pt.y + Math.sin(a) * 14); if (okAt(x, y, 3)) { cands.push({ kind: 'flak', on: 'post', x, y, r: 4, prio: true, post: used.length - 1 }); nf++; } }
         for (let k = 0; k < 16; k++) { const a = k * 2.4 + rnd(T.SLOT, pt.y, pt.x) * 6.283, d = 26 + (k % 4) * 8, x = Math.round(pt.x + Math.cos(a) * d), y = Math.round(pt.y + Math.sin(a) * d); if (okAt(x, y, 4)) { cands.push({ kind: 'gen', on: 'post', x, y, r: 5, prio: true }); break; } } }
       plan.searchPosts = used; }
+    if (P.railMargin && plan.railway) { const ML = plan.railway.lines.find(l => l.id === 'main'); if (ML) for (let i = cands.length - 1; i >= 0; i--) { const c = cands[i], lx = ML.xs[clamp(Math.round(c.y), 0, L - 1)]; if (lx === lx && Math.abs(c.x - lx) < c.r + 11) cands.splice(i, 1); } } /* (railMargin: the main line runs through the town, not along its edge; no gun beside it, as the game keeps them off the railway) */
     cands.forEach((c, i) => { c.o = c.prio ? -1 + rnd(T.SLOT, i) * 0.01 : rnd(T.SLOT, i); });
     cands.sort((a, b) => a.o - b.o);
     const band = 300, quota = {};
@@ -3124,7 +3125,7 @@ function sandSea(o) {
   const variant = P0.variant | 0, vr = k => h32(seed, 7000 + k) / 4294967296; // variant > 0: the Campaign's loops (index.html, level 2): the same level with a moved railway and coast, a larger oasis, a stronger fort and guarded oil fields; 0 is the level as it was
   const port = segs.filter(g => g.t === 'harbour_commercial' || g.t === 'harbour_dock' || g.t === 'beach_town'), hn = (segs.find(g => g.t === 'harbour_commercial' || g.t === 'harbour_dock') || { n: 5 }).n, Lp = port.reduce((a, g) => a + g.n, 0) * CHp + Li;
   const L = segs.reduce((a, g) => a + g.n, 0) * CHp, Ld = L - Lp, yC = Math.round(CHp * 1.5) + Li, hl = Math.round(hn * CHp * 0.62 * (variant ? 0.9 + 0.2 * vr(1) : 1)), run = Math.max(120, Lp - (yC + 2 + hl) - 70);
-  const pp = Object.assign({}, { W, wear: P0.wear, wearMix: P0.wear > 0 ? P0.mixPort : undefined, L: Lp, railSide: -1, portDensity: P0.portDensity, density: [[0, 0.85], [0.35, 0.8], [0.6, 0.4], [0.85, 0.15], [1, 0.04]], damage: P0.portDamage !== undefined ? clamp(P0.portDamage, 0, 1) : 0.6, damageCurve: PRESETS.portDesert.damageCurve,
+  const pp = Object.assign({}, { W, railMargin: P0.railMargin | 0, wear: P0.wear, wearMix: P0.wear > 0 ? P0.mixPort : undefined, L: Lp, railSide: -1, portDensity: P0.portDensity, density: [[0, 0.85], [0.35, 0.8], [0.6, 0.4], [0.85, 0.15], [1, 0.04]], damage: P0.portDamage !== undefined ? clamp(P0.portDamage, 0, 1) : 0.6, damageCurve: PRESETS.portDesert.damageCurve,
     coast: Object.assign({}, PRESETS.portDesert.coast, { end: yC / Lp, side: P0.dockyard || segs.some(g => g.t === 'harbour_dock') ? [(yC - Li + 20) / Lp, (yC - Li + 20 + hl * 0.8) / Lp] : [hl / Lp, hl / Lp], beachRun: run }, P0.dockyard || segs.some(g => g.t === 'harbour_dock') ? { yard: true } : null) }); /* (a dockyard: the side harbour with its shipyard, as the city's, along the end quay) */
   const A = withPerimeter({ seed: h32(seed, 1), preset: 'portDesert', params: pp }); markSlotRoofs(A); calmWater(A); desertize(A);
   if (Li) { const fw = (A.shipLanes || []).filter(l => l.kind === 'fairway' || l.kind === 'channel' || l.kind === 'warships'), fx0 = Math.min(...fw.map(l => l.x - l.w / 2)), fx1 = Math.max(...fw.map(l => l.x + l.w / 2)); /* (the port's lanes run out to the plan's start: the islets keep clear of them) */
@@ -3140,7 +3141,7 @@ function sandSea(o) {
     let at2 = 0; for (const g of segs) { const s0 = at2, s1 = at2 + g.n * CHp; at2 = s1; if (s0 < Lp) continue; const a0 = (s0 - Lp) / Ld, a1 = (s1 - Lp) / Ld;
       if (g.t === 'desert_open') { const ln = (a1 - a0) * Ld; if (ln > 560) for (const q of [0.22, 0.62]) feats.push({ kind: 'oilfield', at: a0 + (a1 - a0) * q, half: Math.round(ln * 0.17), dry: true, guard: true }); else feats.push({ kind: 'oilfield', at: (a0 + a1) / 2, half: Math.max(60, Math.round(ln / 2) - 26), dry: true, guard: true }); } // (a long stretch gets two fields)
       if (g.t === 'village' || g.t === 'airbase_desert' || g.t === 'pass') feats.push({ kind: 'bastion', at: Math.max(0.02, a0 - 0.012) }); } }
-  const B = desertLand({ seed: h32(seed, 2), preset: 'oasis', params: { W, wear: P0.wear, L: Ld, road0: A.mx[Lp - 1], rail: { x: 74 + Math.round((W - 224) / 2) + (variant ? Math.round((vr(2) - 0.5) * 28) : 0), x0: 18, x1: 18 }, railLook: 'game', features: feats } });
+  const B = desertLand({ seed: h32(seed, 2), preset: 'oasis', params: { W, wear: P0.wear, L: Ld, road0: A.mx[Lp - 1], rail: { x: 74 + Math.round((W - 224) / 2) + (variant ? Math.round((vr(2) - 0.5) * 28) : 0), x0: 18 + (P0.railMargin | 0), x1: 18 + (P0.railMargin | 0) }, railLook: 'game', features: feats } });
   // join: rasters row on row, lists with B's positions moved up by Lp and its ids renumbered
   const N = W * L, nI = A.items.length, nS = A.streets.length, cat = (T2, a, b) => { const r = new T2(a.length + b.length); r.set(a); r.set(b, a.length); return r; };
   const plan = Object.assign({}, B, { preset: 'sandSea', L, P: Object.assign({}, B.P, { climate: 'desert' }), seed });
