@@ -62,7 +62,7 @@ function bot() {
   if (best[1] < 0) keys.arrowup = true; if (best[1] > 0) keys.arrowdown = true;
 }
 
-const hum = { on: false, lag: 0, react: 15, force: null };
+const hum = { on: false, lag: 0, react: 15, force: null, held: { l: false, r: false, u: false, d: false } }; // held: the arrows human() decided on at its last decision frame (SF.humHeld)
 const bossUp = () => world.enemies.some(e => e.type === 'boss');
 window.SF = {
   R,
@@ -141,12 +141,11 @@ window.SF = {
     hum.lag = lag; hum.react = react; hum.force = force; R.lasers = 0;
     if (hum.on) return; hum.on = true;
     const u0 = update, seen = new Set();
-    let held = { l: false, r: false, u: false, d: false };
     update = function () {
       if (hum.force && player) { player.wpn = hum.force[0]; player.lvl = +hum.force[1]; player.drones = 0; }
       if (hum.lag > 1) {
-        if (gf % hum.lag === 0) held = { l: !!keys.arrowleft, r: !!keys.arrowright, u: !!keys.arrowup, d: !!keys.arrowdown };
-        else { keys.arrowleft = held.l; keys.arrowright = held.r; keys.arrowup = held.u; keys.arrowdown = held.d; }
+        if (gf % hum.lag === 0) hum.held = { l: !!keys.arrowleft, r: !!keys.arrowright, u: !!keys.arrowup, d: !!keys.arrowdown };
+        else { const h = hum.held; keys.arrowleft = h.l; keys.arrowright = h.r; keys.arrowup = h.u; keys.arrowdown = h.d; }
       }
       const b = world.enemies.find(e => e.type === 'boss' && !e.dying && e.kind === 'skyfort');
       if (b && b.fl && player && !player.dead) {
@@ -167,6 +166,9 @@ window.SF = {
     };
   },
   // Change DIFF without editing the page: { bs: [0.88, 1, 1.12] } replaces a whole row, { fs: { 0: 1.5 } } sets single entries.
+  // The human bot's held arrows: SF.humHeld() reads them, SF.humHeld(h) sets them. Between its decision frames human() replays them, so a test that
+  // saves a run and resumes it in a fresh page carries them over, as a player's thumb stays on the stick (else the resumed page steers differently until the next decision frame).
+  humHeld(h) { if (h) hum.held = Object.assign({}, h); return Object.assign({}, hum.held); },
   overrides(o) { for (const [k, v] of Object.entries(o || {})) { if (Array.isArray(v)) DIFF[k] = v; else for (const [i, x] of Object.entries(v)) DIFF[k][+i] = x; } },
   // Count enemy shots by the nearest enemy (bosses together) per stage; the result is in SF.R.attr as { 'stage:type': shots }, and during an
   // encounter { 'stage:enc:<id>:type': shots }. Approximate: a shot counts for the nearest enemy within 50 px (a gun crew's troop can get a flak shell). Call before flying.

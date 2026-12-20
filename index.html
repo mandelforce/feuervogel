@@ -1048,6 +1048,9 @@ function generate(opts) {
   // corridor either side. At the station it gets a second platform track 22 px away (room for two trains side by side); that track leaves
   // the station as a second line that curves across the town to the other edge and runs on straight from there. plan.trainRuns lists the
   // straight stretches where trains can run.
+  /* P.mtnRows: a composed day's mountain stretches ([y0, y1) each, from cityFromSegs). The stretch grades one line, the main line along the edge, through
+     its ground: the station and the branch line keep 16 px out of those rows (the branch takes its other direction, or its straight run ends at a buffer stop before one) */
+  const inMt = (ya, yb) => (P.mtnRows || []).some(r => yb > r[0] - 16 && ya < r[1] + 16);
   let RL = null, ST = null; const edgeBusy = (ya, yb) => { for (let y = Math.max(0, Math.floor(ya)); y <= Math.min(L - 1, yb); y += 4) if (edgeW[y] > 0.001) return true; return false; }; // the road is at the far edge there: no station, no branch line
   (() => { if (!P.railway) return; const belt = P.oldTown && P.oldTown.belt ? P.oldTown.belt[1] : 0;
     const clearOf = (x, y, m) => x > 9 && x < W - 10 && !(CO && (CO.cs * (x - CO.xs[clamp(Math.round(y), 0, L - 1)]) > -6 || past(y, 10))) && !(OT && inOval(x, y, OT.rw / 2 + m)) /* through the green belt is fine */ && !(HB && x >= HB.x0 - m && x <= HB.x1 + m && y >= HB.yLo - m && y <= HB.yHi + m);
@@ -1058,7 +1061,7 @@ function generate(opts) {
       RL = { sr, xA, lines: [] }; plan.trainRuns = [{ x: xA, y0: yBot, y1: yTop - 1, line: 'main' }];
       const cands = [], sA = P.stationAt || [0.25, 0.9]; for (let y = Math.round(L * sA[0]); y < L * sA[1]; y += 16) cands.push(y); /* stationAt: the share of the length the station may stand in */ cands.sort((a, b) => rnd(T.RAIL, a) - rnd(T.RAIL, b));
       for (const [uLo, uHi] of P.stationAt ? [[0.5, 0.97], [0.15, 1.01]] : [[0.5, 0.97]]) /* (a station stretch that asked for its place: a second pass with a wider urbanisation window when the first finds no room; a plan that has its station is not touched) */ for (const ys of cands) { if (ST) break; const U = Uy(ys); if (U < uLo || U > uHi || ys < 90 || ys > L - 110 || edgeBusy(ys - 450, ys + 450)) continue;
-        if (OT && Math.abs(ys - OT.cy) < OT.ry + OT.rw + 80) continue; if (CO && (past(ys + 100, 0) || past(ys - 90, 0))) continue; if (RVs.some(R => ys > R.yMin - 90 && ys < R.yMax + 100)) continue; if (HB && ys > HB.yLo - 90 && ys < HB.yHi + 100) continue;
+        if (OT && Math.abs(ys - OT.cy) < OT.ry + OT.rw + 80) continue; if (CO && (past(ys + 100, 0) || past(ys - 90, 0))) continue; if (inMt(ys - 90, ys + 100)) continue; if (RVs.some(R => ys > R.yMin - 90 && ys < R.yMax + 100)) continue; if (HB && ys > HB.yLo - 90 && ys < HB.yHi + 100) continue;
         let room = true; for (let y = ys - 70; room && y <= ys + 90; y += 4) if (Math.abs(xA - MX(y)) - AW(y) / 2 < (P.stationRoom || 90)) room = false; // the station, its square and a row of blocks
         if (room) ST = { y: ys, sr, xL: xA, x0: Math.min(xA + sr * 10, xA - sr * 62), x1: Math.max(xA + sr * 10, xA - sr * 62), y0: ys - 70, y1: ys + 90, done: false }; }
       const lineA = new Float32Array(L).fill(xA); for (let y = 0; y < L; y++) if (y >= yTop || y < yBot) lineA[y] = NaN; RL.lines.push({ id: 'main', xs: lineA });
@@ -1068,9 +1071,9 @@ function generate(opts) {
         if (CO && CO.hy0 !== null) { const tgt = dir > 0 ? Math.max(CO.hy0 + 70, y0 + 150) : Math.min(CO.hy1 - 70, y0 - 150); Lc = (tgt - y0) * dir; if (tgt > CO.hy1 - 40 || tgt < CO.hy0 + 60 || Lc > 900) continue; } // its curve ends on the quayside
         const y1 = y0 + dir * Lc; if (y1 < 40 || y1 > L - 41) continue;
         const xs = new Float32Array(L).fill(NaN); let good = true, yEnd = dir > 0 ? L - 1 : 0;
-        for (let k = 0; good && k <= Lc; k++) { const y = y0 + dir * k, x = xP + (xE - xP) * smooth(0, 1, k / Lc); if (k % 3 === 0 && (!clearOf(x, y, 10) || (riverAt(y) && Math.abs(x - MX(y)) < AW(y) / 2 + 14))) good = false; xs[y] = x; } // never across the main road over water
+        for (let k = 0; good && k <= Lc; k++) { const y = y0 + dir * k, x = xP + (xE - xP) * smooth(0, 1, k / Lc); if (k % 3 === 0 && (!clearOf(x, y, 10) || (riverAt(y) && Math.abs(x - MX(y)) < AW(y) / 2 + 14))) good = false; xs[y] = x; } if (inMt(Math.min(y0, y1), Math.max(y0, y1))) good = false; // never across the main road over water or through a mountain stretch
         if (!good) continue;
-        for (let y = y1 + dir; dir > 0 ? y < L : y >= 0; y += dir) { if (!clearOf(xE, y, 10) || (CO && CO.hy0 !== null && (y < CO.hy0 + 56 || y > CO.hy1 - 4)) || edgeW[y] > 0.001) { yEnd = y - dir * 14; break; } xs[y] = xE; } // straight on along the far edge, to a buffer stop before anything in its way
+        for (let y = y1 + dir; dir > 0 ? y < L : y >= 0; y += dir) { if (!clearOf(xE, y, 10) || (CO && CO.hy0 !== null && (y < CO.hy0 + 56 || y > CO.hy1 - 4)) || edgeW[y] > 0.001 || inMt(y, y)) { yEnd = y - dir * 14; break; } xs[y] = xE; } // straight on along the far edge, to a buffer stop before anything in its way
         for (let y = yEnd + dir; dir > 0 ? y < L : y >= 0; y += dir) xs[y] = NaN;
         const cand = { id: 'branch', xs, dir, y0, y1, yEnd }; if (!B || Math.abs(yEnd - y1) > Math.abs(B.yEnd - B.y1)) B = cand; } // the direction with the longer straight run
       // the platform track: from the station's throats (where it fans out of the main line over 28 px) along the platforms, and on into the branch
@@ -1163,11 +1166,21 @@ function generate(opts) {
   const zones = []; if (HB) zones.push({ x0: HB.x0, x1: HB.x1, y0: HB.yLo, y1: HB.yHi }); if (ST) zones.push(ST); if (YD && YD.y0y != null) zones.push({ x0: YD.x0, x1: YD.x1, y0: YD.yLo, y1: L - 1 }); if (AB) zones.push({ x0: AB.x0, x1: AB.x1, y0: AB.ya, y1: AB.yb }); if (FO) zones.push({ x0: FO.x0, x1: FO.x1, y0: FO.ya, y1: FO.yb }); // ground that streets stop at
   // the power station's site, reserved when a level needs it in a given stretch (powerAt): 64 px across and 150 rows on the roomier side of the
   // main road, clear of the rail corridor; streets stop at it like at the station
-  const PW = (() => { if (!P.power || !P.powerAt) return null; const ym = Math.round(L * (P.powerAt[0] + P.powerAt[1]) / 2), ya = ym - 75, yb = ym + 75, lo = RL && RL.sr < 0 ? 28 : 4, hi = RL && RL.sr > 0 ? W - 29 : W - 5;
-    let rr = 1e9, ll = 1e9; for (let y = ya; y <= yb; y += 3) { rr = Math.min(rr, hi - (MX(y) + AW(y) / 2 + 3)); ll = Math.min(ll, MX(y) - AW(y) / 2 - 3 - lo); }
-    const s = rr >= ll ? 1 : -1, room = Math.max(rr, ll); if (room < 48) return null; const wd = Math.min(64, room);
-    let x0, x1; if (s > 0) { x0 = -1e9; for (let y = ya; y <= yb; y++) x0 = Math.max(x0, Math.ceil(MX(y) + AW(y) / 2 + 3)); x1 = x0 + wd - 1; } else { x1 = 1e9; for (let y = ya; y <= yb; y++) x1 = Math.min(x1, Math.floor(MX(y) - AW(y) / 2 - 3)); x0 = x1 - wd + 1; }
-    return { s, x0, x1, y0: ya, y1: yb, pre: true }; })(); if (PW) zones.push(PW);
+  // P.nightPower (the night kit's plans, nightFromSegs; the Campaign's plans are not touched): the builder's own minimum room (46 px, not 48), the site
+  // kept 14 px clear of a branch line along the edge (the cooling towers reach the site's far side), and, where the stretch's middle has no room,
+  // the site moved along its stretch in steps of 48 px
+  const PW = (() => { if (!P.power || !P.powerAt) return null; const NP = !!P.nightPower, ymid = Math.round(L * (P.powerAt[0] + P.powerAt[1]) / 2), half = Math.round(L * (P.powerAt[1] - P.powerAt[0]) / 2) - 75;
+    const br = NP && RL && RL.branch ? RL.branch : null;
+    const at = ym => { const ya = ym - 75, yb = ym + 75; let lo = RL && RL.sr < 0 ? 28 : 4, hi = RL && RL.sr > 0 ? W - 29 : W - 5;
+      if (br && Math.min(br.y1, br.yEnd) <= yb + 14 && Math.max(br.y1, br.yEnd) >= ya - 14) { if (br.xE > W / 2) hi = Math.min(hi, br.xE - 14 - 4); else lo = Math.max(lo, br.xE + 14 + 4); }
+      let rr = 1e9, ll = 1e9; for (let y = ya; y <= yb; y += 3) { rr = Math.min(rr, hi - (MX(y) + AW(y) / 2 + 3)); ll = Math.min(ll, MX(y) - AW(y) / 2 - 3 - lo); }
+      const site = s => { const room = s > 0 ? rr : ll; if (room < (NP ? 46 : 48)) return null; const wd = Math.min(64, room);
+        let x0, x1; if (s > 0) { x0 = -1e9; for (let y = ya; y <= yb; y++) x0 = Math.max(x0, Math.ceil(MX(y) + AW(y) / 2 + 3)); x1 = x0 + wd - 1; } else { x1 = 1e9; for (let y = ya; y <= yb; y++) x1 = Math.min(x1, Math.floor(MX(y) - AW(y) / 2 - 3)); x0 = x1 - wd + 1; }
+        return { s, x0, x1, y0: ya, y1: yb, pre: true }; };
+      const onST = z => z && ST && z.x0 <= ST.x1 + 4 && z.x1 >= ST.x0 - 4 && z.y0 <= ST.y1 + 4 && z.y1 >= ST.y0 - 4; /* (the town's railway station already stands there: a level whose works come after its town, the night kit) */
+      const s0 = rr >= ll ? 1 : -1, a = site(s0); return onST(a) ? (onST(site(-s0)) ? null : site(-s0)) : a; };
+    if (!NP) return at(ymid);
+    for (const d of [0, -48, 48, -96, 96]) { if (Math.abs(d) > Math.max(0, half)) continue; const z = at(ymid + d); if (z) return z; } return null; })(); if (PW) zones.push(PW);
   const inZone = (x, y, m) => zones.some(z => x >= z.x0 - m && x <= z.x1 + m && y >= z.y0 - m && y <= z.y1 + m);
   // 2a''. quarters. A town grows in stretches of different age, and each stretch has its own street pattern, so the blocks are not copies of
   // each other and the seams between quarters give skewed junctions and odd-shaped blocks, as in a real town:
@@ -1557,7 +1570,7 @@ function generate(opts) {
     { const yb = Math.round(CO.wfH - hd * 18), xs3 = [-66, -22, 22, 66].map(dx => clamp(W / 2 + dx + (rnd(T.SEA, 60) - 0.5) * 20, P.railway ? 40 : 0, P.railway ? W - 41 : W)); let n = 0; // clear of the main line's corridor where the beach has a railway (level 3)
       for (const x of xs3) if (casemate(x, hd < 0 ? yb : yb, 20, 14, true, 'Battery casemate')) n++;
       if (n) { for (let x = Math.round(xs3[0]); x <= xs3[3]; x++) { const y = Math.round(yb - hd * 20 + Math.sin(x * 0.4) * 1.5); for (const yy of [y, y + 1]) if (free(x, yy)) Kr[idx(x, yy)] = K.TRENCH; }
-        const rx = xs3[3] + 26, ry = yb - hd * 8; if (rx < W - 10) round(rx, ry, 5, 'radar', 'Radar'); plan.battery = n; } }
+        const rx = xs3[3] + 26, ry = yb - hd * 8; if (rx < W - 10 && !(plan.trainRuns || []).some(r => ry >= r.y0 - 14 && ry <= r.y1 + 14 && Math.abs(rx - r.x) < 14)) round(rx, ry, 5, 'radar', 'Radar'); plan.battery = n; } } // (not on a branch line that runs along the edge to the beach: the night kit's town station can lie near it)
     // the sea before the beach stays open for the flagship
     { let near = hd < 0 ? 1e9 : -1e9; for (let x = 64; x <= 159; x++) near = hd < 0 ? Math.min(near, CO.ycol[x]) : Math.max(near, CO.ycol[x]); const y0 = hd < 0 ? 0 : Math.round(near + 30), y1 = hd < 0 ? Math.round(near - 30) : L - 1; if (y1 - y0 >= 240) plan.fleetArea = { x0: 64, x1: 159, y0, y1 }; }
   })();
@@ -5570,6 +5583,31 @@ function edgeNests(plan, bands, max = bands.length) {
   });
   return out;
 }
+// The Long Night (level 3) from a segment list, for the Daily Sortie's night kit: preset 'longNight' with params.segs [{ t, n }] (chunks of 64 px)
+// works out the preset's feature places from the stretches, as the game's sortiePlanLevel3 does for the Campaign's level 3 and its first loop
+// (whose stretches move): each feature at its stretch's share of the length, and the density and damage curves through each stretch's middle
+// from NIGHT_UD. Every feature is optional (a list without the airbase has none), and a template given twice keeps its first stretch for the
+// feature (power works, airbase, forest, rail corridor); a second industrial_light adds a second works estate. The marshalling yard is the
+// last stretch in every list (its tracks run on into the supergun's arena). Without params.segs nothing here is touched (every Campaign plan).
+const NIGHT_UD = { beach_fortified: [0.12, 0.3], industrial_power: [0.5, 0.35], farmland: [0.06, 0.1], city_small: [0.58, 0.95], airbase_searchlight: [0.05, 0.3], forest_deciduous: [0.03, 0.3], industrial_light: [0.64, 0.3], rail_corridor: [0.1, 0.3], station_marshalling: [0.18, 0.4] }; // [density, damage] per template: the game's L3D (sortiePlanLevel3)
+const NIGHT_DIALS = { urban: [-0.25, 0.25, 0], damage: [0.3, 1.7, 0] }; // a night stretch's own dials (segs[i].p): its density, an offset; its damage, a factor (as the city's)
+const NIGHT_BEACH = 68; // px of beach before the land (the Campaign's level 3: coast.end 0.021 of its 3264 px)
+function nightFromSegs(o) {
+  const q = o && o.params; if (!q || !q.segs || o.preset !== 'longNight') return o;
+  const n = q.segs.reduce((a, g) => a + g.n, 0); let at = 0; const segs = q.segs.map(g => { const r = { t: g.t, start: at, n: g.n, p: g.p }; at += g.n; return r; });
+  const span = g => [g.start / n, (g.start + g.n) / n], first = t => segs.find(g => g.t === t), fr = t => { const g = first(t); return g ? span(g) : null; };
+  const dens = [], dmg = []; for (const g of segs) { const v = NIGHT_UD[g.t] || [0.1, 0.3], f = (g.start + g.n / 2) / n, pd = groundDials(g.p, NIGHT_DIALS); dens.push([f, pd.urban ? Math.min(0.9, Math.max(0, v[0] + pd.urban)) : v[0]]); dmg.push([f, pd.damage !== undefined ? Math.min(1, v[1] * pd.damage) : v[1]]); } /* (a stretch's dials: left out, nothing changes) */
+  dens.unshift([0, dens[0][1]]); dens.push([1, dens[dens.length - 1][1]]); dmg.unshift([0, dmg[0][1]]); dmg.push([1, dmg[dmg.length - 1][1]]);
+  const pw = first('industrial_power'), works = segs.filter(g => g.t === 'industrial_power' || g.t === 'industrial_light').slice(0, 3).map(span);
+  const farm = pw ? segs.find(g => g.t === 'farmland' && g.start > pw.start) : null, yd = first('station_marshalling');
+  const d = { L: n * (q.chunk || 64), density: dens, damageCurve: dmg, industryAt: works.length ? works : null, power: !!pw, powerAt: pw ? span(pw) : null, nightPower: true,
+    pylons: farm ? { to: span(farm)[1] } : null, airbase: fr('airbase_searchlight') ? { at: fr('airbase_searchlight') } : null, forestAt: fr('forest_deciduous'),
+    railCorridor: fr('rail_corridor') ? { at: fr('rail_corridor') } : null, yard: yd ? { at: [span(yd)[0], 1] } : null };
+  d.coast = Object.assign({}, PRESETS.longNight.coast, { end: NIGHT_BEACH * (q.variant ? 1.3 : 1) / d.L }); /* (the beach's depth in px, not a share of the length: as deep as the Campaign's on any length) */
+  const mt = segs.filter(g => g.t === 'mountain'); if (mt.length) d.mtnRows = mt.map(g => [g.start * (q.chunk || 64), (g.start + g.n) * (q.chunk || 64)]); /* (the station and the branch line keep out of a mountain stretch, as the city's) */
+  if (q.variant) d.shadows = 1; /* (the first loop's ground: the beach a little deeper, more searchlight posts, as sortiePlanLevel3) */
+  const p = Object.assign({}, q, d); delete p.segs; return Object.assign({}, o, { params: p });
+}
 // The city (level 6, docs/daily-sortie-plan.md section 12): the south harbour city from a segment list, as sandSea, ironForest and winterGorge take theirs. preset 'portSouth' with
 // params.segs [{ t, n }] (chunks of 64 px) works out the plan's parameters from the stretches, exactly as the game's sortiePlanHarbour does for the Campaign's level 6 (the
 // density and damage curves from each template's own urbanisation and damage, the station and the works as shares of the length, the coast ending after the sea and running along
@@ -5597,6 +5635,7 @@ function cityFromSegs(o) {
   if (q.oldTownK) { const k = Math.min(1.3, Math.max(0.75, q.oldTownK)), ot = PRESETS.portSouth.oldTown; d.oldTown = Object.assign({}, ot, { rx: ot.rx.map(v => Math.round(v * k)), ry: ot.ry.map(v => Math.round(v * k)) }); }
   /* the rail city: a rail_yard stretch is a marshalling yard to the end of the plan (as level 3's), its tracks running on into the arena; it takes the place of the main station */
   const ry = fr('rail_yard'); if (ry) d.yard = { at: [ry[0], 1] };
+  const mt = segs.filter(g => g.t === 'mountain'); if (mt.length) d.mtnRows = mt.map(g => [g.start * CHp, (g.start + g.n) * CHp]); /* (the station and the branch line keep out of a mountain stretch: the railway) */
   if (st) { d.stationAt = [st[0], 1 - 170 / L]; d.stationRoom = 64; } if (ind) d.industryAt = ind; else d.industry = 0; /* (no works stretch in the list: no scattered industrial quarters either, they would be works in a stretch that names none) */
   const rest = Object.assign({}, q); for (const k of ['segs', 'chunk', 'harbour6', 'dockyard', 'sideChannel', 'shoreAmp', 'oldTownK']) delete rest[k];
   return Object.assign({}, o, { params: Object.assign(d, rest) });
@@ -6092,7 +6131,7 @@ function mTankNet(plan) {
   for (const id of cut) if (!reached.get(id) && plan.streets[id]) plan.streets[id].tank = false;
 }
 
-const CityGen = { VERSION: 1, planSpan, CITY_UD, CITY_DIALS, ISLES_DIALS, FOREST_BASE, FOREST_DIALS, WINTER_DIALS, DESERT_DIALS, setHedgeSoft: t => { HEDGE_SOFT = t; }, getHedgeSoft: () => HEDGE_SOFT, K, KIND_NAMES, TT, PRESETS, GZ, gorgeBridgeX, bufferStops, generate: o => { o = cityFromSegs(o); const bd = (PRESETS[o.preset] || {}).builder; if (bd === 'sandSea') { const q0 = o.params || {}, qs = Object.assign({}, q0); for (const k of ['cityArena', 'cityArenaSea', 'cityArenaStyle', 'cityArenaScenes', 'cityArenaBossTracks', 'cityArenaTracks', 'cityArenaYard']) delete qs[k]; const p0 = sandSea(Object.assign({}, o, { params: qs })); /* (the arena's parameters stay out of the desert builder: it passes its own on to the sub-plans it builds, and one would build an arena of its own) */ if (q0.cityArena) { const hA = (q0.cityArena | 0) * 64; if (q0.cityArenaSea) addSeaArena(p0, hA); else if (q0.cityArenaStyle === 'airfield') pickAirfield(p0, hA, q0, 'desert', K.DESERT); else addDesertArena(p0, hA, { scenes: !!q0.cityArenaScenes, bossTracks: q0.cityArenaBossTracks }); } return p0; } /* (the desert's generated boss arena: its own small plan after the level) */ if (bd === 'winterLine') { const q0 = o.params || {}; if (!q0.cityArena) return winterLine(o); const qs = Object.assign({}, q0); for (const k of ['cityArena', 'cityArenaSea', 'cityArenaStyle', 'cityArenaScenes', 'cityArenaBossTracks', 'cityArenaTracks', 'cityArenaYard']) delete qs[k]; const p0 = winterLine(Object.assign({}, o, { params: qs })), hA = (q0.cityArena | 0) * 64; if (q0.cityArenaSea) addIceSeaArena(p0, hA, { ice: !!q0.harbourIce }); else if (q0.cityArenaStyle === 'airfield') addAirfield(p0, hA, { clim: 'winter' }); else if (q0.cityArenaStyle === 'snow') addSnowArena(p0, hA, { scenes: !!q0.cityArenaScenes }); return p0; } /* (the winter's generated sea ending: its own small plan after the freight harbour) */ if (bd === 'forest' && o.params && o.params.cityArena) { const q0 = o.params, qs = Object.assign({}, q0); for (const k of ['cityArena', 'cityArenaSea', 'cityArenaStyle', 'cityArenaFeature', 'cityArenaScenes', 'cityArenaBossTracks', 'cityArenaTracks', 'cityArenaYard']) delete qs[k]; const p0 = forestLand(Object.assign({}, o, { params: qs })); markSlotRoofs(p0); calmWater(p0); const hA = (q0.cityArena | 0) * 64; /* (the forest's generated boss arena: its own small plan after the level, whose own plan never sees the arena's parameters) */ if (q0.cityArenaSea) addSeaArena(p0, hA); else if (q0.cityArenaStyle === 'airfield') pickAirfield(p0, hA, q0, 'forest', K.MEADOW); else addForestArena(p0, hA, { scenes: !!q0.cityArenaScenes, bossTracks: q0.cityArenaBossTracks, feature: q0.cityArenaFeature }); return p0; } if ((o.preset === 'islands' || bd === 'islands') && o.params && o.params.cityArena) { const q0 = o.params, qs = Object.assign({}, q0); for (const k of ['cityArena', 'cityArenaSea', 'cityArenaGap', 'cityArenaOpen', 'cityArenaIsles', 'cityArenaStyle', 'cityArenaScenes']) delete qs[k]; const p1 = islands(Object.assign({}, o, { params: qs })); markSlotRoofs(p1); calmWater(p1); if (p1.P.climate === 'desert') desertize(p1); else if (p1.P.climate === 'winter') { winterize(p1); addIceSeaArena(p1, (q0.cityArena | 0) * 64, {}); return p1; } /* (an archipelago day in another climate: its islets in that climate's look; the winter's arena is its own sea with drift ice) */ if (q0.cityArenaStyle === 'land') { addLandArena(p1, (q0.cityArena | 0) * 64, { scenes: !!q0.cityArenaScenes }); return p1; } /* (a land day: the mainland goes on as the arena) */ addSeaArena(p1, ((q0.cityArena | 0) - (q0.cityArenaGap | 0)) * 64, { gap: (q0.cityArenaGap | 0) * 64, open: !!q0.cityArenaOpen, isles: !!q0.cityArenaIsles }); return p1; } /* (the temperate kit's generated sea ending: its own small plan, after the old land's built-up stretches when there are any) */ const p = o.preset === 'islands' || bd === 'islands' ? islands(o) : bd === 'desert' ? desertLand(o) : bd === 'forest' ? forestLand(o) : bd === 'winterLand' ? winterLand(o) : withPerimeter(o); markSlotRoofs(p); calmWater(p); if (p.P && p.P.climate === 'desert' && p.P.builder !== 'desert') desertize(p); if (p.P && p.P.climate === 'winter') winterize(p); return p; }, validate, typeAt, tankPits, edgeNests, paint, paintFx, riverFx, fireBox, nightLights, nightGrade, sunsetGrade, morningGrade, moonGrade, hazeGrade, cloud, CLOUD_KINDS, palette: C_TEMP, desert: C_DESERT, winter: C_WINTER };
+const CityGen = { VERSION: 1, planSpan, CITY_UD, CITY_DIALS, NIGHT_DIALS, ISLES_DIALS, FOREST_BASE, FOREST_DIALS, WINTER_DIALS, DESERT_DIALS, setHedgeSoft: t => { HEDGE_SOFT = t; }, getHedgeSoft: () => HEDGE_SOFT, K, KIND_NAMES, TT, PRESETS, GZ, gorgeBridgeX, bufferStops, generate: o => { o = nightFromSegs(cityFromSegs(o)); const bd = (PRESETS[o.preset] || {}).builder; if (bd === 'sandSea') { const q0 = o.params || {}, qs = Object.assign({}, q0); for (const k of ['cityArena', 'cityArenaSea', 'cityArenaStyle', 'cityArenaScenes', 'cityArenaBossTracks', 'cityArenaTracks', 'cityArenaYard']) delete qs[k]; const p0 = sandSea(Object.assign({}, o, { params: qs })); /* (the arena's parameters stay out of the desert builder: it passes its own on to the sub-plans it builds, and one would build an arena of its own) */ if (q0.cityArena) { const hA = (q0.cityArena | 0) * 64; if (q0.cityArenaSea) addSeaArena(p0, hA); else if (q0.cityArenaStyle === 'airfield') pickAirfield(p0, hA, q0, 'desert', K.DESERT); else addDesertArena(p0, hA, { scenes: !!q0.cityArenaScenes, bossTracks: q0.cityArenaBossTracks }); } return p0; } /* (the desert's generated boss arena: its own small plan after the level) */ if (bd === 'winterLine') { const q0 = o.params || {}; if (!q0.cityArena) return winterLine(o); const qs = Object.assign({}, q0); for (const k of ['cityArena', 'cityArenaSea', 'cityArenaStyle', 'cityArenaScenes', 'cityArenaBossTracks', 'cityArenaTracks', 'cityArenaYard']) delete qs[k]; const p0 = winterLine(Object.assign({}, o, { params: qs })), hA = (q0.cityArena | 0) * 64; if (q0.cityArenaSea) addIceSeaArena(p0, hA, { ice: !!q0.harbourIce }); else if (q0.cityArenaStyle === 'airfield') addAirfield(p0, hA, { clim: 'winter' }); else if (q0.cityArenaStyle === 'snow') addSnowArena(p0, hA, { scenes: !!q0.cityArenaScenes }); return p0; } /* (the winter's generated sea ending: its own small plan after the freight harbour) */ if (bd === 'forest' && o.params && o.params.cityArena) { const q0 = o.params, qs = Object.assign({}, q0); for (const k of ['cityArena', 'cityArenaSea', 'cityArenaStyle', 'cityArenaFeature', 'cityArenaScenes', 'cityArenaBossTracks', 'cityArenaTracks', 'cityArenaYard']) delete qs[k]; const p0 = forestLand(Object.assign({}, o, { params: qs })); markSlotRoofs(p0); calmWater(p0); const hA = (q0.cityArena | 0) * 64; /* (the forest's generated boss arena: its own small plan after the level, whose own plan never sees the arena's parameters) */ if (q0.cityArenaSea) addSeaArena(p0, hA); else if (q0.cityArenaStyle === 'airfield') pickAirfield(p0, hA, q0, 'forest', K.MEADOW); else addForestArena(p0, hA, { scenes: !!q0.cityArenaScenes, bossTracks: q0.cityArenaBossTracks, feature: q0.cityArenaFeature }); return p0; } if ((o.preset === 'islands' || bd === 'islands') && o.params && o.params.cityArena) { const q0 = o.params, qs = Object.assign({}, q0); for (const k of ['cityArena', 'cityArenaSea', 'cityArenaGap', 'cityArenaOpen', 'cityArenaIsles', 'cityArenaStyle', 'cityArenaScenes']) delete qs[k]; const p1 = islands(Object.assign({}, o, { params: qs })); markSlotRoofs(p1); calmWater(p1); if (p1.P.climate === 'desert') desertize(p1); else if (p1.P.climate === 'winter') { winterize(p1); addIceSeaArena(p1, (q0.cityArena | 0) * 64, {}); return p1; } /* (an archipelago day in another climate: its islets in that climate's look; the winter's arena is its own sea with drift ice) */ if (q0.cityArenaStyle === 'land') { addLandArena(p1, (q0.cityArena | 0) * 64, { scenes: !!q0.cityArenaScenes }); return p1; } /* (a land day: the mainland goes on as the arena) */ addSeaArena(p1, ((q0.cityArena | 0) - (q0.cityArenaGap | 0)) * 64, { gap: (q0.cityArenaGap | 0) * 64, open: !!q0.cityArenaOpen, isles: !!q0.cityArenaIsles }); return p1; } /* (the temperate kit's generated sea ending: its own small plan, after the old land's built-up stretches when there are any) */ const p = o.preset === 'islands' || bd === 'islands' ? islands(o) : bd === 'desert' ? desertLand(o) : bd === 'forest' ? forestLand(o) : bd === 'winterLand' ? winterLand(o) : withPerimeter(o); markSlotRoofs(p); calmWater(p); if (p.P && p.P.climate === 'desert' && p.P.builder !== 'desert') desertize(p); if (p.P && p.P.climate === 'winter') winterize(p); return p; }, validate, typeAt, tankPits, edgeNests, paint, paintFx, riverFx, fireBox, nightLights, nightGrade, sunsetGrade, morningGrade, moonGrade, hazeGrade, cloud, CLOUD_KINDS, palette: C_TEMP, desert: C_DESERT, winter: C_WINTER };
 { const genBase = CityGen.generate, MT_CLIMATE = { sandSea: 'desert', forest: 'forest', winterLine: 'winter', islands: 'temperate' };
   CityGen.generate = o => { const p = genBase(o), segs = o && o.params && o.params.segs; if (!segs || !segs.some(g => g.t === 'mountain' || g.t === 'main_mountain')) return p;
     const bd = (PRESETS[o.preset] || {}).builder, climate = MT_CLIMATE[bd] || (o.preset === 'portSouth' ? 'city' : 'temperate'); return mountainStretches(p, segs, climate); };
@@ -6124,7 +6163,7 @@ root.CityGen = CityGen;
    check(kitId, sortie) -> [] or the list of broken rules (gate 1). composeSortie only returns a sortie that passes it. */
 (function (root) {
 'use strict';
-const VERSION = 7; // composeVersion: raise it with any change that alters what a date gives (the kits, the walk, the hash use); anything keyed by date uses date + version
+const VERSION = 8; // composeVersion: raise it with any change that alters what a date gives (the kits, the walk, the hash use); anything keyed by date uses date + version
 const CH_S = 174; // frames the level scrolls one chunk (measured: the boss trigger comes 2.9 s per chunk after the start, tests/daily-baseline.json)
 
 // The game's sortieHash, bit for bit (tests/compose.mjs compares the two): a pure hash of two integers, 0 <= result < 1.
@@ -6286,7 +6325,7 @@ function mountainKit(kit, base) { const mt = kit.middle.mountain ? 'mountain' : 
   const on = hash(base | 0, 7101) < MOUNTAIN_SHARE, drop = m => { const r = Object.assign({}, m); delete r[mt]; return r; };
   if (mt === 'mountain') return on ? Object.assign({}, kit, { require: (kit.require || []).concat(['mountain']) }) : Object.assign({}, kit, { middle: drop(kit.middle) });
   return Object.assign({}, kit, { main: Object.assign({}, kit.main, on ? { require: ['main_mountain'] } : { middle: drop(kit.main.middle) }) }); }
-const KIT_ORDER = ['desert', 'forest', 'winter', 'city', 'temperate']; // the daily rotation (owner: rotation, so consecutive days differ)
+const KIT_ORDER = ['desert', 'night', 'forest', 'winter', 'city', 'temperate']; // the daily rotation (owner: rotation, so consecutive days differ). In the Campaign's level order from level 2 (the night joined after the desert, composer 8: owner, "Have it join the rotation")
 const CASTLE_RUIN_SHARE = 0.3;
 const RAVEN_MID_SHARE = 0.3; /* the share of days whose mid-level fight is the Raven prototype */
 const WING_AT = 0.375, WING_LATE = 0.55, WING_CH = 18; // the Shadow Wing's encounter: where it comes as a share of the level (the Campaign's levels 2 to 6: chunk 18 of 48) and the chunks it takes (2864 frames and its rest); WING_LATE: how far an encounter before it may push it back (the loops' own plans have it between 0.29 and 0.6)
@@ -6460,6 +6499,35 @@ KITS.winter.cityArena = { n: 48, kinds: [], sea: ['ship', 'squadron', 'ghostship
 KITS.winter.cityArena.air = { kinds: ['fortress', 'skyfort', 'moth', 'raven', 'rival', 'shadowwing'], share: 0.4 }; KITS.winter.cityArena.scenes = ['gunline', 'tankcol', 'tankfarm', 'airbase', 'silo', 'bridgedef', 'dam']; KITS.winter.snowParams = { finale: 'railend' }; /* (the winter's land endings: the line ends at a railhead on the valley floor and the boss's scene lies on a generated snowfield, the winter's own valley opened out flat, CityGen addSnowArena) */ /* (owner: the city's final airfield as one option for the winter, with hangars that can be destroyed: in 40 % of the days whose boss fights on a plain airfield (its own stream) the line ends at a railhead instead of the gorge, and the boss fights over a snowy airfield) */
 KITS.city.bosses = bossPool([['dam', [['plain', 1]]], ['bridgedef', [['plain', 1]]], ['silo', [['plain', 1]]], ['train', [['yard', 2]]], ['skyfort', [['plain', 3], ['lance', 3], ['light', 2], ['small', 1]]], ['longtrain', [['plain', 1]]], ['railgun', [['plain', 1]]], ['fortress', [['plain', 2], ['heavy', 1]]], ['ship', [['plain', 2]]], ['wolfpack', [['plain', 1]]], ['shadowwing', [['plain', 1]]], ['raven', [['plain', 1]]], ['moth', [['plain', 1], ['storm', 1]]], ['slipway', [['plain', 1]]], ['squadron', [['plain', 1]]], ['gunline', [['plain', 1]]], ['tankcol', [['plain', 1]]], ['tankfarm', [['plain', 1]]], ['airbase', [['plain', 1]]], ['rival', [['plain', 1]]], ['ghostship', [['plain', 1]]]]);
 for (const k of ['desert', 'city']) { KITS[k].bosses.find(b => b.kind === 'longtrain').track = 112; KITS[k].bosses.find(b => b.kind === 'railgun').track = [93, 131]; } KITS.city.bosses.filter(b => b.kind === 'longtrain' || b.kind === 'railgun').forEach(b => { b.not = ['rail_yard']; }); /* (a single rail, or the supergun's pair at x 93 and 131, painted down the arena of a kit without one: plan 12.20; the city's yard ending has its own tracks) */
+/* The night (Campaign level 3, The Long Night; docs/composed-plan-builder-plan.md section 7): the fortified beach and the power works, then the night's land in a drawn order
+   (after the power works with their pylon line: farmland, the small burning town, the searchlight airbase, the deciduous forest, light industry), and
+   the rail corridor into the marshalling yard, whose tracks run on into the supergun's arena, as in the Campaign. The generator's longNight preset
+   from a segment list (CityGen nightFromSegs). In the daily rotation since composer 8 (it was outside it, KIT_EXTRA, while it was built).
+   Its bosses fight on the level's own arena, the marshalling yard's tracks (KITS.night.bosses below). Archipelago days, dials and mountain stretches as every kit has (section 9). */
+KITS.night = { id: 'night', level: 3, preset: 'longNight', params: {}, arena: 0, boss: { add: 3 }, climate: 'temperate', timeOfDay: 'night', len: [46, 60],
+  opener: [['beach_fortified', 3], ['industrial_power', 7]], approach: [['rail_corridor', 6], ['station_marshalling', 7]], /* (the power works straight after the beach, as in the Campaign: later in the level the main road leaves no room for the power station in about one list in 40, and an airbase right after the beach cut the tanks off the land) */
+  middle: {
+    farmland: { len: [5, 9], max: 2, heat: 0.2, built: 0.54 },
+    city_small: { len: [3, 5], max: 1, heat: 0.7, built: 0.7 },
+    airbase_searchlight: { len: [5, 7], max: 1, heat: 0.7, built: 0.64 },
+    forest_deciduous: { len: [4, 6], max: 1, heat: 0.3, built: 0.16 },
+    industrial_light: { len: [5, 7], max: 1, heat: 0.6, built: 0.63 } },
+  fixedBuilt: { beach_fortified: 0.2, industrial_power: 0.77, rail_corridor: 0.25, station_marshalling: 0.45 },
+  follows: {},
+  enc: { industrial_power: [{ id: 'refineryraid', at: 1, end: 2, frames: 1000 }], industrial_light: [{ id: 'searchnet', at: 0, end: 1, frames: 1000 }], rail_corridor: [{ id: 'nightconvoy', at: 1, end: 2, frames: 1100 }] }, /* (the Campaign's own: the refinery raid and the searchlight net (its timetable, TT_ENC), the first loop's night convoy; frames from TT_ENC) */
+  dials: { global: { trees: [0.4, 1.8], lotChance: [0.02, 0.15] },
+    seg: { industrial_power: { damage: [0.4, 1.6] }, farmland: { urban: [-0.05, 0.2] }, city_small: { urban: [-0.2, 0.2], damage: [0.4, 1.6] }, airbase_searchlight: { damage: [0.4, 1.6] }, industrial_light: { urban: [-0.2, 0.15], damage: [0.4, 1.6] } },
+    int: [], strong: ['damage', 'urban', 'trees'] } }; /* (the night's dials, as the city's (CityGen NIGHT_DIALS, read by nightFromSegs): a stretch's density (an offset) and damage (a factor), how wooded the land is, how many vacant lots; farmland may grow into a hamlet, the town and the works may be smaller or larger, and anything may burn more or less) */
+{ const T = Object.keys(KITS.night.middle); for (const t of ['industrial_power'].concat(T)) KITS.night.follows[t] = T.filter(u => u !== t); }
+KITS.night.middle.mountain = { len: [6, 8], max: 1, heat: 0.5, built: 0.3 }; for (const t in KITS.night.follows) KITS.night.follows[t].push('mountain'); KITS.night.follows.mountain = Object.keys(KITS.night.middle).filter(t => t !== 'mountain'); KITS.night.enc.mountain = [{ id: 'flaklane', at: 1, end: 2, frames: 1140 }]; /* (a mountain stretch, as every land kit has (above): in the temperate look, graded at night by the painter like the rest of the ground) */ /* (any middle stretch after any other: the preset places each feature where its stretch lies) */
+/* The night's boss pool (owner: "continue with the boss pool"; docs/composed-plan-builder-plan.md section 8). Every boss that fights on the level's own
+   arena, the marshalling yard's tracks running on into the supergun's bossland: its own supergun (the most often, in three forms), the two-train boss on the
+   yard's rails, the land fortress, and the bosses that fight in the air. Flown on the arena with daily-gate.mjs --boss (two seeds each): all of these end the
+   level. Left out: the long train (its fight never ends there), the land endings (gun line, column, depot, airbase, silo, bridge, dam: on this arena their
+   scenes are pads and water laid over the yard's tracks; they wait for a generated night arena, audit A2), the castle (its own ground), the sea endings
+   (no sea), and the desert's and the winter's own (canyon, sandstorm, crawler, ice shelf). */
+KITS.night.bosses = bossPool([['railgun', [['plain', 3], ['heavy', 1], ['light', 1]]], ['train', [['plain', 2]]], ['fortress', [['plain', 1], ['heavy', 1]]], ['skyfort', [['plain', 1], ['lance', 1], ['small', 1]]], ['moth', [['plain', 1], ['storm', 1]]], ['raven', [['plain', 1]]], ['rival', [['plain', 1]]], ['shadowwing', [['plain', 1]]]]);
+const KIT_EXTRA = [], KIT_IDS = KIT_ORDER.concat(KIT_EXTRA); /* KIT_EXTRA: kits outside the daily rotation (KIT_ORDER), reached by the level picker and the test link; KIT_IDS: every kit */
 /* Archipelago days (owner: "a new climate / biome variation of all existing ones but with mainly water and just a few islands"): in ARCHI_SHARE of every kit's days (its own
    stream, 6985) the level is open sea with a few bands of islets far apart, in the kit's own climate, and no land: the generator's islands builder with no large island and
    fewer islets per band (params.sparse), its climate's look (params.climate: the desert's sand and palms, the forest's rocky shores, the winter's snow and shore ice, the city's
@@ -6490,7 +6558,7 @@ for (const id in KITS) { KITS[id].archiKit = archiKit(id); KITS[id].archiShare =
      the day's list does not have gets none);
    nests: how many Buechse side emplacements the plan gets (buechseNests; 0 for a plan with sea at both edges);
    loopFlag: the game's flag for the kit's loop ground on a 'variant' or 'loop' day ('variant', 'autumn' or 'winter': the painters' switches
-     for the level's first-loop look; none where the loop ground is the generator's alone);
+     for the level's first-loop look, and on level 3 the moonrise; none where the loop ground is the generator's alone);
    legacyGrid: the plan ends in the old land's legacy ground, painted with the old land's straight streets and the gate's colours (S.straight,
      gatePix, railPix). */
 const KIT_GAME = {
@@ -6498,7 +6566,8 @@ const KIT_GAME = {
   forest: { pits: [['forest_fortified', 0.5], ['valley', 0.5]], nests: 2, loopFlag: 'autumn' },
   winter: { pits: [['station_winter', 0.5], ['pass', 0.4]], nests: 2, loopFlag: 'winter' },
   city: { pits: [['city_centre', 0.5], ['industrial_power', 0.5]], nests: 2 },
-  temperate: { pits: [['island_chain', 0.2], ['island_airbase', 0.55]], nests: 0, legacyGrid: true } };
+  temperate: { pits: [['island_chain', 0.2], ['island_airbase', 0.55]], nests: 0, legacyGrid: true },
+  night: { pits: [['industrial_power', 0.5], ['airbase_searchlight', 0.5]], nests: 2, loopFlag: 'variant' } }; /* (the night: the Campaign's level 3 pits and nests; its loop flag is the first loop's moonrise: the ground graded by the rising moon (moonGrade) and, with the supergun, the Night Hammer's longer frame and rocket launcher) */
 for (const id in KITS) KITS[id].game = KIT_GAME[id];
 /* an archipelago day: forced by sea ('on' or 'off'), else the kit's share on its own stream */
 function archiDay(kit, base, sea) { return !!kit.archiKit && (sea === 'on' || (sea !== 'off' && hash(base | 0, 6985) < kit.archiShare)); }
@@ -6527,7 +6596,7 @@ function dialsFor(kit, base, segs, ground) {
    'variant' the loop's ground (desert variant, forest autumn and lakes, winter variant 1); 'loop' both. The segment list is the same whatever the flavour
    (the walk does not read it), so a flavour changes what the ground looks like and how hard it plays, not the order. */
 const FLAVOURS = ['plain', 'rank', 'variant', 'loop'], FLAVOUR_WEIGHT = { plain: 0.1, rank: 0.3, variant: 0.3, loop: 0.3 };
-const LOOP_PARAMS = { temperate: { burn: true }, desert: { variant: 1 }, forest: { autumn: 1, lakes: 1 }, winter: { variant: 1 }, city: { harbour6: true } }; /* (the city's loop ground: the first loop's harbour, the shore moved, longer piers, a wider side channel) */
+const LOOP_PARAMS = { temperate: { burn: true }, desert: { variant: 1 }, forest: { autumn: 1, lakes: 1 }, winter: { variant: 1 }, city: { harbour6: true }, night: { variant: 1 } }; /* (the city's loop ground: the first loop's harbour, the shore moved, longer piers, a wider side channel) */
 /* The old land after a plan (kit.legacy): opening stretches, a walk over its own grammar to the target length, closing stretches. Its own hash stream (6800), so the plan's list does not read it. */
 /* The old land's built-up stretches of a day (kit.legacy.extras, its own stream 6800): none, one or two of the town, the estate and the airbase, as the mainland's last stretches */
 function extrasWalk(kit, base) {
@@ -6560,7 +6629,7 @@ function cityArenaScenes(kit, bs) { return !!(kit.cityArena && bs && (kit.cityAr
 function cityArenaTracks(kit, ap) { return kit.arenaTracks && kit.arenaTracks[ap[0][0]] ? kit.arenaTracks[ap[0][0]].slice() : null; }
 function composeSortie(kitId, seed, sub, flavour, twist, dials, tod, sea) {
   let kit = KITS[kitId]; if (!kit) throw new Error('sortie-compose: no kit ' + kitId);
-  flavour = FLAVOURS.includes(flavour) ? flavour : 'plain'; twist = TWISTS.includes(twist) ? twist : 'none'; dials = dials === 'off' ? 'off' : 'on'; tod = TODS.includes(tod) && twist !== 'night' ? tod : 'day'; const ground = flavour === 'variant' || flavour === 'loop', rank = flavour === 'rank' || flavour === 'loop';
+  flavour = FLAVOURS.includes(flavour) ? flavour : 'plain'; twist = TWISTS.includes(twist) ? twist : 'none'; dials = dials === 'off' ? 'off' : 'on'; tod = TODS.includes(tod) && twist !== 'night' && kit.timeOfDay !== 'night' ? tod : 'day'; /* (a night kit keeps its night: a time of day is a day kit's light) */ const ground = flavour === 'variant' || flavour === 'loop', rank = flavour === 'rank' || flavour === 'loop';
   seed = seed | 0; sub = sub | 0; const base = sub ? hashInt(seed, 7919 + sub) : seed; sea = sea === 'on' || sea === 'off' ? sea : undefined; const archi = archiDay(kit, base, sea); if (archi) kit = kit.archiKit; /* (an archipelago day: open sea and a few islets in the kit's climate, its own stream) */ else if (kit.landKit && hash(base, 6980) < kit.landShare) kit = kit.landKit; /* (a land day: the kit's land variant, its own stream) */ kit = mountainKit(kit, base); /* (a mountain day, its own stream) */ let ap = kit.approaches ? kit.approaches[hash(base, 6500) < (kit.approachShare || 0.35) ? 1 : 0] : kit.approach /* (the way the level ends: its own stream) */;
   const op0 = kit.openers ? kit.openers[hash(base, 6501) < (kit.openerShare || 0.35) ? 1 : 0] : kit.opener /* (the way the level opens: its own stream) */, isl = kit.islandOpen && hash(base, 6502) < kit.islandOpen.share ? kit.islandOpen.variants[Math.floor(hash(base, 6503) * kit.islandOpen.variants.length)] : [], op = isl.concat(isl.length && kit.islandOpen.take ? [[op0[0][0], op0[0][1] - kit.islandOpen.take]].concat(op0.slice(1)) : op0) /* (an island opener: bands of islets before the port, plan 12.22) */; let fixed = op.concat(ap).reduce((a, q) => a + q[1], 0);
   let bs = bossFor(kit, base, ap); if (bs && (bs.sea || bs.ice) && kit.seaApproach) { ap = kit.seaApproach; fixed = op.concat(ap).reduce((a, q) => a + q[1], 0); } const air = airDay(kit, base, bs), snow = snowDay(kit, bs); if (air || snow) { ap = kit.airApproach; fixed = op.concat(ap).reduce((a, q) => a + q[1], 0); } /* (a winter airfield day: the line runs on to the airfield's railhead) */ let tail = bs && (bs.sea || kit.archi) && kit.seaTail ? kit.seaTail : null; if (kit.legacy) tail = legacyWalk(kit, base); /* (an archipelago day ends over the sea whatever its boss) */ const ex = extrasWalk(kit, base), main = kit.main ? mainWalk(kit, base, !ex.length, ex) : null; /* (the mainland closes itself with a cove when the day has no built-up stretches; else they are its last stretches) */ const tailLen = tail ? tail.reduce((a, q) => a + q[1], 0) : 0; /* (the boss is drawn first: the ship needs a sea ending, which is added after the list) */
@@ -6598,20 +6667,24 @@ const DAILY_SALT = 0x0F0E89, DAILY_REROLL = {}, DAILY_PLAIN = {};
 const TWISTS = ['night', 'swarm', 'fixed', 'fog', 'elite', 'fast', 'nova'], TWIST_ORDER = TWISTS, TWIST_NAMES = { none: '', night: 'NIGHT RUN', fog: 'FOG', fixed: 'FIXED WEAPON', swarm: 'SWARM DAY', elite: 'ELITE DAY', fast: 'FAST SCROLL', nova: 'NOVA STORM' };
 const FIXED_WEAPONS = ['S', 'L', 'H', 'A']; /* Scatter, Lance, Seeker, Arc: the day's own, from the seed */
 function twistFor(day) { return TWIST_ORDER[((day % TWIST_ORDER.length) + TWIST_ORDER.length) % TWIST_ORDER.length]; }
+/* A kit's twist on a day: the rotation's, except where the twist would change nothing. NIGHT RUN is level 3's dark on any kit's ground, so a kit that
+   is night already (timeOfDay 'night') gets FAST SCROLL on that day instead: unlike its neighbours (the day before has NOVA STORM, the day after SWARM DAY). */
+const TWIST_SWAP_NIGHT = 'fast';
+function kitTwist(twist, kitId) { const K = KITS[kitId]; return twist === 'night' && K && K.timeOfDay === 'night' ? TWIST_SWAP_NIGHT : twist; }
 function fixedWeapon(seed) { return FIXED_WEAPONS[Math.floor(hash(seed | 0, 4242) * FIXED_WEAPONS.length)]; }
 function flavourFor(n) { let x = hash(DAILY_SALT + 3, n), k = 0; for (; k < FLAVOURS.length - 1; k++) { x -= FLAVOUR_WEIGHT[FLAVOURS[k]]; if (x < 0) break; } return FLAVOURS[k]; } /* by weight, from the date alone */
 function dailySeed(dateKey) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateKey)); if (!m) throw new Error('sortie-compose: a date is YYYY-MM-DD, not ' + dateKey);
   const y = +m[1], mo = +m[2], d = +m[3], ms = Date.UTC(y, mo - 1, d), back = new Date(ms); if (back.getUTCFullYear() !== y || back.getUTCMonth() !== mo - 1 || back.getUTCDate() !== d) throw new Error('sortie-compose: no such day ' + dateKey);
   const n = y * 10000 + mo * 100 + d, day = Math.round(ms / 86400000), plain = DAILY_PLAIN[m[0]] | 0;
-  return { date: m[0], n, day, kit: KIT_ORDER[((day % KIT_ORDER.length) + KIT_ORDER.length) % KIT_ORDER.length], seed: hashInt(DAILY_SALT, n), sub: DAILY_REROLL[m[0]] | 0, flavour: plain > 1 ? 'plain' : flavourFor(n), twist: plain > 2 ? 'none' : twistFor(day), dials: plain ? 'off' : 'on', tod: plain || (plain > 2 ? 'none' : twistFor(day)) === 'night' ? 'day' : todFor(n) };
+  return { date: m[0], n, day, kit: KIT_ORDER[((day % KIT_ORDER.length) + KIT_ORDER.length) % KIT_ORDER.length], seed: hashInt(DAILY_SALT, n), sub: DAILY_REROLL[m[0]] | 0, flavour: plain > 1 ? 'plain' : flavourFor(n), twist: plain > 2 ? 'none' : kitTwist(twistFor(day), KIT_ORDER[((day % KIT_ORDER.length) + KIT_ORDER.length) % KIT_ORDER.length]), dials: plain ? 'off' : 'on', tod: plain || (plain > 2 ? 'none' : twistFor(day)) === 'night' ? 'day' : todFor(n) };
 }
 function dateKeyUTC(ms) { return new Date(ms).toISOString().slice(0, 10); } // the day a moment belongs to (owner: UTC, so every player has the same day)
 function composeDaily(dateKey, kitId, sub, flavour, twist, dials, tod, sea) { // kitId, sub, flavour, twist: forced, for the test link (?daily=2026-11-14&kit=forest&sub=3&flavour=loop&twist=night&dials=off&tod=sunset; twist=none for no twist)
-  const D = dailySeed(dateKey), S = composeSortie(kitId || D.kit, D.seed, sub === undefined || sub === null ? D.sub : sub, flavour || D.flavour, twist || D.twist, dials || D.dials, tod || D.tod, sea); S.date = D.date; return S;
+  const D = dailySeed(dateKey), S = composeSortie(kitId || D.kit, D.seed, sub === undefined || sub === null ? D.sub : sub, flavour || D.flavour, twist || (kitId && D.twist !== 'none' ? kitTwist(twistFor(D.day), kitId) : D.twist) /* (a forced kit takes the day's twist as that kit would) */, dials || D.dials, tod || D.tod, sea); S.date = D.date; return S;
 }
 
-const SortieCompose = { VERSION, composeVersion: VERSION, ICE_ARENA, RAIL_ARENA, bossFor, TODS, TOD_WEIGHT, todFor, DIALS, DIAL_NONE, DIAL_PICK, FOREST_BASE, dialsFor, dialNames, FLAVOURS, FLAVOUR_WEIGHT, LOOP_PARAMS, KITS, KIT_ORDER, DAILY_REROLL, DAILY_PLAIN, TWISTS, TWIST_ORDER, TWIST_NAMES, FIXED_WEAPONS, twistFor, fixedWeapon, hash, composeSortie, check, archiDay, ARCHI_SHARE, encPlanFor, dailySeed, dateKeyUTC, composeDaily };
+const SortieCompose = { VERSION, kitTwist, TWIST_SWAP_NIGHT, composeVersion: VERSION, ICE_ARENA, RAIL_ARENA, bossFor, TODS, TOD_WEIGHT, todFor, DIALS, DIAL_NONE, DIAL_PICK, FOREST_BASE, dialsFor, dialNames, FLAVOURS, FLAVOUR_WEIGHT, LOOP_PARAMS, KITS, KIT_ORDER, KIT_EXTRA, KIT_IDS, DAILY_REROLL, DAILY_PLAIN, TWISTS, TWIST_ORDER, TWIST_NAMES, FIXED_WEAPONS, twistFor, fixedWeapon, hash, composeSortie, check, archiDay, ARCHI_SHARE, encPlanFor, dailySeed, dateKeyUTC, composeDaily };
 if (typeof module !== 'undefined' && module.exports) module.exports = SortieCompose;
 root.SortieCompose = SortieCompose;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
@@ -7223,7 +7296,7 @@ function rsRun(o, k, fn) { const po = rsObj, pk = rsKey; rsObj = o; rsKey = k; t
 const onStream = (on, fn) => function (...a) { const was = simOn; simOn = on; try { return fn.apply(this, a); } finally { simOn = was; } };
 // fx(): run a visual-effect block on the free stream. Used where an effect only runs when lowFX is off (a speed setting that differs between devices).
 const fx = fn => onStream(false, fn)();
-const VERSION = '1.2.6.106'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
+const VERSION = '1.2.6.111'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
 const FRAME2 = document.documentElement.classList.contains('standalone') ? 0 : 12; // the 6px frame on both sides (none in the Home Screen app)
 /* W: the width of the world the game is flown in; SW: the screen's (the canvas, the HUD, the menus). They are the same 224, except in the Vogelfrei demo
    (VF, Settings > Vogelfrei demo), whose world is twice as wide: W is 448 while it runs, and the screen shows a 224 px window of it (vfCam). */
@@ -11672,6 +11745,8 @@ function ensureChunks() {
 function resetWorld() { world.chunkJobs = []; world.chunks = new Map(); world.chunkInfo = new Map(); world.genP = -7; world.stageBaseP = 0; world.scroll = 0; world.curTheme = 0; world.prevTheme = 0; world.prevLand = false; world.blendFrom = world.blendTo = 0; world.blendY = 0; bridgeDown.clear(); bridgeSpawned.clear(); world.carrier = null; }
 
 /* ================= audio ================= */
+// Sound never draws from the simulation's stream: every random here is realRandom() (the free stream), whatever calls it. Sound used to run on the sim stream when update() called a
+// sound function not wrapped in onStream(false) (the Arc's zapSfx, a boss's warnSfx, the ending's mNoise, a first ensureNoise), so a run with sound on went differently from the same run with it off.
 let actx = null, muted = false, noiseBuf = null, unlocked = false;
 let sndRetro = false; const RSND = () => RETRO.on || sndRetro; // the sound effects use the chip versions in Retro Run, or when the sound lab (?soundlab) asks for them
 const musicBase = () => settings.musicOn === false ? 0 : 0.55 * settings.music / 100, sfxBase = () => settings.sfxOn === false ? 0 : 1.0 * settings.sfx / 100;
@@ -11731,7 +11806,7 @@ function audio() {
 addEventListener('pageshow', () => { if (actx && actx.state !== 'running') { try { const pr = actx.resume(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {} } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && actx && actx.state !== 'running') { try { const pr = actx.resume(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {} } });
 function ensureNoise() {
-  if (!noiseBuf) { noiseBuf = actx.createBuffer(1, actx.sampleRate * 2, actx.sampleRate); const a = noiseBuf.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1; }
+  if (!noiseBuf) { noiseBuf = actx.createBuffer(1, actx.sampleRate * 2, actx.sampleRate); const a = noiseBuf.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = realRandom() * 2 - 1; }
 }
 let SPOS = null;
 function sfxOut() {
@@ -11818,7 +11893,7 @@ function mNoise(t, d, v, type, freq) {
   const s = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
   s.buffer = noiseBuf; f.type = type; f.frequency.value = freq;
   g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-  s.connect(f).connect(g).connect(musicBus); s.start(t, Math.random() * 0.5); s.stop(t + d);
+  s.connect(f).connect(g).connect(musicBus); s.start(t, realRandom() * 0.5); s.stop(t + d);
 }
 function mKick(t) { if (RSND()) return psgDrum(t, 'kick'); const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.12); g.gain.setValueAtTime(0.45, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18); o.connect(g).connect(musicBus); o.start(t); o.stop(t + 0.2); }
 function mTom(t, f) { if (RSND()) return psgDrum(t, 'tom', f / 150); const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.5, t + 0.2); g.gain.setValueAtTime(0.35, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24); o.connect(g).connect(musicBus); o.start(t); o.stop(t + 0.26); }
@@ -12419,7 +12494,7 @@ function boomSfx(size) {
   s.buffer = noiseBuf; s.loop = true; f.type = 'lowpass';
   f.frequency.setValueAtTime(fq, t0); f.frequency.exponentialRampToValueAtTime(110, t0 + dur);
   g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  s.connect(f).connect(g).connect(sfxOut()); s.start(t0, Math.random() * 0.8); s.stop(t0 + dur + 0.05);
+  s.connect(f).connect(g).connect(sfxOut()); s.start(t0, realRandom() * 0.8); s.stop(t0 + dur + 0.05);
   const o = actx.createOscillator(), og = actx.createGain();
   o.type = 'sine'; o.frequency.setValueAtTime([190, 130, 95][size], t0); o.frequency.exponentialRampToValueAtTime(32, t0 + dur * 0.5);
   og.gain.setValueAtTime([0.4, 0.55, 0.7][size], t0); og.gain.exponentialRampToValueAtTime(0.0001, t0 + dur * 0.6);
@@ -12429,10 +12504,10 @@ function boomSfx(size) {
   cg.gain.setValueAtTime(0.07, t0); cg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.14);
   c.connect(cg).connect(sfxOut()); c.start(t0); c.stop(t0 + 0.16);
   if (size > 0) for (let i = 0; i < 2 + size * 2; i++) {
-    const t = t0 + 0.06 + Math.random() * dur * 0.5, n = actx.createBufferSource(), nf = actx.createBiquadFilter(), ng = actx.createGain();
+    const t = t0 + 0.06 + realRandom() * dur * 0.5, n = actx.createBufferSource(), nf = actx.createBiquadFilter(), ng = actx.createGain();
     n.buffer = noiseBuf; nf.type = 'bandpass'; nf.frequency.value = rnd(800, 2400);
     ng.gain.setValueAtTime(0.12, t); ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
-    n.connect(nf).connect(ng).connect(sfxOut()); n.start(t, Math.random()); n.stop(t + 0.07);
+    n.connect(nf).connect(ng).connect(sfxOut()); n.start(t, realRandom()); n.stop(t + 0.07);
   }
   duck(0.55, 0.12 + size * 0.15);
 }
@@ -12449,7 +12524,7 @@ function hitSfx(metal) {
   const t0 = actx.currentTime, s = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
   s.buffer = noiseBuf; f.type = 'highpass'; f.frequency.value = metal ? 3200 : 5200;
   g.gain.setValueAtTime((metal ? 0.13 : 0.1) * mixF, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.028);
-  s.connect(f).connect(g).connect(sfxOut()); s.start(t0, Math.random()); s.stop(t0 + 0.035);
+  s.connect(f).connect(g).connect(sfxOut()); s.start(t0, realRandom()); s.stop(t0 + 0.035);
   const o = actx.createOscillator(), og = actx.createGain();
   o.type = metal ? 'square' : 'triangle';
   o.frequency.setValueAtTime(metal ? rnd(1250, 1500) : rnd(2400, 2900), t0); o.frequency.exponentialRampToValueAtTime(metal ? 850 : 1700, t0 + 0.035);
@@ -12462,7 +12537,7 @@ function novaSfx() {
   ensureNoise();
   const t0 = actx.currentTime + 0.01, out = sfxBus;
   const pan = (node, pv) => { if (actx.createStereoPanner) { const p = actx.createStereoPanner(); p.pan.value = pv; node.connect(p); p.connect(out); } else node.connect(out); };
-  const nsrc = (t, d) => { const s = actx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; s.start(t, Math.random()); s.stop(t + d); return s; };
+  const nsrc = (t, d) => { const s = actx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; s.start(t, realRandom()); s.stop(t + d); return s; };
   // sharp crack
   { const s = nsrc(t0, 0.12), f = actx.createBiquadFilter(), g = actx.createGain();
     f.type = 'highpass'; f.frequency.value = 1400; g.gain.setValueAtTime(0.55, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.1);
@@ -12502,7 +12577,7 @@ function novaSfx() {
   }
   // falling debris crackle
   for (let i = 0; i < 14; i++) {
-    const t = t0 + 0.15 + Math.random() * 1.6, s = nsrc(t, 0.08), f = actx.createBiquadFilter(), g = actx.createGain();
+    const t = t0 + 0.15 + realRandom() * 1.6, s = nsrc(t, 0.08), f = actx.createBiquadFilter(), g = actx.createGain();
     f.type = 'bandpass'; f.frequency.value = rnd(500, 2200); f.Q.value = 3;
     g.gain.setValueAtTime(rnd(0.06, 0.14) * (1 - (t - t0) / 2), t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
     s.connect(f).connect(g); pan(g, rnd(-0.8, 0.8));
@@ -12561,10 +12636,10 @@ function zapSfx(kind) {
   const t0 = actx.currentTime, full = kind === 'main' && gf - zapLast > 14, v = kind === 'jump' ? 0.5 : 1;
   if (full) zapLast = gf;
   const d = full ? 0.24 : 0.06, s2 = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain(), am = actx.createOscillator(), ag = actx.createGain();
-  s2.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = (kind === 'troop' ? 6500 : 4200) * (0.9 + Math.random() * 0.2); f.Q.value = 1.2;
+  s2.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = (kind === 'troop' ? 6500 : 4200) * (0.9 + realRandom() * 0.2); f.Q.value = 1.2;
   g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.16 * v * mixF, t0 + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
-  am.type = 'square'; am.frequency.value = 60 + Math.random() * 40; ag.gain.value = 0.08 * v * mixF; am.connect(ag).connect(g.gain);
-  s2.connect(f).connect(g).connect(sfxOut()); s2.start(t0, Math.random()); s2.stop(t0 + d + 0.02); am.start(t0); am.stop(t0 + d + 0.02);
+  am.type = 'square'; am.frequency.value = 60 + realRandom() * 40; ag.gain.value = 0.08 * v * mixF; am.connect(ag).connect(g.gain);
+  s2.connect(f).connect(g).connect(sfxOut()); s2.start(t0, realRandom()); s2.stop(t0 + d + 0.02); am.start(t0); am.stop(t0 + d + 0.02);
   if (full || kind === 'troop') { const o = actx.createOscillator(), og = actx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(kind === 'troop' ? 1400 : 520, t0); o.frequency.exponentialRampToValueAtTime(kind === 'troop' ? 700 : 140, t0 + d); og.gain.setValueAtTime(0.035 * mixF, t0); og.gain.exponentialRampToValueAtTime(0.0001, t0 + d); o.connect(og).connect(sfxOut()); o.start(t0); o.stop(t0 + d + 0.02); }
 }
 /* ---- 9b. The Arc's rope: a chip buzz that runs while the rope is out ----
@@ -12654,7 +12729,7 @@ function fblKit(level) {
       else { g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + d); g.gain.setValueAtTime(0, t + d); }
       return g;
     },
-    noise(t, d) { const s = actx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; s.start(t, Math.random() * 1.5); s.stop(t + d + 0.02); return s; },
+    noise(t, d) { const s = actx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; s.start(t, realRandom() * 1.5); s.stop(t + d + 0.02); return s; },
     filt(type, t, d, f0, f1, Q = 1) {
       const f = actx.createBiquadFilter(); f.type = type; f.Q.value = Q; f.frequency.setValueAtTime(f0, t); if (f1) f.frequency.exponentialRampToValueAtTime(f1, t + d); return f;
     },
@@ -12692,7 +12767,7 @@ function fblKit(level) {
       K.to(g);
     },
     crackle(t, d, n, v, lo = 1800, hi = 5200) {
-      for (let i = 0; i < n; i++) K.nz(t + Math.random() * d, 0.01 + Math.random() * 0.014, v * (0.5 + Math.random() * 0.5), 'bandpass', lo + Math.random() * (hi - lo), 0, 3, { pan: Math.random() * 1.4 - 0.7, a: 0.001 });
+      for (let i = 0; i < n; i++) K.nz(t + realRandom() * d, 0.01 + realRandom() * 0.014, v * (0.5 + realRandom() * 0.5), 'bandpass', lo + realRandom() * (hi - lo), 0, 3, { pan: realRandom() * 1.4 - 0.7, a: 0.001 });
     },
     /* noise through a swept comb (direct minus a moving short delay): the hollow jet sound of the Nova; gate: a prepared gain node chopping it */
     hollow(t, d, v, f0, f1, d0, d1, gate, o = {}) {
@@ -12898,7 +12973,7 @@ function pickKit() {
       s.buffer = noiseBuf; s.loop = true; f.type = type; f.Q.value = Q; f.frequency.setValueAtTime(f0, t); if (f1) f.frequency.exponentialRampToValueAtTime(f1, t + d);
       if (rise) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + d * 0.9); g.gain.linearRampToValueAtTime(0, t + d); }
       else { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + d); }
-      s.connect(f).connect(g).connect(out); s.start(t, Math.random()); s.stop(t + d + 0.02);
+      s.connect(f).connect(g).connect(out); s.start(t, realRandom()); s.stop(t + d + 0.02);
     },
     osc(t, d, v, type, f0, f1, lp, rise = false) {
       const o = actx.createOscillator(), g = actx.createGain(); let n = o; o.type = type; o.frequency.setValueAtTime(f0, t); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + d);
@@ -12907,7 +12982,7 @@ function pickKit() {
       else { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + d); }
       n.connect(g); g.connect(out); o.start(t); o.stop(t + d + 0.02);
     },
-    crackle(t, d, n, v) { for (let i = 0; i < n; i++) this.nz(t + Math.random() * d, 0.012 + Math.random() * 0.012, v * (0.5 + Math.random() * 0.5), 'bandpass', 3000 + Math.random() * 5000, 0, 3); }
+    crackle(t, d, n, v) { for (let i = 0; i < n; i++) this.nz(t + realRandom() * d, 0.012 + realRandom() * 0.012, v * (0.5 + realRandom() * 0.5), 'bandpass', 3000 + realRandom() * 5000, 0, 3); }
   };
 }
 // Weapon pickup, no notes. tier 1 to 4 = the weapon's level: that many ratchet clicks as the cell seats, a servo whine that climbs higher and lasts longer, a lock-in clunk;
@@ -12974,7 +13049,7 @@ function weaponUpNotes(tier, step = 0, swap = 0) {
   if (swap) { // the click of the new weapon locking in
     const s = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
     s.buffer = noiseBuf; f.type = 'highpass'; f.frequency.value = 3000; g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
-    s.connect(f).connect(g).connect(out); s.start(t, Math.random()); s.stop(t + 0.04);
+    s.connect(f).connect(g).connect(out); s.start(t, realRandom()); s.stop(t + 0.04);
     note(t, 60, 0.07, 0.06, 'triangle'); t += 0.07;
   }
   if (tier >= 5) { // super: a rising sweep, then the whole chord and a shimmer
@@ -13005,7 +13080,7 @@ function novaGetNotes(n) {
   { const s = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain(); // energy condensing into the ship
     s.buffer = noiseBuf; s.loop = true; f.type = 'bandpass'; f.Q.value = 2; f.frequency.setValueAtTime(4000, t0); f.frequency.exponentialRampToValueAtTime(350, t0 + 0.26);
     g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.16, t0 + 0.2); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.3);
-    s.connect(f).connect(g).connect(out); s.start(t0, Math.random()); s.stop(t0 + 0.32); }
+    s.connect(f).connect(g).connect(out); s.start(t0, realRandom()); s.stop(t0 + 0.32); }
   tone2(t0, 70, 0.26, 0.2, 'sine', 150);
   const b = t0 + 0.26, r = 62 + n;
   tone2(b, 160, 0.3, 0.26, 'sine', 40); // the thump
@@ -13221,7 +13296,7 @@ function warnSfx(th) {
     o.connect(f).connect(g).connect(out); if (echoIn) g.connect(echoIn); o.start(t); o.stop(t + len + 0.02);
   });
   const tb = t0 + 2.8, osc = (type, f0, f1, d, v0, at = 0.4, flt) => { const v = v0 * 1.6; const o = actx.createOscillator(), g = actx.createGain(); o.type = type; o.frequency.setValueAtTime(f0, tb); if (f1) o.frequency.exponentialRampToValueAtTime(f1, tb + d); g.gain.setValueAtTime(0.0001, tb); g.gain.exponentialRampToValueAtTime(v, tb + at); g.gain.exponentialRampToValueAtTime(0.0001, tb + d); if (flt) { const fl = actx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = flt; o.connect(fl).connect(g); } else o.connect(g); g.connect(out); o.start(tb); o.stop(tb + d + 0.05); return g; };
-  const nz = (d, v, freq, type = 'lowpass', at = 0.5) => { const s2 = actx.createBufferSource(), fl = actx.createBiquadFilter(), g = actx.createGain(); s2.buffer = noiseBuf; s2.loop = true; fl.type = type; fl.frequency.value = freq; g.gain.setValueAtTime(0.0001, tb); g.gain.exponentialRampToValueAtTime(v, tb + at); g.gain.exponentialRampToValueAtTime(0.0001, tb + d); s2.connect(fl).connect(g).connect(out); s2.start(tb, Math.random()); s2.stop(tb + d); };
+  const nz = (d, v, freq, type = 'lowpass', at = 0.5) => { const s2 = actx.createBufferSource(), fl = actx.createBiquadFilter(), g = actx.createGain(); s2.buffer = noiseBuf; s2.loop = true; fl.type = type; fl.frequency.value = freq; g.gain.setValueAtTime(0.0001, tb); g.gain.exponentialRampToValueAtTime(v, tb + at); g.gain.exponentialRampToValueAtTime(0.0001, tb + d); s2.connect(fl).connect(g).connect(out); s2.start(tb, realRandom()); s2.stop(tb + d); };
   if (th === 0) shipHorn(tb);
   else if (th === 1) { osc('sine', 700, 760, 2.0, 0.04, 1.6); osc('sine', 880, 950, 2.0, 0.035, 1.6); nz(2.0, 0.05, 5000, 'highpass', 1.5); }
   else if (th === 2) tankRoll(tb);
@@ -13267,7 +13342,7 @@ function sfx(n) {
     case 'whistle': tone(880, 1.1, 'sine', 0.06, 860); tone(1108, 1.1, 'sine', 0.05, 1090); noise(1.2, 0.08, 5000); break;
     case 'roar': tone(46, 1.8, 'sawtooth', 0.12, 70); noise(1.8, 0.25, 500); break;
     case 'clunk': noise(0.12, 0.3, 1800); tone(140, 0.12, 'square', 0.06, 70); break;
-    case 'chain': for (let i = 0; i < 16; i++) setTimeout(() => { noise(0.04, 0.12, 3500); tone(1800 + Math.random() * 600, 0.03, 'square', 0.015); }, i * 45); break;
+    case 'chain': for (let i = 0; i < 16; i++) setTimeout(() => { noise(0.04, 0.12, 3500); tone(1800 + realRandom() * 600, 0.03, 'square', 0.015); }, i * 45); break;
     case 'toll': { if (muted || !actx) break; const t0 = actx.currentTime; [[98, 0.18], [196, 0.08], [294, 0.05], [392, 0.03]].forEach(([f, v]) => { const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.value = f * 1.01; g.gain.setValueAtTime(v, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.6); o.connect(g).connect(sfxBus); if (echoIn) g.connect(echoIn); o.start(t0); o.stop(t0 + 2.7); }); break; }
     case 'splash': noise(0.5, 0.18, 1400); tone(180, 0.3, 'sine', 0.05, 60); break;
     case 'reveal': noise(0.35, 0.16, 2200); tone(300, 0.2, 'triangle', 0.04, 600); break;
@@ -13822,7 +13897,7 @@ function openDaily() { openDiff('daily', 1); } // (from Settings, at the title)
    and ground dials of that day, each either the day's own (the first choice) or forced, with the composer's own words for what the day holds; "Next day with it" jumps to the next date whose natural
    level has what the finder names. START then flies the pick (startDaily with the same arguments the test link ?daily=DATE&kit=&tod=&twist=&flavour=&dials= gives); a pick that differs from today's own level is marked picked (run.sortie.daily.picked). */
 const DP = { date: '', kit: 0, sea: 0, tod: 0, twist: 0, flav: 0, dials: 0, find: 0 }, DP_LAB = { kit: ['dpKit', 'Kit'], sea: ['dpSea', 'Archipelago'], tod: ['dpTod', 'Light'], twist: ['dpTwist', 'Twist'], flav: ['dpFlav', 'Flavour'], dials: ['dpDials', 'Dials'] }; /* (sea: the archipelago day, mostly open sea with a few islets in the kit's climate: the day's own, on or off) */
-const dpOpts = () => ({ kit: ['', 'desert', 'forest', 'winter', 'city', 'temperate'], sea: ['', 'on', 'off'], tod: [''].concat(SortieCompose.TODS), twist: ['', 'none'].concat(SortieCompose.TWISTS), flav: [''].concat(SortieCompose.FLAVOURS), dials: ['', 'on', 'off'] });
+const dpOpts = () => ({ kit: [''].concat(SortieCompose.KIT_IDS) /* (every kit, those outside the rotation too: KIT_EXTRA) */, sea: ['', 'on', 'off'], tod: [''].concat(SortieCompose.TODS), twist: ['', 'none'].concat(SortieCompose.TWISTS), flav: [''].concat(SortieCompose.FLAVOURS), dials: ['', 'on', 'off'] });
 const DP_FIND = [['lakes', S => !!S.gen.params.lakes], ['oasis town', S => S.segs.some(g => g.t === 'oasis_town')], ['sunset', S => S.tod === 'sunset'], ['morning', S => S.tod === 'morning'], ['no dials', S => !S.dialNames.length], ['loop ground', S => S.ground], ['hard (rank)', S => S.rank], ['archipelago', S => !!S.archi]];
 const dpPicked = () => DP.date !== SortieCompose.dateKeyUTC(Date.now()) || DP.kit + DP.sea + DP.tod + DP.twist + DP.flav + DP.dials > 0; /* (anything but today's own level) */
 function dpArgs() { const O = dpOpts(), o = k => O[k][DP[k]] || undefined; return [DP.date, o('kit'), undefined, o('flav'), o('twist'), o('dials'), o('tod'), o('sea')]; }

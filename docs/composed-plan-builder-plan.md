@@ -41,10 +41,12 @@ What a new kit needs, and where:
 1. **The generator** (`tools/citygen.js`): a preset that takes `params.segs`, and an arena or finale if the kit has its own. Its plan and arena end on chunk lines. Run `node scripts/embed-citygen.mjs`.
 2. **The composer** (`tools/sortie-compose.js`):
    - the `KITS` entry: preset, grammar, lengths, arena, boss pool, and the boss rule (`boss`: `{ add: n }`, `{ into: n }` or `{ yard: true }`);
-   - its line in `KIT_GAME`: the tank pits, the Buechse nests, the loop flag, `legacyGrid`.
+   - its line in `KIT_GAME`: the tank pits, the Buechse nests, the loop flag, `legacyGrid`;
+   - its place: in the daily rotation (`KIT_ORDER`), which changes the kit of every date from then on, or outside it (`KIT_EXTRA`), where only the level picker and the test link reach it. `KIT_IDS` is every kit.
+   - Optional parts, each tested only where a kit has it: a boss pool (`bosses`; without one the kit flies its level's own boss), archipelago days (`archiKit`, `archiShare`), dials, a `mountain` middle stretch, a loop ground (`LOOP_PARAMS`). A kit whose `timeOfDay` is `night` takes no light of the day.
 
-   Raise `VERSION` if any date's output changes, and run the embed script.
-3. **The tests:** a probe for the kit in `tests/kit-check.mjs` (`KITS`) and a plan-time base in `tests/compose.mjs` (`BASE`). If the kit's arena is not one of `cityArena`, the winter's finales or a legacy tail, extend `wantSpan` there, and nowhere in the game.
+   Raise `VERSION` if any date's output changes, and run the embed script. `tests/compose-fingerprint.test.mjs` shows whether any date of 2026 and 2027 changed.
+3. **The tests:** a probe for the kit in `tests/kit-check.mjs` (`KITS`) and a plan-time base in `tests/compose.mjs` (`BASE`). `compose.mjs` and the flight gate's sweep take every kit in `KIT_IDS`; a baseline for the gate's reported measures comes from `tests/daily-baseline.mjs --levels N` (its `KIT` map names the kit of each level). If the kit's arena is not one of `cityArena`, the winter's finales or a legacy tail, extend `wantSpan` there, and nowhere in the game.
 4. **The game:** nothing for the plan, the boss trigger, the pacing length, the Shadow Wing's place, the pits, the nests or the loop flags. What a kit still takes from the game is its level (section 5).
 
 ## 5. The kit's game data (build 1.2.6.65)
@@ -69,7 +71,7 @@ What a new kit needs, and where:
 - `SORTIE_BIOME`: the legacy biome of each **template** (not each kit), for the director and `placeOK` (audit A6). A kit that brings new templates adds them there;
 - the level rules in `sortieInfo` (level 4's cliff-beach and valley biomes, level 3's beach): they apply to a template in that level's ground, in the Campaign too.
 
-A new kit on an existing level therefore needs no game code. A kit on a new level (`night`, level 3) needs the level's lines in these places.
+A new kit therefore needs no game code. The night kit (section 7) showed that this holds for a level no kit had used: level 3's lines were already there, because the Campaign's loops fly level 3 from a segment list too.
 
 ## 6. The Shadow Wing's place on city and temperate days (fixed in build 1.2.6.66)
 
@@ -100,3 +102,128 @@ The differences are within the sweep's noise. The marks against `tests/daily-bas
 
 Also passing: `daily.mjs` (341), `encounter.mjs` (102), `fixed-seed.mjs` (41).
 
+## 7. The night kit (build 1.2.6.107)
+
+The sixth kit, on the Campaign's level 3, The Long Night (owner: "Yes, add a kit", choosing the night). It was built **outside the daily rotation** (`KIT_EXTRA`): no date's sortie changed (the fingerprint test passed, composer `VERSION` stayed 7). It joined the rotation in build 1.2.6.110 (section 11).
+
+**What a night sortie is.** The fortified beach and the power works with their pylon line, then four to six stretches drawn from farmland (up to two), the small burning town, the searchlight airbase, the deciduous forest and light industry, then the rail corridor into the marshalling yard, whose tracks run on into the supergun's arena. 46 to 60 chunks. Its encounters are the Campaign's own: REFINERY RAID in the power works (every sortie), SEARCHLIGHT NET in light industry, and the first loop's NIGHT CONVOY in the rail corridor. Its boss is the level's supergun on the level's own arena. Its 'variant' and 'loop' days use the first loop's ground (a deeper beach and more searchlight posts).
+
+**Added since:** a boss pool (section 8), archipelago days, dials and mountain stretches (section 9, build 1.2.6.108), and the loop flag (section 10, build 1.2.6.109). The tests check each optional part only for kits that have it.
+
+**The generator** (`tools/citygen.js`):
+- `nightFromSegs`: `longNight` from a segment list. Each feature is placed at its stretch's share of the length, as the game's `sortiePlanLevel3` does for the Campaign's first loop, whose stretches move. The density and damage curves run through each stretch's middle (`NIGHT_UD`, the game's `L3D`). The beach is 68 px deep on any length (Campaign: 0.021 of the level's length).
+- Three fixes the probe found. Each changes only plans where the problem occurs, so the Campaign's plans are unchanged (`tests/citygen.mjs`, four shards, pass):
+  - the beach's radar dish no longer stands on a branch line that runs along the edge to the beach;
+  - the power station's site moves to the other side of the road when the town's railway station already stands there;
+  - for the night's plans only (`nightPower`): the site needs 46 px of room (the builder's own minimum) instead of 48, keeps clear of a branch line along the edge, and may move along its stretch by up to 96 px.
+- **The power works come straight after the beach,** as in the Campaign. Later in the level, the main road left no room for the power station in about one list in 40. An airbase straight after the beach cut the tanks off from the land.
+
+**Checked:**
+- The probe passed 1,000 composed lists clean (500 seeds, plain and the loop's ground).
+- `compose.mjs` passed every check, gate 2 on 300 night plans included: 128 checks, plan time median 186 ms (limit 406 ms).
+- The unit tests passed, 165 of them, including the fingerprint test.
+- **The flight gate:** 97 flights, 0 FAIL. Every boss was killed, every planned encounter finished, the Wing came in every flight, and the determinism twins matched. The longest quiet stretch was 9 s (limit 12 s).
+  - 40 seeds on Veteran, 10 of them also on Rookie and Ace;
+  - 10 on the loop's ground;
+  - 3 with each of the 7 twists.
+- **Reported, not judged,** against the Campaign's level 3 (the new baseline, `daily-baseline.json`, two flights per difficulty), Veteran medians:
+
+  | Measure | Night kit | Level 3 |
+  |---|---|---|
+  | Hits a minute | 1.13 | 0.36 to 1.08 |
+  | Worst 10 s window | 27.5 | 24.6 to 26.3 |
+  | Bullets before the boss | 11.1 | 9.9 to 11.8 |
+  | Kills a minute | 100 | 106 to 132 |
+
+  So the night plays a little hotter and kills a little slower than its level, as most composed kits do against their levels. Rookie's window and bullets were above level 3's range in all 10 flights (that range comes from two flights).
+- **The skill bots** (mortal, own difficulty, 10 sorties x 4 bot seeds each): cleared, rookie 0 of 40, veteran 0.07, ace 0.63. That puts the night between the forest (veteran 0.05, ace 0.36) and the desert (0.15, 0.88), in plan section 9.5's table.
+- **The page tests:**
+  - `daily.mjs` (341), `fixed-seed.mjs` (41), `enigma.mjs` (213), `encounter.mjs` (102);
+  - `fortress.mjs` (100: Fortress Run reads the composer's kits);
+  - `smoke.mjs`, `menunav.mjs`, `citysegs.mjs`, `arena-joins.mjs`.
+- In the page: a night sortie paints at night (searchlights, the burning town, the yard), with no page errors.
+
+## 8. The night's boss pool (build 1.2.6.108)
+
+Owner: "Continue with the boss pool". `KITS.night.bosses`, drawn as every kit's (`bossFor`, stream 6600). Every boss fights on the level's own arena, the yard's tracks running into it.
+
+| Boss | Forms (weight) | Share of land days (3,200 drawn) |
+|---|---|---|
+| Railgun (the level's supergun) | plain 3, heavy 1, light 1 | 30 % |
+| Armoured train | plain 2 | 12 % |
+| Fortress | plain, heavy | 12 % |
+| Sky fortress | plain, lance, small | 16 % |
+| Moth | plain, storm | 13 % |
+| Raven, rival, Shadow Wing | plain | 5 to 7 % each |
+
+**Left out:**
+- the long train: in the probe it was never killed on the night's ground;
+- the land scenes: their pads stand over the yard's tracks;
+- the castle, the sea endings, and the desert's and winter's own bosses.
+
+**Checked:**
+- Each kind forced (`--boss KIND`) on 2 seeds in the probe, and screenshots of each in the page.
+- The flight gate: a 40-seed sweep with the pool, 60 flights and 120 bot flights, 0 FAIL; the longest quiet stretch 9 s. Each of the 8 kinds forced on all three difficulties, 48 flights, 0 FAIL.
+- The skill bots: veteran 0.03, ace 0.55 (without the pool: 0.07, 0.63).
+
+## 9. The night's archipelago days, dials and mountain stretches (build 1.2.6.108)
+
+Owner: "Do the open points next". All three use what every other kit has; nothing new in the composer's draw, so no rotation date changes.
+
+- **Archipelago days:** the generic archipelago kit (`archiKit`), on about one night day in five (`archiShare` 0.2, stream 6985). Its islets have the temperate climate and are painted at night like the rest of the ground; its bosses are the archipelago's pool (sea endings and air bosses).
+- **Dials** (`kit.dials`): the trees and lots for the whole day, and per stretch an urbanisation offset and a damage factor. The generator clamps them (`NIGHT_DIALS`: urbanisation -0.25 to 0.25 as an offset, held to 0 to 0.9; damage 0.3 to 1.7 as a factor, held to at most 1). About three night days in four draw at least one stretch dial.
+- **Mountain stretches:** `middle.mountain`, 6 to 8 chunks, at most one, on about 30 % of land days (`MOUNTAIN_SHARE`). It may follow and precede any middle stretch. Temperate rock (the generator's fallback climate), painted at night. Its encounter is the FLAK LANE.
+- **A generator fix the mountain test found:** the town's station and its branch line could cross a mountain stretch, which grades only the main line (night seed 4: the rail climbed 0.43, the ground at the stretch's ends was not the plain). Now a composed plan passes its mountain rows (`mtnRows`, from `nightFromSegs` and `cityFromSegs`), and the station and the branch line keep 16 px out of them: the branch takes its other direction, or its straight run ends at a buffer stop before the stretch. Plans without a mountain stretch, the Campaign's among them, do not change.
+- **Not fixed, older than the night kit:** `tests/mountains.mjs` fails city seed 16 (the rail climbs 0.31 for 14 rows, limit 0.25). A level crossing inside the stretch moves the graded line by 2 px. It failed in the same way before the night kit was added.
+
+**Checked:**
+- The night probe passed 1,000 lists clean (sea off, with dials and mountains), and again after the station fix.
+- 60 forced night archipelago days composed and validated, 0 invalid.
+- `tests/mountains.mjs`: every night check passes (only city seed 16's two, above, fail).
+- `compose.mjs`: 132 checks pass; night plan time median 153 ms, p95 503 ms.
+- In the page: a night mountain stretch (seed 4, incline; seed 5, cliff) and a night archipelago day (seed 1) paint at night, with no page errors.
+- **The flight gate** (Veteran unless said), 0 FAIL in all, the longest quiet stretch 8.5 s (limit 12 s):
+  - 100 seeds as drawn (30 with a mountain stretch, 14 archipelago days), 50 determinism twins;
+  - 30 seeds as drawn, 5 also on Rookie and Ace;
+  - 15 forced archipelago days (`--sea on`): raven, sea endings, FORT STRIKE and REEF PATROL;
+  - 20 with every dial drawn (`--dials on`).
+- The unit tests (165), `citygen.mjs` (four shards: the Campaign's plans unchanged) and `citysegs.mjs` pass.
+- The page tests pass: `daily.mjs` (341), `fixed-seed.mjs` (41), `enigma.mjs` (213), `encounter.mjs` (102), `fortress.mjs` (100), `smoke.mjs`, `menunav.mjs` (19), `arena-joins.mjs` (36).
+
+## 10. The night's loop flag: the moonrise (build 1.2.6.109)
+
+Owner: "Continue". `KIT_GAME.night.loopFlag = 'variant'`. On a 'variant' or 'loop' day the game now gives the night the Campaign's first-loop look as well as its ground (`LOOP_PARAMS`, a deeper beach and more searchlight posts): the moonrise (`run.sortie.moon`).
+- The ground is graded by the rising moon (`moonGrade`), brighter as the level goes on.
+- When the supergun is the boss (any form), the Night Hammer has its longer frame and the rocket tender (`nightRockets`).
+- Nothing else in the game reads the flag for a composed level 3: the ground comes from the composer's generator parameters, not `sortiePlanLevel3`, and the encounters and the Wing's place are the composer's.
+
+**Checked:**
+- In the page: loop days with the plain (seed 4) and heavy (seed 7) supergun show the moonlit ground and the rocket tender, with no page errors.
+- **The flight gate**, 0 FAIL, the longest quiet stretch 8.8 s:
+  - 20 'loop' days, 4 also on Rookie and Ace;
+  - 10 'variant' days;
+  - 10 'loop' days with the supergun forced, on all three difficulties (30 flights, every boss killed).
+- The unit tests (165), `compose.mjs` (132), `daily.mjs` (341) and `fortress.mjs` pass.
+
+## 11. The night joins the rotation (build 1.2.6.110)
+
+Owner: "Have it join the rotation". Composer `VERSION` 7 → 8.
+
+- **The order:** `KIT_ORDER = ['desert', 'night', 'forest', 'winter', 'city', 'temperate']`, the Campaign's level order from level 2 (2, 3, 4, 5, 6, 1). Six kits instead of five, so **every date's kit changes** from this build on. Each date keeps its seed, flavour, light and dials (they come from the date alone), and a date that has the same kit as before keeps the same sortie. The fingerprint (`tests/compose-fingerprint.json`) is refreshed.
+- **The twists:** with 6 kits and 7 twists, any 42 days cover every kit × twist pair once, as 35 did before. On the 1 day in 42 where the night kit would meet NIGHT RUN, which would change nothing on a night ground, it gets FAST SCROLL instead (`kitTwist`; the day before has NOVA STORM, the day after SWARM DAY, so no two days running share a twist). The test link applies the same rule to a forced kit: forcing the night on a NIGHT RUN date gives FAST SCROLL; forcing another kit on the night's swapped day gives NIGHT RUN.
+- **No scores lost:** there is no board yet, and anything kept by date (the ratings) is keyed by date and composer version.
+
+**Tests changed:**
+- `compose.mjs`: the rotation check takes seven days.
+- `daily.mjs`:
+  - one date per kit in the new rotation;
+  - the night's ground flags (variant and moon);
+  - the twist checks with the night's swap, and a check that the test link's forced kit takes the swap;
+  - the rating dates;
+  - the picker's kit cycle (the night is second in the list).
+- **The resume check** first stayed on 2026-11-19: on 2026-11-17, its new forest date, 'fast' differed after the first sample, on the build before this change too. Build 1.2.6.111 found the cause in the test bot (its held arrows were not carried into the resumed page, `SF.humHeld`) and the check is back on `DAYS.forest`.
+
+**Checked:**
+- The unit tests (165, fingerprint refreshed), `compose.mjs`, `daily.mjs` (381), `fortress.mjs`.
+- **The real-date flight gate,** 42 days from 2026-12-20, every kit × twist pair once, on all three difficulties:
+  126 flights and 42 determinism twins, 0 FAIL, the longest quiet stretch 6.5 s; 0 of 7 dates fail for each kit; no date needs a reroll. The night's first date is 2026-12-22.

@@ -115,6 +115,26 @@ export const KITS = {
     extra: (p, rg) => { const out = [], share = (y0, y1, kind) => { let n = 0; for (let i = Math.max(0, y0) * p.W; i < Math.min(p.L, y1) * p.W; i++) if (p.K[i] === kind) n++; return n / (Math.max(1, Math.min(p.L, y1) - Math.max(0, y0)) * p.W); };
       const c = rg.find(r => r.t === 'city_centre'); if (c && !(p.squares || []).some(q => q.cy >= c.y0 - TOL && q.cy < c.y1 + TOL)) out.push('no market square in the city centre');
       return out; } },
+  /* the night (level 3, preset longNight with a segment list: nightFromSegs). The yard is the level's last stretch, the rail corridor right before it */
+  night: { preset: 'longNight', arena: 0, params: segs => ({ segs }),
+    opener: [['beach_fortified', 3], ['industrial_power', 7]],
+    middle: [['farmland', 7], ['city_small', 4], ['airbase_searchlight', 6], ['forest_deciduous', 5], ['industrial_light', 6]],
+    approach: [['rail_corridor', 6], ['station_marshalling', 7]],
+    needs: { beach_fortified: 'bunker', industrial_power: 'power station', airbase_searchlight: 'airbase', forest_deciduous: 'forest', rail_corridor: 'corridor', station_marshalling: 'yard' },
+    markers: p => { const m = [];
+      for (const b of p.beachSlots || []) m.push({ t: 'beach_fortified', y: b.y, what: 'bunker' });
+      for (const c of p.civic || []) if (c.label === 'Power station') m.push({ t: 'industrial_power', y: c.y0 + c.h / 2, what: 'power station' });
+      if (p.airbase) m.push({ t: 'airbase_searchlight', y: (p.airbase.ya + p.airbase.yb) / 2, what: 'airbase' });
+      if (p.forest) m.push({ t: 'forest_deciduous', y: (p.forest.ya + p.forest.yb) / 2, what: 'forest' });
+      const pair = (p.trainRuns || []).filter(r => r.line === 'pair'), yard = (p.trainRuns || []).filter(r => r.line === 'yard');
+      if (pair.length) m.push({ t: 'rail_corridor', y: Math.min(...pair.map(r => r.y0)), what: 'corridor' }); /* (the corridor's pair of lines, from where they leave the main line; they run on through the yard into the arena) */
+      if (yard.length) m.push({ t: 'station_marshalling', y: Math.min(...yard.map(r => r.y0)), what: 'yard' });
+      return m; },
+    extra: (p, rg) => { const out = [];
+      /* every works stretch has an industrial quarter (centre within 250 px of it, as for the city), and the yard ends the plan */
+      for (const r of rg.filter(q => q.t === 'industrial_light')) if (!(p.quarters || []).some(q => q.style === 'industry' && (q.y0 + q.y1) / 2 >= r.y0 - 250 && (q.y0 + q.y1) / 2 <= r.y1 + 250)) out.push('no works in industrial_light at ' + r.y0);
+      if (!p.yard) out.push('no marshalling yard');
+      return out; } },
 };
 
 // "structures" share of a stretch (spec 3.2, approximately): buildings, rubble, works, runways, aprons, quays, paved squares and yards, roads, streets and bridges
