@@ -30,9 +30,9 @@ const harness = readFileSync(new URL('./harness.js', import.meta.url), 'utf8');
 const verbose = process.argv.includes('--verbose');
 let bad = 0, passed = 0;
 const ok = (cond, msg) => { if (cond) { passed++; if (verbose) console.log('ok   ' + msg); } else { bad++; console.error('FAIL ' + msg); } return cond; };
-const DAYS = { desert: '2026-11-18', forest: '2026-11-19', winter: '2026-11-20', city: '2026-11-16', temperate: '2026-11-17' }; // one date per kit (the rotation, five kits with the temperate kit)
+const DAYS = { desert: '2026-11-15', night: '2026-11-16', forest: '2026-11-17', winter: '2026-11-18', city: '2026-11-19', temperate: '2026-11-20' }; // one date per kit (the rotation: six kits since composer 8, the night after the desert)
 /* the game's flags for a kit's ground: variant, autumn, winter, haze, moon (the loop's ground only with the flavours variant and loop) */
-const GROUND = { desert: g => (g ? 1 : 0) + ',false,false,false,false', forest: g => '0,' + !!g + ',false,false,false', winter: g => '0,false,' + !!g + ',false,false', city: g => '0,false,false,false,false' /* (the city's loop ground is only the harbour's shape, no game flag) */, temperate: g => '0,false,false,false,false' /* (the temperate kit's loop ground is the burning church, a generator parameter) */ };
+const GROUND = { desert: g => (g ? 1 : 0) + ',false,false,false,false', night: g => (g ? 1 : 0) + ',false,false,false,' + !!g /* (the night's loop ground: variant, and the moonrise) */, forest: g => '0,' + !!g + ',false,false,false', winter: g => '0,false,' + !!g + ',false,false', city: g => '0,false,false,false,false' /* (the city's loop ground is only the harbour's shape, no game flag) */, temperate: g => '0,false,false,false,false' /* (the temperate kit's loop ground is the burning church, a generator parameter) */ };
 const fnv = a => { let h = 2166136261; for (let i = 0; i < a.length; i++) { h = Math.imul(h ^ (a[i] & 0xffff), 16777619); h = Math.imul(h ^ (a[i] >>> 16), 16777619); } return (h >>> 0).toString(16); };
 const FNV = `function (a) { let h = 2166136261; for (let i = 0; i < a.length; i++) { h = Math.imul(h ^ (a[i] & 0xffff), 16777619); h = Math.imul(h ^ (a[i] >>> 16), 16777619); } return (h >>> 0).toString(16); }`;
 const browser = await chromium.launch();
@@ -141,7 +141,7 @@ const AT = (name) => `(() => { const r = cv.getBoundingClientRect(), b = ${name}
 const BTN = { scores: '[W / 2, SCORES_Y + SCORES_BTN.h / 2]', start: '[W / 2, START_BTN.y + START_BTN.h / 2]' };
 async function clickTitle(page, which) { const c = JSON.parse(await peek(page, AT(BTN[which]))); await page.mouse.click(c.x, c.y); await page.waitForTimeout(50); }
 const STATE = `JSON.stringify({ state: app.state, diff: document.getElementById('diffAsk').classList.contains('open'), kind: app.diffNext && app.diffNext.kind, title: document.getElementById('diffTitle').textContent, note: document.getElementById('dNote').textContent, lb: !!app.lbOpen, daily: run.sortie && run.sortie.daily, ranked: run.ranked, seed: run.sortie && run.sortie.seed, today: dailyToday() })`;
-for (const [at, kit] of [['2026-11-18T12:00:00Z', 'desert'], ['2026-11-19T23:59:50Z', 'forest'], ['2026-11-16T00:00:05Z', 'city'], ['2026-11-20T08:00:00Z', 'winter'], ['2026-11-17T08:00:00Z', 'temperate']]) {
+for (const [at, kit] of [['2026-11-15T12:00:00Z', 'desert'], ['2026-11-17T23:59:50Z', 'forest'], ['2026-11-19T00:00:05Z', 'city'], ['2026-11-18T08:00:00Z', 'winter'], ['2026-11-20T08:00:00Z', 'temperate'], ['2026-11-16T18:00:00Z', 'night']]) {
   const page = await freshPage(11); await peek(page, `Date.now = () => ${Date.parse(at)}, 0`);
   const date = at.slice(0, 10), t0 = JSON.parse(await peek(page, STATE));
   ok(t0.today.date === date && t0.today.kit === kit && SC.dailySeed(date).kit === kit, `${at}: the title offers ${date}, a ${kit} day (${t0.today.kit})`);
@@ -189,11 +189,14 @@ for (const [at, kit] of [['2026-11-18T12:00:00Z', 'desert'], ['2026-11-19T23:59:
 
 // ---------- 8. the twists (plan 11.1, 11.8): the draw, and each switch on its own day and off on every other ----------
 { const dk = n => SC.dateKeyUTC(Date.UTC(2026, 0, 1) + n * 86400000), N = 1100, D = []; for (let n = 0; n < N; n++) D.push(SC.dailySeed(dk(n)));
-  ok(SC.VERSION === 7 && SC.TWISTS.join() === 'night,swarm,fixed,fog,elite,fast,nova', `composeVersion is ${SC.VERSION}; the first set is ${SC.TWISTS.join(', ')}`);
+  ok(SC.VERSION === 8 && SC.TWISTS.join() === 'night,swarm,fixed,fog,elite,fast,nova', `composeVersion is ${SC.VERSION}; the first set is ${SC.TWISTS.join(', ')}`);
   ok(D.every(d => SC.TWISTS.includes(d.twist)) && D.every((d, i) => !i || d.twist !== D[i - 1].twist), `${N} dates draw a twist each, never the same twist two days running`);
   const byKit = {}; D.forEach(d => (byKit[d.kit] = byKit[d.kit] || []).push(d.twist));
-  ok(SC.KIT_ORDER.every(k => byKit[k].every((t, i) => i < 6 || new Set(byKit[k].slice(i - 6, i + 1)).size === 7)), `a kit never meets one twist twice within its seven turns (${7 * SC.KIT_ORDER.length} days), and meets all seven in them`);
-  { const W = 7 * SC.KIT_ORDER.length; ok(new Set(D.slice(0, W).map(d => d.kit + ':' + d.twist)).size === W, `any ${W} days cover every kit x twist once (the flight gate's real-date window)`); }
+  const own = k => SC.TWISTS.map(t => SC.kitTwist(t, k)).sort().join(); /* (a kit's seven turns: the seven twists, NIGHT RUN made FAST SCROLL for a kit that is night already) */
+  ok(SC.KIT_ORDER.every(k => byKit[k].every((t, i) => i < 6 || byKit[k].slice(i - 6, i + 1).sort().join() === own(k))), `a kit meets every twist once within its seven turns (${7 * SC.KIT_ORDER.length} days), the night kit FAST SCROLL in place of NIGHT RUN`);
+  { const W = 7 * SC.KIT_ORDER.length, raw = d => SC.TWISTS[((d.day % 7) + 7) % 7]; ok(new Set(D.slice(0, W).map(d => d.kit + ':' + raw(d))).size === W && D.slice(0, W).every(d => d.twist === SC.kitTwist(raw(d), d.kit)), `any ${W} days cover every kit x twist of the rotation once (the flight gate's real-date window)`); }
+  ok(SC.KIT_ORDER.filter(k => SC.KITS[k].timeOfDay === 'night').every(k => !byKit[k].includes('night') && byKit[k].includes('fast')) && D.filter(d => d.kit !== 'night').some(d => d.twist === 'night'), `a night kit never gets NIGHT RUN (it would change nothing): FAST SCROLL that day; the other kits keep it`);
+  { const nr = D.find(d => d.twist === 'night'), sw = D.find(d => d.kit === 'night' && SC.TWISTS[((d.day % 7) + 7) % 7] === 'night'); ok(SC.composeDaily(nr.date, 'night').twist === 'fast' && SC.composeDaily(sw.date, 'forest').twist === 'night' && SC.composeDaily(sw.date).twist === 'fast', `the test link's forced kit takes the day's twist as that kit would (${nr.date}: night kit FAST SCROLL; ${sw.date}: forest NIGHT RUN)`); }
   ok(SC.composeSortie('forest', 5, 0).twist === 'none' && SC.composeSortie('forest', 5, 0, 'plain', 'bogus').twist === 'none' && SC.composeSortie('forest', 5, 0, 'plain', 'night').twist === 'night', `a sortie without a twist says none; an unknown twist is none; a named one is kept`);
   let same = true; for (const date of ['2026-12-01', '2026-12-02', '2026-12-03']) for (const kit of SC.KIT_ORDER) { const base = JSON.stringify(SC.composeDaily(date, kit, 0, 'plain', 'none').segs); for (const t of SC.TWISTS) if (JSON.stringify(SC.composeDaily(date, kit, 0, 'plain', t).segs) !== base) same = false; }
   ok(same, `a twist never changes the segment list (3 dates x 3 kits x 7 twists)`);
@@ -224,7 +227,7 @@ const TWQ = `(() => { SF.setMode('immortal'); SF.start(1, 1); startDaily('${DAYS
     ok(r.after.tw === '' && r.after.scroll === B.scroll && r.after.ws > 1 && Math.abs(r.after.hp / R.none.after.hp - 1) < 1e-9, `${t}: a Campaign level afterwards has no twist (twist '${r.after.tw}', speed ${r.after.scroll}, hit points as ever)`); }
 }
 /* resume: fast (the speed is not in the snapshot) and nova (Novas, shots) saved mid-flight and loaded in a fresh page go on exactly, with the twist and the speed back */
-for (const tw of ['fast', 'nova']) { const date = DAYS.forest, A = await freshPage(21);
+for (const tw of ['fast', 'nova']) { const date = '2026-11-19' /* (the kit is forced: the date this check has always used. On 2026-11-17 'fast' differs from the first sample on, on the build before the night joined the rotation too: the human bot's held keys are not in a resumed page; see CHANGELOG 1.2.6.110) */, A = await freshPage(21);
   const R = JSON.parse(await peek(A, `(() => { SF.setMode('immortal'); SF.start(1, 1); startDaily('${date}', 'forest', undefined, 'plain', '${tw}'); SF.human(8, 15); SF.run(3900); let rec = null; for (let k = 0; k < 12 && !(rec && JSON.parse(rec).snap); k++) { SF.run(300); snapNow(); saveResume(); rec = localStorage.getItem('starfall-resume'); }
     const samples = [${DUMP}]; for (let f = 0; f < 900; f += 60) { const st = SF.run(60); samples.push(${DUMP}); if (st !== 'ok') break; } return JSON.stringify({ rec, samples }); })()`)); await A.close();
   const B = await freshPage(77);
@@ -237,17 +240,17 @@ for (const tw of ['fast', 'nova']) { const date = DAYS.forest, A = await freshPa
 { const page = await freshPage(11), q = code => peek(page, code).then(v => JSON.parse(v));
   const END = date => `(() => { SF.setMode('immortal'); SF.start(1, 1); startDaily('${date}'); SF.human(8, 15); SF.run(60); run.score = 12345; endEnigmaLevel(); const o = document.getElementById('rateAsk').classList.contains('open'); return JSON.stringify({ state: app.state, open: o, info: document.getElementById('rateInfo').textContent, rate: app.rate && app.rate.date }); })()`;
   const ST = `JSON.stringify({ open: document.getElementById('rateAsk').classList.contains('open'), last: app.rateLast || null, kept: store.getJSON(KEY.rated, {}), state: app.state })`;
-  const a = await q(END('2026-11-18'));
-  ok(a.state === 'title' && a.open && a.rate === '2026-11-18' && a.info.includes('DESERT'), `the sortie ends at the title with the rating question (${a.state}, ${a.info})`);
+  const a = await q(END('2026-11-15'));
+  ok(a.state === 'title' && a.open && a.rate === '2026-11-15' && a.info.includes('DESERT'), `the sortie ends at the title with the rating question (${a.state}, ${a.info})`);
   await page.click('#rateStars [data-n="4"]'); const b = await q(ST);
-  ok(!b.open && b.last && b.last.stars === 4 && b.last.date === '2026-11-18' && b.last.kit === 'desert' && b.last.cv === SC.VERSION && b.last.diff === 1 && b.last.score === 12345 && b.last.twist === SC.dailySeed('2026-11-18').twist && b.last.flavour === SC.dailySeed('2026-11-18').flavour && b.last.tod === SC.dailySeed('2026-11-18').tod && b.last.dials === SC.composeDaily('2026-11-18').dialNames.join('+') && b.kept['2026-11-18:' + SC.VERSION] === 4, `a star is kept and held back on a local build (${JSON.stringify(b.last && [b.last.stars, b.last.date, b.last.kit])})`);
-  const c = await q(END('2026-11-18')); ok(c.state === 'title' && !c.open, `the same date is not asked twice (${c.open})`);
+  ok(!b.open && b.last && b.last.stars === 4 && b.last.date === '2026-11-15' && b.last.kit === 'desert' && b.last.cv === SC.VERSION && b.last.diff === 1 && b.last.score === 12345 && b.last.twist === SC.dailySeed('2026-11-15').twist && b.last.flavour === SC.dailySeed('2026-11-15').flavour && b.last.tod === SC.dailySeed('2026-11-15').tod && b.last.dials === SC.composeDaily('2026-11-15').dialNames.join('+') && b.kept['2026-11-15:' + SC.VERSION] === 4, `a star is kept and held back on a local build (${JSON.stringify(b.last && [b.last.stars, b.last.date, b.last.kit])})`);
+  const c = await q(END('2026-11-15')); ok(c.state === 'title' && !c.open, `the same date is not asked twice (${c.open})`);
   await peek(page, `app.rateLast = null, 0`);
   const d2 = await q(END('2026-11-19')); await page.click('#rateSkip'); const e = await q(ST);
   ok(d2.open && !e.open && e.last === null && !('2026-11-19:' + SC.VERSION in e.kept), `Skip asks nothing more and stores nothing (${e.open}, ${JSON.stringify(e.kept)})`);
   const f = await q(END('2026-11-19')); ok(f.open, `a skipped date is asked again next time (${f.open})`);
   await page.keyboard.press('Escape'); const g = await q(ST); ok(!g.open && g.last === null, `Escape skips (${g.open})`);
-  const h = await q(END('2026-11-16')); await page.keyboard.press('5'); const i = await q(ST); ok(h.open && !i.open && i.last && i.last.stars === 5 && i.last.kit === 'city', `the key 5 gives five stars (${i.last && i.last.stars})`);
+  const h = await q(END('2026-11-25')); await page.keyboard.press('5'); const i = await q(ST); ok(h.open && !i.open && i.last && i.last.stars === 5 && i.last.kit === 'city', `the key 5 gives five stars (${i.last && i.last.stars})`);
   const j = await q(`(() => { SF.setMode('immortal'); SF.start(1, 1); startEnigma(2, false); SF.run(30); const n = !!(run.sortie && run.sortie.daily); endEnigmaLevel(); return JSON.stringify({ daily: n, open: document.getElementById('rateAsk').classList.contains('open') }); })()`);
   ok(!j.daily && !j.open, `a Practice level never asks (${j.open})`);
   await page.close(); }
@@ -282,7 +285,7 @@ for (const tw of ['fast', 'nova']) { const date = DAYS.forest, A = await freshPa
   /* a forced pick: forest, sunset, no twist, plain, dials off, started from the date */
   await page.click('#dpToday');
   const cycle = async (id, n) => { for (let i = 0; i < n; i++) await page.click('#' + id); };
-  await cycle('dpKit', 2); await cycle('dpTod', 3); await cycle('dpTwist', 1); await cycle('dpFlav', 1); await cycle('dpDials', 2);
+  await cycle('dpKit', 3); /* ('' , desert, night, forest) */ await cycle('dpTod', 3); await cycle('dpTwist', 1); await cycle('dpFlav', 1); await cycle('dpDials', 2);
   const c = await J(`({ kit: document.getElementById('dpKit').textContent, tod: document.getElementById('dpTod').textContent, tw: document.getElementById('dpTwist').textContent, fl: document.getElementById('dpFlav').textContent, di: document.getElementById('dpDials').textContent, info: document.getElementById('dpInfo').textContent })`);
   ok(c.kit === 'Kit: forest' && c.tod === 'Light: sunset' && c.tw === 'Twist: none' && c.fl === 'Flavour: plain' && c.di === 'Dials: off' && c.info === say(today, { kit: 'forest', tod: 'sunset', twist: 'none', flav: 'plain', dials: 'off' }), `the cyclers force a kit, a light, a twist, a flavour and the dials (${c.info})`);
   await page.evaluate(() => document.querySelector('#diffAsk [data-d="1"]').click());

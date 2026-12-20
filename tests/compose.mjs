@@ -101,7 +101,7 @@ for (const k of kits.filter(k => SC.KITS[k].archiKit)) { const V = variety[k], K
   ok(fields === N, `${k}: an archipelago day is the islands builder in the kit's climate, sparse, every band followed by open sea, at least three bands, over an open-sea arena with islets (${fields}/${N})`); }
 
 // 6. the daily seed
-{ const D = [14, 15, 16, 17, 18, 19].map(n => SC.dailySeed('2026-11-' + n)), K = SC.KIT_ORDER.length, a = D[0], b = D[1];
+{ const D = [14, 15, 16, 17, 18, 19, 20].map(n => SC.dailySeed('2026-11-' + n)), K = SC.KIT_ORDER.length, a = D[0], b = D[1];
   ok(new Set(D.slice(0, K).map(x => x.kit)).size === K && D[K].kit === D[0].kit, `the kit rotates day by day, every kit once in ${K} days (${D.map(x => x.kit).join(', ')})`);
   ok(a.seed !== b.seed && J(SC.dailySeed('2026-11-14')) === J(a) && a.n === 20261114 && a.sub === 0, 'a date gives its own seed, the same every time');
   let thrown = 0; for (const bad of ['2026-02-30', '2026-13-01', '14.11.2026', '', '2026-1-1']) try { SC.dailySeed(bad); } catch (e) { thrown++; } ok(thrown === 5, `a date that is none is refused (${thrown}/5)`);

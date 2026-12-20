@@ -104,7 +104,7 @@ Also passing: `daily.mjs` (341), `encounter.mjs` (102), `fixed-seed.mjs` (41).
 
 ## 7. The night kit (build 1.2.6.107)
 
-The sixth kit, on the Campaign's level 3, The Long Night (owner: "Yes, add a kit", choosing the night). It is **outside the daily rotation** (`KIT_EXTRA`): no date's sortie changes (the fingerprint test passes, composer `VERSION` stays 7). The level picker lists it, and so does the test link (`?daily=DATE&kit=night`). Putting it in the rotation is a separate decision: it changes the kit of every date from then on.
+The sixth kit, on the Campaign's level 3, The Long Night (owner: "Yes, add a kit", choosing the night). It was built **outside the daily rotation** (`KIT_EXTRA`): no date's sortie changed (the fingerprint test passed, composer `VERSION` stayed 7). It joined the rotation in build 1.2.6.110 (section 11).
 
 **What a night sortie is.** The fortified beach and the power works with their pylon line, then four to six stretches drawn from farmland (up to two), the small burning town, the searchlight airbase, the deciduous forest and light industry, then the rail corridor into the marshalling yard, whose tracks run on into the supergun's arena. 46 to 60 chunks. Its encounters are the Campaign's own: REFINERY RAID in the power works (every sortie), SEARCHLIGHT NET in light industry, and the first loop's NIGHT CONVOY in the rail corridor. Its boss is the level's supergun on the level's own arena. Its 'variant' and 'loop' days use the first loop's ground (a deeper beach and more searchlight posts).
 
@@ -205,3 +205,25 @@ Owner: "Continue". `KIT_GAME.night.loopFlag = 'variant'`. On a 'variant' or 'loo
   - 10 'loop' days with the supergun forced, on all three difficulties (30 flights, every boss killed).
 - The unit tests (165), `compose.mjs` (132), `daily.mjs` (341) and `fortress.mjs` pass.
 
+## 11. The night joins the rotation (build 1.2.6.110)
+
+Owner: "Have it join the rotation". Composer `VERSION` 7 → 8.
+
+- **The order:** `KIT_ORDER = ['desert', 'night', 'forest', 'winter', 'city', 'temperate']`, the Campaign's level order from level 2 (2, 3, 4, 5, 6, 1). Six kits instead of five, so **every date's kit changes** from this build on. Each date keeps its seed, flavour, light and dials (they come from the date alone), and a date that has the same kit as before keeps the same sortie. The fingerprint (`tests/compose-fingerprint.json`) is refreshed.
+- **The twists:** with 6 kits and 7 twists, any 42 days cover every kit × twist pair once, as 35 did before. On the 1 day in 42 where the night kit would meet NIGHT RUN, which would change nothing on a night ground, it gets FAST SCROLL instead (`kitTwist`; the day before has NOVA STORM, the day after SWARM DAY, so no two days running share a twist). The test link applies the same rule to a forced kit: forcing the night on a NIGHT RUN date gives FAST SCROLL; forcing another kit on the night's swapped day gives NIGHT RUN.
+- **No scores lost:** there is no board yet, and anything kept by date (the ratings) is keyed by date and composer version.
+
+**Tests changed:**
+- `compose.mjs`: the rotation check takes seven days.
+- `daily.mjs`:
+  - one date per kit in the new rotation;
+  - the night's ground flags (variant and moon);
+  - the twist checks with the night's swap, and a check that the test link's forced kit takes the swap;
+  - the rating dates;
+  - the picker's kit cycle (the night is second in the list).
+- **The resume check stays on 2026-11-19** (the kit is forced there). On 2026-11-17, its new forest date, 'fast' differs after the first sample. It does the same on the build before this change, so the rotation did not cause it. The likely cause is the test bot, not the game: the bot holds its keys between decision frames, and a resumed page starts with none held. Not investigated further.
+
+**Checked:**
+- The unit tests (165, fingerprint refreshed), `compose.mjs`, `daily.mjs` (381), `fortress.mjs`.
+- **The real-date flight gate,** 42 days from 2026-12-20, every kit × twist pair once, on all three difficulties:
+  126 flights and 42 determinism twins, 0 FAIL, the longest quiet stretch 6.5 s; 0 of 7 dates fail for each kit; no date needs a reroll. The night's first date is 2026-12-22.

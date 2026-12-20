@@ -20,7 +20,7 @@
    check(kitId, sortie) -> [] or the list of broken rules (gate 1). composeSortie only returns a sortie that passes it. */
 (function (root) {
 'use strict';
-const VERSION = 7; // composeVersion: raise it with any change that alters what a date gives (the kits, the walk, the hash use); anything keyed by date uses date + version
+const VERSION = 8; // composeVersion: raise it with any change that alters what a date gives (the kits, the walk, the hash use); anything keyed by date uses date + version
 const CH_S = 174; // frames the level scrolls one chunk (measured: the boss trigger comes 2.9 s per chunk after the start, tests/daily-baseline.json)
 
 // The game's sortieHash, bit for bit (tests/compose.mjs compares the two): a pure hash of two integers, 0 <= result < 1.
@@ -182,7 +182,7 @@ function mountainKit(kit, base) { const mt = kit.middle.mountain ? 'mountain' : 
   const on = hash(base | 0, 7101) < MOUNTAIN_SHARE, drop = m => { const r = Object.assign({}, m); delete r[mt]; return r; };
   if (mt === 'mountain') return on ? Object.assign({}, kit, { require: (kit.require || []).concat(['mountain']) }) : Object.assign({}, kit, { middle: drop(kit.middle) });
   return Object.assign({}, kit, { main: Object.assign({}, kit.main, on ? { require: ['main_mountain'] } : { middle: drop(kit.main.middle) }) }); }
-const KIT_ORDER = ['desert', 'forest', 'winter', 'city', 'temperate']; // the daily rotation (owner: rotation, so consecutive days differ)
+const KIT_ORDER = ['desert', 'night', 'forest', 'winter', 'city', 'temperate']; // the daily rotation (owner: rotation, so consecutive days differ). In the Campaign's level order from level 2 (the night joined after the desert, composer 8: owner, "Have it join the rotation")
 const CASTLE_RUIN_SHARE = 0.3;
 const RAVEN_MID_SHARE = 0.3; /* the share of days whose mid-level fight is the Raven prototype */
 const WING_AT = 0.375, WING_LATE = 0.55, WING_CH = 18; // the Shadow Wing's encounter: where it comes as a share of the level (the Campaign's levels 2 to 6: chunk 18 of 48) and the chunks it takes (2864 frames and its rest); WING_LATE: how far an encounter before it may push it back (the loops' own plans have it between 0.29 and 0.6)
@@ -359,7 +359,7 @@ for (const k of ['desert', 'city']) { KITS[k].bosses.find(b => b.kind === 'longt
 /* The night (Campaign level 3, The Long Night; docs/composed-plan-builder-plan.md section 7): the fortified beach and the power works, then the night's land in a drawn order
    (after the power works with their pylon line: farmland, the small burning town, the searchlight airbase, the deciduous forest, light industry), and
    the rail corridor into the marshalling yard, whose tracks run on into the supergun's arena, as in the Campaign. The generator's longNight preset
-   from a segment list (CityGen nightFromSegs). Outside the daily rotation (KIT_EXTRA): the level picker and the test link reach it, no date does.
+   from a segment list (CityGen nightFromSegs). In the daily rotation since composer 8 (it was outside it, KIT_EXTRA, while it was built).
    Its bosses fight on the level's own arena, the marshalling yard's tracks (KITS.night.bosses below). Archipelago days, dials and mountain stretches as every kit has (section 9). */
 KITS.night = { id: 'night', level: 3, preset: 'longNight', params: {}, arena: 0, boss: { add: 3 }, climate: 'temperate', timeOfDay: 'night', len: [46, 60],
   opener: [['beach_fortified', 3], ['industrial_power', 7]], approach: [['rail_corridor', 6], ['station_marshalling', 7]], /* (the power works straight after the beach, as in the Campaign: later in the level the main road leaves no room for the power station in about one list in 40, and an airbase right after the beach cut the tanks off the land) */
@@ -384,7 +384,7 @@ KITS.night.middle.mountain = { len: [6, 8], max: 1, heat: 0.5, built: 0.3 }; for
    scenes are pads and water laid over the yard's tracks; they wait for a generated night arena, audit A2), the castle (its own ground), the sea endings
    (no sea), and the desert's and the winter's own (canyon, sandstorm, crawler, ice shelf). */
 KITS.night.bosses = bossPool([['railgun', [['plain', 3], ['heavy', 1], ['light', 1]]], ['train', [['plain', 2]]], ['fortress', [['plain', 1], ['heavy', 1]]], ['skyfort', [['plain', 1], ['lance', 1], ['small', 1]]], ['moth', [['plain', 1], ['storm', 1]]], ['raven', [['plain', 1]]], ['rival', [['plain', 1]]], ['shadowwing', [['plain', 1]]]]);
-const KIT_EXTRA = ['night'], KIT_IDS = KIT_ORDER.concat(KIT_EXTRA); /* KIT_EXTRA: kits outside the daily rotation (KIT_ORDER), reached by the level picker and the test link; KIT_IDS: every kit */
+const KIT_EXTRA = [], KIT_IDS = KIT_ORDER.concat(KIT_EXTRA); /* KIT_EXTRA: kits outside the daily rotation (KIT_ORDER), reached by the level picker and the test link; KIT_IDS: every kit */
 /* Archipelago days (owner: "a new climate / biome variation of all existing ones but with mainly water and just a few islands"): in ARCHI_SHARE of every kit's days (its own
    stream, 6985) the level is open sea with a few bands of islets far apart, in the kit's own climate, and no land: the generator's islands builder with no large island and
    fewer islets per band (params.sparse), its climate's look (params.climate: the desert's sand and palms, the forest's rocky shores, the winter's snow and shore ice, the city's
@@ -524,20 +524,24 @@ const DAILY_SALT = 0x0F0E89, DAILY_REROLL = {}, DAILY_PLAIN = {};
 const TWISTS = ['night', 'swarm', 'fixed', 'fog', 'elite', 'fast', 'nova'], TWIST_ORDER = TWISTS, TWIST_NAMES = { none: '', night: 'NIGHT RUN', fog: 'FOG', fixed: 'FIXED WEAPON', swarm: 'SWARM DAY', elite: 'ELITE DAY', fast: 'FAST SCROLL', nova: 'NOVA STORM' };
 const FIXED_WEAPONS = ['S', 'L', 'H', 'A']; /* Scatter, Lance, Seeker, Arc: the day's own, from the seed */
 function twistFor(day) { return TWIST_ORDER[((day % TWIST_ORDER.length) + TWIST_ORDER.length) % TWIST_ORDER.length]; }
+/* A kit's twist on a day: the rotation's, except where the twist would change nothing. NIGHT RUN is level 3's dark on any kit's ground, so a kit that
+   is night already (timeOfDay 'night') gets FAST SCROLL on that day instead: unlike its neighbours (the day before has NOVA STORM, the day after SWARM DAY). */
+const TWIST_SWAP_NIGHT = 'fast';
+function kitTwist(twist, kitId) { const K = KITS[kitId]; return twist === 'night' && K && K.timeOfDay === 'night' ? TWIST_SWAP_NIGHT : twist; }
 function fixedWeapon(seed) { return FIXED_WEAPONS[Math.floor(hash(seed | 0, 4242) * FIXED_WEAPONS.length)]; }
 function flavourFor(n) { let x = hash(DAILY_SALT + 3, n), k = 0; for (; k < FLAVOURS.length - 1; k++) { x -= FLAVOUR_WEIGHT[FLAVOURS[k]]; if (x < 0) break; } return FLAVOURS[k]; } /* by weight, from the date alone */
 function dailySeed(dateKey) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateKey)); if (!m) throw new Error('sortie-compose: a date is YYYY-MM-DD, not ' + dateKey);
   const y = +m[1], mo = +m[2], d = +m[3], ms = Date.UTC(y, mo - 1, d), back = new Date(ms); if (back.getUTCFullYear() !== y || back.getUTCMonth() !== mo - 1 || back.getUTCDate() !== d) throw new Error('sortie-compose: no such day ' + dateKey);
   const n = y * 10000 + mo * 100 + d, day = Math.round(ms / 86400000), plain = DAILY_PLAIN[m[0]] | 0;
-  return { date: m[0], n, day, kit: KIT_ORDER[((day % KIT_ORDER.length) + KIT_ORDER.length) % KIT_ORDER.length], seed: hashInt(DAILY_SALT, n), sub: DAILY_REROLL[m[0]] | 0, flavour: plain > 1 ? 'plain' : flavourFor(n), twist: plain > 2 ? 'none' : twistFor(day), dials: plain ? 'off' : 'on', tod: plain || (plain > 2 ? 'none' : twistFor(day)) === 'night' ? 'day' : todFor(n) };
+  return { date: m[0], n, day, kit: KIT_ORDER[((day % KIT_ORDER.length) + KIT_ORDER.length) % KIT_ORDER.length], seed: hashInt(DAILY_SALT, n), sub: DAILY_REROLL[m[0]] | 0, flavour: plain > 1 ? 'plain' : flavourFor(n), twist: plain > 2 ? 'none' : kitTwist(twistFor(day), KIT_ORDER[((day % KIT_ORDER.length) + KIT_ORDER.length) % KIT_ORDER.length]), dials: plain ? 'off' : 'on', tod: plain || (plain > 2 ? 'none' : twistFor(day)) === 'night' ? 'day' : todFor(n) };
 }
 function dateKeyUTC(ms) { return new Date(ms).toISOString().slice(0, 10); } // the day a moment belongs to (owner: UTC, so every player has the same day)
 function composeDaily(dateKey, kitId, sub, flavour, twist, dials, tod, sea) { // kitId, sub, flavour, twist: forced, for the test link (?daily=2026-11-14&kit=forest&sub=3&flavour=loop&twist=night&dials=off&tod=sunset; twist=none for no twist)
-  const D = dailySeed(dateKey), S = composeSortie(kitId || D.kit, D.seed, sub === undefined || sub === null ? D.sub : sub, flavour || D.flavour, twist || D.twist, dials || D.dials, tod || D.tod, sea); S.date = D.date; return S;
+  const D = dailySeed(dateKey), S = composeSortie(kitId || D.kit, D.seed, sub === undefined || sub === null ? D.sub : sub, flavour || D.flavour, twist || (kitId && D.twist !== 'none' ? kitTwist(twistFor(D.day), kitId) : D.twist) /* (a forced kit takes the day's twist as that kit would) */, dials || D.dials, tod || D.tod, sea); S.date = D.date; return S;
 }
 
-const SortieCompose = { VERSION, composeVersion: VERSION, ICE_ARENA, RAIL_ARENA, bossFor, TODS, TOD_WEIGHT, todFor, DIALS, DIAL_NONE, DIAL_PICK, FOREST_BASE, dialsFor, dialNames, FLAVOURS, FLAVOUR_WEIGHT, LOOP_PARAMS, KITS, KIT_ORDER, KIT_EXTRA, KIT_IDS, DAILY_REROLL, DAILY_PLAIN, TWISTS, TWIST_ORDER, TWIST_NAMES, FIXED_WEAPONS, twistFor, fixedWeapon, hash, composeSortie, check, archiDay, ARCHI_SHARE, encPlanFor, dailySeed, dateKeyUTC, composeDaily };
+const SortieCompose = { VERSION, kitTwist, TWIST_SWAP_NIGHT, composeVersion: VERSION, ICE_ARENA, RAIL_ARENA, bossFor, TODS, TOD_WEIGHT, todFor, DIALS, DIAL_NONE, DIAL_PICK, FOREST_BASE, dialsFor, dialNames, FLAVOURS, FLAVOUR_WEIGHT, LOOP_PARAMS, KITS, KIT_ORDER, KIT_EXTRA, KIT_IDS, DAILY_REROLL, DAILY_PLAIN, TWISTS, TWIST_ORDER, TWIST_NAMES, FIXED_WEAPONS, twistFor, fixedWeapon, hash, composeSortie, check, archiDay, ARCHI_SHARE, encPlanFor, dailySeed, dateKeyUTC, composeDaily };
 if (typeof module !== 'undefined' && module.exports) module.exports = SortieCompose;
 root.SortieCompose = SortieCompose;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
