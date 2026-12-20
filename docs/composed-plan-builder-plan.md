@@ -108,7 +108,7 @@ The sixth kit, on the Campaign's level 3, The Long Night (owner: "Yes, add a kit
 
 **What a night sortie is.** The fortified beach and the power works with their pylon line, then four to six stretches drawn from farmland (up to two), the small burning town, the searchlight airbase, the deciduous forest and light industry, then the rail corridor into the marshalling yard, whose tracks run on into the supergun's arena. 46 to 60 chunks. Its encounters are the Campaign's own: REFINERY RAID in the power works (every sortie), SEARCHLIGHT NET in light industry, and the first loop's NIGHT CONVOY in the rail corridor. Its boss is the level's supergun on the level's own arena. Its 'variant' and 'loop' days use the first loop's ground (a deeper beach and more searchlight posts).
 
-**Not in it yet:** a boss pool, archipelago days, dials, mountain stretches and a loop flag for the game's painters. The tests check each of these only for kits that have it.
+**Added since** (build 1.2.6.108): a boss pool (section 8), archipelago days, dials and mountain stretches (section 9). **Not in it yet:** a loop flag for the game's painters. The tests check each optional part only for kits that have it.
 
 **The generator** (`tools/citygen.js`):
 - `nightFromSegs`: `longNight` from a segment list. Each feature is placed at its stretch's share of the length, as the game's `sortiePlanLevel3` does for the Campaign's first loop, whose stretches move. The density and damage curves run through each stretch's middle (`NIGHT_UD`, the game's `L3D`). The beach is 68 px deep on any length (Campaign: 0.021 of the level's length).
@@ -142,4 +142,51 @@ The sixth kit, on the Campaign's level 3, The Long Night (owner: "Yes, add a kit
   - `fortress.mjs` (100: Fortress Run reads the composer's kits);
   - `smoke.mjs`, `menunav.mjs`, `citysegs.mjs`, `arena-joins.mjs`.
 - In the page: a night sortie paints at night (searchlights, the burning town, the yard), with no page errors.
+
+## 8. The night's boss pool (build 1.2.6.108)
+
+Owner: "Continue with the boss pool". `KITS.night.bosses`, drawn as every kit's (`bossFor`, stream 6600). Every boss fights on the level's own arena, the yard's tracks running into it.
+
+| Boss | Forms (weight) | Share of land days (3,200 drawn) |
+|---|---|---|
+| Railgun (the level's supergun) | plain 3, heavy 1, light 1 | 30 % |
+| Armoured train | plain 2 | 12 % |
+| Fortress | plain, heavy | 12 % |
+| Sky fortress | plain, lance, small | 16 % |
+| Moth | plain, storm | 13 % |
+| Raven, rival, Shadow Wing | plain | 5 to 7 % each |
+
+**Left out:**
+- the long train: in the probe it was never killed on the night's ground;
+- the land scenes: their pads stand over the yard's tracks;
+- the castle, the sea endings, and the desert's and winter's own bosses.
+
+**Checked:**
+- Each kind forced (`--boss KIND`) on 2 seeds in the probe, and screenshots of each in the page.
+- The flight gate: a 40-seed sweep with the pool, 60 flights and 120 bot flights, 0 FAIL; the longest quiet stretch 9 s. Each of the 8 kinds forced on all three difficulties, 48 flights, 0 FAIL.
+- The skill bots: veteran 0.03, ace 0.55 (without the pool: 0.07, 0.63).
+
+## 9. The night's archipelago days, dials and mountain stretches (build 1.2.6.108)
+
+Owner: "Do the open points next". All three use what every other kit has; nothing new in the composer's draw, so no rotation date changes.
+
+- **Archipelago days:** the generic archipelago kit (`archiKit`), on about one night day in five (`archiShare` 0.2, stream 6985). Its islets have the temperate climate and are painted at night like the rest of the ground; its bosses are the archipelago's pool (sea endings and air bosses).
+- **Dials** (`kit.dials`): the trees and lots for the whole day, and per stretch an urbanisation offset and a damage factor. The generator clamps them (`NIGHT_DIALS`: urbanisation -0.25 to 0.25 as an offset, held to 0 to 0.9; damage 0.3 to 1.7 as a factor, held to at most 1). About three night days in four draw at least one stretch dial.
+- **Mountain stretches:** `middle.mountain`, 6 to 8 chunks, at most one, on about 30 % of land days (`MOUNTAIN_SHARE`). It may follow and precede any middle stretch. Temperate rock (the generator's fallback climate), painted at night. Its encounter is the FLAK LANE.
+- **A generator fix the mountain test found:** the town's station and its branch line could cross a mountain stretch, which grades only the main line (night seed 4: the rail climbed 0.43, the ground at the stretch's ends was not the plain). Now a composed plan passes its mountain rows (`mtnRows`, from `nightFromSegs` and `cityFromSegs`), and the station and the branch line keep 16 px out of them: the branch takes its other direction, or its straight run ends at a buffer stop before the stretch. Plans without a mountain stretch, the Campaign's among them, do not change.
+- **Not fixed, older than the night kit:** `tests/mountains.mjs` fails city seed 16 (the rail climbs 0.31 for 14 rows, limit 0.25). A level crossing inside the stretch moves the graded line by 2 px. It failed in the same way before the night kit was added.
+
+**Checked:**
+- The night probe passed 1,000 lists clean (sea off, with dials and mountains), and again after the station fix.
+- 60 forced night archipelago days composed and validated, 0 invalid.
+- `tests/mountains.mjs`: every night check passes (only city seed 16's two, above, fail).
+- `compose.mjs`: 132 checks pass; night plan time median 153 ms, p95 503 ms.
+- In the page: a night mountain stretch (seed 4, incline; seed 5, cliff) and a night archipelago day (seed 1) paint at night, with no page errors.
+- **The flight gate** (Veteran unless said), 0 FAIL in all, the longest quiet stretch 8.5 s (limit 12 s):
+  - 100 seeds as drawn (30 with a mountain stretch, 14 archipelago days), 50 determinism twins;
+  - 30 seeds as drawn, 5 also on Rookie and Ace;
+  - 15 forced archipelago days (`--sea on`): raven, sea endings, FORT STRIKE and REEF PATROL;
+  - 20 with every dial drawn (`--dials on`).
+- The unit tests (165), `citygen.mjs` (four shards: the Campaign's plans unchanged) and `citysegs.mjs` pass.
+- The page tests pass: `daily.mjs` (341), `fixed-seed.mjs` (41), `enigma.mjs` (213), `encounter.mjs` (102), `fortress.mjs` (100), `smoke.mjs`, `menunav.mjs` (19), `arena-joins.mjs` (36).
 

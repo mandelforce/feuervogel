@@ -360,7 +360,7 @@ for (const k of ['desert', 'city']) { KITS[k].bosses.find(b => b.kind === 'longt
    (after the power works with their pylon line: farmland, the small burning town, the searchlight airbase, the deciduous forest, light industry), and
    the rail corridor into the marshalling yard, whose tracks run on into the supergun's arena, as in the Campaign. The generator's longNight preset
    from a segment list (CityGen nightFromSegs). Outside the daily rotation (KIT_EXTRA): the level picker and the test link reach it, no date does.
-   Its boss is the level's own supergun (no pool yet), on the level's own arena; no archipelago days, dials or mountain stretches yet. */
+   Its bosses fight on the level's own arena, the marshalling yard's tracks (KITS.night.bosses below). Archipelago days, dials and mountain stretches as every kit has (section 9). */
 KITS.night = { id: 'night', level: 3, preset: 'longNight', params: {}, arena: 0, boss: { add: 3 }, climate: 'temperate', timeOfDay: 'night', len: [46, 60],
   opener: [['beach_fortified', 3], ['industrial_power', 7]], approach: [['rail_corridor', 6], ['station_marshalling', 7]], /* (the power works straight after the beach, as in the Campaign: later in the level the main road leaves no room for the power station in about one list in 40, and an airbase right after the beach cut the tanks off the land) */
   middle: {
@@ -372,8 +372,18 @@ KITS.night = { id: 'night', level: 3, preset: 'longNight', params: {}, arena: 0,
   fixedBuilt: { beach_fortified: 0.2, industrial_power: 0.77, rail_corridor: 0.25, station_marshalling: 0.45 },
   follows: {},
   enc: { industrial_power: [{ id: 'refineryraid', at: 1, end: 2, frames: 1000 }], industrial_light: [{ id: 'searchnet', at: 0, end: 1, frames: 1000 }], rail_corridor: [{ id: 'nightconvoy', at: 1, end: 2, frames: 1100 }] }, /* (the Campaign's own: the refinery raid and the searchlight net (its timetable, TT_ENC), the first loop's night convoy; frames from TT_ENC) */
-  dials: { global: {}, seg: {}, int: [], strong: [] } };
-{ const T = Object.keys(KITS.night.middle); for (const t of ['industrial_power'].concat(T)) KITS.night.follows[t] = T.filter(u => u !== t); } /* (any middle stretch after any other: the preset places each feature where its stretch lies) */
+  dials: { global: { trees: [0.4, 1.8], lotChance: [0.02, 0.15] },
+    seg: { industrial_power: { damage: [0.4, 1.6] }, farmland: { urban: [-0.05, 0.2] }, city_small: { urban: [-0.2, 0.2], damage: [0.4, 1.6] }, airbase_searchlight: { damage: [0.4, 1.6] }, industrial_light: { urban: [-0.2, 0.15], damage: [0.4, 1.6] } },
+    int: [], strong: ['damage', 'urban', 'trees'] } }; /* (the night's dials, as the city's (CityGen NIGHT_DIALS, read by nightFromSegs): a stretch's density (an offset) and damage (a factor), how wooded the land is, how many vacant lots; farmland may grow into a hamlet, the town and the works may be smaller or larger, and anything may burn more or less) */
+{ const T = Object.keys(KITS.night.middle); for (const t of ['industrial_power'].concat(T)) KITS.night.follows[t] = T.filter(u => u !== t); }
+KITS.night.middle.mountain = { len: [6, 8], max: 1, heat: 0.5, built: 0.3 }; for (const t in KITS.night.follows) KITS.night.follows[t].push('mountain'); KITS.night.follows.mountain = Object.keys(KITS.night.middle).filter(t => t !== 'mountain'); KITS.night.enc.mountain = [{ id: 'flaklane', at: 1, end: 2, frames: 1140 }]; /* (a mountain stretch, as every land kit has (above): in the temperate look, graded at night by the painter like the rest of the ground) */ /* (any middle stretch after any other: the preset places each feature where its stretch lies) */
+/* The night's boss pool (owner: "continue with the boss pool"; docs/composed-plan-builder-plan.md section 8). Every boss that fights on the level's own
+   arena, the marshalling yard's tracks running on into the supergun's bossland: its own supergun (the most often, in three forms), the two-train boss on the
+   yard's rails, the land fortress, and the bosses that fight in the air. Flown on the arena with daily-gate.mjs --boss (two seeds each): all of these end the
+   level. Left out: the long train (its fight never ends there), the land endings (gun line, column, depot, airbase, silo, bridge, dam: on this arena their
+   scenes are pads and water laid over the yard's tracks; they wait for a generated night arena, audit A2), the castle (its own ground), the sea endings
+   (no sea), and the desert's and the winter's own (canyon, sandstorm, crawler, ice shelf). */
+KITS.night.bosses = bossPool([['railgun', [['plain', 3], ['heavy', 1], ['light', 1]]], ['train', [['plain', 2]]], ['fortress', [['plain', 1], ['heavy', 1]]], ['skyfort', [['plain', 1], ['lance', 1], ['small', 1]]], ['moth', [['plain', 1], ['storm', 1]]], ['raven', [['plain', 1]]], ['rival', [['plain', 1]]], ['shadowwing', [['plain', 1]]]]);
 const KIT_EXTRA = ['night'], KIT_IDS = KIT_ORDER.concat(KIT_EXTRA); /* KIT_EXTRA: kits outside the daily rotation (KIT_ORDER), reached by the level picker and the test link; KIT_IDS: every kit */
 /* Archipelago days (owner: "a new climate / biome variation of all existing ones but with mainly water and just a few islands"): in ARCHI_SHARE of every kit's days (its own
    stream, 6985) the level is open sea with a few bands of islets far apart, in the kit's own climate, and no land: the generator's islands builder with no large island and
@@ -398,7 +408,6 @@ function archiKit(id) {
     dials: { global: { lane: [38, 56] }, seg: { island_chain: BANDS, island_fortress: BANDS, island_archipelago: BANDS }, int: ['count', 'lane'], strong: ['count', 'size'] } });
 }
 for (const id in KITS) { KITS[id].archiKit = archiKit(id); KITS[id].archiShare = ARCHI_SHARE; }
-KITS.night.archiKit = null; KITS.night.archiShare = 0; /* (no archipelago days for the night yet: its islets would need a night look) */
 /* What the game needs from a kit besides its ground (the plan, sortiePlanComposed) and its encounters (encPlan). The composed sortie carries it
    as S.game, from the kit itself (KITS[id], never a day's variant: an archipelago or land day keeps its kit's), and the game reads only that,
    never the kit's name or its level, so a new kit adds a line here instead of a case in the game:

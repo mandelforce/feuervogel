@@ -20,13 +20,13 @@ const MT = CG.MT, K = CG.K;
 const sig = (p, M) => { let h = 2166136261 >>> 0; const mix = v => { h = Math.imul(h ^ (v | 0), 16777619) >>> 0; }; for (let i = 0; i < p.K.length; i += 5) mix(p.K[i]); for (let i = 0; i < M.rgb.length; i += 7) mix(M.rgb[i]); for (const s of p.slots) mix(s.x * 977 + s.y); return h; };
 
 // 1. the composer
-for (const kit of SC.KIT_ORDER) { let n = 0, two = 0, notMid = 0; const N = 400, K0 = SC.KITS[kit], mids = new Set(Object.keys(K0.middle).concat(K0.main ? Object.keys(K0.main.middle) : []));
+for (const kit of SC.KIT_IDS) { let n = 0, two = 0, notMid = 0; const N = 400, K0 = SC.KITS[kit], mids = new Set(Object.keys(K0.middle).concat(K0.main ? Object.keys(K0.main.middle) : []));
   for (let s = 0; s < N; s++) { const C = SC.composeSortie(kit, s, 0), m = C.segs.filter(g => g.t === 'mountain' || g.t === 'main_mountain'); if (m.length) n++; if (m.length > 1) two++; if (m.some(g => !mids.has(g.t))) notMid++; }
   ok(n / N > 0.15 && n / N < 0.4, `${kit}: ${n} of ${N} days have a mountain stretch (about a third of the days that are not archipelago days)`); ok(!two, `${kit}: never two mountain stretches in a day`); ok(!notMid, `${kit}: a mountain stretch is always a middle stretch`); }
 
 // 2. the stretches
 const ms = [];
-for (const kit of SC.KIT_ORDER) { let days = 0; const kinds = {};
+for (const kit of SC.KIT_IDS) { let days = 0; const kinds = {};
   for (let s = 0; days < DAYS && s < 4000; s++) { const C = SC.composeSortie(kit, s, 0), gi = C.gen.params.segs.findIndex(g => g.t === 'mountain' || g.t === 'main_mountain'); if (gi < 0) continue; days++;
     for (const kind of ['cliff', 'incline']) { const gen = JSON.parse(JSON.stringify(C.gen)); gen.params.segs[gi].mtn = kind; const tag = `${kit} seed ${s} ${kind}`;
       const t = Date.now(); let p; try { p = CG.generate(gen); } catch (e) { ok(false, `${tag}: builds (${e.message})`); continue; } ms.push(Date.now() - t);
