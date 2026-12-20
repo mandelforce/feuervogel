@@ -415,7 +415,7 @@ for (const id in KITS) { KITS[id].archiKit = archiKit(id); KITS[id].archiShare =
      the day's list does not have gets none);
    nests: how many Buechse side emplacements the plan gets (buechseNests; 0 for a plan with sea at both edges);
    loopFlag: the game's flag for the kit's loop ground on a 'variant' or 'loop' day ('variant', 'autumn' or 'winter': the painters' switches
-     for the level's first-loop look; none where the loop ground is the generator's alone);
+     for the level's first-loop look, and on level 3 the moonrise; none where the loop ground is the generator's alone);
    legacyGrid: the plan ends in the old land's legacy ground, painted with the old land's straight streets and the gate's colours (S.straight,
      gatePix, railPix). */
 const KIT_GAME = {
@@ -424,7 +424,7 @@ const KIT_GAME = {
   winter: { pits: [['station_winter', 0.5], ['pass', 0.4]], nests: 2, loopFlag: 'winter' },
   city: { pits: [['city_centre', 0.5], ['industrial_power', 0.5]], nests: 2 },
   temperate: { pits: [['island_chain', 0.2], ['island_airbase', 0.55]], nests: 0, legacyGrid: true },
-  night: { pits: [['industrial_power', 0.5], ['airbase_searchlight', 0.5]], nests: 2 } }; /* (the night: the Campaign's level 3 pits and nests; no loop flag: its loop ground is the generator's alone, LOOP_PARAMS) */
+  night: { pits: [['industrial_power', 0.5], ['airbase_searchlight', 0.5]], nests: 2, loopFlag: 'variant' } }; /* (the night: the Campaign's level 3 pits and nests; its loop flag is the first loop's moonrise: the ground graded by the rising moon (moonGrade) and, with the supergun, the Night Hammer's longer frame and rocket launcher) */
 for (const id in KITS) KITS[id].game = KIT_GAME[id];
 /* an archipelago day: forced by sea ('on' or 'off'), else the kit's share on its own stream */
 function archiDay(kit, base, sea) { return !!kit.archiKit && (sea === 'on' || (sea !== 'off' && hash(base | 0, 6985) < kit.archiShare)); }

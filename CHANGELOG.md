@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Daily Sortie: the night kit's loop days get the moonrise (build 1.2.6.109; owner: "Continue"; `docs/composed-plan-builder-plan.md` section 10). On a 'variant' or 'loop' night day the ground is graded by the rising moon and the supergun brings the Night Hammer's rocket tender, as in the Campaign's first loop (`KIT_GAME.night.loopFlag`). Checked: 68 flights on moonrise days with 0 FAIL, the supergun forced on all three difficulties among them; the unit tests, `compose.mjs`, `daily.mjs` and `fortress.mjs` pass.
 - Daily Sortie: the night kit gets a boss pool, archipelago days, dials and mountain stretches (build 1.2.6.108; owner: "Continue with the boss pool", then "Do the open points next"; `docs/composed-plan-builder-plan.md` sections 8 and 9). The night is still outside the rotation, so no date's sortie changes.
   - **Boss pool:** the supergun (30 % of land days), the armoured train, the fortress, the sky fortress, the moth, the raven, the rival and the Shadow Wing, all on the level's own arena. Left out: the long train (never killed on this ground), the land scenes (their pads stand over the yard's tracks), the castle and the sea endings.
   - **Archipelago days** (one day in five), **dials** (trees and lots; per stretch urbanisation and damage, clamped by the generator's new `NIGHT_DIALS`) and **mountain stretches** (about 30 % of land days, with the FLAK LANE), as the other kits have them. All painted at night.

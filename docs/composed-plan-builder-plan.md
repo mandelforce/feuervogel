@@ -108,7 +108,7 @@ The sixth kit, on the Campaign's level 3, The Long Night (owner: "Yes, add a kit
 
 **What a night sortie is.** The fortified beach and the power works with their pylon line, then four to six stretches drawn from farmland (up to two), the small burning town, the searchlight airbase, the deciduous forest and light industry, then the rail corridor into the marshalling yard, whose tracks run on into the supergun's arena. 46 to 60 chunks. Its encounters are the Campaign's own: REFINERY RAID in the power works (every sortie), SEARCHLIGHT NET in light industry, and the first loop's NIGHT CONVOY in the rail corridor. Its boss is the level's supergun on the level's own arena. Its 'variant' and 'loop' days use the first loop's ground (a deeper beach and more searchlight posts).
 
-**Added since** (build 1.2.6.108): a boss pool (section 8), archipelago days, dials and mountain stretches (section 9). **Not in it yet:** a loop flag for the game's painters. The tests check each optional part only for kits that have it.
+**Added since:** a boss pool (section 8), archipelago days, dials and mountain stretches (section 9, build 1.2.6.108), and the loop flag (section 10, build 1.2.6.109). The tests check each optional part only for kits that have it.
 
 **The generator** (`tools/citygen.js`):
 - `nightFromSegs`: `longNight` from a segment list. Each feature is placed at its stretch's share of the length, as the game's `sortiePlanLevel3` does for the Campaign's first loop, whose stretches move. The density and damage curves run through each stretch's middle (`NIGHT_UD`, the game's `L3D`). The beach is 68 px deep on any length (Campaign: 0.021 of the level's length).
@@ -189,4 +189,19 @@ Owner: "Do the open points next". All three use what every other kit has; nothin
   - 20 with every dial drawn (`--dials on`).
 - The unit tests (165), `citygen.mjs` (four shards: the Campaign's plans unchanged) and `citysegs.mjs` pass.
 - The page tests pass: `daily.mjs` (341), `fixed-seed.mjs` (41), `enigma.mjs` (213), `encounter.mjs` (102), `fortress.mjs` (100), `smoke.mjs`, `menunav.mjs` (19), `arena-joins.mjs` (36).
+
+## 10. The night's loop flag: the moonrise (build 1.2.6.109)
+
+Owner: "Continue". `KIT_GAME.night.loopFlag = 'variant'`. On a 'variant' or 'loop' day the game now gives the night the Campaign's first-loop look as well as its ground (`LOOP_PARAMS`, a deeper beach and more searchlight posts): the moonrise (`run.sortie.moon`).
+- The ground is graded by the rising moon (`moonGrade`), brighter as the level goes on.
+- When the supergun is the boss (any form), the Night Hammer has its longer frame and the rocket tender (`nightRockets`).
+- Nothing else in the game reads the flag for a composed level 3: the ground comes from the composer's generator parameters, not `sortiePlanLevel3`, and the encounters and the Wing's place are the composer's.
+
+**Checked:**
+- In the page: loop days with the plain (seed 4) and heavy (seed 7) supergun show the moonlit ground and the rocket tender, with no page errors.
+- **The flight gate**, 0 FAIL, the longest quiet stretch 8.8 s:
+  - 20 'loop' days, 4 also on Rookie and Ace;
+  - 10 'variant' days;
+  - 10 'loop' days with the supergun forced, on all three difficulties (30 flights, every boss killed).
+- The unit tests (165), `compose.mjs` (132), `daily.mjs` (341) and `fortress.mjs` pass.
 
