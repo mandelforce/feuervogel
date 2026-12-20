@@ -759,6 +759,150 @@
      ]
     }
    }
+  },
+  "night": {
+   "note": "level 3, first pass and first loop, build 1.2.6.107 (added with the night kit: tests/daily-baseline.mjs --levels 3, merged by hand)",
+   "level": 3,
+   "byDiff": {
+    "Rookie": {
+     "flights": 2,
+     "bossIn": [
+      166.7,
+      166.7
+     ],
+     "bossSec": [
+      28,
+      59
+     ],
+     "bossKilled": true,
+     "hitsPerMin": [
+      0.72,
+      1.44
+     ],
+     "window10": [
+      8.6,
+      10.7
+     ],
+     "preAvg": [
+      2.3,
+      2.7
+     ],
+     "bossAvg": [
+      3.6,
+      4
+     ],
+     "killsPerMin": [
+      100.1,
+      156.6
+     ],
+     "quietMax": 7,
+     "quietAirMax": 8,
+     "flightS": [
+      4.8,
+      5.1
+     ],
+     "chunkP95": [
+      22.5,
+      24.6
+     ],
+     "planMs": [
+      180.3,
+      242.8
+     ]
+    },
+    "Veteran": {
+     "flights": 2,
+     "bossIn": [
+      166.7,
+      166.7
+     ],
+     "bossSec": [
+      32,
+      82.8
+     ],
+     "bossKilled": true,
+     "hitsPerMin": [
+      0.36,
+      1.08
+     ],
+     "window10": [
+      24.6,
+      26.3
+     ],
+     "preAvg": [
+      9.9,
+      11.8
+     ],
+     "bossAvg": [
+      6.7,
+      8.9
+     ],
+     "killsPerMin": [
+      105.8,
+      131.8
+     ],
+     "quietMax": 0,
+     "quietAirMax": 0,
+     "flightS": [
+      5.6,
+      6.3
+     ],
+     "chunkP95": [
+      21.6,
+      29.8
+     ],
+     "planMs": [
+      197.5,
+      214.5
+     ]
+    },
+    "Ace": {
+     "flights": 2,
+     "bossIn": [
+      166.7,
+      166.7
+     ],
+     "bossSec": [
+      69,
+      76.8
+     ],
+     "bossKilled": true,
+     "hitsPerMin": [
+      0.72,
+      1.44
+     ],
+     "window10": [
+      25.9,
+      37.3
+     ],
+     "preAvg": [
+      10.6,
+      12.5
+     ],
+     "bossAvg": [
+      6.4,
+      6.6
+     ],
+     "killsPerMin": [
+      115.6,
+      130
+     ],
+     "quietMax": 0,
+     "quietAirMax": 0,
+     "flightS": [
+      5.4,
+      6.5
+     ],
+     "chunkP95": [
+      18.7,
+      40.8
+     ],
+     "planMs": [
+      160.2,
+      229.9
+     ]
+    }
+   }
   }
  },
  "flights": [

@@ -356,6 +356,25 @@ KITS.winter.cityArena = { n: 48, kinds: [], sea: ['ship', 'squadron', 'ghostship
 KITS.winter.cityArena.air = { kinds: ['fortress', 'skyfort', 'moth', 'raven', 'rival', 'shadowwing'], share: 0.4 }; KITS.winter.cityArena.scenes = ['gunline', 'tankcol', 'tankfarm', 'airbase', 'silo', 'bridgedef', 'dam']; KITS.winter.snowParams = { finale: 'railend' }; /* (the winter's land endings: the line ends at a railhead on the valley floor and the boss's scene lies on a generated snowfield, the winter's own valley opened out flat, CityGen addSnowArena) */ /* (owner: the city's final airfield as one option for the winter, with hangars that can be destroyed: in 40 % of the days whose boss fights on a plain airfield (its own stream) the line ends at a railhead instead of the gorge, and the boss fights over a snowy airfield) */
 KITS.city.bosses = bossPool([['dam', [['plain', 1]]], ['bridgedef', [['plain', 1]]], ['silo', [['plain', 1]]], ['train', [['yard', 2]]], ['skyfort', [['plain', 3], ['lance', 3], ['light', 2], ['small', 1]]], ['longtrain', [['plain', 1]]], ['railgun', [['plain', 1]]], ['fortress', [['plain', 2], ['heavy', 1]]], ['ship', [['plain', 2]]], ['wolfpack', [['plain', 1]]], ['shadowwing', [['plain', 1]]], ['raven', [['plain', 1]]], ['moth', [['plain', 1], ['storm', 1]]], ['slipway', [['plain', 1]]], ['squadron', [['plain', 1]]], ['gunline', [['plain', 1]]], ['tankcol', [['plain', 1]]], ['tankfarm', [['plain', 1]]], ['airbase', [['plain', 1]]], ['rival', [['plain', 1]]], ['ghostship', [['plain', 1]]]]);
 for (const k of ['desert', 'city']) { KITS[k].bosses.find(b => b.kind === 'longtrain').track = 112; KITS[k].bosses.find(b => b.kind === 'railgun').track = [93, 131]; } KITS.city.bosses.filter(b => b.kind === 'longtrain' || b.kind === 'railgun').forEach(b => { b.not = ['rail_yard']; }); /* (a single rail, or the supergun's pair at x 93 and 131, painted down the arena of a kit without one: plan 12.20; the city's yard ending has its own tracks) */
+/* The night (Campaign level 3, The Long Night; docs/composed-plan-builder-plan.md section 7): the fortified beach and the power works, then the night's land in a drawn order
+   (after the power works with their pylon line: farmland, the small burning town, the searchlight airbase, the deciduous forest, light industry), and
+   the rail corridor into the marshalling yard, whose tracks run on into the supergun's arena, as in the Campaign. The generator's longNight preset
+   from a segment list (CityGen nightFromSegs). Outside the daily rotation (KIT_EXTRA): the level picker and the test link reach it, no date does.
+   Its boss is the level's own supergun (no pool yet), on the level's own arena; no archipelago days, dials or mountain stretches yet. */
+KITS.night = { id: 'night', level: 3, preset: 'longNight', params: {}, arena: 0, boss: { add: 3 }, climate: 'temperate', timeOfDay: 'night', len: [46, 60],
+  opener: [['beach_fortified', 3], ['industrial_power', 7]], approach: [['rail_corridor', 6], ['station_marshalling', 7]], /* (the power works straight after the beach, as in the Campaign: later in the level the main road leaves no room for the power station in about one list in 40, and an airbase right after the beach cut the tanks off the land) */
+  middle: {
+    farmland: { len: [5, 9], max: 2, heat: 0.2, built: 0.54 },
+    city_small: { len: [3, 5], max: 1, heat: 0.7, built: 0.7 },
+    airbase_searchlight: { len: [5, 7], max: 1, heat: 0.7, built: 0.64 },
+    forest_deciduous: { len: [4, 6], max: 1, heat: 0.3, built: 0.16 },
+    industrial_light: { len: [5, 7], max: 1, heat: 0.6, built: 0.63 } },
+  fixedBuilt: { beach_fortified: 0.2, industrial_power: 0.77, rail_corridor: 0.25, station_marshalling: 0.45 },
+  follows: {},
+  enc: { industrial_power: [{ id: 'refineryraid', at: 1, end: 2, frames: 1000 }], industrial_light: [{ id: 'searchnet', at: 0, end: 1, frames: 1000 }], rail_corridor: [{ id: 'nightconvoy', at: 1, end: 2, frames: 1100 }] }, /* (the Campaign's own: the refinery raid and the searchlight net (its timetable, TT_ENC), the first loop's night convoy; frames from TT_ENC) */
+  dials: { global: {}, seg: {}, int: [], strong: [] } };
+{ const T = Object.keys(KITS.night.middle); for (const t of ['industrial_power'].concat(T)) KITS.night.follows[t] = T.filter(u => u !== t); } /* (any middle stretch after any other: the preset places each feature where its stretch lies) */
+const KIT_EXTRA = ['night'], KIT_IDS = KIT_ORDER.concat(KIT_EXTRA); /* KIT_EXTRA: kits outside the daily rotation (KIT_ORDER), reached by the level picker and the test link; KIT_IDS: every kit */
 /* Archipelago days (owner: "a new climate / biome variation of all existing ones but with mainly water and just a few islands"): in ARCHI_SHARE of every kit's days (its own
    stream, 6985) the level is open sea with a few bands of islets far apart, in the kit's own climate, and no land: the generator's islands builder with no large island and
    fewer islets per band (params.sparse), its climate's look (params.climate: the desert's sand and palms, the forest's rocky shores, the winter's snow and shore ice, the city's
@@ -379,6 +398,7 @@ function archiKit(id) {
     dials: { global: { lane: [38, 56] }, seg: { island_chain: BANDS, island_fortress: BANDS, island_archipelago: BANDS }, int: ['count', 'lane'], strong: ['count', 'size'] } });
 }
 for (const id in KITS) { KITS[id].archiKit = archiKit(id); KITS[id].archiShare = ARCHI_SHARE; }
+KITS.night.archiKit = null; KITS.night.archiShare = 0; /* (no archipelago days for the night yet: its islets would need a night look) */
 /* What the game needs from a kit besides its ground (the plan, sortiePlanComposed) and its encounters (encPlan). The composed sortie carries it
    as S.game, from the kit itself (KITS[id], never a day's variant: an archipelago or land day keeps its kit's), and the game reads only that,
    never the kit's name or its level, so a new kit adds a line here instead of a case in the game:
@@ -394,7 +414,8 @@ const KIT_GAME = {
   forest: { pits: [['forest_fortified', 0.5], ['valley', 0.5]], nests: 2, loopFlag: 'autumn' },
   winter: { pits: [['station_winter', 0.5], ['pass', 0.4]], nests: 2, loopFlag: 'winter' },
   city: { pits: [['city_centre', 0.5], ['industrial_power', 0.5]], nests: 2 },
-  temperate: { pits: [['island_chain', 0.2], ['island_airbase', 0.55]], nests: 0, legacyGrid: true } };
+  temperate: { pits: [['island_chain', 0.2], ['island_airbase', 0.55]], nests: 0, legacyGrid: true },
+  night: { pits: [['industrial_power', 0.5], ['airbase_searchlight', 0.5]], nests: 2 } }; /* (the night: the Campaign's level 3 pits and nests; no loop flag: its loop ground is the generator's alone, LOOP_PARAMS) */
 for (const id in KITS) KITS[id].game = KIT_GAME[id];
 /* an archipelago day: forced by sea ('on' or 'off'), else the kit's share on its own stream */
 function archiDay(kit, base, sea) { return !!kit.archiKit && (sea === 'on' || (sea !== 'off' && hash(base | 0, 6985) < kit.archiShare)); }
@@ -423,7 +444,7 @@ function dialsFor(kit, base, segs, ground) {
    'variant' the loop's ground (desert variant, forest autumn and lakes, winter variant 1); 'loop' both. The segment list is the same whatever the flavour
    (the walk does not read it), so a flavour changes what the ground looks like and how hard it plays, not the order. */
 const FLAVOURS = ['plain', 'rank', 'variant', 'loop'], FLAVOUR_WEIGHT = { plain: 0.1, rank: 0.3, variant: 0.3, loop: 0.3 };
-const LOOP_PARAMS = { temperate: { burn: true }, desert: { variant: 1 }, forest: { autumn: 1, lakes: 1 }, winter: { variant: 1 }, city: { harbour6: true } }; /* (the city's loop ground: the first loop's harbour, the shore moved, longer piers, a wider side channel) */
+const LOOP_PARAMS = { temperate: { burn: true }, desert: { variant: 1 }, forest: { autumn: 1, lakes: 1 }, winter: { variant: 1 }, city: { harbour6: true }, night: { variant: 1 } }; /* (the city's loop ground: the first loop's harbour, the shore moved, longer piers, a wider side channel) */
 /* The old land after a plan (kit.legacy): opening stretches, a walk over its own grammar to the target length, closing stretches. Its own hash stream (6800), so the plan's list does not read it. */
 /* The old land's built-up stretches of a day (kit.legacy.extras, its own stream 6800): none, one or two of the town, the estate and the airbase, as the mainland's last stretches */
 function extrasWalk(kit, base) {
@@ -456,7 +477,7 @@ function cityArenaScenes(kit, bs) { return !!(kit.cityArena && bs && (kit.cityAr
 function cityArenaTracks(kit, ap) { return kit.arenaTracks && kit.arenaTracks[ap[0][0]] ? kit.arenaTracks[ap[0][0]].slice() : null; }
 function composeSortie(kitId, seed, sub, flavour, twist, dials, tod, sea) {
   let kit = KITS[kitId]; if (!kit) throw new Error('sortie-compose: no kit ' + kitId);
-  flavour = FLAVOURS.includes(flavour) ? flavour : 'plain'; twist = TWISTS.includes(twist) ? twist : 'none'; dials = dials === 'off' ? 'off' : 'on'; tod = TODS.includes(tod) && twist !== 'night' ? tod : 'day'; const ground = flavour === 'variant' || flavour === 'loop', rank = flavour === 'rank' || flavour === 'loop';
+  flavour = FLAVOURS.includes(flavour) ? flavour : 'plain'; twist = TWISTS.includes(twist) ? twist : 'none'; dials = dials === 'off' ? 'off' : 'on'; tod = TODS.includes(tod) && twist !== 'night' && kit.timeOfDay !== 'night' ? tod : 'day'; /* (a night kit keeps its night: a time of day is a day kit's light) */ const ground = flavour === 'variant' || flavour === 'loop', rank = flavour === 'rank' || flavour === 'loop';
   seed = seed | 0; sub = sub | 0; const base = sub ? hashInt(seed, 7919 + sub) : seed; sea = sea === 'on' || sea === 'off' ? sea : undefined; const archi = archiDay(kit, base, sea); if (archi) kit = kit.archiKit; /* (an archipelago day: open sea and a few islets in the kit's climate, its own stream) */ else if (kit.landKit && hash(base, 6980) < kit.landShare) kit = kit.landKit; /* (a land day: the kit's land variant, its own stream) */ kit = mountainKit(kit, base); /* (a mountain day, its own stream) */ let ap = kit.approaches ? kit.approaches[hash(base, 6500) < (kit.approachShare || 0.35) ? 1 : 0] : kit.approach /* (the way the level ends: its own stream) */;
   const op0 = kit.openers ? kit.openers[hash(base, 6501) < (kit.openerShare || 0.35) ? 1 : 0] : kit.opener /* (the way the level opens: its own stream) */, isl = kit.islandOpen && hash(base, 6502) < kit.islandOpen.share ? kit.islandOpen.variants[Math.floor(hash(base, 6503) * kit.islandOpen.variants.length)] : [], op = isl.concat(isl.length && kit.islandOpen.take ? [[op0[0][0], op0[0][1] - kit.islandOpen.take]].concat(op0.slice(1)) : op0) /* (an island opener: bands of islets before the port, plan 12.22) */; let fixed = op.concat(ap).reduce((a, q) => a + q[1], 0);
   let bs = bossFor(kit, base, ap); if (bs && (bs.sea || bs.ice) && kit.seaApproach) { ap = kit.seaApproach; fixed = op.concat(ap).reduce((a, q) => a + q[1], 0); } const air = airDay(kit, base, bs), snow = snowDay(kit, bs); if (air || snow) { ap = kit.airApproach; fixed = op.concat(ap).reduce((a, q) => a + q[1], 0); } /* (a winter airfield day: the line runs on to the airfield's railhead) */ let tail = bs && (bs.sea || kit.archi) && kit.seaTail ? kit.seaTail : null; if (kit.legacy) tail = legacyWalk(kit, base); /* (an archipelago day ends over the sea whatever its boss) */ const ex = extrasWalk(kit, base), main = kit.main ? mainWalk(kit, base, !ex.length, ex) : null; /* (the mainland closes itself with a cove when the day has no built-up stretches; else they are its last stretches) */ const tailLen = tail ? tail.reduce((a, q) => a + q[1], 0) : 0; /* (the boss is drawn first: the ship needs a sea ending, which is added after the list) */
@@ -507,7 +528,7 @@ function composeDaily(dateKey, kitId, sub, flavour, twist, dials, tod, sea) { //
   const D = dailySeed(dateKey), S = composeSortie(kitId || D.kit, D.seed, sub === undefined || sub === null ? D.sub : sub, flavour || D.flavour, twist || D.twist, dials || D.dials, tod || D.tod, sea); S.date = D.date; return S;
 }
 
-const SortieCompose = { VERSION, composeVersion: VERSION, ICE_ARENA, RAIL_ARENA, bossFor, TODS, TOD_WEIGHT, todFor, DIALS, DIAL_NONE, DIAL_PICK, FOREST_BASE, dialsFor, dialNames, FLAVOURS, FLAVOUR_WEIGHT, LOOP_PARAMS, KITS, KIT_ORDER, DAILY_REROLL, DAILY_PLAIN, TWISTS, TWIST_ORDER, TWIST_NAMES, FIXED_WEAPONS, twistFor, fixedWeapon, hash, composeSortie, check, archiDay, ARCHI_SHARE, encPlanFor, dailySeed, dateKeyUTC, composeDaily };
+const SortieCompose = { VERSION, composeVersion: VERSION, ICE_ARENA, RAIL_ARENA, bossFor, TODS, TOD_WEIGHT, todFor, DIALS, DIAL_NONE, DIAL_PICK, FOREST_BASE, dialsFor, dialNames, FLAVOURS, FLAVOUR_WEIGHT, LOOP_PARAMS, KITS, KIT_ORDER, KIT_EXTRA, KIT_IDS, DAILY_REROLL, DAILY_PLAIN, TWISTS, TWIST_ORDER, TWIST_NAMES, FIXED_WEAPONS, twistFor, fixedWeapon, hash, composeSortie, check, archiDay, ARCHI_SHARE, encPlanFor, dailySeed, dateKeyUTC, composeDaily };
 if (typeof module !== 'undefined' && module.exports) module.exports = SortieCompose;
 root.SortieCompose = SortieCompose;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

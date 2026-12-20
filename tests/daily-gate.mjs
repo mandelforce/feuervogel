@@ -41,7 +41,7 @@ if (KIT && !SC.KITS[KIT]) { console.error('no kit ' + KIT); process.exit(2); }
 /* ---------- the sorties ---------- */
 const sorties = []; /* { id, kit, date?, seed, sub, C, diffs, det, bots } */
 if (SWEEP) {
-  for (const kit of SC.KIT_ORDER.filter(k => !KIT || k === KIT)) for (let s = 0; s < SWEEP; s++) {
+  for (const kit of SC.KIT_IDS.filter(k => !KIT || k === KIT)) for (let s = 0; s < SWEEP; s++) { /* (every kit: the ones outside the rotation are swept too) */
     const seed = (SC.hash(s, 9090) * 4294967296) | 0, C = SC.composeSortie(kit, seed, 0, FLAV, TWIST, DIALS, TOD, SEA);
     sorties.push({ id: kit + '#' + s, kit, n: s, seed, sub: 0, flavour: C.flavour, twist: C.twist, C, diffs: s < ALL ? [0, 1, 2] : [1], det: s % DET === 0 ? 1 : -1, bots: s < BOT_SORTIES });
   }
@@ -191,7 +191,7 @@ for (const kit of kitsRun) { const K = summary.kits[kit] = { byDiff: {} };
   for (const S of sortiesK) { const w = new Set(human.filter(j => j.S === S).flatMap(j => j.why)); for (const c of w) (causes[c] = causes[c] || []).push(S.date || S.id); }
   K.sorties = sortiesK.length; K.failed = failedS.length; K.causes = Object.fromEntries(Object.entries(causes).map(([c, l]) => [c, { n: l.length, examples: l.slice(0, 2) }]));
   console.log(`${kit}: ${failedS.length} of ${sortiesK.length} sorties fail (any difficulty)` + (Object.keys(causes).length ? ': ' + Object.entries(causes).sort((a, b) => b[1].length - a[1].length).map(([c, l]) => `${c} ${l.length} (${l.slice(0, 2).join(', ')})`).join('; ') : ''));
-  for (const diff of [0, 1, 2]) { const js = human.filter(j => j.S.kit === kit && j.diff === diff); if (!js.length) continue; const rs = js.map(j => j.r), B = (BASE.kits[kit] || {}).byDiff[NAMES[diff]] || {};
+  for (const diff of [0, 1, 2]) { const js = human.filter(j => j.S.kit === kit && j.diff === diff); if (!js.length) continue; const rs = js.map(j => j.r), B = ((BASE.kits[kit] || {}).byDiff || {})[NAMES[diff]] || {}; /* (a kit with no baseline yet: none) */
     const fd = js.filter(j => !j.pass), cd = {}; for (const j of fd) for (const c of j.why) cd[c] = (cd[c] || 0) + 1;
     const lg = rs.map(r => r.longest[1]), D = K.byDiff[NAMES[diff]] = { flights: js.length, failed: fd.length, causes: cd };
     for (const key of ['hitsPerMin', 'window10', 'preAvg', 'killsPerMin', 'bossIn', 'bossSec']) D[key] = { p5: pct(rs.map(r => r[key]), 0.05), p50: pct(rs.map(r => r[key]), 0.5), p95: pct(rs.map(r => r[key]), 0.95), base: B[key] || null,

@@ -188,7 +188,7 @@ Every threshold is relative to a **baseline measured on the hand-made level of t
 ### Phase 5: more kits (generator work)
 
 These need the generator to accept `segs` the way `sandSea` does. Each is its own task with its own city lab review, following the spec's habit:
-- `night`: `longNight` reads `fr()` fractions, so it has to become segment-driven. This is the smallest step, because its features already map one-to-one to templates.
+- `night`: `longNight` reads `fr()` fractions, so it has to become segment-driven. This is the smallest step, because its features already map one-to-one to templates. **Done** in build 1.2.6.107, outside the daily rotation: `docs/composed-plan-builder-plan.md` section 7.
 - `city`: `portSouth`, the level 6 harbour city.
 - `temperate`: the islands preset plus the legacy farmland ground.
 
