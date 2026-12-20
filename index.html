@@ -7296,7 +7296,7 @@ function rsRun(o, k, fn) { const po = rsObj, pk = rsKey; rsObj = o; rsKey = k; t
 const onStream = (on, fn) => function (...a) { const was = simOn; simOn = on; try { return fn.apply(this, a); } finally { simOn = was; } };
 // fx(): run a visual-effect block on the free stream. Used where an effect only runs when lowFX is off (a speed setting that differs between devices).
 const fx = fn => onStream(false, fn)();
-const VERSION = '1.2.6.110'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
+const VERSION = '1.2.6.111'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
 const FRAME2 = document.documentElement.classList.contains('standalone') ? 0 : 12; // the 6px frame on both sides (none in the Home Screen app)
 /* W: the width of the world the game is flown in; SW: the screen's (the canvas, the HUD, the menus). They are the same 224, except in the Vogelfrei demo
    (VF, Settings > Vogelfrei demo), whose world is twice as wide: W is 448 while it runs, and the screen shows a 224 px window of it (vfCam). */
@@ -11745,6 +11745,8 @@ function ensureChunks() {
 function resetWorld() { world.chunkJobs = []; world.chunks = new Map(); world.chunkInfo = new Map(); world.genP = -7; world.stageBaseP = 0; world.scroll = 0; world.curTheme = 0; world.prevTheme = 0; world.prevLand = false; world.blendFrom = world.blendTo = 0; world.blendY = 0; bridgeDown.clear(); bridgeSpawned.clear(); world.carrier = null; }
 
 /* ================= audio ================= */
+// Sound never draws from the simulation's stream: every random here is realRandom() (the free stream), whatever calls it. Sound used to run on the sim stream when update() called a
+// sound function not wrapped in onStream(false) (the Arc's zapSfx, a boss's warnSfx, the ending's mNoise, a first ensureNoise), so a run with sound on went differently from the same run with it off.
 let actx = null, muted = false, noiseBuf = null, unlocked = false;
 let sndRetro = false; const RSND = () => RETRO.on || sndRetro; // the sound effects use the chip versions in Retro Run, or when the sound lab (?soundlab) asks for them
 const musicBase = () => settings.musicOn === false ? 0 : 0.55 * settings.music / 100, sfxBase = () => settings.sfxOn === false ? 0 : 1.0 * settings.sfx / 100;
@@ -11804,7 +11806,7 @@ function audio() {
 addEventListener('pageshow', () => { if (actx && actx.state !== 'running') { try { const pr = actx.resume(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {} } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && actx && actx.state !== 'running') { try { const pr = actx.resume(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {} } });
 function ensureNoise() {
-  if (!noiseBuf) { noiseBuf = actx.createBuffer(1, actx.sampleRate * 2, actx.sampleRate); const a = noiseBuf.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1; }
+  if (!noiseBuf) { noiseBuf = actx.createBuffer(1, actx.sampleRate * 2, actx.sampleRate); const a = noiseBuf.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = realRandom() * 2 - 1; }
 }
 let SPOS = null;
 function sfxOut() {
@@ -11891,7 +11893,7 @@ function mNoise(t, d, v, type, freq) {
   const s = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
   s.buffer = noiseBuf; f.type = type; f.frequency.value = freq;
   g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-  s.connect(f).connect(g).connect(musicBus); s.start(t, Math.random() * 0.5); s.stop(t + d);
+  s.connect(f).connect(g).connect(musicBus); s.start(t, realRandom() * 0.5); s.stop(t + d);
 }
 function mKick(t) { if (RSND()) return psgDrum(t, 'kick'); const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.12); g.gain.setValueAtTime(0.45, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18); o.connect(g).connect(musicBus); o.start(t); o.stop(t + 0.2); }
 function mTom(t, f) { if (RSND()) return psgDrum(t, 'tom', f / 150); const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.5, t + 0.2); g.gain.setValueAtTime(0.35, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24); o.connect(g).connect(musicBus); o.start(t); o.stop(t + 0.26); }
@@ -12492,7 +12494,7 @@ function boomSfx(size) {
   s.buffer = noiseBuf; s.loop = true; f.type = 'lowpass';
   f.frequency.setValueAtTime(fq, t0); f.frequency.exponentialRampToValueAtTime(110, t0 + dur);
   g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  s.connect(f).connect(g).connect(sfxOut()); s.start(t0, Math.random() * 0.8); s.stop(t0 + dur + 0.05);
+  s.connect(f).connect(g).connect(sfxOut()); s.start(t0, realRandom() * 0.8); s.stop(t0 + dur + 0.05);
   const o = actx.createOscillator(), og = actx.createGain();
   o.type = 'sine'; o.frequency.setValueAtTime([190, 130, 95][size], t0); o.frequency.exponentialRampToValueAtTime(32, t0 + dur * 0.5);
   og.gain.setValueAtTime([0.4, 0.55, 0.7][size], t0); og.gain.exponentialRampToValueAtTime(0.0001, t0 + dur * 0.6);
@@ -12502,10 +12504,10 @@ function boomSfx(size) {
   cg.gain.setValueAtTime(0.07, t0); cg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.14);
   c.connect(cg).connect(sfxOut()); c.start(t0); c.stop(t0 + 0.16);
   if (size > 0) for (let i = 0; i < 2 + size * 2; i++) {
-    const t = t0 + 0.06 + Math.random() * dur * 0.5, n = actx.createBufferSource(), nf = actx.createBiquadFilter(), ng = actx.createGain();
+    const t = t0 + 0.06 + realRandom() * dur * 0.5, n = actx.createBufferSource(), nf = actx.createBiquadFilter(), ng = actx.createGain();
     n.buffer = noiseBuf; nf.type = 'bandpass'; nf.frequency.value = rnd(800, 2400);
     ng.gain.setValueAtTime(0.12, t); ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
-    n.connect(nf).connect(ng).connect(sfxOut()); n.start(t, Math.random()); n.stop(t + 0.07);
+    n.connect(nf).connect(ng).connect(sfxOut()); n.start(t, realRandom()); n.stop(t + 0.07);
   }
   duck(0.55, 0.12 + size * 0.15);
 }
@@ -12522,7 +12524,7 @@ function hitSfx(metal) {
   const t0 = actx.currentTime, s = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
   s.buffer = noiseBuf; f.type = 'highpass'; f.frequency.value = metal ? 3200 : 5200;
   g.gain.setValueAtTime((metal ? 0.13 : 0.1) * mixF, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.028);
-  s.connect(f).connect(g).connect(sfxOut()); s.start(t0, Math.random()); s.stop(t0 + 0.035);
+  s.connect(f).connect(g).connect(sfxOut()); s.start(t0, realRandom()); s.stop(t0 + 0.035);
   const o = actx.createOscillator(), og = actx.createGain();
   o.type = metal ? 'square' : 'triangle';
   o.frequency.setValueAtTime(metal ? rnd(1250, 1500) : rnd(2400, 2900), t0); o.frequency.exponentialRampToValueAtTime(metal ? 850 : 1700, t0 + 0.035);
@@ -12535,7 +12537,7 @@ function novaSfx() {
   ensureNoise();
   const t0 = actx.currentTime + 0.01, out = sfxBus;
   const pan = (node, pv) => { if (actx.createStereoPanner) { const p = actx.createStereoPanner(); p.pan.value = pv; node.connect(p); p.connect(out); } else node.connect(out); };
-  const nsrc = (t, d) => { const s = actx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; s.start(t, Math.random()); s.stop(t + d); return s; };
+  const nsrc = (t, d) => { const s = actx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; s.start(t, realRandom()); s.stop(t + d); return s; };
   // sharp crack
   { const s = nsrc(t0, 0.12), f = actx.createBiquadFilter(), g = actx.createGain();
     f.type = 'highpass'; f.frequency.value = 1400; g.gain.setValueAtTime(0.55, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.1);
@@ -12575,7 +12577,7 @@ function novaSfx() {
   }
   // falling debris crackle
   for (let i = 0; i < 14; i++) {
-    const t = t0 + 0.15 + Math.random() * 1.6, s = nsrc(t, 0.08), f = actx.createBiquadFilter(), g = actx.createGain();
+    const t = t0 + 0.15 + realRandom() * 1.6, s = nsrc(t, 0.08), f = actx.createBiquadFilter(), g = actx.createGain();
     f.type = 'bandpass'; f.frequency.value = rnd(500, 2200); f.Q.value = 3;
     g.gain.setValueAtTime(rnd(0.06, 0.14) * (1 - (t - t0) / 2), t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
     s.connect(f).connect(g); pan(g, rnd(-0.8, 0.8));
@@ -12634,10 +12636,10 @@ function zapSfx(kind) {
   const t0 = actx.currentTime, full = kind === 'main' && gf - zapLast > 14, v = kind === 'jump' ? 0.5 : 1;
   if (full) zapLast = gf;
   const d = full ? 0.24 : 0.06, s2 = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain(), am = actx.createOscillator(), ag = actx.createGain();
-  s2.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = (kind === 'troop' ? 6500 : 4200) * (0.9 + Math.random() * 0.2); f.Q.value = 1.2;
+  s2.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = (kind === 'troop' ? 6500 : 4200) * (0.9 + realRandom() * 0.2); f.Q.value = 1.2;
   g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.16 * v * mixF, t0 + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
-  am.type = 'square'; am.frequency.value = 60 + Math.random() * 40; ag.gain.value = 0.08 * v * mixF; am.connect(ag).connect(g.gain);
-  s2.connect(f).connect(g).connect(sfxOut()); s2.start(t0, Math.random()); s2.stop(t0 + d + 0.02); am.start(t0); am.stop(t0 + d + 0.02);
+  am.type = 'square'; am.frequency.value = 60 + realRandom() * 40; ag.gain.value = 0.08 * v * mixF; am.connect(ag).connect(g.gain);
+  s2.connect(f).connect(g).connect(sfxOut()); s2.start(t0, realRandom()); s2.stop(t0 + d + 0.02); am.start(t0); am.stop(t0 + d + 0.02);
   if (full || kind === 'troop') { const o = actx.createOscillator(), og = actx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(kind === 'troop' ? 1400 : 520, t0); o.frequency.exponentialRampToValueAtTime(kind === 'troop' ? 700 : 140, t0 + d); og.gain.setValueAtTime(0.035 * mixF, t0); og.gain.exponentialRampToValueAtTime(0.0001, t0 + d); o.connect(og).connect(sfxOut()); o.start(t0); o.stop(t0 + d + 0.02); }
 }
 /* ---- 9b. The Arc's rope: a chip buzz that runs while the rope is out ----
@@ -12727,7 +12729,7 @@ function fblKit(level) {
       else { g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + d); g.gain.setValueAtTime(0, t + d); }
       return g;
     },
-    noise(t, d) { const s = actx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; s.start(t, Math.random() * 1.5); s.stop(t + d + 0.02); return s; },
+    noise(t, d) { const s = actx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; s.start(t, realRandom() * 1.5); s.stop(t + d + 0.02); return s; },
     filt(type, t, d, f0, f1, Q = 1) {
       const f = actx.createBiquadFilter(); f.type = type; f.Q.value = Q; f.frequency.setValueAtTime(f0, t); if (f1) f.frequency.exponentialRampToValueAtTime(f1, t + d); return f;
     },
@@ -12765,7 +12767,7 @@ function fblKit(level) {
       K.to(g);
     },
     crackle(t, d, n, v, lo = 1800, hi = 5200) {
-      for (let i = 0; i < n; i++) K.nz(t + Math.random() * d, 0.01 + Math.random() * 0.014, v * (0.5 + Math.random() * 0.5), 'bandpass', lo + Math.random() * (hi - lo), 0, 3, { pan: Math.random() * 1.4 - 0.7, a: 0.001 });
+      for (let i = 0; i < n; i++) K.nz(t + realRandom() * d, 0.01 + realRandom() * 0.014, v * (0.5 + realRandom() * 0.5), 'bandpass', lo + realRandom() * (hi - lo), 0, 3, { pan: realRandom() * 1.4 - 0.7, a: 0.001 });
     },
     /* noise through a swept comb (direct minus a moving short delay): the hollow jet sound of the Nova; gate: a prepared gain node chopping it */
     hollow(t, d, v, f0, f1, d0, d1, gate, o = {}) {
@@ -12971,7 +12973,7 @@ function pickKit() {
       s.buffer = noiseBuf; s.loop = true; f.type = type; f.Q.value = Q; f.frequency.setValueAtTime(f0, t); if (f1) f.frequency.exponentialRampToValueAtTime(f1, t + d);
       if (rise) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + d * 0.9); g.gain.linearRampToValueAtTime(0, t + d); }
       else { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + d); }
-      s.connect(f).connect(g).connect(out); s.start(t, Math.random()); s.stop(t + d + 0.02);
+      s.connect(f).connect(g).connect(out); s.start(t, realRandom()); s.stop(t + d + 0.02);
     },
     osc(t, d, v, type, f0, f1, lp, rise = false) {
       const o = actx.createOscillator(), g = actx.createGain(); let n = o; o.type = type; o.frequency.setValueAtTime(f0, t); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + d);
@@ -12980,7 +12982,7 @@ function pickKit() {
       else { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + d); }
       n.connect(g); g.connect(out); o.start(t); o.stop(t + d + 0.02);
     },
-    crackle(t, d, n, v) { for (let i = 0; i < n; i++) this.nz(t + Math.random() * d, 0.012 + Math.random() * 0.012, v * (0.5 + Math.random() * 0.5), 'bandpass', 3000 + Math.random() * 5000, 0, 3); }
+    crackle(t, d, n, v) { for (let i = 0; i < n; i++) this.nz(t + realRandom() * d, 0.012 + realRandom() * 0.012, v * (0.5 + realRandom() * 0.5), 'bandpass', 3000 + realRandom() * 5000, 0, 3); }
   };
 }
 // Weapon pickup, no notes. tier 1 to 4 = the weapon's level: that many ratchet clicks as the cell seats, a servo whine that climbs higher and lasts longer, a lock-in clunk;
@@ -13047,7 +13049,7 @@ function weaponUpNotes(tier, step = 0, swap = 0) {
   if (swap) { // the click of the new weapon locking in
     const s = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
     s.buffer = noiseBuf; f.type = 'highpass'; f.frequency.value = 3000; g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
-    s.connect(f).connect(g).connect(out); s.start(t, Math.random()); s.stop(t + 0.04);
+    s.connect(f).connect(g).connect(out); s.start(t, realRandom()); s.stop(t + 0.04);
     note(t, 60, 0.07, 0.06, 'triangle'); t += 0.07;
   }
   if (tier >= 5) { // super: a rising sweep, then the whole chord and a shimmer
@@ -13078,7 +13080,7 @@ function novaGetNotes(n) {
   { const s = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain(); // energy condensing into the ship
     s.buffer = noiseBuf; s.loop = true; f.type = 'bandpass'; f.Q.value = 2; f.frequency.setValueAtTime(4000, t0); f.frequency.exponentialRampToValueAtTime(350, t0 + 0.26);
     g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.16, t0 + 0.2); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.3);
-    s.connect(f).connect(g).connect(out); s.start(t0, Math.random()); s.stop(t0 + 0.32); }
+    s.connect(f).connect(g).connect(out); s.start(t0, realRandom()); s.stop(t0 + 0.32); }
   tone2(t0, 70, 0.26, 0.2, 'sine', 150);
   const b = t0 + 0.26, r = 62 + n;
   tone2(b, 160, 0.3, 0.26, 'sine', 40); // the thump
@@ -13294,7 +13296,7 @@ function warnSfx(th) {
     o.connect(f).connect(g).connect(out); if (echoIn) g.connect(echoIn); o.start(t); o.stop(t + len + 0.02);
   });
   const tb = t0 + 2.8, osc = (type, f0, f1, d, v0, at = 0.4, flt) => { const v = v0 * 1.6; const o = actx.createOscillator(), g = actx.createGain(); o.type = type; o.frequency.setValueAtTime(f0, tb); if (f1) o.frequency.exponentialRampToValueAtTime(f1, tb + d); g.gain.setValueAtTime(0.0001, tb); g.gain.exponentialRampToValueAtTime(v, tb + at); g.gain.exponentialRampToValueAtTime(0.0001, tb + d); if (flt) { const fl = actx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = flt; o.connect(fl).connect(g); } else o.connect(g); g.connect(out); o.start(tb); o.stop(tb + d + 0.05); return g; };
-  const nz = (d, v, freq, type = 'lowpass', at = 0.5) => { const s2 = actx.createBufferSource(), fl = actx.createBiquadFilter(), g = actx.createGain(); s2.buffer = noiseBuf; s2.loop = true; fl.type = type; fl.frequency.value = freq; g.gain.setValueAtTime(0.0001, tb); g.gain.exponentialRampToValueAtTime(v, tb + at); g.gain.exponentialRampToValueAtTime(0.0001, tb + d); s2.connect(fl).connect(g).connect(out); s2.start(tb, Math.random()); s2.stop(tb + d); };
+  const nz = (d, v, freq, type = 'lowpass', at = 0.5) => { const s2 = actx.createBufferSource(), fl = actx.createBiquadFilter(), g = actx.createGain(); s2.buffer = noiseBuf; s2.loop = true; fl.type = type; fl.frequency.value = freq; g.gain.setValueAtTime(0.0001, tb); g.gain.exponentialRampToValueAtTime(v, tb + at); g.gain.exponentialRampToValueAtTime(0.0001, tb + d); s2.connect(fl).connect(g).connect(out); s2.start(tb, realRandom()); s2.stop(tb + d); };
   if (th === 0) shipHorn(tb);
   else if (th === 1) { osc('sine', 700, 760, 2.0, 0.04, 1.6); osc('sine', 880, 950, 2.0, 0.035, 1.6); nz(2.0, 0.05, 5000, 'highpass', 1.5); }
   else if (th === 2) tankRoll(tb);
@@ -13340,7 +13342,7 @@ function sfx(n) {
     case 'whistle': tone(880, 1.1, 'sine', 0.06, 860); tone(1108, 1.1, 'sine', 0.05, 1090); noise(1.2, 0.08, 5000); break;
     case 'roar': tone(46, 1.8, 'sawtooth', 0.12, 70); noise(1.8, 0.25, 500); break;
     case 'clunk': noise(0.12, 0.3, 1800); tone(140, 0.12, 'square', 0.06, 70); break;
-    case 'chain': for (let i = 0; i < 16; i++) setTimeout(() => { noise(0.04, 0.12, 3500); tone(1800 + Math.random() * 600, 0.03, 'square', 0.015); }, i * 45); break;
+    case 'chain': for (let i = 0; i < 16; i++) setTimeout(() => { noise(0.04, 0.12, 3500); tone(1800 + realRandom() * 600, 0.03, 'square', 0.015); }, i * 45); break;
     case 'toll': { if (muted || !actx) break; const t0 = actx.currentTime; [[98, 0.18], [196, 0.08], [294, 0.05], [392, 0.03]].forEach(([f, v]) => { const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.value = f * 1.01; g.gain.setValueAtTime(v, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.6); o.connect(g).connect(sfxBus); if (echoIn) g.connect(echoIn); o.start(t0); o.stop(t0 + 2.7); }); break; }
     case 'splash': noise(0.5, 0.18, 1400); tone(180, 0.3, 'sine', 0.05, 60); break;
     case 'reveal': noise(0.35, 0.16, 2200); tone(300, 0.2, 'triangle', 0.04, 600); break;

@@ -318,11 +318,11 @@ async function tapMark(page, m) { const loc = page.locator('#fortMap'); await lo
     ok(!t2.pulse, 'closing the hub stops the alert\'s blink'); } }
 
 // ---------- 5. resume ----------
-{ const R = await J(A, `(() => { closeFortress(); document.getElementById('fortGo').click(); SF.human(8, 15); const tag = run.sortie.fortress.id; let F = 0; /* (a fresh bot, as the resumed page has: the bot keeps state of its own) */
-    for (F of [4200, 3600, 3000, 2400, 1800]) { SF.run(F); /* (the moments tests/daily.mjs saves at: a snapshot near frame 1500 does not go on exactly, for a Daily Sortie too, on the build before the Fortress Run; see docs/fortress-run-assessment.md) */ app.snap = null; snapNow(); if (app.snap) break; } saveResume(); const rec = localStorage.getItem('starfall-resume');
+{ const R = await J(A, `(() => { closeFortress(); document.getElementById('fortGo').click(); SF.human(8, 15); const tag = run.sortie.fortress.id; let F = 0; /* (a fresh bot, as the resumed page has; its held arrows go across with the record, SF.humHeld) */
+    for (F of [4200, 3600, 3000, 2400, 1800]) { SF.run(F); /* (the moments tests/daily.mjs saves at, where a snapshot can be taken) */ app.snap = null; snapNow(); if (app.snap) break; } saveResume(); const rec = localStorage.getItem('starfall-resume'), held = SF.humHeld();
     openFortress(); const kept = ${FORT}.active, hubGo = document.getElementById('fortGo').disabled && document.getElementById('fortQuit').disabled; closeFortress();
     const samples = [${DUMP}]; for (let f = 0; f < 900; f += 60) { const st = SF.run(60); samples.push(${DUMP}); if (st !== 'ok') break; }
-    return JSON.stringify({ tag, rec, kept, hubGo, samples, fort: localStorage.getItem('feuervogel-fortress') }); })()`);
+    return JSON.stringify({ tag, rec, held, kept, hubGo, samples, fort: localStorage.getItem('feuervogel-fortress') }); })()`);
   const rec = JSON.parse(R.rec || 'null');
   ok(rec && rec.snap && rec.sortie && rec.sortie.fortress && rec.sortie.fortress.id === R.tag && rec.sortie.daily, `the resume record has a snapshot and the sortie's mission (${R.tag})`);
   ok(rec && rec.diff === 0, `the record carries the run's difficulty, Rookie (${rec && rec.diff})`);
@@ -331,7 +331,7 @@ async function tapMark(page, m) { const loc = page.locator('#fortMap'); await lo
   /* a fresh page, as after the phone closed the game: the same saved data */
   const B = await freshPage(77);
   await peek(B, `(() => { localStorage.setItem('feuervogel-fortress', ${JSON.stringify(R.fort)}); localStorage.setItem('starfall-resume', ${JSON.stringify(R.rec)}); return 0; })()`);
-  const G = await J(B, `(() => { SF.setMode('immortal'); SF.human(8, 15); settings.diff = 2; audio(); resumeRun(loadResume()); /* (audio on, as in page A, whose hub buttons started it, and as after a real Resume tap: with audio on a composed sortie's sound code can draw from the simulation's stream, on the build before the Fortress Run too; docs/fortress-run-assessment.md, section 7) */ const exact = app.resumeT === 180 && !app.paused; for (let i = 0; i < 180; i++) update();
+  const G = await J(B, `(() => { SF.setMode('immortal'); SF.human(8, 15); settings.diff = 2; audio(); resumeRun(loadResume()); /* (audio on, as in page A, whose hub buttons started it, and as after a real Resume tap. Sound no longer changes a run, build 1.2.6.111: before it, a composed sortie's sound code could draw from the simulation's stream; docs/fortress-run-assessment.md, section 7) */ const exact = app.resumeT === 180 && !app.paused; for (let i = 0; i < 180; i++) update(); SF.humHeld(${JSON.stringify(R.held)}); /* (the bot's held arrows: tests/harness.js humHeld) */
     const o = { exact, tag: run.sortie && run.sortie.fortress && run.sortie.fortress.id, diff: settings.diff, saved: ${SAVED}, ranked: run.ranked, conts: maxCont() };
     const samples = [${DUMP}]; for (let f = 0; f < 900; f += 60) { const st = SF.run(60); samples.push(${DUMP}); if (st !== 'ok') break; } o.samples = samples;
     if (!app.results) app.results = { lines: [], done: true }; finishResults(); app.fade.fn(); o.F = ${FORT}; fortressEnd('cleared'); o.again = ${FORT}.history.length; o.diffAfter = settings.diff; return JSON.stringify(o); })()`);

@@ -221,7 +221,7 @@ Owner: "Have it join the rotation". Composer `VERSION` 7 → 8.
   - the twist checks with the night's swap, and a check that the test link's forced kit takes the swap;
   - the rating dates;
   - the picker's kit cycle (the night is second in the list).
-- **The resume check stays on 2026-11-19** (the kit is forced there). On 2026-11-17, its new forest date, 'fast' differs after the first sample. It does the same on the build before this change, so the rotation did not cause it. The likely cause is the test bot, not the game: the bot holds its keys between decision frames, and a resumed page starts with none held. Not investigated further.
+- **The resume check** first stayed on 2026-11-19: on 2026-11-17, its new forest date, 'fast' differed after the first sample, on the build before this change too. Build 1.2.6.111 found the cause in the test bot (its held arrows were not carried into the resumed page, `SF.humHeld`) and the check is back on `DAYS.forest`.
 
 **Checked:**
 - The unit tests (165, fingerprint refreshed), `compose.mjs`, `daily.mjs` (381), `fortress.mjs`.

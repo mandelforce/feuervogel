@@ -344,14 +344,16 @@ The six `resume-exact` problems:
 
 They predate this work, and the Fortress Run neither causes nor fixes them.
 
-### Pre-existing findings while building M1 (reported, not fixed)
+### Pre-existing findings while building M1 (reported then; both fixed in build 1.2.6.111)
 
 - **Sound can change a run.** On `cb56967`, with no Fortress code, a composed city sortie (`composeSortie('city', 387682410, 0, 'plain', 'none', 'off', 'day')`) saved near frame 4200:
   - goes on exactly in a fresh page when both pages have audio off;
   - goes on differently when the flying page had audio on and the fresh one not.
   
   Something on the sound path draws from the simulation's stream inside `update()`, against ARCHITECTURE.md's rule that sound never changes a run. In practice both pages usually have audio on (the Resume button calls `audio()`), and `tests/replay.mjs`'s isolation check may not cover that sortie's sounds. Worth its own fix, with a test.
+  - **Fixed** (build 1.2.6.111): sound functions the simulation called without `onStream(false)` drew from its stream (the Arc's `zapSfx`, a boss's `warnSfx`, the ending's `mNoise`, a first `ensureNoise`). Every random in the audio section is now `realRandom()`. `tests/daily.mjs` checks a sortie flown with the Arc, sound on and off: identical.
 - **One moment can't be resumed exactly.** A Daily Sortie (`2026-11-17`) saved near frame 1500 does not go on exactly. Saved at the moments `tests/daily.mjs` uses (1800 to 4200), it does. Some moment's state seems to be missing from the snapshot.
+  - **Not the game** (build 1.2.6.111): the test bot. `SF.human` holds the arrows it decided on for up to 7 frames, and the resumed page started with none held. With them carried over (`SF.humHeld`), that sortie resumes exactly near frame 1500 and at 3900, as do four other dates.
 
 ---
 
