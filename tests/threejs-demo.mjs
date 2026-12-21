@@ -79,6 +79,24 @@ const pl = await page.evaluate(() => {
 check('the planes are 3D models, not cards', pl.planes >= 2 && pl.models === pl.planes && pl.asCards === 0, pl);
 check("each plane's nose points along the game's heading", pl.models > 0 && pl.worst < 0.01, pl);
 
+/* a plane shot down: as in the game, its wings catch fire (flames at both wingtips once it has burned a while), it spins down and hits
+   the ground: a wreck that burns on land, a splash and an oil slick at sea */
+const cr = await page.evaluate(() => {
+  const f = window.__fv3, sf = document.querySelector('iframe').contentWindow.__sf;
+  const e = sf('(() => { const e = world.enemies.find(e => e.type === "fighter" && !e.crash && !e.dead); if (e) { startCrash(e); e.hp = 1e9; } window.__cr = e; return e ? e.__fv : null; })()');
+  if (e == null) return { none: true };
+  const out = { flames: 0, far: 0, frames: 0, }, add = f.fire.add;
+  let lastWater = false, X = 0, WY = 0;
+  f.fire.add = function (q) { const o = f.planes.get(e); if (o && sf('window.__cr.crash && !window.__cr.dead')) { const p = o.grp.position, d = Math.hypot(q.x - p.x, q.z - p.z); if (d < 3 + 14 * o.grp.scale.x) out.flames++; else out.far++; } return add.apply(this, arguments); };
+  try { for (let i = 0; i < 100 && !sf('window.__cr.dead'); i++) { f.step(1); out.frames++; X = sf('window.__cr.x'); WY = sf('window.__cr.y - world.scroll'); lastWater = f.B.water(X, WY); f.draw(); } }
+  finally { f.fire.add = add; }
+  f.step(1); f.draw();
+  out.dead = sf('!!window.__cr.dead'); out.water = lastWater; const at = f.wrecks.filter(w => Math.hypot(w.x - (X - 224), w.wy - WY) < 6); out.wrecks = at.length; out.oil = at.some(w => w.oil);
+  return out;
+});
+check('a plane shot down burns from its wings and falls', !cr.none && cr.dead && cr.frames >= 80 && cr.flames > cr.frames * 2, cr);
+check('it hits the ground: a burning wreck on land, a splash and an oil slick at sea', cr.dead && cr.wrecks === 1 && cr.oil === cr.water, cr);
+
 /* the tanks: a tank and a heavy tank put on the ground in view; 3D hull and turret, each turned as the game turns them; a turret shot off leaves a stub */
 const tk = await page.evaluate(() => {
   const f = window.__fv3, sf = document.querySelector('iframe').contentWindow.__sf;

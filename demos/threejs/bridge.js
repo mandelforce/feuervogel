@@ -31,6 +31,10 @@ const realBoom = boom;
 boom = function (x, y, size, layer = 'a') { B.events.push({ k: 'boom', x, wy: y - world.scroll, size: size || 8, layer }); return realBoom.apply(this, arguments); };
 const realWD = worldDamage;
 worldDamage = function (wx, wy, r) { B.events.push({ k: 'dmg', x: wx, wy, r }); return realWD.apply(this, arguments); };
+const realSplash = splash;
+splash = function (x, y, size) { B.events.push({ k: 'splash', x, wy: y - world.scroll, size: size || 8 }); return realSplash.apply(this, arguments); };
+/* is the ground at (x, wy) water (a plane shot down there splashes, as the game decides it) */
+B.water = (x, wy) => WATER.has(terrainType(Math.floor(x), Math.floor(wy)));
 const realBomb = bomb;
 bomb = function () { const b0 = run.bombs, r = realBomb.apply(this, arguments); if (run.bombs < b0 && player) B.events.push({ k: 'nova', x: player.x, wy: player.y - world.scroll }); return r; };
 

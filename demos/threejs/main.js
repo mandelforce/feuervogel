@@ -263,7 +263,7 @@ function resetGround() {
   cards.clear(); boss3 = null; clouds.length = 0; rings.length = 0; fire.clear(); smoke.clear();
   if (ship) playRoot.add(ship);
   if (carrier3) { carrier3.grp.visible = false; playRoot.add(carrier3.grp); } /* (built once, kept for the next level 1) */
-  cvGuns.clear(); planes.clear(); tanks.clear(); trains.clear();
+  cvGuns.clear(); planes.clear(); tanks.clear(); trains.clear(); wrecks.length = 0;
 }
 
 /* ================= heights: from the plan's terrain kinds, or the colours of the older hand-made ground */
@@ -749,7 +749,7 @@ function planeKitFor(key) {
   if (planeKit.has(key)) return planeKit.get(key);
   const sp = B.planeSprite(key); if (!sp) { planeKit.set(key, null); return null; }
   const props = B.planeProps(key), cy = sp.h / 2 - 0.5;
-  const { geo, tex } = loftSprite(sp.c, sp.w, sp.h, (i, j, e, S) => {
+  const { geo, tex, S: PS } = loftSprite(sp.c, sp.w, sp.h, (i, j, e, S) => {
     const span = S.r - S.l + 1, fw = Math.max(2, span * 0.1), fh = Math.max(1.5, span * 0.085), t = clamp((j - S.top) / Math.max(1, S.bot - S.top), 0, 1);
     let hgt = 0.25 + e * 0.16 + Math.sqrt(Math.max(0, 1 - ((i - S.cx) / fw) ** 2)) * fh * Math.sqrt(Math.sin(Math.PI * (0.08 + 0.84 * t)));
     for (const [ox, oy] of props) if (ox) { const k = 1 - ((i - S.cx - ox) / 2.2) ** 2; if (k > 0 && j > cy + oy - 9 && j <= cy + oy) hgt += Math.sqrt(k) * 1.3; } /* (the engine nacelles) */
@@ -760,7 +760,7 @@ function planeKitFor(key) {
   let pg = null;
   if (props.length) { const pos = []; for (const [ox, oy, r] of props) { const c = new THREE.CircleGeometry(r, 14).toNonIndexed(); c.translate(ox, 0.3, oy + 0.5); pos.push(...c.attributes.position.array); c.dispose(); }
     pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); }
-  const K = { geo, mat, matHit, pg }; planeKit.set(key, K); return K;
+  const K = { geo, mat, matHit, pg, tip: (PS.r - PS.l + 1) / 2 * 0.78 }; planeKit.set(key, K); return K; /* (tip: a wingtip's distance from the spine) */
 }
 function planeFrame(e, alt) {
   const K = planeKitFor(e.plane); if (!K) return false;
@@ -781,11 +781,52 @@ function planeFrame(e, alt) {
   o.bank = lerp(o.bank, e.bank ? e.bank * 0.5 : clamp(dh * 14, -0.85, 0.85), 0.2);
   o.grp.position.set(X3(e.x), y, e.wy); o.grp.rotation.y = Math.PI / 2 - e.h; o.grp.scale.setScalar(e.k);
   o.body.rotation.z = o.bank + roll;
+  if (e.crash >= 0 && o.lastCt !== e.crash) { /* shot down: its wings burn (one at once, the other from frame 25, as the game's flames), then it hits the ground */
+    o.lastCt = e.crash; o.grp.updateMatrixWorld(true);
+    for (const sd of [1, -1]) {
+      if (sd < 0 && e.crash <= 25) continue;
+      const v = new THREE.Vector3(-sd * K.tip, 0.8, 0.5); o.body.localToWorld(v);
+      for (let k = 0; k < 3; k++) fire.add({ x: v.x + rnd(-0.7, 0.7), y: v.y, z: v.z + rnd(-0.7, 0.7), vx: rnd(-0.12, 0.12), vy: rnd(0.08, 0.3), vz: rnd(-0.12, 0.12), life: rnd(14, 24), s0: rnd(4, 6) * e.k, s1: 1.2, c: fireCol, drag: 0.9, air: true });
+      if (info.gf % 2 === 0) smoke.add({ x: v.x, y: v.y + 1, z: v.z, vx: rnd(-0.08, 0.08), vy: rnd(0.15, 0.3), vz: rnd(-0.08, 0.08), life: rnd(40, 65), s0: 3, s1: 11, c: blackSmoke, drag: 0.97, air: true });
+    }
+    o.ex = e.x; o.ewy = e.wy;
+  }
   o.mesh.material = e.hit > 0 ? K.matHit : K.mat;
   K.mat.emissiveIntensity = lvNight ? 0.3 : 0;
   return true;
 }
-function planesSweep(seen) { for (const [id, o] of planes) if (!seen.has(id)) { playRoot.remove(o.grp); planes.delete(id); } }
+/* a plane's wreck where it hit the ground (the game's crater smokes for 160 frames): a scorch mark, a fire dying down, a column of smoke;
+   and the splash where one goes into the sea (the game's splash: spray, foam, an oil slick) */
+const blackSmoke = f => lvNight ? [0.03, 0.03, 0.04, 0.75 * (1 - f)] : [0.07, 0.065, 0.06, 0.7 * (1 - f) * Math.min(1, f * 8)];
+const decalTex = (inner, outer) => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, inner); g.addColorStop(0.55, inner); g.addColorStop(1, outer); x.fillStyle = g; x.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+const scorchMat = new THREE.MeshBasicMaterial({ map: decalTex('rgba(16,12,10,0.85)', 'rgba(16,12,10,0)'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+const oilMat = new THREE.MeshStandardMaterial({ map: decalTex('rgba(10,10,14,0.8)', 'rgba(10,10,14,0)'), transparent: true, depthWrite: false, roughness: 0.08, metalness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+const decalGeo = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2);
+const wrecks = [];
+function wreckAt(x, wy) {
+  const y = Math.max(hAt(x, wy), 0.3), m = new THREE.Mesh(decalGeo, scorchMat); m.position.set(X3(x), y + 0.15, wy); m.scale.setScalar(rnd(6, 8)); m.renderOrder = 3; playRoot.add(m);
+  wrecks.push({ x: X3(x), y, wy, t: 0, m, gf: info.gf });
+}
+function splashAt(x, wy, size) {
+  const X = X3(x), n = Math.round(size * 2.2);
+  for (let i = 0; i < n; i++) { const a = rnd(0, TAU), sp = rnd(0.2, 0.9); fire.add({ x: X, y: 0.6, z: wy, vx: Math.cos(a) * sp, vy: rnd(0.9, 1.9), vz: Math.sin(a) * sp, life: rnd(22, 34), s0: rnd(2, 3.5), s1: 1, c: f => [0.9, 0.96, 1, 0.9 * (1 - f)], drag: 0.95, rise: -0.09 }); }
+  for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; smoke.add({ x: X + Math.cos(a) * size * 0.5, y: 0.5, z: wy + Math.sin(a) * size * 0.5, vx: Math.cos(a) * 0.25, vy: 0.02, vz: Math.sin(a) * 0.25, life: rnd(40, 60), s0: 3, s1: 8, c: foamCol, drag: 0.95 }); }
+  if (size >= 12) { const m = new THREE.Mesh(decalGeo, oilMat); m.position.set(X, 0.12, wy); m.scale.setScalar(2); m.renderOrder = 3; playRoot.add(m); wrecks.push({ x: X, y: 0.1, wy, t: 0, m, gf: info.gf, oil: true }); }
+}
+function wrecksFrame() {
+  for (let i = wrecks.length - 1; i >= 0; i--) {
+    const w = wrecks[i], n = info.gf - w.gf; w.gf = info.gf; if (n <= 0) continue; w.t += n;
+    if (w.oil) { w.m.scale.setScalar(Math.min(9, 2 + w.t * 0.08)); }
+    else if (w.t < 160) {
+      if (w.t % 3 === 0) smoke.add({ x: w.x + rnd(-1.5, 1.5), y: w.y + 1, z: w.wy + rnd(-1.5, 1.5), vx: rnd(-0.05, 0.05), vy: rnd(0.3, 0.5), vz: rnd(-0.05, 0.05), life: rnd(70, 110), s0: 4, s1: 16, c: blackSmoke, drag: 0.985 });
+      if (w.t < 100 && w.t % 2 === 0) fire.add({ x: w.x + rnd(-2, 2), y: w.y + 0.8, z: w.wy + rnd(-2, 2), vx: 0, vy: rnd(0.1, 0.3), vz: 0, life: rnd(10, 18), s0: 4 * (1 - w.t / 100) + 1, s1: 1, c: fireCol, drag: 0.9 });
+    }
+    if (w.t > 1500) { playRoot.remove(w.m); wrecks.splice(i, 1); }
+  }
+}
+function planesSweep(seen) { for (const [id, o] of planes) if (!seen.has(id)) {
+  if (o.lastCt >= 70 && !B.water(o.ex, o.ewy)) wreckAt(o.ex, o.ewy); /* gone after burning down to the ground: it hit, and its wreck burns there */
+  playRoot.remove(o.grp); planes.delete(id); } }
 
 /* ================= the tanks: lofted from their own nose-south art (the game's sprites), at a tank's real proportions, in 3D
    Built to a heavy tank's proportions (the Tiger I's: tracks a sixth of the hull's length high, the superstructure's deck at about 0.3 of
@@ -1072,6 +1113,7 @@ function readEvents() {
     if (e.k === 'boom') { if (budget-- <= 0) continue; const g = e.layer === 'g'; explodeAt(e.x, e.wy, g ? Math.max(0.5, hAt(e.x, e.wy)) + 3 : FLY, e.size, g); }
     else if (e.k === 'dmg') groundDamage(e.x, e.wy, e.r);
     else if (e.k === 'nova') nova(e.x, e.wy);
+    else if (e.k === 'splash') splashAt(e.x, e.wy, e.size);
   }
   ev.length = 0;
 }
@@ -1195,7 +1237,7 @@ function draw() {
   }
   for (const [id, c] of cards) if (!seen.has(id)) { playRoot.remove(c.grp); cards.delete(id); }
   cvGunsSweep(seen);
-  planesSweep(seen); tanksSweep(seen); trainsSweep(seen);
+  planesSweep(seen); tanksSweep(seen); trainsSweep(seen); wrecksFrame();
   if (boss3 && !bossE) { boss3.sink = Math.max(boss3.sink, 0.01); boss3.grp.position.y -= 0.05; if (boss3.grp.position.y < -14) { playRoot.remove(boss3.grp); boss3 = null; } }
   /* the ship */
   const p = info.p;
@@ -1276,4 +1318,4 @@ else requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, get boss3() { return boss3; }, get ship() { return ship; }, get carrier3() { return carrier3; }, cvGuns, planes, tanks, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw };
+window.__fv3 = { opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, get boss3() { return boss3; }, get ship() { return ship; }, get carrier3() { return carrier3; }, cvGuns, planes, wrecks, fire, tanks, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw };
