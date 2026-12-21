@@ -4,7 +4,7 @@
    this page step it 60 times a second and read it; this page draws what it reads:
      the ground       the game's own chunk canvases on a height field (the level plan's terrain kinds; colour on the older hand-made ground),
                       with the plan's buildings, the older ground's houses and the chunks' trees raised
-     the enemies      the planes lofted in 3D from their own art (loftSprite), turned and rolled as they fly; the rest the game's own art
+     the enemies      the planes and tanks lofted in 3D from their own art (loftSprite), turned (and rolled, or tilted) as they move; the rest the game's own art
                       (drawEnemy / drawBoss into an atlas) on lit, stacked cards that cast real shadows
      the boss         the Iron Leviathan (level 1) as a 3D hull lofted from its own outline, its live art as the deck; other bosses as cards
      shots, bullets   the game's own drawing (an overlay at the flying height), glowing
@@ -256,7 +256,7 @@ function resetGround() {
   cards.clear(); boss3 = null; clouds.length = 0; rings.length = 0; fire.clear(); smoke.clear();
   if (ship) playRoot.add(ship);
   if (carrier3) { carrier3.grp.visible = false; playRoot.add(carrier3.grp); } /* (built once, kept for the next level 1) */
-  cvGuns.clear(); planes.clear();
+  cvGuns.clear(); planes.clear(); tanks.clear();
 }
 
 /* ================= heights: from the plan's terrain kinds, or the colours of the older hand-made ground */
@@ -780,6 +780,51 @@ function planeFrame(e, alt) {
 }
 function planesSweep(seen) { for (const [id, o] of planes) if (!seen.has(id)) { playRoot.remove(o.grp); planes.delete(id); } }
 
+/* ================= the tanks: hull and turret lofted from their own nose-south art (the game's sprites), in 3D
+   The hull is a flat-topped, bevelled block (its tracks and camouflage are the art's); its two track frames swap as the game's do. The
+   turret is domed, its gun the art's own; it turns on its own (e.ta) while the hull follows e.hd; the hull pitches and rolls with the
+   ground under it. The Enigma Run's Buechse gets its long gun as a real barrel. White when hit; a turret shot off leaves a stub. */
+const tankKit = new Map(), tanks = new Map();
+const stubGeo = new THREE.CylinderGeometry(2.2, 2.6, 1.2, 10), stubMat = new THREE.MeshStandardMaterial({ color: 0x1c1a18, roughness: 0.9 });
+function tankKitFor(key) {
+  if (tankKit.has(key)) return tankKit.get(key);
+  const T = B.tankSprites(key); if (!T || !T.h0 || !T.t) { tankKit.set(key, null); return null; }
+  const hull = loftSprite(T.h0.c, T.h0.w, T.h0.h, (i, j, e) => 0.7 + Math.min(e, 2) * 0.65), hull1 = loftSprite(T.h1.c, T.h1.w, T.h1.h, () => 1);
+  const tur = loftSprite(T.t.c, T.t.w, T.t.h, (i, j, e) => 0.5 + Math.min(e, 3.5) * 0.5);
+  const mk = tex => new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75, metalness: 0.15, envMapIntensity: 0.4 });
+  const K = { hull: hull.geo, hullMat: [mk(hull.tex), mk(hull1.tex)], tur: tur.geo, turMat: mk(tur.tex), hit: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.8 }), deck: 0.7 + 2 * 0.65, under: (0.7 + 2 * 0.65) * 0.55 };
+  hull1.geo.dispose();
+  if (T.b) { const b = loftSprite(T.b.c, T.b.w, T.b.h, (i, j, e) => 0.4 + Math.min(e, 3) * 0.45); K.bg = b.geo; K.bMat = mk(b.tex); K.gunL = T.gunL; }
+  tankKit.set(key, K); return K;
+}
+const gunMat = new THREE.MeshStandardMaterial({ color: 0x2a2a32, roughness: 0.5, metalness: 0.5 });
+function tankFrame(e) {
+  const K = tankKitFor(e.tank); if (!K) return false;
+  let o = tanks.get(e.id);
+  if (!o || o.key !== e.tank) {
+    if (o) playRoot.remove(o.grp);
+    const grp = new THREE.Group(), tilt = new THREE.Group(), turret = new THREE.Group(); grp.add(tilt);
+    const hull = new THREE.Mesh(K.hull, K.hullMat[0]); tilt.add(hull);
+    const tm = new THREE.Mesh(K.tur, K.turMat); turret.add(tm); turret.position.y = K.deck - 0.4; tilt.add(turret);
+    let bm = null; if (K.bg) { bm = new THREE.Mesh(K.bg, K.bMat); bm.position.y = 0.6; turret.add(bm);
+      const L = K.gunL, br = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.2, L - 12, 8).rotateX(Math.PI / 2), gunMat); br.position.set(0, 1.8, 7 + (L - 12) / 2); turret.add(br);
+      const mz = new THREE.Mesh(new THREE.CylinderGeometry(2, 2, 6, 8).rotateX(Math.PI / 2), gunMat); mz.position.set(0, 1.8, L - 2); turret.add(mz); }
+    const stub = new THREE.Mesh(stubGeo, stubMat); stub.position.y = K.deck + 0.4; tilt.add(stub);
+    grp.traverse(q => { if (q.isMesh) { q.castShadow = true; q.receiveShadow = true; } });
+    playRoot.add(grp); o = { key: e.tank, grp, tilt, turret, hull, tm, bm, stub }; tanks.set(e.id, o);
+  }
+  /* on the ground: its height and slope under the hull (along its heading and across it) */
+  const c = Math.cos(e.hdT), sn = Math.sin(e.hdT), g = (dx, dy) => Math.max(hAt(e.x + dx, e.wy + dy), 0.3);
+  const hf = g(c * 9, sn * 9), hb = g(-c * 9, -sn * 9), hr = g(-sn * 7, c * 7), hl = g(sn * 7, -c * 7);
+  o.grp.position.set(X3(e.x), (hf + hb + hr + hl) / 4 + K.under, e.wy); o.grp.rotation.y = Math.PI / 2 - e.hdT;
+  o.tilt.rotation.set(-Math.atan2(hf - hb, 18) * 0.8, 0, Math.atan2(hr - hl, 14) * 0.8, 'XYZ');
+  o.turret.rotation.y = e.hdT - e.ta; o.turret.visible = !e.turDead; o.stub.visible = e.turDead;
+  const hot = e.hit > 0;
+  o.hull.material = hot ? K.hit : K.hullMat[e.moving ? (info.gf >> 3) & 1 : 0]; o.tm.material = hot ? K.hit : K.turMat; if (o.bm) o.bm.material = hot ? K.hit : K.bMat;
+  return true;
+}
+function tanksSweep(seen) { for (const [id, o] of tanks) if (!seen.has(id)) { playRoot.remove(o.grp); tanks.delete(id); } }
+
 /* the overlay: shots, bullets, pickups, drawn by the game, at the flying height */
 const ov = document.createElement('canvas'); ov.width = W; ov.height = 512;
 const ovx = ov.getContext('2d');
@@ -950,6 +995,7 @@ function draw() {
     if (e.onCv === 'gun' && CV) { cvGunFrame(e, CV); continue; }
     let alt = e.air ? FLY + (e.boss ? 8 : 0) : e.surface ? 0.8 : Math.max(hAt(e.x, e.wy), hAt(e.x - e.hw, e.wy), hAt(e.x + e.hw, e.wy), 0.3) + 1.2;
     if (e.onCv && CV) alt = e.onCv === 'gun' ? (CV_DT - 2) * CV.s + 0.4 : lerp(CV_DT * CV.s + 0.4, FLY, Math.min(1, e.cvAir / 30)); /* (on the carrier: the guns on their sponsons, the planes on the deck until they climb away) */
+    if (e.tank && tankFrame(e)) { const c0 = cards.get(e.id); if (c0) { playRoot.remove(c0.grp); cards.delete(e.id); } continue; }
     if (e.plane && planeFrame(e, e.air || e.onCv ? alt : alt + 0.6)) { const c0 = cards.get(e.id); if (c0) { playRoot.remove(c0.grp); cards.delete(e.id); } continue; }
     let c = cards.get(e.id);
     if (c && (c.sx !== e.sx || c.sy !== e.sy || c.s !== e.s)) { playRoot.remove(c.grp); c = null; }
@@ -959,7 +1005,7 @@ function draw() {
   }
   for (const [id, c] of cards) if (!seen.has(id)) { playRoot.remove(c.grp); cards.delete(id); }
   cvGunsSweep(seen);
-  planesSweep(seen);
+  planesSweep(seen); tanksSweep(seen);
   if (boss3 && !bossE) { boss3.sink = Math.max(boss3.sink, 0.01); boss3.grp.position.y -= 0.05; if (boss3.grp.position.y < -14) { playRoot.remove(boss3.grp); boss3 = null; } }
   /* the ship */
   const p = info.p;
@@ -1038,4 +1084,4 @@ requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, get boss3() { return boss3; }, get ship() { return ship; }, get carrier3() { return carrier3; }, cvGuns, planes, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw };
+window.__fv3 = { opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, get boss3() { return boss3; }, get ship() { return ship; }, get carrier3() { return carrier3; }, cvGuns, planes, tanks, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw };

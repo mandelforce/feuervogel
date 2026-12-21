@@ -1,7 +1,7 @@
 /* The Three.js demo (demos/threejs/): the real game, Enigma Campaign in Vogelfrei, drawn in 3D.
    The page runs the game itself in a hidden frame (demos/threejs/bridge.js) and draws its world with Three.js.
    This loads the page, steps the game by hand (window.__fv3) and checks: the game starts in Vogelfrei 448, level 1 starts on the carrier in 3D (the Feuervogel on its deck, its anti-aircraft guns as 3D mounts that aim as the game does and track the ship),
-   its ground and its enemies are drawn (the planes as 3D models lofted from their art, noses along the game's headings), the ship is the standard Feuervogel and banks in a turn, the camera follows the ship across the wide world, shots score,
+   its ground and its enemies are drawn (the planes and tanks as 3D models lofted from their art, turned as the game turns them), the ship is the standard Feuervogel and banks in a turn, the camera follows the ship across the wide world, shots score,
    the Nova uses a bomb, a death costs a life, level 1's boss (the Iron Leviathan) gets its 3D hull, which turns with its deck art in its "Hard to port",
    level 3 is a night level, the frame loop draws, and neither page nor bridge reports errors.
    Serve the folder (python3 -m http.server), then: node tests/threejs-demo.mjs [--verbose]
@@ -78,6 +78,28 @@ const pl = await page.evaluate(() => {
 });
 check('the planes are 3D models, not cards', pl.planes >= 2 && pl.models === pl.planes && pl.asCards === 0, pl);
 check("each plane's nose points along the game's heading", pl.models > 0 && pl.worst < 0.01, pl);
+
+/* the tanks: a tank and a heavy tank put on the ground in view; 3D hull and turret, each turned as the game turns them; a turret shot off leaves a stub */
+const tk = await page.evaluate(() => {
+  const f = window.__fv3, sf = document.querySelector('iframe').contentWindow.__sf;
+  const ids = sf(`(() => { const c = vfCam(), wy = Math.floor(H * 0.3) - Math.floor(world.scroll), L = [G('tank', c + 70, wy, tankStats({ hd: 2.0, ta: 0.6, v: 0 })), G('htank', c + 150, wy, tankStats({ hd: 1.2, ta: 2.6, v: 0 }))];
+    for (const e of L) { e.cd = 99999; world.enemies.push(e); } return L; })()`);
+  f.step(1); f.draw();
+  const sc = document.createElement('canvas'); sc.width = sc.height = 1024;
+  const ents = f.B.drawAtlas(sc.getContext('2d')).filter(e => e.tank), out = { tanks: ents.length, keys: ents.map(e => e.tank), models: 0, asCards: 0, hullErr: 0, turErr: 0 };
+  const ang = v => Math.atan2(v.z, v.x), dif = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+  for (const e of ents) { if (f.cards.has(e.id)) out.asCards++; const o = f.tanks.get(e.id); if (!o) continue; out.models++; o.grp.updateMatrixWorld(true);
+    const p0 = o.grp.position.clone(), hn = o.grp.localToWorld(o.grp.position.clone().set(0, 0, 10)).sub(p0);
+    const t0 = o.turret.localToWorld(o.turret.position.clone().set(0, 0, 0)), tn = o.turret.localToWorld(o.turret.position.clone().set(0, 0, 10)).sub(t0);
+    out.hullErr = Math.max(out.hullErr, dif(ang(hn), e.hdT)); out.turErr = Math.max(out.turErr, dif(ang(tn), e.ta)); }
+  ids[0].turDead = true; f.draw(); const o0 = f.tanks.get(ids[0].__fv); out.stub = !!(o0 && o0.stub.visible && !o0.turret.visible);
+  const mine = ids.map(e => e.__fv); for (const e of ids) e.dead = true; f.step(1); f.draw(); out.left = mine.filter(id => f.tanks.has(id)).length;
+  return out;
+});
+check('the tanks are 3D models, not cards', tk.tanks >= 2 && tk.models === tk.tanks && tk.asCards === 0, tk);
+check("a tank's hull and turret each turn as the game turns them", tk.hullErr < 0.15 && tk.turErr < 0.15, tk);
+check('a turret shot off leaves a stub', tk.stub, tk);
+check('a tank gone from the game goes from the scene', tk.left === 0, tk);
 check('the bridge reports no drawing errors', fly.warn.length === 0, fly);
 
 /* the camera: the ship at the world's far left shows its far left, at the far right its far right */
