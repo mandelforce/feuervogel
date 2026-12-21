@@ -22,7 +22,7 @@ const SCENES = {
 const sceneId = SCENES[window.__lightScene] ? window.__lightScene : 'night', SC = SCENES[sceneId];
 /* every option; the demo page sends a preset's values (and the viewer's changes) */
 const opts = { on: true, split: 0.5, dark: 0.55, intensity: 1, quality: 1, bloom: true, auto: true,
-  size: 1.5, linger: 1.6, ampK: 0.9, bulletK: 0.65,
+  size: 1.5, linger: 1.6, ampK: 0.9, bulletK: 0.65, retro: 0, wreflect: true,
   explosions: true, shots: true, bullets: true, flashes: true, engines: true, fires: true, lamps: true, search: true,
   flash: true, shock: true, embers: true, blastShadows: true,
   wcolour: true, beams: true, muzzle: true, power: true, hits: true,
@@ -43,20 +43,34 @@ const live = () => opts.on && app.state === 'play';
 const OPT = CTX_OPT; /* Android: the game's canvases are CPU canvases, so these are too (no copies between CPU and GPU each frame) */
 const mkc = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, w); c.height = Math.max(1, h); return [c, c.getContext('2d', OPT)]; };
 const sprites = new Map();
-function glow(col) { /* a soft round light, 64 px, the colour 'r,g,b', falling off smoothly to nothing at its rim */
+/* Retro 4 (sprite lights): each light a tiny sprite whose strength comes in 3 steps, dithered (Bayer 4 x 4), enlarged without smoothing */
+let spriteMode = false;
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
+function dithered(key, src, w, h, col) {
+  let s = sprites.get('d' + key); if (s) return s;
+  const [c, x] = mkc(w, h); x.imageSmoothingEnabled = true; x.drawImage(src, 0, 0, w, h);
+  const id = x.getImageData(0, 0, w, h), a = id.data, rgb = col.split(',').map(Number);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const o = (j * w + i) * 4, v = a[o + 3] / 255, lv = v > 0.02 ? Math.min(3, Math.floor(v * 3 + BAYER[(j & 3) * 4 + (i & 3)])) : 0;
+    a[o] = rgb[0]; a[o + 1] = rgb[1]; a[o + 2] = rgb[2]; a[o + 3] = lv * 85; }
+  x.putImageData(id, 0, 0); sprites.set('d' + key, c); return c;
+}
+function glow(col) { return spriteMode ? dithered('g' + col, glowSmooth(col), 16, 16, col) : glowSmooth(col); }
+function glowSmooth(col) { /* a soft round light, 64 px, the colour 'r,g,b', falling off smoothly to nothing at its rim */
   let s = sprites.get(col); if (s) return s;
   const [c, x] = mkc(64, 64), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
   for (let i = 0; i <= 8; i++) { const t = i / 8, a = (1 - t) * (1 - t); g.addColorStop(t, `rgba(${col},${a.toFixed(3)})`); }
   x.fillStyle = g; x.fillRect(0, 0, 64, 64); sprites.set(col, c); return c;
 }
-function ring(col) { /* a shockwave: bright near its rim, dark inside */
+function ring(col) { return spriteMode ? dithered('r' + col, ringSmooth(col), 24, 24, col) : ringSmooth(col); }
+function ringSmooth(col) { /* a shockwave: bright near its rim, dark inside */
   const key = 'ring' + col; let s = sprites.get(key); if (s) return s;
   const [c, x] = mkc(96, 96), g = x.createRadialGradient(48, 48, 0, 48, 48, 48);
   g.addColorStop(0, `rgba(${col},0)`); g.addColorStop(0.55, `rgba(${col},0.05)`); g.addColorStop(0.82, `rgba(${col},0.9)`); g.addColorStop(0.92, `rgba(${col},0.35)`); g.addColorStop(1, `rgba(${col},0)`);
   x.fillStyle = g; x.fillRect(0, 0, 96, 96); sprites.set(key, c); return c;
 }
 let coneSpr = null;
-function cone() { /* a beam of light: 160 px long, its origin at the left middle, soft at the edges and fading along its length */
+function cone() { return spriteMode ? dithered('cone', coneSmooth(), 40, 16, '255,250,225') : coneSmooth(); }
+function coneSmooth() { /* a beam of light: 160 px long, its origin at the left middle, soft at the edges and fading along its length */
   if (coneSpr) return coneSpr;
   const [c, x] = mkc(160, 64), half = 0.17;
   for (let k = 0; k < 4; k++) { const hw = half * (1 - k * 0.22), g = x.createLinearGradient(0, 0, 160, 0);
@@ -72,11 +86,19 @@ const WCOL = {}; for (const k in WPN) WCOL[k] = rgbOf(WPN[k].ramp[3]);
 
 /* ---------- buffers ---------- */
 let L, lx, A, ax, q = 0, CW = 0, CHh = 0, LW = 0, LH = 0;
-function buffers() {
-  const qq = opts.quality === 0 ? 0.25 : 0.5;
-  if (qq === q && CW === cv.width && CHh === cv.height) return;
-  q = qq; CW = cv.width; CHh = cv.height; LW = Math.ceil(CW * q); LH = Math.ceil(CHh * q);
-  [L, lx] = mkc(LW, LH); [A, ax] = mkc(CW, CHh);
+let Lmode = -1;
+function buffers() { /* retro 1 and 2: a quarter-size light, enlarged in blocks; 3: half size, dithered */
+  const R = opts.retro | 0, qq = R === 1 || R === 2 ? 0.25 : R === 3 ? 0.5 : opts.quality === 0 ? 0.25 : 0.5;
+  if (qq === q && CW === cv.width && CHh === cv.height && Lmode === R) return;
+  q = qq; CW = cv.width; CHh = cv.height; LW = Math.ceil(CW * q); LH = Math.ceil(CHh * q); Lmode = R;
+  [L, lx] = mkc(LW, LH); [A, ax] = mkc(CW, CHh); /* (OPT reads back cheaply, which retro 2 and 3 need) */
+}
+/* retro 2 (banded) and 3 (dithered): the light's strength in hard steps, its colour kept */
+function stepLight(R) {
+  const id = lx.getImageData(0, 0, LW, LH), a = id.data, lv = R === 2 ? 4 : 3;
+  for (let j = 0; j < LH; j++) for (let i = 0; i < LW; i++) { const o = (j * LW + i) * 4, m = Math.max(a[o], a[o + 1], a[o + 2]); if (m < 3) continue;
+    const t = R === 3 ? BAYER[(j & 3) * 4 + (i & 3)] : 0.5, k = Math.min(lv, Math.floor(m / 255 * lv + t)) / lv * 255 / m; a[o] *= k; a[o + 1] *= k; a[o + 2] *= k; }
+  lx.putImageData(id, 0, 0);
 }
 
 /* ---------- drawing lights into L ---------- */
@@ -120,6 +142,16 @@ function reflect(x, y, r, col, a) { /* a light over water: a shimmering streak b
   const wob = Math.sin(gf * 0.21 + y * 0.3) * 2;
   lineLight(x + wob, y + r * 0.2, x - wob, y + r * 1.5, Math.max(4, r * 0.32), col, a * 0.55);
   for (let k = 0; k < 4; k++) { const t = (gf >> 2) + k * 17, gx = x + (hsh(t, x) - 0.5) * r * 1.2, gy = y + hsh(y, t) * r * 1.3; light(gx, gy, 3 + hsh(t, k) * 3, '255,255,235', a * 0.9); }
+}
+
+/* your fire over the ground: on water a shimmering streak and glints in the weapon's colour; on land a faint pool and now and then a sparkle */
+let nShot = 0;
+function shotGround(x, y, r, col, a) {
+  if (!opts.wreflect || nShot++ > 48) return;
+  if (waterAt(x, y)) { nRefl++; const wob = Math.sin(gf * 0.33 + y * 0.4 + x) * 1.5;
+    lineLight(x + wob, y + 2, x - wob, y + r * 2.2, Math.max(3, r * 0.5), col, a * 1.1);
+    for (let k = 0; k < 3; k++) { const t = (gf >> 1) + k * 13, gx = x + (hsh(t, x) - 0.5) * r, gy = y + 2 + hsh(y, t) * r * 1.7; light(gx, gy, 2 + hsh(t, k) * 2.5, '255,255,240', a); } }
+  else { light(x, y + 4, r * 1.4, col, a * 0.3); if (hsh(gf >> 1, Math.round(x + y)) > 0.88) light(x + (hsh(gf, x) - 0.5) * r, y + 4 + (hsh(x, gf) - 0.5) * r, 2.5, '255,255,240', a * 0.8); }
 }
 
 /* ---------- what this pass remembers between frames (its own, never the game's) ---------- */
@@ -181,15 +213,17 @@ function gather() {
       light(h.x, y, r, '255,150,60', 0.8 * f * f); reflect(h.x, y, r * 0.7, '255,170,90', f); } }
   if (opts.shock) for (const w of waves) { const f = (gf - w.t) / 22, y = w.g ? w.wy + sc : w.y; ringAt(w.x, y, 6 + w.r * Math.sqrt(f), '255,206,140', 0.75 * (1 - f)); }
   /* your fire: each weapon lights in its own colour, stronger with its level; the beams as strips of light */
+  nShot = 0;
   if (opts.shots) for (const s of world.shots) {
-    if (s.k === 'l') { if (opts.beams) lineLight(s.x, s.y - 12, s.x, s.y + 22, 22 * pw, wc(WCOL.L), 0.5 * pw); else light(s.x, s.y, 16 * pw, wc(WCOL.L), 0.5); }
-    else if (s.k === 's' && !s.hl) light(s.x, s.y, 11 * pw, wc(pl && pl.wpn === 'S' ? WCOL.S : wcol), 0.42 * pw);
-    else light(s.x, s.y, 12 * pw, wc(WCOL.H), 0.45 * pw); }
+    if (s.k === 'l') { if (opts.beams) lineLight(s.x, s.y - 12, s.x, s.y + 22, 22 * pw, wc(WCOL.L), 0.5 * pw); else light(s.x, s.y, 16 * pw, wc(WCOL.L), 0.5); shotGround(s.x, s.y + 6, 12 * pw, wc(WCOL.L), 0.75 * pw); }
+    else if (s.k === 's' && !s.hl) { const c = wc(pl && pl.wpn === 'S' ? WCOL.S : wcol); light(s.x, s.y, 11 * pw, c, 0.42 * pw); shotGround(s.x, s.y, 8 * pw, c, 0.65 * pw); }
+    else { light(s.x, s.y, 12 * pw, wc(WCOL.H), 0.45 * pw); shotGround(s.x, s.y, 8 * pw, wc(WCOL.H), 0.65 * pw); } }
   if (opts.shots && opts.beams) { let f0 = -1; for (const a of arcs) if (a.f > f0) f0 = a.f;
     for (const a of arcs) { if (a.f !== f0 || a.pts.length < 2) continue; const Pt = a.pts;
-      for (let k = 0; k < Pt.length - 1; k += 2) { const b = Pt[Math.min(Pt.length - 1, k + 2)]; lineLight(Pt[k][0], Pt[k][1], b[0], b[1], 26 * pw, wc(WCOL.A), 0.5 * pw * flick(k, 0.9)); } }
+      for (let k = 0; k < Pt.length - 1; k += 2) { const b = Pt[Math.min(Pt.length - 1, k + 2)]; lineLight(Pt[k][0], Pt[k][1], b[0], b[1], 26 * pw, wc(WCOL.A), 0.5 * pw * flick(k, 0.9)); if (k % 4 === 0) shotGround(Pt[k][0], Pt[k][1], 12 * pw, wc(WCOL.A), 0.75 * pw); } }
     for (const [p, bm] of [[player, beam], [p2, p2 && p2.beam]]) { if (!p || p.dead || !bm) continue; /* the super laser */
-      const f = bm.t / bm.max, w = bm.w * (0.6 + 0.4 * f), lim = bm.clashY ?? 0; lineLight(p.x, lim, p.x, p.y - 18, w * 4, wc('120,240,210'), 0.85 * f + 0.15); } }
+      const f = bm.t / bm.max, w = bm.w * (0.6 + 0.4 * f), lim = bm.clashY ?? 0; lineLight(p.x, lim, p.x, p.y - 18, w * 4, wc('120,240,210'), 0.85 * f + 0.15);
+      if (opts.wreflect) for (let y = p.y - 26; y > lim; y -= 16) shotGround(p.x + Math.sin(y * 0.7 + gf * 0.5) * w * 0.5, y, w * 1.3, wc('120,240,210'), 0.8 * f + 0.2); } }
   if (opts.muzzle) for (const m of muzz) { const a = 1 - (gf - m.t) / 4; light(m.p.x, m.p.y - 14, 26 * pw, wc(wcol), 0.7 * a); light(m.p.x, m.p.y, 30, wc(wcol), 0.35 * a); }
   /* hits: the plane or gun that is hit lights up, and the ground around it */
   if (opts.hits) for (const e of world.enemies) if (e.hit > 0 && !e.dead) light(e.x, e.y, Math.max(16, (e.hw || 8) * 1.8), wc(wcol), 0.6 * e.hit / 3);
@@ -259,13 +293,14 @@ function pass() {
   if (!live()) return;
   const t0 = performance.now(); buffers(); wBuilt = 0; nRefl = 0; track();
   const T = ctx.getTransform(), d = opts.dark, exact = opts.quality === 2; ox = T.e; oy = T.f; nLights = 0;
-  amp = exact ? 1 : Math.min(1, opts.ampK * opts.intensity * (0.55 + d));
-  lx.globalAlpha = 1; lx.globalCompositeOperation = 'source-over'; lx.fillStyle = '#000'; lx.fillRect(0, 0, LW, LH);
-  lx.globalCompositeOperation = 'lighter'; gather(); lx.globalAlpha = 1; lx.globalCompositeOperation = 'source-over';
+  const R = opts.retro | 0, sprite = R === 4, smooth = R === 0;
+  amp = sprite ? Math.min(1, 0.95 * opts.intensity * (opts.ampK / 0.9) * (0.6 + d)) : exact ? 1 : Math.min(1, opts.ampK * opts.intensity * (0.55 + d));
+  if (!sprite) { lx.globalAlpha = 1; lx.globalCompositeOperation = 'source-over'; lx.fillStyle = '#000'; lx.fillRect(0, 0, LW, LH);
+    lx.globalCompositeOperation = 'lighter'; gather(); lx.globalAlpha = 1; lx.globalCompositeOperation = 'source-over'; if (R === 2 || R === 3) stepLight(R); }
   const sx = Math.round(CW * opts.split), w = CW - sx;
   if (w > 0) {
-    if (exact) { /* A = the light x the frame */
-      ax.globalCompositeOperation = 'source-over'; ax.globalAlpha = 1; ax.imageSmoothingEnabled = true; ax.drawImage(L, 0, 0, LW, LH, 0, 0, CW, CHh);
+    if (exact && !sprite) { /* A = the light x the frame */
+      ax.globalCompositeOperation = 'source-over'; ax.globalAlpha = 1; ax.imageSmoothingEnabled = smooth; ax.drawImage(L, 0, 0, LW, LH, 0, 0, CW, CHh);
       ax.globalCompositeOperation = 'multiply'; ax.drawImage(cv, 0, 0); }
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.beginPath(); ctx.rect(sx, 0, w, CHh); ctx.clip(); ctx.imageSmoothingEnabled = true;
     if (opts.powerCuts && opts.lamps && cuts.length) { /* the baked lamps of a cut district: darkened over */
@@ -274,18 +309,22 @@ function pass() {
         const r = Math.max(6, l.r * 0.9); ctx.globalAlpha = Math.min(1, (gf - c.t - 40) / 30) * 0.85; ctx.drawImage(darkSpot(), l.x + ox - r, sy - r, r * 2, r * 2); }
       ctx.globalAlpha = 1; }
     if (d > 0) { ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = `rgb(${ambient(d).join(',')})`; ctx.fillRect(sx, 0, w, CHh); }
-    if (exact) { const gain = opts.intensity * (1 + 4 * d) * (opts.ampK / 0.6); let n = 1; ax.globalCompositeOperation = 'lighter';
+    if (sprite) { /* retro 4: no light buffer and no blending of the whole screen; the lights go straight onto the frame, in blocks */
+      const keep = [lx, q, LW, LH]; lx = ctx; q = 1; LW = CW; LH = CHh; spriteMode = true;
+      ctx.imageSmoothingEnabled = false; ctx.globalCompositeOperation = 'lighter'; gather();
+      [lx, q, LW, LH] = keep; spriteMode = false; ctx.globalAlpha = 1; }
+    else if (exact) { const gain = opts.intensity * (1 + 4 * d) * (opts.ampK / 0.6); let n = 1; ax.globalCompositeOperation = 'lighter';
       while (n < gain) { ax.drawImage(A, 0, 0); n *= 2; }
       ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = gain / n; ctx.drawImage(A, 0, 0); }
-    else { ctx.globalCompositeOperation = 'color-dodge'; ctx.drawImage(L, 0, 0, LW, LH, 0, 0, CW, CHh); ctx.globalAlpha = 1; }
-    if (opts.bloom) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, (0.22 + 0.3 * d) * opts.intensity * (opts.ampK / 0.6) / amp); ctx.drawImage(L, 0, 0, LW, LH, 0, 0, CW, CHh); }
+    else { ctx.imageSmoothingEnabled = smooth; ctx.globalCompositeOperation = 'color-dodge'; ctx.drawImage(L, 0, 0, LW, LH, 0, 0, CW, CHh); ctx.globalAlpha = 1; }
+    if (opts.bloom && !sprite) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, (0.22 + 0.3 * d) * opts.intensity * (opts.ampK / 0.6) / amp); ctx.drawImage(L, 0, 0, LW, LH, 0, 0, CW, CHh); }
     ctx.restore();
   }
   if (sx > 0 && sx < CW) { /* the divide between today's look (left) and the lit one (right) */
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = 'rgba(255,240,210,0.75)'; ctx.fillRect(sx, 0, 1, CHh);
     if (sx > 30) textS('TODAY', sx - 4, 28, '#c8c0ec', 1, 'right'); if (CW - sx > 26) textS('LIT', sx + 5, 28, '#ffd27a', 1, 'left'); ctx.restore(); }
   const ms = performance.now() - t0; msAvg = frames ? msAvg * 0.95 + ms * 0.05 : ms;
-  if (++frames % 30 === 0) toParent({ stats: { ms: msAvg, fps: fpsShown, lights: nLights, light: LW + '×' + LH, canvas: CW + '×' + CHh, lowFX } });
+  if (++frames % 30 === 0) toParent({ stats: { ms: msAvg, fps: fpsShown, lights: nLights, light: (opts.retro | 0) === 4 ? 'none (sprites)' : LW + '×' + LH, canvas: CW + '×' + CHh, lowFX } });
 }
 
 /* ---------- the run: a scene flown by the test bot, which cannot die ---------- */
