@@ -80,6 +80,13 @@ B.planeSprite = key => {
     : key === 'pfeilL' ? (SPR.pfeil.lrot || (SPR.pfeil.lrot = leaderSet(SPR.pfeil)))[dirIdx(PI / 2, 64)] : SPR[key];
   return s ? { c: s.c, w: s.w, h: s.h } : null;
 };
+/* the tanks (and the Enigma Run's Buechse and Drilling): which art each flies, nose south (index 4 of the game's 16 headings is the art unturned) */
+const tankOf = e => e.type !== 'tank' && e.type !== 'htank' ? null : e.drill ? (e.silver ? 'drillS' : 'drillG') : e.buechse ? (e.silver ? 'buechseN' : 'buechseD') : e.type;
+B.tankSprites = key => {
+  const S2 = key === 'tank' ? { h: SPR.tank, t: SPR.tankTur } : key === 'htank' ? { h: SPR.htank, t: SPR.htankTur } : SPR[key]; if (!S2) return null;
+  const one = s => s ? { c: s.c, w: s.w, h: s.h } : null, i = dirIdx(PI / 2);
+  return { h0: one(S2.h[0][i]), h1: one(S2.h[1][i]), t: one(S2.t[i]), b: S2.b ? one(S2.b[i]) : null, gunL: S2.b ? BUECHSE_L : 0 };
+};
 B.planeProps = key => key === 'fighter' || key === 'fighterL' ? [[0, 9, 4]] : key === 'heavy' ? [-7, 7].map(x => [x, ENIG_ART.on ? 10 : 6, 3.5]) : key === 'bomber' ? (run.sortie ? BOMBER_E : [-14, -7, 7, 14]).map(x => [x, 5, 3.5]) : [];
 
 /* the standard Feuervogel, level flight (the game builds it at boot; the 3D page lofts its model from these pixels) */
@@ -126,7 +133,7 @@ B.drawAtlas = A => {
       if (hd) { A.translate(Math.round(e.x), Math.round(e.y)); A.rotate(-hd); A.translate(-Math.round(e.x), -Math.round(e.y)); }
       try { if (boss) drawBoss(e); else drawEnemy(e); } catch (err) { if (B.warn.length < 20) B.warn.push(e.type + ': ' + err.message); }
       A.restore();
-      out.push({ id: e.__fv, type: e.type, x: e.x, y: e.y, wy: e.y - world.scroll, sx, sy, s, boss, ground: !!e.ground, surface: !!e.surface, air: boss ? !!e.air && e.phase !== 'parked' && e.phase !== 'spool' : !e.ground && !e.surface, dying: !!e.dying, hw: e.hw, hh: e.hh, hd, onCv: e.type === 'cgun' ? 'gun' : e.type === 'cparked' || e.type === 'cfighter' ? 'deck' : null, cvAir: e.type === 'cfighter' ? e.air || 0 : 0, ga: e.ga || 0, cd: e.cd || 0, hit: e.hit || 0, plane: planeOf(e), h: headOf(e), bank: e.bank || 0, k: e.k || 1, crash: e.crash ? (e.ct || 0) : -1 });
+      out.push({ id: e.__fv, type: e.type, x: e.x, y: e.y, wy: e.y - world.scroll, sx, sy, s, boss, ground: !!e.ground, surface: !!e.surface, air: boss ? !!e.air && e.phase !== 'parked' && e.phase !== 'spool' : !e.ground && !e.surface, dying: !!e.dying, hw: e.hw, hh: e.hh, hd, onCv: e.type === 'cgun' ? 'gun' : e.type === 'cparked' || e.type === 'cfighter' ? 'deck' : null, cvAir: e.type === 'cfighter' ? e.air || 0 : 0, ga: e.ga || 0, cd: e.cd || 0, hit: e.hit || 0, plane: planeOf(e), h: headOf(e), bank: e.bank || 0, k: e.k || 1, crash: e.crash ? (e.ct || 0) : -1, tank: tankOf(e), hdT: e.hd || 0, ta: e.ta === undefined ? e.hd || 0 : e.ta, moving: !!e.moving, turDead: !!e.turDead });
     }
   } finally { ctx = keep; W = keepW; }
   return out;
@@ -150,6 +157,19 @@ B.drawOverlay = (A, ox, oy) => {
   try { A.save(); A.setTransform(1, 0, 0, 1, ox, oy); A.imageSmoothingEnabled = false; overlayFn(); }
   catch (err) { if (B.warn.length < 20) B.warn.push('overlay: ' + err.message); }
   finally { A.restore(); ctx = keep; W = keepW; }
+};
+/* the showroom (main.js ?showroom): the level's boss, spawned by the game's own spawnBoss and drawn by drawBoss into slot (sx, sy, s) of
+   the 3D page's atlas, then taken out of the run again (nothing steps it); and the carrier's deck at its starting scale */
+B.bossArt = (A, sx, sy, s) => {
+  spawnBoss();
+  const e = world.enemies[world.enemies.length - 1]; if (!e || e.type !== 'boss') return null;
+  world.enemies.pop();
+  const keep = ctx, keepW = W; ctx = A; W = VF.on ? VF.W : W;
+  try { A.setTransform(1, 0, 0, 1, 0, 0); A.clearRect(sx, sy, s, s); A.imageSmoothingEnabled = false; A.save(); A.beginPath(); A.rect(sx, sy, s, s); A.clip();
+    A.translate(sx + s / 2 - Math.round(e.x), sy + s / 2 - Math.round(e.y)); drawBoss(e); A.restore(); }
+  catch (err) { if (B.warn.length < 20) B.warn.push('boss art: ' + err.message); }
+  finally { ctx = keep; W = keepW; }
+  return { id: -1, kind: e.kind, sx, sy, s, hd: 0, x: e.x, y: e.y };
 };
 B.ready = true;
 })();
