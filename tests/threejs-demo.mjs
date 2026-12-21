@@ -141,6 +141,35 @@ const tr = await page.evaluate(() => {
 check('the trains are 3D models, not cards (every kind of car)', tr.cars >= 7 && tr.models === tr.cars && tr.asCards === 0 && ['ammocar', 'boxcar', 'flatcar', 'loco', 'locoD', 'tankcar'].every(k => tr.keys.includes(k)), tr);
 check('each car turns as the game turns its art, the flak gun and the tank car turret to their aim', tr.carErr < 0.01 && tr.gunErr < 0.01 && tr.turErr < 0.01, tr);
 check('a train gone from the game goes from the scene', tr.left === 0, tr);
+
+/* the boats: the PT boat, the destroyer and the submarine are 3D models, turned as the game draws them, every gun turned to its aim;
+   the submarine under the water when it dives; a boat sunk goes down (it stays while it sinks, then goes from the scene) */
+const bt = await page.evaluate(() => {
+  const f = window.__fv3, sf = document.querySelector('iframe').contentWindow.__sf;
+  const ids = sf(`(() => { const c = vfCam(), wy = y => y - Math.floor(world.scroll);
+    const L = [G('pt', c + 50, wy(190), { ta: 1.2, cd: 99999, v: 0, dx: 0 }), G('destroyer', c + 130, wy(180), { hp: 999, maxhp: 999, ta: 0.4, tb: 2.4, cdA: 99999, cdB: 99999, v: 0 }),
+      G('sub', c + 210, wy(190), { st: 'up', stT: 99999, ta: -2.0, cd: 99999, mslT: 0 }), G('sub', c + 260, wy(190), { st: 'under', stT: 99999, ta: 1.0, cd: 99999 })];
+    for (const e of L) world.enemies.push(e); return L; })()`);
+  f.step(1); f.draw();
+  const sc = document.createElement('canvas'); sc.width = sc.height = 1024;
+  const ents = f.B.drawAtlas(sc.getContext('2d')).filter(e => e.boat), out = { boats: ents.length, keys: [...new Set(ents.map(e => e.boat))].sort(), models: 0, asCards: 0, hullErr: 0, gunErr: 0, guns: 0 };
+  const ang = v => Math.atan2(v.z, v.x), dif = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))), dir = o => { o.updateMatrixWorld(true); const p0 = o.localToWorld(new o.position.constructor(0, 0, 0)); return ang(o.localToWorld(new o.position.constructor(0, 0, 10)).sub(p0)); };
+  for (const e of ents) { if (f.cards.has(e.id)) out.asCards++; const o = f.boats.get(e.id); if (!o) continue; out.models++;
+    out.hullErr = Math.max(out.hullErr, dif(dir(o.grp), e.bh));
+    for (const g of o.guns) { out.guns++; out.gunErr = Math.max(out.gunErr, dif(dir(g.t), g.aim === 'tb' ? e.tb : e.ta)); } }
+  const y = e => { const o = f.boats.get(e.__fv); return o ? +o.grp.position.y.toFixed(2) : null; };
+  out.subUp = y(ids[2]); out.subUnder = y(ids[3]);
+  const d = ids[1]; sf('(() => { const d = world.enemies.find(e => e.type === "destroyer" && e.hp === 999); d.hp = 0; killE(d); })()'); f.step(1); f.draw();
+  const od = f.boats.get(d.__fv); out.sinking = !!(od && od.sink);
+  f.step(150); f.draw(); out.sunkY = y(d);
+  f.step(200); f.draw(); out.sunkGone = !f.boats.has(d.__fv);
+  const mine = ids.map(e => e.__fv); for (const e of ids) e.dead = true; f.step(1); f.draw(); out.left = mine.filter(id => f.boats.has(id)).length;
+  return out;
+});
+check('the boats are 3D models, not cards (the PT boat, the destroyer, the submarine)', bt.boats >= 4 && bt.models === bt.boats && bt.asCards === 0 && ['destroyer', 'pt', 'sub'].every(k => bt.keys.includes(k)), bt);
+check('each boat lies as the game draws it, every gun turned to its aim', bt.hullErr < 0.01 && bt.guns >= 5 && bt.gunErr < 0.01, bt);
+check('a submarine under the water when it dives, on it when surfaced', bt.subUnder < -5 && Math.abs(bt.subUp) < 0.5, bt);
+check('a boat sunk goes down, then from the scene; the others go when the game drops them', bt.sinking && bt.sunkY < -8 && bt.sunkGone && bt.left === 0, bt);
 check('the bridge reports no drawing errors', fly.warn.length === 0, fly);
 
 /* the camera: the ship at the world's far left shows its far left, at the far right its far right */
@@ -236,7 +265,7 @@ const room = await page.evaluate(async () => {
   R.show(0); await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
   return { items: out, calls: R.renderer.info.render.calls, loading: document.getElementById('loading').style.display, warn: window.__fv3.B.warn.slice() };
 });
-const roomKeys = ['feuervogel', 'fighter', 'fighterL', 'pfeil', 'pfeilL', 'heavy', 'bomber', 'sower', 'tank', 'htank', 'drillG', 'drillS', 'buechseD', 'buechseN', 'loco', 'locoD', 'boxcar', 'ammocar', 'flatcar', 'tankcar', 'flak', 'carrier', 'leviathan'];
+const roomKeys = ['feuervogel', 'fighter', 'fighterL', 'pfeil', 'pfeilL', 'heavy', 'bomber', 'sower', 'tank', 'htank', 'drillG', 'drillS', 'buechseD', 'buechseN', 'loco', 'locoD', 'boxcar', 'ammocar', 'flatcar', 'tankcar', 'pt', 'destroyer', 'sub', 'flak', 'carrier', 'leviathan'];
 const tkp = await page.evaluate(() => ['tank', 'htank', 'drillG', 'buechseD'].map(k => { const K = window.__fv3.tankKitFor(k); return { k, len: K.len, deck: +K.deck.toFixed(2), guns: K.guns.length, r: K.guns.map(g => +g.r.toFixed(2)) }; }));
 check('the tanks stand at real proportions (deck at 0.3 of the hull length)', tkp.every(q => q.deck >= q.len * 0.28), tkp);
 check('their guns are barrels of their own (the Drilling has three, none thicker than the art)', tkp.find(q => q.k === 'drillG').guns === 3 && tkp.every(q => q.guns >= 1 && Math.max(...q.r) < 2), tkp);

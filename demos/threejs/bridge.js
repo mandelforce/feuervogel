@@ -5,7 +5,7 @@
      FV3B.info()         the run's numbers, the ship, the camera
      FV3B.drawAtlas(A)   every enemy and boss drawn by the game's own drawEnemy / drawBoss into the 3D page's atlas canvas, each in its slot
      FV3B.drawOverlay(A, ox, oy)   the shots, the enemy bullets and the pickups, drawn by the game's own code (cut from renderMain), over a W x H window
-     FV3B.events         what happened since the last read: explosions (boom), ground damage, the Nova
+     FV3B.events         what happened since the last read: explosions (boom), ground damage, the Nova, splashes, a boat sunk (sink)
    The game's own drawing is switched off (render does nothing): the 3D page draws. Saves stay in memory (sandboxStore, as the lighting demo).
    The game's file is not changed. */
 (() => {
@@ -96,6 +96,12 @@ B.tankSprites = key => {
 const carOf = e => !TRAIN_CARS.has(e.type) ? null : e.type === 'loco' ? (e.diesel ? 'locoD' : 'loco') : e.type;
 B.trainSprite = key => { const s = key === 'tankcar' ? SPR.flatcar : SPR[key]; return s ? { c: s.c, w: s.w, h: s.h } : null; };
 B.flakSprite = () => { const s = SPR.flakGun[dirIdx(PI / 2)]; return { c: s.c, w: s.w, h: s.h }; };
+/* the boats: the PT boat, the destroyer and the submarine. Their art bow south, as the game draws them (unturned; a PT boat on a river
+   turned to e.hd), and their guns' art, unturned (the PT boat's twin gun is the submarine's too). A boat sunk: its wreck (the game's
+   sinking hull, oil and swimmers) tells the 3D page, which sinks the model */
+const BOATS = new Set(['pt', 'destroyer', 'sub']);
+B.boatSprites = key => { const one = s => s ? { c: s.c, w: s.w, h: s.h } : null; return { hull: one(SPR[key]), gun: one((key === 'destroyer' ? SPR.dGun : SPR.ptGun)[dirIdx(PI / 2)]) }; };
+for (const t of BOATS) { const real = ENT[t].wreck; ENT[t].wreck = function (e) { B.events.push({ k: 'sink', id: e.__fv }); return real.apply(this, arguments); }; }
 B.planeProps = key => key === 'fighter' || key === 'fighterL' ? [[0, 9, 4]] : key === 'heavy' ? [-7, 7].map(x => [x, ENIG_ART.on ? 10 : 6, 3.5]) : key === 'bomber' ? (run.sortie ? BOMBER_E : [-14, -7, 7, 14]).map(x => [x, 5, 3.5]) : [];
 
 /* the standard Feuervogel, level flight (the game builds it at boot; the 3D page lofts its model from these pixels) */
@@ -142,7 +148,7 @@ B.drawAtlas = A => {
       if (hd) { A.translate(Math.round(e.x), Math.round(e.y)); A.rotate(-hd); A.translate(-Math.round(e.x), -Math.round(e.y)); }
       try { if (boss) drawBoss(e); else drawEnemy(e); } catch (err) { if (B.warn.length < 20) B.warn.push(e.type + ': ' + err.message); }
       A.restore();
-      out.push({ id: e.__fv, type: e.type, x: e.x, y: e.y, wy: e.y - world.scroll, sx, sy, s, boss, ground: !!e.ground, surface: !!e.surface, air: boss ? !!e.air && e.phase !== 'parked' && e.phase !== 'spool' : !e.ground && !e.surface, dying: !!e.dying, hw: e.hw, hh: e.hh, hd, onCv: e.type === 'cgun' ? 'gun' : e.type === 'cparked' || e.type === 'cfighter' ? 'deck' : null, cvAir: e.type === 'cfighter' ? e.air || 0 : 0, ga: e.ga || 0, cd: e.cd || 0, hit: e.hit || 0, plane: planeOf(e), h: headOf(e), bank: e.bank || 0, k: e.k || 1, crash: e.crash ? (e.ct || 0) : -1, tank: tankOf(e), car: carOf(e), up: !!e.up, ang: e.ang || 0, hdT: e.hd || 0, ta: e.ta === undefined ? e.hd || 0 : e.ta, moving: !!e.moving, turDead: !!e.turDead });
+      out.push({ id: e.__fv, type: e.type, x: e.x, y: e.y, wy: e.y - world.scroll, sx, sy, s, boss, ground: !!e.ground, surface: !!e.surface, air: boss ? !!e.air && e.phase !== 'parked' && e.phase !== 'spool' : !e.ground && !e.surface, dying: !!e.dying, hw: e.hw, hh: e.hh, hd, onCv: e.type === 'cgun' ? 'gun' : e.type === 'cparked' || e.type === 'cfighter' ? 'deck' : null, cvAir: e.type === 'cfighter' ? e.air || 0 : 0, ga: e.ga || 0, cd: e.cd || 0, hit: e.hit || 0, plane: planeOf(e), h: headOf(e), bank: e.bank || 0, k: e.k || 1, crash: e.crash ? (e.ct || 0) : -1, tank: tankOf(e), car: carOf(e), up: !!e.up, ang: e.ang || 0, hdT: e.hd || 0, ta: e.ta === undefined ? e.hd || 0 : e.ta, moving: !!e.moving, turDead: !!e.turDead, boat: BOATS.has(e.type) ? e.type : null, bh: e.rv && e.hd !== undefined ? e.hd : PI / 2, tb: e.tb || 0, st: e.st || '', stT: e.stT || 0, mother: !!e.mother });
     }
   } finally { ctx = keep; W = keepW; }
   return out;

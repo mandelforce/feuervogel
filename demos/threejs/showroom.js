@@ -1,5 +1,5 @@
 /* FEUERVOGEL 89, Three.js demo: the showroom (index.html?showroom). Every 3D model the demo has so far, one at a time on a turntable:
-   the Feuervogel, the planes, the tanks, the carrier's guns, the carrier, the Iron Leviathan. The models are main.js's own builders, fed
+   the Feuervogel, the planes, the tanks, the trains, the boats, the carrier's guns, the carrier, the Iron Leviathan. The models are main.js's own builders, fed
    from the real game in its hidden frame (its sprites, its carrier deck, its level 1 boss), so what is shown here is what the demo flies.
    Drag to turn the view, wheel or pinch to zoom; arrows or the list to choose; ?showroom&item=<key> opens one. No game is played. */
 export default function showroom(api) {
@@ -70,6 +70,11 @@ export default function showroom(api) {
     const o = api.trainBuild(K);
     return { obj: o.grp, base: 0, anim: t => { if (o.gun) o.gun.rotation.y = Math.sin(t * 0.6) * 1.2; if (o.tank) o.tank.turret.rotation.y = Math.sin(t * 0.5) * 0.9; } };
   };
+  const boat = key => () => {
+    const K = api.boatKitFor(key); if (!K) return null;
+    const o = api.boatBuild(K);
+    return { obj: o.grp, anim: t => { o.guns.forEach((g, i) => { g.t.rotation.y = Math.sin(t * 0.6 + i * 1.7) * 1.1; }); o.body.rotation.z = Math.sin(t * 1.1) * 0.025; o.grp.position.y = Math.sin(t * 1.4) * 0.12; } };
+  };
   const ITEMS = [
     { key: 'feuervogel', group: 'THE PLAYER', name: 'FEUERVOGEL', note: 'The standard Feuervogel, lofted from the game\'s own 37 x 38 sprite: the wings thicken away from their outline, the hull and the canopy rise over the spine, the twin flames burn under the tail where the game draws them.',
       make: () => { const g = api.playerModel(); shadows(g.userData.body); const fl = g.userData.flames; return { obj: g, lift: 0.35, anim: (t, f) => { g.userData.body.rotation.z = Math.sin(t * 0.9) * 0.35; for (const [i, c] of fl.entries()) c.scale.set(1, 1, 0.8 + 0.3 * Math.abs(Math.sin(f * 0.7 + i * 1.7))); } }; } },
@@ -92,6 +97,9 @@ export default function showroom(api) {
     { key: 'ammocar', group: 'TRAINS', name: 'AMMUNITION CAR', note: 'Level 5\'s explosives car: the red van with its yellow and black band and the warning diamond on its roof.', make: train('ammocar') },
     { key: 'flatcar', group: 'TRAINS', name: 'FLAK CAR', note: 'The flatcar with its flak gun in a ring of sandbags; the gun (the game\'s own art, its barrels made round and raised) turns to the game\'s aim.', make: train('flatcar') },
     { key: 'tankcar', group: 'TRAINS', name: 'TANK CAR', note: 'The flatcar carrying a tank: the 3D tank on its deck, its turret turning.', make: train('tankcar') },
+    { key: 'pt', group: 'BOATS', name: 'PT BOAT', note: 'The PT boat, lofted from its own art: the hull rising to the bow, its cabin, the twin gun on the foredeck (the game\'s gun art, its barrels round), turning to the game\'s aim.', sea: true, make: boat('pt') },
+    { key: 'destroyer', group: 'BOATS', name: 'DESTROYER', note: 'The destroyer: the raised forecastle, the deckhouse and bridge, the oval funnel (smoking in the demo), a mast, and its two twin guns fore and aft, each turning on its own.', sea: true, make: boat('destroyer') },
+    { key: 'sub', group: 'BOATS', name: 'SUBMARINE', note: 'The submarine, surfaced: the low round hull, the conning tower with its periscope, the deck gun. In the demo it dives and surfaces as the game\'s does.', sea: true, make: boat('sub') },
     { key: 'flak', group: 'THE CARRIER', name: 'ANTI-AIRCRAFT GUNS', note: 'The carrier\'s three kinds of gun: the twin open deck mount behind its shield (the game\'s deck guns), the island\'s enclosed 10.5 cm twin turret and the single 2 cm gun of the AA tubs.',
       make: () => { const g = new THREE.Group(), ms = []; for (const [k, x] of [['heavy', -20], ['turret', 0], ['light', 16]]) { const m = api.aaMount(k); m.grp.position.x = x; m.yaw.rotation.y = Math.PI / 2; g.add(m.grp); ms.push(m); }
         return { obj: g, anim: t => { ms.forEach((m, i) => { m.yaw.rotation.y = Math.PI / 2 + Math.sin(t * 0.7 + i) * 0.8; m.pitch.rotation.z = 0.5 + Math.sin(t * 0.45 + i * 2) * 0.3; }); } }; } },
