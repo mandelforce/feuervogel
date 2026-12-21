@@ -263,7 +263,7 @@ function resetGround() {
   cards.clear(); boss3 = null; clouds.length = 0; rings.length = 0; fire.clear(); smoke.clear();
   if (ship) playRoot.add(ship);
   if (carrier3) { carrier3.grp.visible = false; playRoot.add(carrier3.grp); } /* (built once, kept for the next level 1) */
-  cvGuns.clear(); planes.clear(); tanks.clear(); trains.clear();
+  cvGuns.clear(); planes.clear(); tanks.clear(); trains.clear(); boats.clear(); wrecks.length = 0;
 }
 
 /* ================= heights: from the plan's terrain kinds, or the colours of the older hand-made ground */
@@ -749,7 +749,7 @@ function planeKitFor(key) {
   if (planeKit.has(key)) return planeKit.get(key);
   const sp = B.planeSprite(key); if (!sp) { planeKit.set(key, null); return null; }
   const props = B.planeProps(key), cy = sp.h / 2 - 0.5;
-  const { geo, tex } = loftSprite(sp.c, sp.w, sp.h, (i, j, e, S) => {
+  const { geo, tex, S: PS } = loftSprite(sp.c, sp.w, sp.h, (i, j, e, S) => {
     const span = S.r - S.l + 1, fw = Math.max(2, span * 0.1), fh = Math.max(1.5, span * 0.085), t = clamp((j - S.top) / Math.max(1, S.bot - S.top), 0, 1);
     let hgt = 0.25 + e * 0.16 + Math.sqrt(Math.max(0, 1 - ((i - S.cx) / fw) ** 2)) * fh * Math.sqrt(Math.sin(Math.PI * (0.08 + 0.84 * t)));
     for (const [ox, oy] of props) if (ox) { const k = 1 - ((i - S.cx - ox) / 2.2) ** 2; if (k > 0 && j > cy + oy - 9 && j <= cy + oy) hgt += Math.sqrt(k) * 1.3; } /* (the engine nacelles) */
@@ -760,7 +760,7 @@ function planeKitFor(key) {
   let pg = null;
   if (props.length) { const pos = []; for (const [ox, oy, r] of props) { const c = new THREE.CircleGeometry(r, 14).toNonIndexed(); c.translate(ox, 0.3, oy + 0.5); pos.push(...c.attributes.position.array); c.dispose(); }
     pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); }
-  const K = { geo, mat, matHit, pg }; planeKit.set(key, K); return K;
+  const K = { geo, mat, matHit, pg, tip: (PS.r - PS.l + 1) / 2 * 0.78 }; planeKit.set(key, K); return K; /* (tip: a wingtip's distance from the spine) */
 }
 function planeFrame(e, alt) {
   const K = planeKitFor(e.plane); if (!K) return false;
@@ -781,11 +781,52 @@ function planeFrame(e, alt) {
   o.bank = lerp(o.bank, e.bank ? e.bank * 0.5 : clamp(dh * 14, -0.85, 0.85), 0.2);
   o.grp.position.set(X3(e.x), y, e.wy); o.grp.rotation.y = Math.PI / 2 - e.h; o.grp.scale.setScalar(e.k);
   o.body.rotation.z = o.bank + roll;
+  if (e.crash >= 0 && o.lastCt !== e.crash) { /* shot down: its wings burn (one at once, the other from frame 25, as the game's flames), then it hits the ground */
+    o.lastCt = e.crash; o.grp.updateMatrixWorld(true);
+    for (const sd of [1, -1]) {
+      if (sd < 0 && e.crash <= 25) continue;
+      const v = new THREE.Vector3(-sd * K.tip, 0.8, 0.5); o.body.localToWorld(v);
+      for (let k = 0; k < 3; k++) fire.add({ x: v.x + rnd(-0.7, 0.7), y: v.y, z: v.z + rnd(-0.7, 0.7), vx: rnd(-0.12, 0.12), vy: rnd(0.08, 0.3), vz: rnd(-0.12, 0.12), life: rnd(14, 24), s0: rnd(4, 6) * e.k, s1: 1.2, c: fireCol, drag: 0.9, air: true });
+      if (info.gf % 2 === 0) smoke.add({ x: v.x, y: v.y + 1, z: v.z, vx: rnd(-0.08, 0.08), vy: rnd(0.15, 0.3), vz: rnd(-0.08, 0.08), life: rnd(40, 65), s0: 3, s1: 11, c: blackSmoke, drag: 0.97, air: true });
+    }
+    o.ex = e.x; o.ewy = e.wy;
+  }
   o.mesh.material = e.hit > 0 ? K.matHit : K.mat;
   K.mat.emissiveIntensity = lvNight ? 0.3 : 0;
   return true;
 }
-function planesSweep(seen) { for (const [id, o] of planes) if (!seen.has(id)) { playRoot.remove(o.grp); planes.delete(id); } }
+/* a plane's wreck where it hit the ground (the game's crater smokes for 160 frames): a scorch mark, a fire dying down, a column of smoke;
+   and the splash where one goes into the sea (the game's splash: spray, foam, an oil slick) */
+const blackSmoke = f => lvNight ? [0.03, 0.03, 0.04, 0.75 * (1 - f)] : [0.07, 0.065, 0.06, 0.7 * (1 - f) * Math.min(1, f * 8)];
+const decalTex = (inner, outer) => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, inner); g.addColorStop(0.55, inner); g.addColorStop(1, outer); x.fillStyle = g; x.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+const scorchMat = new THREE.MeshBasicMaterial({ map: decalTex('rgba(16,12,10,0.85)', 'rgba(16,12,10,0)'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+const oilMat = new THREE.MeshStandardMaterial({ map: decalTex('rgba(10,10,14,0.8)', 'rgba(10,10,14,0)'), transparent: true, depthWrite: false, roughness: 0.08, metalness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+const decalGeo = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2);
+const wrecks = [];
+function wreckAt(x, wy) {
+  const y = Math.max(hAt(x, wy), 0.3), m = new THREE.Mesh(decalGeo, scorchMat); m.position.set(X3(x), y + 0.15, wy); m.scale.setScalar(rnd(6, 8)); m.renderOrder = 3; playRoot.add(m);
+  wrecks.push({ x: X3(x), y, wy, t: 0, m, gf: info.gf });
+}
+function splashAt(x, wy, size) {
+  const X = X3(x), n = Math.round(size * 2.2);
+  for (let i = 0; i < n; i++) { const a = rnd(0, TAU), sp = rnd(0.2, 0.9); fire.add({ x: X, y: 0.6, z: wy, vx: Math.cos(a) * sp, vy: rnd(0.9, 1.9), vz: Math.sin(a) * sp, life: rnd(22, 34), s0: rnd(2, 3.5), s1: 1, c: f => [0.9, 0.96, 1, 0.9 * (1 - f)], drag: 0.95, rise: -0.09 }); }
+  for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; smoke.add({ x: X + Math.cos(a) * size * 0.5, y: 0.5, z: wy + Math.sin(a) * size * 0.5, vx: Math.cos(a) * 0.25, vy: 0.02, vz: Math.sin(a) * 0.25, life: rnd(40, 60), s0: 3, s1: 8, c: foamCol, drag: 0.95 }); }
+  if (size >= 12) { const m = new THREE.Mesh(decalGeo, oilMat); m.position.set(X, 0.12, wy); m.scale.setScalar(2); m.renderOrder = 3; playRoot.add(m); wrecks.push({ x: X, y: 0.1, wy, t: 0, m, gf: info.gf, oil: true }); }
+}
+function wrecksFrame() {
+  for (let i = wrecks.length - 1; i >= 0; i--) {
+    const w = wrecks[i], n = info.gf - w.gf; w.gf = info.gf; if (n <= 0) continue; w.t += n;
+    if (w.oil) { w.m.scale.setScalar(Math.min(w.r || 9, 2 + w.t * 0.08)); }
+    else if (w.t < 160) {
+      if (w.t % 3 === 0) smoke.add({ x: w.x + rnd(-1.5, 1.5), y: w.y + 1, z: w.wy + rnd(-1.5, 1.5), vx: rnd(-0.05, 0.05), vy: rnd(0.3, 0.5), vz: rnd(-0.05, 0.05), life: rnd(70, 110), s0: 4, s1: 16, c: blackSmoke, drag: 0.985 });
+      if (w.t < 100 && w.t % 2 === 0) fire.add({ x: w.x + rnd(-2, 2), y: w.y + 0.8, z: w.wy + rnd(-2, 2), vx: 0, vy: rnd(0.1, 0.3), vz: 0, life: rnd(10, 18), s0: 4 * (1 - w.t / 100) + 1, s1: 1, c: fireCol, drag: 0.9 });
+    }
+    if (w.t > 1500) { playRoot.remove(w.m); wrecks.splice(i, 1); }
+  }
+}
+function planesSweep(seen) { for (const [id, o] of planes) if (!seen.has(id)) {
+  if (o.lastCt >= 70 && !B.water(o.ex, o.ewy)) wreckAt(o.ex, o.ewy); /* gone after burning down to the ground: it hit, and its wreck burns there */
+  playRoot.remove(o.grp); planes.delete(id); } }
 
 /* ================= the tanks: lofted from their own nose-south art (the game's sprites), at a tank's real proportions, in 3D
    Built to a heavy tank's proportions (the Tiger I's: tracks a sixth of the hull's length high, the superstructure's deck at about 0.3 of
@@ -1021,6 +1062,118 @@ const ovTex = new THREE.CanvasTexture(ov); ovTex.colorSpace = THREE.SRGBColorSpa
 const ovMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: ovTex, transparent: true, alphaTest: 0.04, depthWrite: false, color: new THREE.Color(1.7, 1.7, 1.7), fog: false }));
 ovMesh.renderOrder = 8; ovMesh.frustumCulled = false; scene.add(ovMesh);
 
+/* ================= the boats: the PT boat, the destroyer and the submarine, lofted from their own bow-south art (the game's sprites), in 3D
+   The hull is the art lofted to its deck (the freeboard, rising to the bow; the hull's outline a little higher, a bulwark), its bottom
+   a mirror of the deck below the waterline; the superstructure is the art's own boxes (the PT boat's cabin, the destroyer's deckhouse and
+   bridge, the submarine's conning tower) lofted again on the deck. The destroyer has its oval funnel and a mast, the submarine a periscope.
+   The guns are the game's gun art: the mount lofted, the barrels cut out of it and made round (splitGun), each turning as the game aims
+   it (e.ta, the destroyer's after gun e.tb). On the water: a wake at bow and stern while moving, the destroyer's funnel smoking; the
+   submarine dives and surfaces as the game's does (under: only its periscope above the water). White when hit; a gun shot off leaves a
+   stub. Sunk (the game's wreck: its sinking hull and oil), the model tips by the bow or the stern and goes down, an oil slick spreading. */
+const boatKit = new Map(), boats = new Map();
+/* each boat's heights, in the art's pixels: the deck, its rise to the bow, the hull's depth below the water (a mirror of the deck at
+   `under`); its superstructure where the game's art paints it ([i, j, w, h, height above the deck]); its guns (where the game puts
+   them, from the hull's centre, and which aim each follows); the destroyer's funnel ([i, j, rx, ry, height]) and mast ([i, j, height]),
+   the submarine's periscope and how deep it dives */
+const BOAT = {
+  pt: { deck: 2.1, sheer: 0.7, under: 0.5, boxes: [[3, 10, 6, 8, 2.2]], guns: [[0, 7, 'ta']], gunH: 1.4, barrels: [-1, 1] },
+  destroyer: { deck: 3.4, sheer: 1.8, under: 0.55, boxes: [[9, 32, 10, 16, 2.8], [10, 40, 8, 6, 5.4]], guns: [[0, 22, 'ta'], [0, -24, 'tb']], gunH: 2.2, barrels: [-1.5, 1.5], funnel: [14, 28, 3, 4, 7], mast: [14, 38, 14] },
+  sub: { deck: 1.3, sheer: 0, under: 0.9, boxes: [[3, 16, 6, 12, 3.2]], guns: [[0, 10, 'ta']], gunH: 1.2, barrels: [-1, 1], scope: [6, 18, 4.5], dive: 8 },
+};
+function boatKitFor(key) {
+  if (boatKit.has(key)) return boatKit.get(key);
+  const P0 = BOAT[key], A = B.boatSprites(key); if (!P0 || !A || !A.hull) { boatKit.set(key, null); return null; }
+  const s = A.hull, w = s.w, h = s.h, cx = w / 2, cz = h / 2;
+  const deckAt = j => { const f = (j + 0.5) / h; return P0.deck + (f > 0.65 ? P0.sheer * ((f - 0.65) / 0.35) ** 2 : 0); }; /* (the bow is +j, south) */
+  const mk = tex => new THREE.MeshStandardMaterial({ map: tex, roughness: 0.62, metalness: 0.25, envMapIntensity: 0.5 });
+  const hull = loftSprite(s.c, w, h, (i, j, e) => deckAt(j) + (e <= 1 ? 0.45 : 0), { under: P0.under, sharp: true, rimIn: 1 });
+  /* the superstructure: the art inside its boxes, lofted on the deck (the highest box over a pixel sets its height) */
+  const P = artPx(s), boxH = (i, j) => { let y = 0; for (const [bi, bj, bw, bh, by] of P0.boxes) if (i >= bi && i < bi + bw && j >= bj && j < bj + bh) y = Math.max(y, by); return y; };
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (!boxH(i, j)) P.x.clearRect(i, j, 1, 1);
+  const supDeck = Math.min(...P0.boxes.map(([, bj, , bh]) => deckAt(bj + bh / 2)));
+  const sup = loftSprite(P.c, w, h, (i, j) => boxH(i, j), { under: 0, sharp: true, rimIn: 1 });
+  sup.geo.translate(0, supDeck - 0.05, 0);
+  /* the colour of the hull (the art's mean) for the funnel, the mast and the periscope */
+  const HP = artPx(s); let mr = 0, mg = 0, mb = 0, mn = 0; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (pxOn(HP, i, j) && !boxH(i, j)) { const o = (j * w + i) * 4; if (HP.d[o] + HP.d[o + 1] + HP.d[o + 2] < 3 * 70 || Math.abs(HP.d[o] - HP.d[o + 2]) > 30) continue; mr += HP.d[o]; mg += HP.d[o + 1]; mb += HP.d[o + 2]; mn++; }
+  const grey = mn ? new THREE.Color().setRGB(mr / mn / 255 * 0.72, mg / mn / 255 * 0.72, mb / mn / 255 * 0.72, THREE.SRGBColorSpace) : new THREE.Color(0x4c5864);
+  const fittings = [], caps = [];
+  if (P0.funnel) { const [fi, fj, rx, ry, fh] = P0.funnel, y0 = supDeck;
+    fittings.push(new THREE.CylinderGeometry(1, 1.06, fh, 18).scale(rx, 1, ry).translate(fi - cx, y0 + fh / 2, fj - cz));
+    caps.push(new THREE.CylinderGeometry(1, 1, 1.1, 18).scale(rx * 1.04, 1, ry * 1.04).translate(fi - cx, y0 + fh + 0.5, fj - cz)); }
+  if (P0.mast) { const [mi, mj, mh] = P0.mast, y0 = supDeck + boxH(mi, mj);
+    fittings.push(new THREE.CylinderGeometry(0.22, 0.34, mh, 6).translate(mi - cx, y0 + mh / 2, mj - cz), new THREE.BoxGeometry(7, 0.3, 0.3).translate(mi - cx, y0 + mh * 0.72, mj - cz)); }
+  if (P0.scope) { const [si, sj, sh] = P0.scope, y0 = supDeck + boxH(si, sj);
+    fittings.push(new THREE.CylinderGeometry(0.28, 0.28, sh, 6).translate(si - cx, y0 + sh / 2, sj - cz), new THREE.CylinderGeometry(0.2, 0.2, 2.6, 6).translate(si - cx + 1.3, y0 + sh * 0.8, sj - cz)); }
+  /* the guns: the mount from the gun's art, its barrels round */
+  const gS = splitGun(A.gun), gTH = P0.gunH, gun = loftSprite(gS.c, A.gun.w, A.gun.h, (i, j, e) => gTH * (e <= 1 ? 0.78 : 1), { under: 0, sharp: true, rimIn: 1 });
+  const g0 = gS.guns[0] || { z0: 2, z1: 9 }, bl = g0.z1 - g0.z0 + 1.2; /* (the barrels where the game draws them: 1 px lines either side of the mount's middle, too thin for splitGun to tell apart) */
+  const barrels = P0.barrels.map(x => new THREE.CylinderGeometry(0.42, 0.5, bl, 8).rotateX(Math.PI / 2).translate(x, gTH * 0.55, g0.z0 - 1.2 + bl / 2));
+  const K = { key, len: h, wid: w, hull: hull.geo, hullMat: mk(hull.tex), sup: sup.geo, supMat: mk(sup.tex), grey: new THREE.MeshStandardMaterial({ color: grey, roughness: 0.6, metalness: 0.3 }),
+    fit: fittings.length ? mergeGeo(fittings) : null, cap: caps.length ? mergeGeo(caps) : null, gun: gun.geo, gunMat: mk(gun.tex), barrels: barrels.length ? mergeGeo(barrels) : null, nBarrels: barrels.length,
+    mounts: P0.guns.map(([gx, gz, aim]) => ({ x: gx, z: gz, y: deckAt(cz + gz) - 0.05, aim })), dive: P0.dive || 0,
+    funnelTop: P0.funnel ? new THREE.Vector3(P0.funnel[0] - cx, supDeck + P0.funnel[4] + 1, P0.funnel[1] - cz) : null,
+    hit: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.8 }) };
+  boatKit.set(key, K); return K;
+}
+const capMat = new THREE.MeshStandardMaterial({ color: 0x141416, roughness: 0.9 });
+/* one boat, built from its kit: { grp (turned to the heading), body (rolls and sinks), guns: [{ t, stub, aim }], parts: [[mesh, its own material]] } */
+function boatBuild(K) {
+  const grp = new THREE.Group(), body = new THREE.Group(), parts = [], add = (par, g, m) => { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; par.add(q); parts.push([q, m]); return q; };
+  grp.add(body); add(body, K.hull, K.hullMat); add(body, K.sup, K.supMat);
+  if (K.fit) add(body, K.fit, K.grey); if (K.cap) add(body, K.cap, capMat);
+  const guns = K.mounts.map(m => { const t = new THREE.Group(); add(t, K.gun, K.gunMat); if (K.barrels) add(t, K.barrels, gunMat); t.position.set(m.x, m.y, m.z); body.add(t);
+    const stub = new THREE.Mesh(stubGeo, stubMat); stub.scale.setScalar(0.7); stub.position.set(m.x, m.y + 0.3, m.z); stub.visible = false; body.add(stub); return { t, stub, aim: m.aim }; });
+  return { grp, body, guns, parts };
+}
+function boatHot(o, K, hot) { for (const [q, m] of o.parts) q.material = hot ? K.hit : m; }
+/* the submarine's place in its dive: 1 surfaced, 0 under; -1 under the ice (unseen) */
+const subVis = e => e.st === 'break' ? -1 : e.st === 'under' ? 0 : e.st === 'rise' ? 1 - e.stT / 45 : e.st === 'dive' ? e.stT / 45 : 1;
+function boatFrame(e) {
+  const K = boatKitFor(e.boat); if (!K) return false;
+  let o = boats.get(e.id);
+  if (!o || o.key !== e.boat) { if (o) playRoot.remove(o.grp); o = Object.assign(boatBuild(K), { key: e.boat, lx: e.x, lwy: e.wy, sink: null }); playRoot.add(o.grp); boats.set(e.id, o); }
+  const s = e.mother ? 2 : 1, vis = e.boat === 'sub' ? subVis(e) : 1, ph = info.gf * 0.045 + e.id;
+  o.grp.scale.setScalar(s); o.grp.visible = vis >= 0;
+  o.grp.position.set(X3(e.x), (vis < 1 ? -K.dive * (1 - clamp(vis, 0, 1)) * s : 0) + Math.sin(ph) * 0.12, e.wy);
+  o.grp.rotation.set(0, Math.PI / 2 - e.bh, 0); o.body.rotation.set(Math.sin(ph * 0.7) * 0.012, 0, Math.sin(ph) * 0.025);
+  for (const g of o.guns) { g.t.rotation.y = e.bh - (g.aim === 'tb' ? e.tb : e.ta); g.t.visible = !e.turDead; g.stub.visible = !!e.turDead; }
+  boatHot(o, K, e.hit > 0);
+  o.e = e;
+  /* on the water: the wake at bow and stern while it moves (the submarine's only where it breaks the surface), the funnel's smoke */
+  const mv = Math.hypot(e.x - o.lx, e.wy - o.lwy) > 0.01 || e.boat === 'sub'; o.lx = e.x; o.lwy = e.wy;
+  if (mv && info.gf % 3 === 0 && vis > 0.2) { const c = Math.cos(e.bh), sn = Math.sin(e.bh), L = K.len * s / 2;
+    for (const [k, sp] of [[0.92, 1], [-1.02, 2.2]]) { const a = rnd(-1, 1) * K.wid * s * 0.3; smoke.add({ x: X3(e.x) + c * L * k - sn * a, y: 0.4, z: e.wy + sn * L * k + c * a, vx: -sn * Math.sign(a) * 0.06, vy: 0.01, vz: c * Math.sign(a) * 0.06, life: rnd(30, 50), s0: 2 * sp * s, s1: 6 * sp * s, c: foamCol, drag: 0.97 }); } }
+  if (e.boat === 'sub' && vis === 0 && info.gf % 5 === 0) smoke.add({ x: X3(e.x) + Math.cos(e.bh) * 2, y: 0.4, z: e.wy + Math.sin(e.bh) * 2, vx: 0, vy: 0.01, vz: 0, life: 40, s0: 1.2, s1: 3.5, c: foamCol, drag: 0.97 });
+  if (K.funnelTop && info.gf % 5 === 0) { const v = K.funnelTop.clone(); o.body.localToWorld(v); smoke.add({ x: v.x, y: v.y, z: v.z, vx: rnd(-0.05, 0.05), vy: rnd(0.2, 0.3), vz: rnd(-0.05, 0.05) - 0.08, life: rnd(60, 90), s0: 2.5, s1: 10, c: smokeCol(lvNight), drag: 0.98, air: true }); }
+  return true;
+}
+/* a boat sunk (the game's wreck): it lists, tips by the bow or the stern (as the game's sinking hull turns one way) and goes down, burning
+   at first, bubbles and an oil slick where it went (the game's: 22 px wide for a destroyer, 16 a submarine, 10 a PT boat) */
+function boatSink(id) {
+  const o = boats.get(id); if (!o || o.sink) return;
+  const big = o.key === 'destroyer';
+  o.sink = { t: 0, gf: info.gf, max: big ? 300 : 200, dir: rnd() < 0.5 ? -1 : 1, list: rnd(-1, 1) };
+  for (const g of o.guns) { g.t.visible = false; g.stub.visible = true; }
+  const p = o.grp.position, m = new THREE.Mesh(decalGeo, oilMat); m.position.set(p.x, 0.12, p.z); m.scale.setScalar(2); m.renderOrder = 3; playRoot.add(m);
+  wrecks.push({ x: p.x, y: 0.1, wy: p.z, t: 0, m, gf: info.gf, oil: true, r: big ? 22 : o.key === 'sub' ? 16 : 10 });
+}
+function boatsSweep(seen) {
+  for (const [id, o] of boats) {
+    if (seen.has(id)) continue;
+    if (!o.sink) { playRoot.remove(o.grp); boats.delete(id); continue; }
+    const S = o.sink, n = info.gf - S.gf; S.gf = info.gf; if (n <= 0) continue; S.t += n;
+    const f = Math.min(1, S.t / S.max), K = boatKitFor(o.key), s = o.grp.scale.x, L = K.len * s;
+    o.body.rotation.set(S.dir * Math.min(0.5, f * 1.4) * (L > 60 ? 0.7 : 1), 0, S.list * Math.min(0.25, f * 0.8));
+    o.grp.position.y = -Math.pow(f, 1.6) * L * 0.55;
+    boatHot(o, K, false);
+    const p = o.grp.position;
+    if (S.t < S.max * 0.45 && S.t % 2 === 0) fire.add({ x: p.x + rnd(-2, 2), y: Math.max(0.5, p.y + K.wid * 0.3), z: p.z + rnd(-L, L) * 0.3, vx: 0, vy: rnd(0.1, 0.3), vz: 0, life: rnd(12, 20), s0: rnd(3, 5), s1: 1, c: fireCol, drag: 0.9 });
+    if (S.t % 3 === 0) smoke.add({ x: p.x + rnd(-2, 2), y: 1, z: p.z + rnd(-L, L) * 0.35, vx: 0, vy: rnd(0.25, 0.45), vz: 0, life: rnd(60, 90), s0: 3, s1: 13, c: blackSmoke, drag: 0.985 });
+    if (S.t % 4 === 0) smoke.add({ x: p.x + rnd(-K.wid, K.wid) * 0.6, y: 0.3, z: p.z + rnd(-L, L) * 0.4, vx: 0, vy: 0.01, vz: 0, life: rnd(25, 40), s0: 1.5, s1: 4, c: foamCol, drag: 0.95 });
+    if (f >= 1) { playRoot.remove(o.grp); boats.delete(id); }
+  }
+}
+
 /* ================= the ship, effects */
 let ship = null, shipBank = 0, lastPX = null;
 const rings = [], clouds = [];
@@ -1072,6 +1225,8 @@ function readEvents() {
     if (e.k === 'boom') { if (budget-- <= 0) continue; const g = e.layer === 'g'; explodeAt(e.x, e.wy, g ? Math.max(0.5, hAt(e.x, e.wy)) + 3 : FLY, e.size, g); }
     else if (e.k === 'dmg') groundDamage(e.x, e.wy, e.r);
     else if (e.k === 'nova') nova(e.x, e.wy);
+    else if (e.k === 'splash') splashAt(e.x, e.wy, e.size);
+    else if (e.k === 'sink') boatSink(e.id);
   }
   ev.length = 0;
 }
@@ -1185,6 +1340,7 @@ function draw() {
     let alt = e.air ? FLY + (e.boss ? 8 : 0) : e.surface ? 0.8 : Math.max(hAt(e.x, e.wy), hAt(e.x - e.hw, e.wy), hAt(e.x + e.hw, e.wy), 0.3) + 1.2;
     if (e.onCv && CV) alt = e.onCv === 'gun' ? (CV_DT - 2) * CV.s + 0.4 : lerp(CV_DT * CV.s + 0.4, FLY, Math.min(1, e.cvAir / 30)); /* (on the carrier: the guns on their sponsons, the planes on the deck until they climb away) */
     if (e.car && trainFrame(e)) { const c0 = cards.get(e.id); if (c0) { playRoot.remove(c0.grp); cards.delete(e.id); } continue; }
+    if (e.boat && boatFrame(e)) { const c0 = cards.get(e.id); if (c0) { playRoot.remove(c0.grp); cards.delete(e.id); } continue; }
     if (e.tank && tankFrame(e)) { const c0 = cards.get(e.id); if (c0) { playRoot.remove(c0.grp); cards.delete(e.id); } continue; }
     if (e.plane && planeFrame(e, e.air || e.onCv ? alt : alt + 0.6)) { const c0 = cards.get(e.id); if (c0) { playRoot.remove(c0.grp); cards.delete(e.id); } continue; }
     let c = cards.get(e.id);
@@ -1195,7 +1351,7 @@ function draw() {
   }
   for (const [id, c] of cards) if (!seen.has(id)) { playRoot.remove(c.grp); cards.delete(id); }
   cvGunsSweep(seen);
-  planesSweep(seen); tanksSweep(seen); trainsSweep(seen);
+  planesSweep(seen); tanksSweep(seen); trainsSweep(seen); boatsSweep(seen); wrecksFrame();
   if (boss3 && !bossE) { boss3.sink = Math.max(boss3.sink, 0.01); boss3.grp.position.y -= 0.05; if (boss3.grp.position.y < -14) { playRoot.remove(boss3.grp); boss3 = null; } }
   /* the ship */
   const p = info.p;
@@ -1271,9 +1427,9 @@ function loop(now) {
   keepChunks(2); hud(); draw();
 }
 if (SHOWROOM) import('./showroom.js').then(m => m.default({ THREE, scene, camera, renderer, composer, bloom, stage, sun, hemi, get B() { return B; }, get water() { return water; }, loadEl, loadText, resize,
-  loftSprite, playerModel, planeKitFor, tankKitFor, tankBuild, tankHot, trainKitFor, trainBuild, carrierModel, aaMount, leviathan, setLook, M, atlas, actx, atlasTex, cvx, cvTex, CV_CW, CV_CH, CV_DT, playRoot, fire, smoke }));
+  loftSprite, playerModel, planeKitFor, tankKitFor, tankBuild, tankHot, trainKitFor, trainBuild, boatKitFor, boatBuild, boatHot, carrierModel, aaMount, leviathan, setLook, M, atlas, actx, atlasTex, cvx, cvTex, CV_CW, CV_CH, CV_DT, playRoot, fire, smoke }));
 else requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, get boss3() { return boss3; }, get ship() { return ship; }, get carrier3() { return carrier3; }, cvGuns, planes, tanks, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw };
+window.__fv3 = { opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, get boss3() { return boss3; }, get ship() { return ship; }, get carrier3() { return carrier3; }, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw };

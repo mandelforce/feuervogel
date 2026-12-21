@@ -1,6 +1,20 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Three.js demo, the boats in 3D (owner: "Let's do the boats next"). The PT boat, the destroyer and the submarine are 3D models instead of stacked cards, each lofted from its own bow-south art.
+  - **The hull:** lofted to its deck, which rises to the bow (the destroyer's forecastle), with a bulwark along its outline; its bottom goes on below the waterline under the see-through sea.
+  - **The superstructure:** the boxes the game paints, lofted again on the deck: the PT boat's cabin, the destroyer's deckhouse and bridge, the submarine's conning tower.
+  - **Fittings:** the destroyer's oval funnel with its black cap, and a mast with a yard; the submarine's periscopes.
+  - **The guns:** the mount lofted from the game's gun art, its twin barrels round, where the game draws them. Each gun turns to the game's aim (the destroyer's two on their own, `e.ta` and `e.tb`); a gun shot off leaves a stub.
+  - **On the water:** they bob and roll a little, leave a wake at bow and stern while moving, and the destroyer's funnel smokes. The submarine dives and surfaces as the game's does; under the water only its periscope shows, with a little foam.
+  - **Sunk:** the model lists and tips by the bow or the stern, burns, and goes down over the game's own time (300 frames for a destroyer, 200 for the others), bubbles rising and an oil slick spreading to the game's size. `bridge.js` hooks the boats' `wreck` and sends a `sink` event.
+  - **The showroom** has a BOATS group, on the sea (26 models in all).
+  - **Tests:** `tests/threejs-demo.mjs` (now 53 checks) spawns each boat and a diving submarine. It checks that they are 3D models, lie as the game draws them, and turn every gun to its aim; that the submarine is under the water when it dives; and that a boat sunk goes down, then from the scene.
+- Three.js demo, planes shot down (owner: "when planes are hit once in the original, their wings catch fire and they explode on impact with the ground"). As in the game: a plane hit once goes down spinning.
+  - **Its wings burn:** flames at the wingtip of the 3D model (one wing at once, the other from frame 25, as the game's flames), following the model's roll and spin, each wing trailing black smoke.
+  - **It hits the ground:** the explosion at ground level, then a wreck where it hit: a scorch mark, a fire dying down and a column of black smoke (the game's crater smokes for 160 frames).
+  - **At sea:** a splash (spray, a ring of foam) and an oil slick spreading where it went in; `bridge.js` hooks the game's `splash()` and asks the game whether the ground is water (`B.water`).
+  - **Tests:** `tests/threejs-demo.mjs` (now 49 checks) shoots a fighter down and checks the flames at its wings while it falls, and the wreck (on land) or the oil slick (at sea) where it hits.
 - Three.js demo, the trains in 3D (owner: "Do the trains next"). Every train car is a 3D model instead of stacked cards. Each is its own nose-south art lofted onto an underframe with wheels at the art's axles, to a profile per car:
   - **The steam engine:** the coal tender, the cab with its roof, the running boards, the cowcatcher, big driving wheels. Its boiler is a real cylinder with three bands, a gold steam dome, a sand dome and the stack, coloured from the art. Its stack smokes while it runs.
   - **The armoured diesel:** its hood bevelled at the edges, its two gun boxes raised.
