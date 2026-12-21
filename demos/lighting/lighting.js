@@ -88,11 +88,16 @@ const WCOL = {}; for (const k in WPN) WCOL[k] = rgbOf(WPN[k].ramp[3]);
 
 /* ---------- buffers ---------- */
 let L, lx, A, ax, q = 0, CW = 0, CHh = 0, LW = 0, LH = 0;
+/* The view: what the player sees of the canvas the frame is drawn on. Usually all of it. In Vogelfrei the world is drawn on its own
+   canvas, twice as wide as the screen, and the screen shows a window of it (VF.cam): the light covers that window only (CW wide, from VX0). */
+let VX0 = 0, VX = 0;
+const view = () => { const tc = ctx.canvas, vf = typeof VF !== 'undefined' && VF.on && tc === VF.cv; return vf ? { tc, x0: vfCam(), w: SW } : { tc, x0: 0, w: tc.width }; };
+const litX = v => v.x0 + Math.round(v.w * opts.split); /* the compare line, on the drawing canvas */
 let Lmode = -1;
 function buffers() { /* retro 1 and 2: a quarter-size light, enlarged in blocks; 3: half size, dithered */
   const R = opts.retro | 0, qq = R === 1 || R === 2 ? 0.25 : R === 3 ? 0.5 : opts.quality === 0 ? 0.25 : 0.5;
-  if (qq === q && CW === cv.width && CHh === cv.height && Lmode === R) return;
-  q = qq; CW = cv.width; CHh = cv.height; LW = Math.ceil(CW * q); LH = Math.ceil(CHh * q); Lmode = R;
+  const v = view(); if (qq === q && CW === v.w && CHh === v.tc.height && Lmode === R) return;
+  q = qq; CW = v.w; CHh = v.tc.height; LW = Math.ceil(CW * q); LH = Math.ceil(CHh * q); Lmode = R;
   [L, lx] = mkc(LW, LH); [A, ax] = mkc(CW, CHh); /* (OPT reads back cheaply, which retro 2 and 3 need) */
 }
 /* retro 2 (banded) and 3 (dithered): the light's strength in hard steps, its colour kept */
@@ -105,7 +110,7 @@ function stepLight(R) {
 
 /* ---------- drawing lights into L ---------- */
 let ox = 0, oy = 0, nLights = 0, amp = 1;
-const onScreen = (x, y, r) => !(x + r < 0 || x - r > CW || y + r < 0 || y - r > CHh);
+const onScreen = (x, y, r) => !(x + r < VX || x - r > VX + CW || y + r < 0 || y - r > CHh);
 function light(x, y, r, col, a) {
   a *= amp; if (a <= 0.01 || r < 1) return; x += ox; y += oy; if (!onScreen(x, y, r)) return;
   lx.globalAlpha = Math.min(1, a); lx.drawImage(glow(col), (x - r) * q, (y - r) * q, 2 * r * q, 2 * r * q); nLights++;
@@ -123,7 +128,7 @@ function coneLight(x, y, ang, len, a) {
   x += ox; y += oy; lx.save(); lx.globalAlpha = Math.min(1, a * amp); lx.translate(x * q, y * q); lx.rotate(ang); lx.scale(len / 160 * q, len / 160 * q);
   lx.drawImage(cone(), 0, -32); lx.restore(); nLights++;
 }
-function screenLight(col, a) { lx.globalAlpha = Math.min(1, a * amp); lx.fillStyle = `rgb(${col})`; lx.fillRect(0, 0, LW, LH); }
+function screenLight(col, a) { lx.globalAlpha = Math.min(1, a * amp); lx.fillStyle = `rgb(${col})`; lx.fillRect(VX, 0, LW, LH); }
 const flick = (seed, sp = 0.31) => 0.82 + 0.12 * Math.sin(gf * sp + seed) + 0.06 * Math.sin(gf * 0.77 + seed * 2.3);
 const hsh = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 
@@ -279,12 +284,12 @@ function hookShadows() {
     realShadow(s, x, y, ox0, oy0, a, k);
     if (!opts.blastShadows || !casters.length || !live() || !s || !s.k) return;
     const plane = inAir || (player && x === player.x && y === player.y) || (p2 && x === p2.x && y === p2.y); if (!plane) return;
-    const sx = Math.round(cv.width * opts.split); if (sx >= cv.width) return;
+    const v = view(), sx = litX(v); if (sx >= v.x0 + v.w) return;
     for (const c of casters) { let dx, dy, st;
       if (c.dir) { dx = c.dir[0]; dy = c.dir[1]; st = c.s; }
       else { dx = x - c.x; dy = y - c.y; const d = Math.hypot(dx, dy); if (d > c.r || d < 2) continue; dx /= d; dy /= d; st = c.s * (1 - d / c.r); }
       const len = c.dir ? 26 : 8 + 26 * st; let ox2 = dx * len; const oy2 = dy * len; if (run.sortie && run.sortie.moon) ox2 = -ox2; /* (shadow() mirrors it there) */
-      const T = ctx.getTransform(); ctx.save(); ctx.beginPath(); ctx.rect(sx - T.e, -T.f, cv.width, cv.height); ctx.clip();
+      const T = ctx.getTransform(); ctx.save(); ctx.beginPath(); ctx.rect(sx - T.e, -T.f, v.x0 + v.w - sx, v.tc.height); ctx.clip();
       realShadow(s, x, y, ox2, oy2, Math.min(0.6, 0.55 * st + 0.05), k); ctx.restore(); }
   };
 }
@@ -294,46 +299,48 @@ let msAvg = 0, frames = 0;
 function pass() {
   if (!live()) return;
   const t0 = performance.now(); buffers(); wBuilt = 0; track();
-  const T = ctx.getTransform(), d = opts.dark, exact = opts.quality === 2; ox = T.e; oy = T.f; nLights = 0;
+  const T = ctx.getTransform(), d = opts.dark, exact = opts.quality === 2, v = view(), tc = v.tc; VX0 = v.x0; VX = 0; ox = T.e - VX0; oy = T.f; nLights = 0;
   const R = opts.retro | 0, sprite = R === 4, smooth = R === 0;
   amp = sprite ? Math.min(1, 0.95 * opts.intensity * (opts.ampK / 0.9) * (0.6 + d)) : exact ? 1 : Math.min(1, opts.ampK * opts.intensity * (0.55 + d));
   if (!sprite) { lx.globalAlpha = 1; lx.globalCompositeOperation = 'source-over'; lx.fillStyle = '#000'; lx.fillRect(0, 0, LW, LH);
     lx.globalCompositeOperation = 'lighter'; gather(); lx.globalAlpha = 1; lx.globalCompositeOperation = 'source-over'; if (R === 2 || R === 3) stepLight(R); }
-  const sx = Math.round(CW * opts.split), w = CW - sx;
+  const sx = litX(v), w = VX0 + CW - sx;
   if (w > 0) {
     if (exact && !sprite) { /* A = the light x the frame */
       ax.globalCompositeOperation = 'source-over'; ax.globalAlpha = 1; ax.imageSmoothingEnabled = smooth; ax.drawImage(L, 0, 0, LW, LH, 0, 0, CW, CHh);
-      ax.globalCompositeOperation = 'multiply'; ax.drawImage(cv, 0, 0); }
+      ax.globalCompositeOperation = 'multiply'; ax.drawImage(tc, VX0, 0, CW, CHh, 0, 0, CW, CHh); }
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.beginPath(); ctx.rect(sx, 0, w, CHh); ctx.clip(); ctx.imageSmoothingEnabled = true;
     if (opts.powerCuts && opts.lamps && cuts.length) { /* the baked lamps of a cut district: darkened over */
       const S = run.sortie, P = S && S.plan && S.planFor === world.stageBaseP ? S.plan : null, sc = Math.floor(world.scroll);
       if (P && P.lights) for (const l of P.lights) { if (!(l.r > 0) || !l.c) continue; const wy = S.planY0 - l.y, sy = wy + sc + oy; if (sy < -30 || sy > CHh + 30) continue; const c = cutAt(l.x, wy); if (!c || gf - c.t < 40) continue;
-        const r = Math.max(6, l.r * 0.9); ctx.globalAlpha = Math.min(1, (gf - c.t - 40) / 30) * 0.85; ctx.drawImage(darkSpot(), l.x + ox - r, sy - r, r * 2, r * 2); }
+        const r = Math.max(6, l.r * 0.9); ctx.globalAlpha = Math.min(1, (gf - c.t - 40) / 30) * 0.85; ctx.drawImage(darkSpot(), l.x + T.e - r, sy - r, r * 2, r * 2); }
       ctx.globalAlpha = 1; }
     if (d > 0) { ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = `rgb(${ambient(d).join(',')})`; ctx.fillRect(sx, 0, w, CHh); }
     if (sprite) { /* retro 4: no light buffer and no blending of the whole screen; the lights go straight onto the frame, in blocks */
-      const keep = [lx, q, LW, LH]; lx = ctx; q = 1; LW = CW; LH = CHh; spriteMode = true;
+      const keep = [lx, q, LW, LH]; lx = ctx; q = 1; LW = CW; LH = CHh; ox = T.e; VX = VX0; spriteMode = true;
       ctx.imageSmoothingEnabled = false; ctx.globalCompositeOperation = 'lighter'; gather();
-      [lx, q, LW, LH] = keep; spriteMode = false; ctx.globalAlpha = 1; }
+      [lx, q, LW, LH] = keep; ox = T.e - VX0; VX = 0; spriteMode = false; ctx.globalAlpha = 1; }
     else if (exact) { const gain = opts.intensity * (1 + 4 * d) * (opts.ampK / 0.6); let n = 1; ax.globalCompositeOperation = 'lighter';
       while (n < gain) { ax.drawImage(A, 0, 0); n *= 2; }
-      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = gain / n; ctx.drawImage(A, 0, 0); }
-    else { ctx.imageSmoothingEnabled = smooth; ctx.globalCompositeOperation = 'color-dodge'; ctx.drawImage(L, 0, 0, LW, LH, 0, 0, CW, CHh); ctx.globalAlpha = 1; }
-    if (opts.bloom && !sprite) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, (0.22 + 0.3 * d) * opts.intensity * (opts.ampK / 0.6) / amp); ctx.drawImage(L, 0, 0, LW, LH, 0, 0, CW, CHh); }
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = gain / n; ctx.drawImage(A, VX0, 0); }
+    else { ctx.imageSmoothingEnabled = smooth; ctx.globalCompositeOperation = 'color-dodge'; ctx.drawImage(L, 0, 0, LW, LH, VX0, 0, CW, CHh); ctx.globalAlpha = 1; }
+    if (opts.bloom && !sprite) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, (0.22 + 0.3 * d) * opts.intensity * (opts.ampK / 0.6) / amp); ctx.drawImage(L, 0, 0, LW, LH, VX0, 0, CW, CHh); }
     ctx.restore();
   }
-  if (sx > 0 && sx < CW) { /* the divide between today's look (left) and the lit one (right) */
+  if (sx > VX0 && sx < VX0 + CW) { /* the divide between today's look (left) and the lit one (right) */
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = 'rgba(255,240,210,0.75)'; ctx.fillRect(sx, 0, 1, CHh);
-    if (sx > 30) textS('TODAY', sx - 4, 28, '#c8c0ec', 1, 'right'); if (CW - sx > 26) textS('LIT', sx + 5, 28, '#ffd27a', 1, 'left'); ctx.restore(); }
+    if (sx - VX0 > 30) textS('TODAY', sx - 4, 28, '#c8c0ec', 1, 'right'); if (VX0 + CW - sx > 26) textS('LIT', sx + 5, 28, '#ffd27a', 1, 'left'); ctx.restore(); }
   const ms = performance.now() - t0; msAvg = frames ? msAvg * 0.95 + ms * 0.05 : ms;
-  if (++frames % 30 === 0) toParent({ stats: { ms: msAvg, fps: fpsShown, lights: nLights, light: (opts.retro | 0) === 4 ? 'none (sprites)' : LW + '×' + LH, canvas: CW + '×' + CHh, lowFX } });
+  if (++frames % 30 === 0) toParent({ stats: { ms: msAvg, fps: fpsShown, lights: nLights, light: (opts.retro | 0) === 4 ? 'none (sprites)' : LW + '×' + LH, canvas: CW + '×' + CHh + (VX0 || tc.width !== CW ? ` (a window of the ${tc.width} px wide world)` : ''), lowFX } });
 }
 
 /* ---------- the run: a scene flown by the test bot, which cannot die ---------- */
 function clearKeys() { for (const k of ['arrowleft', 'arrowright', 'arrowup', 'arrowdown']) keys[k] = false; }
 function startScene() {
   if (app.booting) finishBoot();
-  settings.diff = 1; startEnigma(SC.level, false, SC.loops); acc = 0; last = performance.now();
+  settings.diff = 1;
+  if (window.__lightVF) { settings.vfLevel = SC.level; vfSetup(); } else vfOff(); /* Vogelfrei: the same level in the wide world */
+  startEnigma(SC.level, false, SC.loops); acc = 0; last = performance.now();
   flashes = []; hot = []; waves = []; embers = []; muzz = []; cuts = []; casters = []; genAt.clear(); screenF = 0; novaAt = null;
 }
 /* The demo must not touch a player's saves: on the game's own site it shares their storage. From here on, writes stay in memory. */
