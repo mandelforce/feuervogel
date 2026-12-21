@@ -20,7 +20,7 @@
    check(kitId, sortie) -> [] or the list of broken rules (gate 1). composeSortie only returns a sortie that passes it. */
 (function (root) {
 'use strict';
-const VERSION = 8; // composeVersion: raise it with any change that alters what a date gives (the kits, the walk, the hash use); anything keyed by date uses date + version
+const VERSION = 9; // composeVersion: raise it with any change that alters what a date gives (the kits, the walk, the hash use); anything keyed by date uses date + version
 const CH_S = 174; // frames the level scrolls one chunk (measured: the boss trigger comes 2.9 s per chunk after the start, tests/daily-baseline.json)
 
 // The game's sortieHash, bit for bit (tests/compose.mjs compares the two): a pure hash of two integers, 0 <= result < 1.
@@ -371,7 +371,8 @@ KITS.night = { id: 'night', level: 3, preset: 'longNight', params: {}, arena: 0,
     industrial_light: { len: [5, 7], max: 1, heat: 0.6, built: 0.63 } },
   fixedBuilt: { beach_fortified: 0.2, industrial_power: 0.77, rail_corridor: 0.25, station_marshalling: 0.45 },
   follows: {},
-  enc: { industrial_power: [{ id: 'refineryraid', at: 1, end: 2, frames: 1000 }], industrial_light: [{ id: 'searchnet', at: 0, end: 1, frames: 1000 }], rail_corridor: [{ id: 'nightconvoy', at: 1, end: 2, frames: 1100 }] }, /* (the Campaign's own: the refinery raid and the searchlight net (its timetable, TT_ENC), the first loop's night convoy; frames from TT_ENC) */
+  enc: { industrial_power: [{ id: 'refineryraid', at: 1, end: 2, frames: 1000 }], industrial_light: [{ id: 'searchnet', at: 0, end: 1, frames: 1000 }], rail_corridor: [{ id: 'nightconvoy', at: 1, end: 2, frames: 1100 }],
+    airbase_searchlight: [{ id: 'scramble', at: 1, end: 2, frames: 1100 }], city_small: [{ id: 'burningtown', at: 0, end: 1, frames: 1100 }], station_marshalling: [{ id: 'yardraid', at: 0, end: 3, frames: 1100 }] }, /* (the Campaign's own: the refinery raid and the searchlight net (its timetable, TT_ENC), the first loop's night convoy; and three new ones for the stretches that had none (composer 9; plan section 12): NIGHT SCRAMBLE over the airbase, BURNING TOWN, YARD RAID; frames from TT_ENC) */
   dials: { global: { trees: [0.4, 1.8], lotChance: [0.02, 0.15] },
     seg: { industrial_power: { damage: [0.4, 1.6] }, farmland: { urban: [-0.05, 0.2] }, city_small: { urban: [-0.2, 0.2], damage: [0.4, 1.6] }, airbase_searchlight: { damage: [0.4, 1.6] }, industrial_light: { urban: [-0.2, 0.15], damage: [0.4, 1.6] } },
     int: [], strong: ['damage', 'urban', 'trees'] } }; /* (the night's dials, as the city's (CityGen NIGHT_DIALS, read by nightFromSegs): a stretch's density (an offset) and damage (a factor), how wooded the land is, how many vacant lots; farmland may grow into a hamlet, the town and the works may be smaller or larger, and anything may burn more or less) */

@@ -6163,7 +6163,7 @@ root.CityGen = CityGen;
    check(kitId, sortie) -> [] or the list of broken rules (gate 1). composeSortie only returns a sortie that passes it. */
 (function (root) {
 'use strict';
-const VERSION = 8; // composeVersion: raise it with any change that alters what a date gives (the kits, the walk, the hash use); anything keyed by date uses date + version
+const VERSION = 9; // composeVersion: raise it with any change that alters what a date gives (the kits, the walk, the hash use); anything keyed by date uses date + version
 const CH_S = 174; // frames the level scrolls one chunk (measured: the boss trigger comes 2.9 s per chunk after the start, tests/daily-baseline.json)
 
 // The game's sortieHash, bit for bit (tests/compose.mjs compares the two): a pure hash of two integers, 0 <= result < 1.
@@ -6514,7 +6514,8 @@ KITS.night = { id: 'night', level: 3, preset: 'longNight', params: {}, arena: 0,
     industrial_light: { len: [5, 7], max: 1, heat: 0.6, built: 0.63 } },
   fixedBuilt: { beach_fortified: 0.2, industrial_power: 0.77, rail_corridor: 0.25, station_marshalling: 0.45 },
   follows: {},
-  enc: { industrial_power: [{ id: 'refineryraid', at: 1, end: 2, frames: 1000 }], industrial_light: [{ id: 'searchnet', at: 0, end: 1, frames: 1000 }], rail_corridor: [{ id: 'nightconvoy', at: 1, end: 2, frames: 1100 }] }, /* (the Campaign's own: the refinery raid and the searchlight net (its timetable, TT_ENC), the first loop's night convoy; frames from TT_ENC) */
+  enc: { industrial_power: [{ id: 'refineryraid', at: 1, end: 2, frames: 1000 }], industrial_light: [{ id: 'searchnet', at: 0, end: 1, frames: 1000 }], rail_corridor: [{ id: 'nightconvoy', at: 1, end: 2, frames: 1100 }],
+    airbase_searchlight: [{ id: 'scramble', at: 1, end: 2, frames: 1100 }], city_small: [{ id: 'burningtown', at: 0, end: 1, frames: 1100 }], station_marshalling: [{ id: 'yardraid', at: 0, end: 3, frames: 1100 }] }, /* (the Campaign's own: the refinery raid and the searchlight net (its timetable, TT_ENC), the first loop's night convoy; and three new ones for the stretches that had none (composer 9; plan section 12): NIGHT SCRAMBLE over the airbase, BURNING TOWN, YARD RAID; frames from TT_ENC) */
   dials: { global: { trees: [0.4, 1.8], lotChance: [0.02, 0.15] },
     seg: { industrial_power: { damage: [0.4, 1.6] }, farmland: { urban: [-0.05, 0.2] }, city_small: { urban: [-0.2, 0.2], damage: [0.4, 1.6] }, airbase_searchlight: { damage: [0.4, 1.6] }, industrial_light: { urban: [-0.2, 0.15], damage: [0.4, 1.6] } },
     int: [], strong: ['damage', 'urban', 'trees'] } }; /* (the night's dials, as the city's (CityGen NIGHT_DIALS, read by nightFromSegs): a stretch's density (an offset) and damage (a factor), how wooded the land is, how many vacant lots; farmland may grow into a hamlet, the town and the works may be smaller or larger, and anything may burn more or less) */
@@ -7296,7 +7297,7 @@ function rsRun(o, k, fn) { const po = rsObj, pk = rsKey; rsObj = o; rsKey = k; t
 const onStream = (on, fn) => function (...a) { const was = simOn; simOn = on; try { return fn.apply(this, a); } finally { simOn = was; } };
 // fx(): run a visual-effect block on the free stream. Used where an effect only runs when lowFX is off (a speed setting that differs between devices).
 const fx = fn => onStream(false, fn)();
-const VERSION = '1.2.6.111'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
+const VERSION = '1.2.6.112'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
 const FRAME2 = document.documentElement.classList.contains('standalone') ? 0 : 12; // the 6px frame on both sides (none in the Home Screen app)
 /* W: the width of the world the game is flown in; SW: the screen's (the canvas, the HUD, the menus). They are the same 224, except in the Vogelfrei demo
    (VF, Settings > Vogelfrei demo), whose world is twice as wide: W is 448 while it runs, and the screen shows a 224 px window of it (vfCam). */
@@ -23224,6 +23225,26 @@ ENC.basebreak = { name: 'THE BASE', len: 1100, max: 2200, rest: 180, budget: [22
   { t: 0, do: 'flak', x: [0.06, 0.38], wait: 240 }, { t: 0, do: 'flak', x: [0.62, 0.94], wait: 240 }, { when: 'seen', of: [0, 1], at: 0.15, by: 420, do: 'formation', x: 0.5, needAll: true }, { after: 90, do: 'formation', x: 0.5, diff: [1, 2] },
   { t: 500, do: 'tankers', n: 2, wait: 300 }, { after: 150, do: 'bomber', x: 0.3 }, { after: 120, do: 'dive', n: 5, x: 0.7, diff: [1, 2] }, { t: 860, do: 'chase' }, { t: 1100, do: 'pod', x: 0.5, own: false }] };
 TT_ENC.basebreak = 1100;
+/* The Daily Sortie's night kit (docs/composed-plan-builder-plan.md section 12; owner: "Add night encounters for the airbase, town and yard"): three encounters for the night's stretches that had none,
+   on the patterns above and from the existing verbs only. Only a composed night names them. NIGHT SCRAMBLE over the searchlight airbase: a flak gun at each edge of the field, its fighters
+   sweep in from one side and then the other, a Heavy holds over the runway (THE ANVIL's), a formation and a dive. BURNING TOWN over the small town: tanks in its streets, a strafing run low
+   over the fires, tankers and a bomber, then more tanks and a dive. YARD RAID in the marshalling yard: guns between the tracks, tankers and tanks along the yard's roads, a formation once
+   the guns are in sight (SEARCHLIGHT NET's), a bomber and a dive. */
+ENC.scramble = { name: 'NIGHT SCRAMBLE', len: 1100, max: 2200, rest: 180, budget: [22, 30, 36], biomes: ENC_LAND, holds: { air: true, pod: true, ground: false }, ev: [
+  { t: 0, do: 'flak', x: [0.04, 0.4], wait: 240 }, { t: 0, do: 'flak', x: [0.6, 0.96], wait: 240 },
+  { t: 120, do: 'sweep', i: 0, side: -1 }, { after: 11, do: 'sweep', i: 1, side: -1 }, { after: 11, do: 'sweep', i: 2, side: -1 }, { after: 11, do: 'sweep', i: 3, side: -1, diff: [1, 2] },
+  { t: 260, do: 'sweep', i: 0, side: 1 }, { after: 11, do: 'sweep', i: 1, side: 1 }, { after: 11, do: 'sweep', i: 2, side: 1 }, { after: 11, do: 'sweep', i: 3, side: 1, diff: [1, 2] },
+  { t: 400, do: 'heavy', x: 0.5, hold: 0.28, holdT: 420 }, { t: 560, do: 'formation', x: 0.3, diff: [1, 2] }, { t: 720, do: 'dive', n: 5, x: 0.7 }, { t: 880, do: 'chase' }, { t: 1080, do: 'pod', x: 0.5, own: false }] };
+TT_ENC.scramble = 1100;
+ENC.burningtown = { name: 'BURNING TOWN', len: 1100, max: 2200, rest: 180, budget: [22, 30, 36], biomes: ENC_LAND, holds: { air: true, pod: true, ground: true }, ev: [
+  { t: 0, do: 'convoy', wait: 240 }, { t: 0, do: 'flak', x: [0.04, 0.96], wait: 300 },
+  { t: 160, do: 'strafer', i: 0 }, { after: 16, do: 'strafer', i: 1 }, { after: 16, do: 'strafer', i: 2 }, { after: 16, do: 'strafer', i: 3, diff: [1, 2] }, { after: 16, do: 'strafer', i: 4, diff: [1, 2] },
+  { t: 420, do: 'tankers', n: 2, wait: 300 }, { t: 540, do: 'bomber', x: 0.5 }, { t: 680, do: 'convoy', diff: [1, 2], wait: 240 }, { t: 760, do: 'dive', n: 5, x: 0.4 }, { t: 900, do: 'chase' }, { t: 1100, do: 'pod', x: 0.5, own: false }] };
+TT_ENC.burningtown = 1100;
+ENC.yardraid = { name: 'YARD RAID', len: 1000, max: 2000, rest: 180, budget: [22, 30, 36], biomes: ENC_LAND, holds: { air: true, pod: true, ground: true }, ev: [
+  { t: 0, do: 'flak', x: [0.04, 0.45], wait: 240 }, { t: 0, do: 'flak', x: [0.55, 0.96], wait: 240, diff: [1, 2] }, { t: 60, do: 'tankers', n: 2, wait: 300 }, { t: 160, do: 'convoy', wait: 240 },
+  { when: 'seen', of: [0], at: 0.15, by: 420, do: 'formation', x: 0.5 }, { t: 520, do: 'bomber', x: 0.4 }, { t: 600, do: 'tankers', n: 2, diff: [1, 2], wait: 300 }, { t: 680, do: 'dive', n: 5, x: 0.6 }, { t: 820, do: 'chase' }, { t: 1000, do: 'pod', x: 0.5, own: false }] };
+TT_ENC.yardraid = 1100;
 ENC_VERB.rivercon = () => { const S = run.sortie, R = valleyRiver(S); if (!R) return false; const yT = S.planY0 + 34 + Math.floor(world.scroll), kinds = ['tug', 'bargeG', 'bargeF', 'bargeC', 'bargeG']; /* lead (northmost) first */
   let ys = Math.max(R.a + 70, yT + 30), n = 0; const at = [];
   for (let k = kinds.length - 1; k >= 0; k--) { const len = VC.len[kinds[k]]; at[k] = ys + len / 2; ys += len + VC.boatGap; } /* each boat its own length astern of the next */
