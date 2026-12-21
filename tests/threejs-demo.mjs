@@ -196,6 +196,9 @@ const room = await page.evaluate(async () => {
   return { items: out, calls: R.renderer.info.render.calls, loading: document.getElementById('loading').style.display, warn: window.__fv3.B.warn.slice() };
 });
 const roomKeys = ['feuervogel', 'fighter', 'fighterL', 'pfeil', 'pfeilL', 'heavy', 'bomber', 'sower', 'tank', 'htank', 'drillG', 'drillS', 'buechseD', 'buechseN', 'flak', 'carrier', 'leviathan'];
+const tkp = await page.evaluate(() => ['tank', 'htank', 'drillG', 'buechseD'].map(k => { const K = window.__fv3.tankKitFor(k); return { k, len: K.len, deck: +K.deck.toFixed(2), guns: K.guns.length, r: K.guns.map(g => +g.r.toFixed(2)) }; }));
+check('the tanks stand at real proportions (deck at 0.3 of the hull length)', tkp.every(q => q.deck >= q.len * 0.28), tkp);
+check('their guns are barrels of their own (the Drilling has three, none thicker than the art)', tkp.find(q => q.k === 'drillG').guns === 3 && tkp.every(q => q.guns >= 1 && Math.max(...q.r) < 2), tkp);
 check('the showroom has every model so far', roomKeys.every(k => room.items.some(q => q.key === k)), room.items.map(q => q.key));
 check('the showroom builds each of them', room.items.every(q => q.ok && q.inScene && q.meshes > 0), room.items.filter(q => !(q.ok && q.inScene && q.meshes > 0)));
 check("the showroom's carrier and Leviathan are full size, the others in their own pixels", room.items.find(q => q.key === 'carrier').r > 150 && room.items.find(q => q.key === 'leviathan').r > 100 && room.items.find(q => q.key === 'fighter').r < 40, room.items.map(q => q.key + ' ' + q.r));

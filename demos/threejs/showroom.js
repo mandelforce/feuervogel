@@ -62,14 +62,8 @@ export default function showroom(api) {
   };
   const tank = key => () => {
     const K = api.tankKitFor(key); if (!K) return null;
-    const g = new THREE.Group(), hull = new THREE.Mesh(K.hull, K.hullMat[0]), turret = new THREE.Group(); g.add(hull, turret);
-    turret.add(new THREE.Mesh(K.tur, K.turMat)); turret.position.y = K.deck - 0.4;
-    if (K.bg) { const bm = new THREE.Mesh(K.bg, K.bMat); bm.position.y = 0.6; turret.add(bm);
-      const gm = new THREE.MeshStandardMaterial({ color: 0x2a2a32, roughness: 0.5, metalness: 0.5 }), L = K.gunL;
-      const br = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.2, L - 12, 8).rotateX(Math.PI / 2), gm); br.position.set(0, 1.8, 7 + (L - 12) / 2); turret.add(br);
-      const mz = new THREE.Mesh(new THREE.CylinderGeometry(2, 2, 6, 8).rotateX(Math.PI / 2), gm); mz.position.set(0, 1.8, L - 2); turret.add(mz); }
-    shadows(g);
-    return { obj: g, base: K.under, anim: (t, f) => { turret.rotation.y = Math.sin(t * 0.5) * 0.9; hull.material = K.hullMat[(f >> 3) & 1]; } };
+    const o = api.tankBuild(K);
+    return { obj: o.grp, base: K.under, anim: (t, f) => { o.turret.rotation.y = Math.sin(t * 0.5) * 0.9; api.tankHot(o, K, false, (f >> 3) & 1); } };
   };
   const ITEMS = [
     { key: 'feuervogel', group: 'THE PLAYER', name: 'FEUERVOGEL', note: 'The standard Feuervogel, lofted from the game\'s own 37 x 38 sprite: the wings thicken away from their outline, the hull and the canopy rise over the spine, the twin flames burn under the tail where the game draws them.',
@@ -203,11 +197,14 @@ export default function showroom(api) {
     loadText.textContent = 'BUILDING THE MODELS';
     setTimeout(() => {
       B.start(1); setNight(look.night);
-      const k = ITEMS.findIndex(it => it.key === qs.get('item'));
-      show(k < 0 ? 0 : k);
-      loadEl.style.display = 'none';
-      window.__fv3room.ready = true;
-      requestAnimationFrame(frame);
+      /* (the game finishes setting up the level's art a moment after its start: build nothing before it has) */
+      setTimeout(() => {
+        const k = ITEMS.findIndex(it => it.key === qs.get('item'));
+        show(k < 0 ? 0 : k);
+        loadEl.style.display = 'none';
+        window.__fv3room.ready = true;
+        requestAnimationFrame(frame);
+      }, 400);
     }, 30);
   }, 50);
   window.__fv3room = { ready: false, ITEMS, show, get cur() { return cur; }, get model() { return M; }, look, orb, renderer, camera, setNight };
