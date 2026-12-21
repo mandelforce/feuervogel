@@ -19,10 +19,12 @@ if (window.__lightDemo) return; window.__lightDemo = true;
 const SCENES = {
   night: { level: 3, loops: 0 }, moon: { level: 3, loops: 1 }, hammer: { level: 3, loops: 0 }, harbour: { level: 6, loops: 1 }, day: { level: 1, loops: 0 },
 };
-const sceneId = SCENES[window.__lightScene] ? window.__lightScene : 'night', SC = SCENES[sceneId];
+/* or any level: 'lv:<level 1-6>:<loop 0-1>' (the demo page sets window.__lightBoss to start it near its boss) */
+const lvM = /^lv:([1-6]):([01])$/.exec(window.__lightScene || '');
+const sceneId = lvM ? window.__lightScene : SCENES[window.__lightScene] ? window.__lightScene : 'night', SC = lvM ? { level: +lvM[1], loops: +lvM[2] } : SCENES[sceneId];
 /* every option; the demo page sends a preset's values (and the viewer's changes) */
 const opts = { on: true, split: 0.5, dark: 0.55, intensity: 1, quality: 1, bloom: true, auto: true,
-  size: 1.5, linger: 1.6, ampK: 0.9, bulletK: 0.65, retro: 0, wreflect: true,
+  size: 1.5, linger: 1.6, ampK: 0.9, bulletK: 0.65, retro: 0, wreflect: true, reflK: 1,
   explosions: true, shots: true, bullets: true, flashes: true, engines: true, fires: true, lamps: true, search: true,
   flash: true, shock: true, embers: true, blastShadows: true,
   wcolour: true, beams: true, muzzle: true, power: true, hits: true,
@@ -148,10 +150,13 @@ function reflect(x, y, r, col, a) { /* a light over water: a shimmering streak b
 let nShot = 0;
 function shotGround(x, y, r, col, a) {
   if (!opts.wreflect || nShot++ > 48) return;
-  if (waterAt(x, y)) { nRefl++; const wob = Math.sin(gf * 0.33 + y * 0.4 + x) * 1.5;
-    lineLight(x + wob, y + 2, x - wob, y + r * 2.2, Math.max(3, r * 0.5), col, a * 1.1);
-    for (let k = 0; k < 3; k++) { const t = (gf >> 1) + k * 13, gx = x + (hsh(t, x) - 0.5) * r, gy = y + 2 + hsh(y, t) * r * 1.7; light(gx, gy, 2 + hsh(t, k) * 2.5, '255,255,240', a); } }
-  else { light(x, y + 4, r * 1.4, col, a * 0.3); if (hsh(gf >> 1, Math.round(x + y)) > 0.88) light(x + (hsh(gf, x) - 0.5) * r, y + 4 + (hsh(x, gf) - 0.5) * r, 2.5, '255,255,240', a * 0.8); }
+  const K = opts.reflK; if (K <= 0) return;
+  if (waterAt(x, y)) { nRefl++; const wob = Math.sin(gf * 0.33 + y * 0.4 + x) * 1.5, wa = a * K * Math.min(2.5, 1 / Math.max(amp, 0.4)); /* (kept strong when the light is turned down) */
+    lineLight(x + wob, y + 2, x - wob, y + r * 3, Math.max(4, r * 0.75), col, wa * 1.2); /* the coloured streak */
+    lineLight(x - wob * 0.5, y + 3, x + wob * 0.5, y + r * 2.2, Math.max(2, r * 0.25), '255,255,245', wa * 0.9); /* its bright core */
+    light(x, y + r * 0.8, r * 1.6, col, wa * 0.45); /* the water around it, lit */
+    for (let k = 0; k < 4; k++) { const t = (gf >> 1) + k * 13, gx = x + (hsh(t, x) - 0.5) * r * 1.4, gy = y + 2 + hsh(y, t) * r * 2.4; light(gx, gy, 2.5 + hsh(t, k) * 3, '255,255,240', wa * 1.2); } }
+  else { light(x, y + 4, r * 1.4, col, a * 0.3 * K); if (hsh(gf >> 1, Math.round(x + y)) > 0.88) light(x + (hsh(gf, x) - 0.5) * r, y + 4 + (hsh(x, gf) - 0.5) * r, 2.5, '255,255,240', a * 0.8 * K); }
 }
 
 /* ---------- what this pass remembers between frames (its own, never the game's) ---------- */
@@ -161,10 +166,15 @@ function track() {
   const sc = Math.floor(world.scroll);
   /* new explosions: a flash, a hot core that fades slowly, a shockwave, embers on the ground */
   for (const p of world.parts) { if (p.kind !== 'fx' || p.delay > 0 || seen.has(p)) continue; seen.add(p);
-    const si = p.si | 0;
-    if (hot.length < 24) hot.push({ x: p.x, y: p.y, wy: p.y - sc, g: p.layer === 'g', si, t: gf, life: Math.round((40 + si * 30) * opts.linger) });
-    if (si >= 2) screenF = Math.max(screenF, si === 3 ? 0.8 : 0.55);
-    if (si >= 1 && waves.length < 12) waves.push({ x: p.x, y: p.y, wy: p.y - sc, g: p.layer === 'g', t: gf, r: (40 + si * 32) * opts.size });
+    const si = p.si | 0, wr = s => (s === 1 ? 34 : 40 + s * 32) * opts.size; /* (a small plane's: a faint, short ripple) */
+    /* one blast throws several fireballs at once: they make one burst (one core, one shockwave, one flash), not one each */
+    const B = hot.find(h => gf - h.t < 8 && Math.hypot(h.x - p.x, h.y - p.y) < 56 * opts.size);
+    if (B) { if (si > B.si) { B.si = si; B.life = Math.round((40 + si * 30) * opts.linger); if (B.w) { B.w.si = si; B.w.r = wr(si); }
+        else if (si >= 1 && waves.length < 12) waves.push(B.w = { x: B.x, y: B.y, wy: B.wy, g: B.g, t: gf, si, r: wr(si) });
+        if (si >= 2) screenF = Math.max(screenF, si === 3 ? 0.55 : 0.35); } continue; }
+    const H = { x: p.x, y: p.y, wy: p.y - sc, g: p.layer === 'g', si, t: gf, life: Math.round((40 + si * 30) * opts.linger) }; if (hot.length < 24) hot.push(H);
+    if (si >= 2) screenF = Math.max(screenF, si === 3 ? 0.55 : 0.35);
+    if (si >= 1 && waves.length < 12) waves.push(H.w = { x: p.x, y: p.y, wy: p.y - sc, g: p.layer === 'g', t: gf, si, r: wr(si) });
     if ((p.layer === 'g' || si >= 2) && embers.length < 70) for (let k = 0; k < 1 + si; k++) embers.push({ x: p.x + (hsh(gf, k) - 0.5) * (8 + si * 8), wy: p.y - sc + (hsh(k, gf) - 0.5) * (8 + si * 6), t: gf, life: Math.round((240 + hsh(k, p.x) * 200) * opts.linger), r: 8 + si * 3 + hsh(p.y, k) * 4 }); }
   hot = hot.filter(h => gf - h.t < h.life); waves = waves.filter(w => gf - w.t < 22); embers = embers.filter(e => gf - e.t < e.life);
   /* your own muzzle flash: one a frame for each ship that fired */
@@ -201,17 +211,22 @@ function gather() {
   /* embers where things burned: they stay, flicker and cool */
   if (opts.embers) for (const e of embers) { const f = 1 - (gf - e.t) / e.life; light(e.x, e.wy + sc, e.r * (0.7 + 0.3 * f), '255,110,40', 0.55 * Math.min(1, f * 2.2) * flick(e.x + e.wy, 0.27)); }
   /* explosions: the game's flame sprites, a hot core that fades slowly, a shockwave */
-  if (opts.explosions) { let nf = 0;
+  if (opts.explosions) { let nf = 0, ns = 0; const G = [];
     for (const p of world.parts) { const f = p.life / p.max;
-      if (p.kind === 'fx') { if (p.delay > 0) continue; const r = (22 + p.si * 15) * (0.75 + 0.45 * (1 - f)) * opts.size;
-        light(p.x, p.y, r, '255,164,72', Math.min(1, f * 1.6)); if (f > 0.65) light(p.x, p.y, r * (p.si >= 3 ? 0.4 : 0.55), '255,240,205', (f - 0.65) * (p.si >= 3 ? 1.6 : 2.6)); }
-      else if (p.kind === 'flame') { if (nf++ > 90) continue; light(p.x, p.y, 13, '255,136,48', 0.45 * f * flick(p.x + p.y)); }
-      else if (p.kind === 'fire' || p.kind === 'flash') light(p.x, p.y, (p.r || 3) * 4, '255,150,60', 0.6 * f);
-      else if (p.kind === 'spark') light(p.x, p.y, 7, '255,214,150', 0.5 * f);
-      else if (p.kind === 'debris') light(p.x, p.y, 5, '255,120,40', 0.35 * f); }
-    if (opts.linger > 1) for (const h of hot) { const f = 1 - (gf - h.t) / h.life, y = h.g ? h.wy + sc : h.y, r = (26 + h.si * 20) * opts.size * (0.8 + 0.4 * (1 - f));
-      light(h.x, y, r, '255,150,60', 0.8 * f * f); reflect(h.x, y, r * 0.7, '255,170,90', f); } }
-  if (opts.shock) for (const w of waves) { const f = (gf - w.t) / 22, y = w.g ? w.wy + sc : w.y; ringAt(w.x, y, 6 + w.r * Math.sqrt(f), '255,206,140', 0.75 * (1 - f)); }
+      if (p.kind === 'fx') { if (p.delay > 0) continue; /* the fireballs of one blast: gathered into one burst of light */
+        let g = G.find(g => Math.hypot(g.x - p.x, g.y - p.y) < 48 * opts.size); if (!g) G.push(g = { x: p.x, y: p.y, si: 0, f: 0, n: 0 });
+        g.si = Math.max(g.si, p.si | 0); g.f = Math.max(g.f, f); g.n++; }
+
+      else if (p.kind === 'flame') { if (nf++ > 90) continue; light(p.x, p.y, 13, '255,136,48', 0.3 * f * flick(p.x + p.y)); }
+      else if (p.kind === 'fire' || p.kind === 'flash') light(p.x, p.y, (p.r || 3) * 3, '255,150,60', 0.35 * f);
+      else if (p.kind === 'spark') { if (ns++ < 40) light(p.x, p.y, 6, '255,214,150', 0.3 * f); }
+      else if (p.kind === 'debris') light(p.x, p.y, 5, '255,120,40', 0.25 * f); }
+    /* each burst's shine: a soft glow and a bright rim just outside the flames; the middle stays the game's own drawing, not washed white */
+    for (const g of G) { const f = g.f, r = (14 + g.si * 8) * (0.8 + 0.5 * (1 - f)) * (1 + 0.08 * Math.min(5, g.n - 1)) * opts.size;
+      light(g.x, g.y, r * 1.4, '255,150,64', Math.min(0.5, f * 0.7)); ringAt(g.x, g.y, r * 1.1, '255,200,130', Math.min(0.45, f * 0.65)); }
+    if (opts.linger > 1) for (const h of hot) { const f = 1 - (gf - h.t) / h.life, y = h.g ? h.wy + sc : h.y, r = (16 + h.si * 10) * opts.size * (0.8 + 0.4 * (1 - f));
+      light(h.x, y, r * 1.2, '255,140,56', 0.35 * f * f); reflect(h.x, y, r * 0.7, '255,170,90', f); } }
+  if (opts.shock) for (const w of waves) { const f = (gf - w.t) / 22, y = w.g ? w.wy + sc : w.y; ringAt(w.x, y, 6 + w.r * Math.sqrt(f), '255,206,140', (w.si === 1 ? 0.25 : 0.5) * (1 - f)); }
   /* your fire: each weapon lights in its own colour, stronger with its level; the beams as strips of light */
   nShot = 0;
   if (opts.shots) for (const s of world.shots) {
@@ -355,7 +370,7 @@ function hook() {
     const done = app.state !== 'play' || app.results || app.congrats || !run.sortie || run.sortie.level !== SC.level;
     if (done) { if (++idle > 150) { idle = 0; startScene(); } } else idle = 0;
   };
-  startScene(); toParent({ ready: sceneId });
+  startScene(); toParent({ ready: sceneId, tod: (run.sortie && run.sortie.timeOfDay) || 'day', level: SC.level, loops: SC.loops });
 }
 window.__lightDebug = () => ({ hot: hot.length, waves: waves.length, embers: embers.length, casters: casters.length, cuts: cuts.length, muzz: muzz.length, nova: !!novaAt, gens: genAt.size, refl: nRefl }); /* (read by the demo's own checks) */
 sandboxStore(); if (window.SF) SF.setMode('immortal');
