@@ -286,5 +286,29 @@
    30,
    36
   ]
+ },
+ "scramble": {
+  "name": "NIGHT SCRAMBLE",
+  "budget": [
+   22,
+   30,
+   36
+  ]
+ },
+ "burningtown": {
+  "name": "BURNING TOWN",
+  "budget": [
+   22,
+   30,
+   36
+  ]
+ },
+ "yardraid": {
+  "name": "YARD RAID",
+  "budget": [
+   22,
+   30,
+   36
+  ]
  }
 }
