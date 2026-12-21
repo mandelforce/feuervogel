@@ -4,7 +4,8 @@
    this page step it 60 times a second and read it; this page draws what it reads:
      the ground       the game's own chunk canvases on a height field (the level plan's terrain kinds; colour on the older hand-made ground),
                       with the plan's buildings, the older ground's houses and the chunks' trees raised
-     the enemies      the game's own art (drawEnemy / drawBoss into an atlas) on lit, stacked cards that cast real shadows
+     the enemies      the planes lofted in 3D from their own art (loftSprite), turned and rolled as they fly; the rest the game's own art
+                      (drawEnemy / drawBoss into an atlas) on lit, stacked cards that cast real shadows
      the boss         the Iron Leviathan (level 1) as a 3D hull lofted from its own outline, its live art as the deck; other bosses as cards
      shots, bullets   the game's own drawing (an overlay at the flying height), glowing
      the carrier      Enigma level 1's start, the Graf Zeppelin lofted in 3D from the game's outlines, its live deck on top
@@ -108,15 +109,13 @@ const M = {
   ring: new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.4, 1.6), transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
 };
 const G = { blob: new THREE.IcosahedronGeometry(1, 0), cone: new THREE.ConeGeometry(1, 2.6, 6).translate(0, 0.9, 0), ring: new THREE.RingGeometry(0.85, 1, 48) };
-/* the player's ship: the standard Feuervogel, lofted from the game's own sprite (SPR.playerSet[1], level flight).
-   Each pixel keeps its colour; its thickness grows with the distance from the outline, the hull (an ellipse
-   round the spine, as buildFeuervogelT draws it) rises above the wings, and the underside mirrors the top.
-   1 world unit = 1 game pixel, the sprite centred on the ship's position as the game draws it. */
-function playerModel() {
-  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const sp = B.shipSprite(), w = sp.w, h = sp.h;
+/* A sprite lofted into a closed 3D mesh (1 unit = 1 pixel, centred, the sprite's down = +Z): each pixel keeps its colour; the height
+   comes from height(i, j, e, S), e being the pixel's distance to the outline (up to 4) and S { w, h, cx, top, on }; corners take the mean
+   of the pixels round them, so the edges thin to the outline; the underside mirrors the top at 0.55; a rim closes the sides.
+   Returns { geo, tex, S }. Used for the Feuervogel and the enemy planes. */
+function loftSprite(src, w, h, height) {
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-  const cx2 = cv.getContext('2d'); cx2.drawImage(sp.c, 0, 0);
+  const cx2 = cv.getContext('2d'); cx2.drawImage(src, 0, 0);
   const px = cx2.getImageData(0, 0, w, h).data, on = (i, j) => i >= 0 && j >= 0 && i < w && j < h && px[(j * w + i) * 4 + 3] > 127;
   /* distance to the outline (a chamfer pass each way) */
   const d = new Float32Array(w * h);
@@ -124,16 +123,10 @@ function playerModel() {
   const at = (i, j) => i < 0 || j < 0 || i >= w || j >= h ? 0 : d[j * w + i];
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (d[j * w + i]) d[j * w + i] = Math.min(d[j * w + i], at(i - 1, j) + 1, at(i, j - 1) + 1, at(i - 1, j - 1) + 1.4, at(i + 1, j - 1) + 1.4);
   for (let j = h - 1; j >= 0; j--) for (let i = w - 1; i >= 0; i--) if (d[j * w + i]) d[j * w + i] = Math.min(d[j * w + i], at(i + 1, j) + 1, at(i, j + 1) + 1, at(i + 1, j + 1) + 1.4, at(i - 1, j + 1) + 1.4);
-  /* top of the outline the bounding box gives: the spine runs down the centre column, the hull's middle 16 px below the art's top */
-  let top = h; for (let j = 0; j < h && top === h; j++) for (let i = 0; i < w; i++) if (on(i, j)) { top = j; break; }
-  const cx = (w - 1) / 2, hy = top + 16;
+  let top = h, bot = -1, l = w, r = -1; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (on(i, j)) { top = Math.min(top, j); bot = Math.max(bot, j); l = Math.min(l, i); r = Math.max(r, i); }
+  const S = { w, h, cx: (w - 1) / 2, top, bot, l, r, on };
   const ht = new Float32Array(w * h);
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    if (!on(i, j)) continue;
-    const e = Math.min(d[j * w + i], 4), hull = 1 - ((i - cx) / 4.6) ** 2 - ((j + 0.5 - hy) / 12) ** 2, head = 1 - ((i - cx) / 3) ** 2 - ((j + 0.5 - top - 5) / 6) ** 2;
-    ht[j * w + i] = 0.35 + e * 0.22 + Math.sqrt(Math.max(0, hull)) * 2.6 + Math.sqrt(Math.max(0, head)) * 1.6;
-  }
-  /* corner heights: the mean of the pixels round a corner (an empty pixel counts 0), so the edge thins to the outline */
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (on(i, j)) ht[j * w + i] = height(i, j, Math.min(d[j * w + i], 4), S);
   const H2 = (i, j) => { let s = 0, n = 0; for (const [a, b] of [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]]) { if (on(a, b)) { s += ht[b * w + a]; n++; } } return n ? s / 4 * (n === 4 ? 1 : 0.85) : 0; };
   const pos = [], uv = [], idx = [];
   const V = (i, j, y) => { pos.push(i - w / 2, y, j - h / 2); uv.push(i / w, 1 - j / h); return pos.length / 3 - 1; };
@@ -161,6 +154,18 @@ function playerModel() {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
   geo.computeVertexNormals();
   const tex = new THREE.CanvasTexture(cv); tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.colorSpace = THREE.SRGBColorSpace;
+  return { geo, tex, S };
+}
+/* the player's ship: the standard Feuervogel, lofted from the game's own sprite (SPR.playerSet[1], level flight): the wings thicken away
+   from their outline, the hull (an ellipse round the spine, as buildFeuervogelT draws it, its middle 16 px below the art's top) and the
+   head rise above them. 1 world unit = 1 game pixel, the sprite centred on the ship's position as the game draws it. */
+function playerModel() {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const sp = B.shipSprite();
+  const { geo, tex } = loftSprite(sp.c, sp.w, sp.h, (i, j, e, S) => {
+    const hy = S.top + 16, hull = 1 - ((i - S.cx) / 4.6) ** 2 - ((j + 0.5 - hy) / 12) ** 2, head = 1 - ((i - S.cx) / 3) ** 2 - ((j + 0.5 - S.top - 5) / 6) ** 2;
+    return 0.35 + e * 0.22 + Math.sqrt(Math.max(0, hull)) * 2.6 + Math.sqrt(Math.max(0, head)) * 1.6;
+  });
   const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.42, metalness: 0.15, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.12, envMapIntensity: 0.8 });
   const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = true; mesh.receiveShadow = false; body.add(mesh);
   /* the flames: where the game draws them, under the tail at 3 px either side of the spine (drawPlayer: [-3, 12], [3, 13]) */
@@ -251,7 +256,7 @@ function resetGround() {
   cards.clear(); boss3 = null; clouds.length = 0; rings.length = 0; fire.clear(); smoke.clear();
   if (ship) playRoot.add(ship);
   if (carrier3) { carrier3.grp.visible = false; playRoot.add(carrier3.grp); } /* (built once, kept for the next level 1) */
-  cvGuns.clear();
+  cvGuns.clear(); planes.clear();
 }
 
 /* ================= heights: from the plan's terrain kinds, or the colours of the older hand-made ground */
@@ -727,6 +732,54 @@ function carrierFrame() {
   return C;
 }
 
+/* ================= the planes: every plane type lofted from its own nose-south art (the game's sprite), then flown in 3D
+   Turned to the game's heading in one smooth turn (the game steps its art in 16, 32 or 64 headings), rolled into its turns (or by the
+   game's own bank, for the bombers and the Sower), its propellers turning where the game draws them; white when hit; a fighter shot down
+   spirals down trailing smoke. One mesh a plane and one for its propellers: fewer draws than the stacked cards they replace. */
+const planeKit = new Map(), planes = new Map();
+const propMat = new THREE.MeshBasicMaterial({ color: 0xdcdcd2, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false });
+function planeKitFor(key) {
+  if (planeKit.has(key)) return planeKit.get(key);
+  const sp = B.planeSprite(key); if (!sp) { planeKit.set(key, null); return null; }
+  const props = B.planeProps(key), cy = sp.h / 2 - 0.5;
+  const { geo, tex } = loftSprite(sp.c, sp.w, sp.h, (i, j, e, S) => {
+    const span = S.r - S.l + 1, fw = Math.max(2, span * 0.1), fh = Math.max(1.5, span * 0.085), t = clamp((j - S.top) / Math.max(1, S.bot - S.top), 0, 1);
+    let hgt = 0.25 + e * 0.16 + Math.sqrt(Math.max(0, 1 - ((i - S.cx) / fw) ** 2)) * fh * Math.sqrt(Math.sin(Math.PI * (0.08 + 0.84 * t)));
+    for (const [ox, oy] of props) if (ox) { const k = 1 - ((i - S.cx - ox) / 2.2) ** 2; if (k > 0 && j > cy + oy - 9 && j <= cy + oy) hgt += Math.sqrt(k) * 1.3; } /* (the engine nacelles) */
+    return hgt;
+  });
+  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, metalness: 0.1, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0, envMapIntensity: 0.45 });
+  const matHit = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45, metalness: 0.2, emissive: 0xffffff, emissiveIntensity: 0.9 });
+  let pg = null;
+  if (props.length) { const pos = []; for (const [ox, oy, r] of props) { const c = new THREE.CircleGeometry(r, 14).toNonIndexed(); c.translate(ox, 0.3, oy + 0.5); pos.push(...c.attributes.position.array); c.dispose(); }
+    pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); }
+  const K = { geo, mat, matHit, pg }; planeKit.set(key, K); return K;
+}
+function planeFrame(e, alt) {
+  const K = planeKitFor(e.plane); if (!K) return false;
+  let o = planes.get(e.id);
+  if (!o || o.key !== e.plane) {
+    if (o) playRoot.remove(o.grp);
+    const grp = new THREE.Group(), body = new THREE.Group(), mesh = new THREE.Mesh(K.geo, K.mat); grp.add(body); body.add(mesh);
+    mesh.castShadow = true; mesh.receiveShadow = true;
+    if (K.pg) { const pm = new THREE.Mesh(K.pg, propMat); pm.renderOrder = 7; body.add(pm); }
+    playRoot.add(grp); o = { key: e.plane, grp, body, mesh, bank: 0, lastH: e.h }; planes.set(e.id, o);
+  }
+  let y = alt, roll = 0;
+  if (e.crash >= 0) { /* shot down: it spirals to the ground, smoking (the game shrinks its art over 85 frames) */
+    const f = Math.min(1, e.crash / 85); y = lerp(alt, Math.max(hAt(e.x, e.wy), 0.5) + 2, f * f); roll = e.crash * 0.16;
+    if (info.gf % 3 === 0) smoke.add({ x: X3(e.x), y, z: e.wy, vx: rnd(-0.1, 0.1), vy: 0.15, vz: rnd(-0.1, 0.1), life: rnd(40, 70), s0: 3, s1: 12, c: smokeCol(lvNight), drag: 0.97, air: true });
+  }
+  const dh = Math.atan2(Math.sin(e.h - o.lastH), Math.cos(e.h - o.lastH)); o.lastH = e.h;
+  o.bank = lerp(o.bank, e.bank ? e.bank * 0.5 : clamp(dh * 14, -0.85, 0.85), 0.2);
+  o.grp.position.set(X3(e.x), y, e.wy); o.grp.rotation.y = Math.PI / 2 - e.h; o.grp.scale.setScalar(e.k);
+  o.body.rotation.z = o.bank + roll;
+  o.mesh.material = e.hit > 0 ? K.matHit : K.mat;
+  K.mat.emissiveIntensity = lvNight ? 0.3 : 0;
+  return true;
+}
+function planesSweep(seen) { for (const [id, o] of planes) if (!seen.has(id)) { playRoot.remove(o.grp); planes.delete(id); } }
+
 /* the overlay: shots, bullets, pickups, drawn by the game, at the flying height */
 const ov = document.createElement('canvas'); ov.width = W; ov.height = 512;
 const ovx = ov.getContext('2d');
@@ -895,16 +948,18 @@ function draw() {
       }
     }
     if (e.onCv === 'gun' && CV) { cvGunFrame(e, CV); continue; }
+    let alt = e.air ? FLY + (e.boss ? 8 : 0) : e.surface ? 0.8 : Math.max(hAt(e.x, e.wy), hAt(e.x - e.hw, e.wy), hAt(e.x + e.hw, e.wy), 0.3) + 1.2;
+    if (e.onCv && CV) alt = e.onCv === 'gun' ? (CV_DT - 2) * CV.s + 0.4 : lerp(CV_DT * CV.s + 0.4, FLY, Math.min(1, e.cvAir / 30)); /* (on the carrier: the guns on their sponsons, the planes on the deck until they climb away) */
+    if (e.plane && planeFrame(e, e.air || e.onCv ? alt : alt + 0.6)) { const c0 = cards.get(e.id); if (c0) { playRoot.remove(c0.grp); cards.delete(e.id); } continue; }
     let c = cards.get(e.id);
     if (c && (c.sx !== e.sx || c.sy !== e.sy || c.s !== e.s)) { playRoot.remove(c.grp); c = null; }
     if (!c) { c = cardFor(e); cards.set(e.id, c); }
-    let alt = e.air ? FLY + (e.boss ? 8 : 0) : e.surface ? 0.8 : Math.max(hAt(e.x, e.wy), hAt(e.x - e.hw, e.wy), hAt(e.x + e.hw, e.wy), 0.3) + 1.2;
-    if (e.onCv && CV) alt = e.onCv === 'gun' ? (CV_DT - 2) * CV.s + 0.4 : lerp(CV_DT * CV.s + 0.4, FLY, Math.min(1, e.cvAir / 30)); /* (on the carrier: the guns on their sponsons, the planes on the deck until they climb away) */
     c.grp.position.set(X3(e.x), alt + (e.air ? 0 : (c.layers.length - 1) * c.gap), e.wy);
     c.grp.rotation.y = -e.hd;
   }
   for (const [id, c] of cards) if (!seen.has(id)) { playRoot.remove(c.grp); cards.delete(id); }
   cvGunsSweep(seen);
+  planesSweep(seen);
   if (boss3 && !bossE) { boss3.sink = Math.max(boss3.sink, 0.01); boss3.grp.position.y -= 0.05; if (boss3.grp.position.y < -14) { playRoot.remove(boss3.grp); boss3 = null; } }
   /* the ship */
   const p = info.p;
@@ -983,4 +1038,4 @@ requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, get boss3() { return boss3; }, get ship() { return ship; }, get carrier3() { return carrier3; }, cvGuns, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw };
+window.__fv3 = { opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, get boss3() { return boss3; }, get ship() { return ship; }, get carrier3() { return carrier3; }, cvGuns, planes, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw };

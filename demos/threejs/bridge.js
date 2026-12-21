@@ -66,6 +66,22 @@ B.drawCarrier = (A, cw, ch) => {
   return true;
 };
 B.CV = { GUNS: CV.GUNS, BOW: CV.BOW };
+/* the planes, for the 3D page's models: which art each plane type flies (its nose-south sprite), its heading, and where its propellers turn
+   (in that sprite's pixels from its centre, nose at +y: [x, y, half-width]) */
+const planeOf = e => { const t = e.type;
+  if (t === 'fighter') return e.leader ? 'fighterL' : 'fighter';
+  if ((t === 'pfeil' || t === 'kolibri') && SPR.pfeil) return t === 'pfeil' && e.isLead ? 'pfeilL' : 'pfeil';
+  if ((t === 'heavy' || t === 'bomber' || t === 'sower') && SPR[t]) return t;
+  if (t === 'cfighter' || t === 'cparked' || t === 'parked') return 'fighter';
+  return null; };
+const headOf = e => e.type === 'fighter' ? e.h : e.type === 'pfeil' || e.type === 'kolibri' ? (e.face === undefined ? PI / 2 : e.face) : e.type === 'parked' ? e.hd : e.type === 'cfighter' || e.type === 'cparked' ? -PI / 2 : PI / 2;
+B.planeSprite = key => {
+  const s = key === 'fighter' ? SPR.fighter[dirIdx(PI / 2)] : key === 'fighterL' ? SPR.fighterL[dirIdx(PI / 2)] : key === 'pfeil' ? SPR.pfeil
+    : key === 'pfeilL' ? (SPR.pfeil.lrot || (SPR.pfeil.lrot = leaderSet(SPR.pfeil)))[dirIdx(PI / 2, 64)] : SPR[key];
+  return s ? { c: s.c, w: s.w, h: s.h } : null;
+};
+B.planeProps = key => key === 'fighter' || key === 'fighterL' ? [[0, 9, 4]] : key === 'heavy' ? [-7, 7].map(x => [x, ENIG_ART.on ? 10 : 6, 3.5]) : key === 'bomber' ? (run.sortie ? BOMBER_E : [-14, -7, 7, 14]).map(x => [x, 5, 3.5]) : [];
+
 /* the standard Feuervogel, level flight (the game builds it at boot; the 3D page lofts its model from these pixels) */
 B.shipSprite = () => { const s = SPR.playerSet[1]; return { c: s.c, w: s.w, h: s.h }; };
 B.houses = p => chunkHouses.get(p) || null;
@@ -110,7 +126,7 @@ B.drawAtlas = A => {
       if (hd) { A.translate(Math.round(e.x), Math.round(e.y)); A.rotate(-hd); A.translate(-Math.round(e.x), -Math.round(e.y)); }
       try { if (boss) drawBoss(e); else drawEnemy(e); } catch (err) { if (B.warn.length < 20) B.warn.push(e.type + ': ' + err.message); }
       A.restore();
-      out.push({ id: e.__fv, type: e.type, x: e.x, y: e.y, wy: e.y - world.scroll, sx, sy, s, boss, ground: !!e.ground, surface: !!e.surface, air: boss ? !!e.air && e.phase !== 'parked' && e.phase !== 'spool' : !e.ground && !e.surface, dying: !!e.dying, hw: e.hw, hh: e.hh, hd, onCv: e.type === 'cgun' ? 'gun' : e.type === 'cparked' || e.type === 'cfighter' ? 'deck' : null, cvAir: e.type === 'cfighter' ? e.air || 0 : 0, ga: e.ga || 0, cd: e.cd || 0, hit: e.hit || 0 });
+      out.push({ id: e.__fv, type: e.type, x: e.x, y: e.y, wy: e.y - world.scroll, sx, sy, s, boss, ground: !!e.ground, surface: !!e.surface, air: boss ? !!e.air && e.phase !== 'parked' && e.phase !== 'spool' : !e.ground && !e.surface, dying: !!e.dying, hw: e.hw, hh: e.hh, hd, onCv: e.type === 'cgun' ? 'gun' : e.type === 'cparked' || e.type === 'cfighter' ? 'deck' : null, cvAir: e.type === 'cfighter' ? e.air || 0 : 0, ga: e.ga || 0, cd: e.cd || 0, hit: e.hit || 0, plane: planeOf(e), h: headOf(e), bank: e.bank || 0, k: e.k || 1, crash: e.crash ? (e.ct || 0) : -1 });
     }
   } finally { ctx = keep; W = keepW; }
   return out;
