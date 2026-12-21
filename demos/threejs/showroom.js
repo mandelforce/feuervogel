@@ -1,0 +1,214 @@
+/* FEUERVOGEL 89, Three.js demo: the showroom (index.html?showroom). Every 3D model the demo has so far, one at a time on a turntable:
+   the Feuervogel, the planes, the tanks, the carrier's guns, the carrier, the Iron Leviathan. The models are main.js's own builders, fed
+   from the real game in its hidden frame (its sprites, its carrier deck, its level 1 boss), so what is shown here is what the demo flies.
+   Drag to turn the view, wheel or pinch to zoom; arrows or the list to choose; ?showroom&item=<key> opens one. No game is played. */
+export default function showroom(api) {
+  const { THREE, scene, camera, renderer, composer, bloom, stage, sun, loadEl, loadText } = api;
+  const TAU = Math.PI * 2, qs = new URLSearchParams(location.search);
+  document.body.classList.add('showroom');
+
+  /* ---------- the page around the view */
+  const css = document.createElement('style');
+  css.textContent = `
+    body.showroom #stage { left: 0; transform: none; width: 100vw; }
+    body.showroom #side, body.showroom #top, body.showroom #bottom, body.showroom #panelBtn, body.showroom #panel, body.showroom #msg { display: none; }
+    #sr { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+    #sr .list { position: absolute; left: 10px; top: 10px; bottom: 10px; width: 210px; overflow-y: auto; pointer-events: auto; background: rgba(12,10,16,.72); border: 1px solid #3a3242; padding: 8px 0; }
+    #sr h1 { margin: 0 12px 8px; color: var(--hot); font-size: 14px; font-weight: normal; letter-spacing: .25em; }
+    #sr h2 { margin: 10px 12px 3px; color: var(--dim); font-size: 10px; font-weight: normal; letter-spacing: .2em; }
+    #sr button.it { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--ink); font: inherit; padding: 4px 12px 4px 18px; cursor: pointer; }
+    #sr button.it:hover { background: #241e2a; }
+    #sr button.it.on { background: #3a2a1a; color: var(--hot); }
+    #sr .card { position: absolute; left: 50%; transform: translateX(-50%); bottom: 14px; width: min(560px, calc(100vw - 260px)); margin-left: 110px; text-align: center; text-shadow: 0 1px 0 #000, 0 0 6px #000; }
+    #sr .card b { display: block; color: var(--hot); font-size: 18px; font-weight: normal; letter-spacing: .25em; }
+    #sr .card p { margin: 6px 0 0; color: var(--ink); font-size: 11px; line-height: 1.5; text-transform: none; letter-spacing: .03em; }
+    #sr .card small { display: block; margin-top: 6px; color: var(--dim); font-size: 10px; }
+    #sr .tools { position: absolute; right: 10px; top: 10px; display: flex; gap: 6px; pointer-events: auto; }
+    #sr .tools button { font: inherit; background: rgba(20,16,24,.8); color: var(--ink); border: 1px solid #3a3242; padding: 4px 8px; cursor: pointer; }
+    #sr .tools button.on { color: var(--hot); border-color: #7a5a32; }
+    #sr .tools a { color: var(--dim); padding: 4px 6px; text-decoration: none; }
+    #sr .nav { position: absolute; top: 50%; pointer-events: auto; font: inherit; font-size: 22px; background: rgba(20,16,24,.6); color: var(--ink); border: 1px solid #3a3242; width: 36px; height: 48px; cursor: pointer; }
+    #sr .nav.prev { left: 232px; } #sr .nav.next { right: 10px; }
+    #sr .fps { position: absolute; right: 12px; bottom: 10px; color: var(--dim); font-size: 10px; }
+    @media (max-width: 700px) { #sr .list { top: auto; height: 34vh; width: auto; right: 10px; } #sr .card { width: calc(100vw - 20px); margin-left: 0; bottom: calc(34vh + 20px); } #sr .nav.prev { left: 10px; } }
+  `;
+  document.head.appendChild(css);
+  const ui = document.createElement('div'); ui.id = 'sr';
+  ui.innerHTML = `<div class="list"><h1>SHOWROOM</h1></div>
+    <div class="tools"><button type="button" data-k="spin" class="on">SPIN</button><button type="button" data-k="night">NIGHT</button><button type="button" data-k="bloom" class="on">BLOOM</button><a href="./">FLY THE DEMO</a></div>
+    <button type="button" class="nav prev" aria-label="previous">&lsaquo;</button><button type="button" class="nav next" aria-label="next">&rsaquo;</button>
+    <div class="card"><b></b><p></p><small>DRAG TO TURN · WHEEL / PINCH TO ZOOM · ARROWS TO CHOOSE · SPACE SPIN · N NIGHT</small></div><div class="fps"></div>`;
+  stage.appendChild(ui);
+  const $ = s => ui.querySelector(s);
+  api.resize();
+
+  /* ---------- the stage: a turntable for the aircraft and tanks, the sea for the ships */
+  const root = new THREE.Group(); scene.add(root);
+  const plinthMat = new THREE.MeshStandardMaterial({ color: 0x2a2630, roughness: 0.7, metalness: 0.3 });
+  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.04, 1, 64), plinthMat); plinth.receiveShadow = true; scene.add(plinth);
+  const ringM = new THREE.Mesh(new THREE.RingGeometry(0.97, 1, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xb06a28 })); scene.add(ringM);
+  const deep = new THREE.Mesh(new THREE.CircleGeometry(1400, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x0c2a40, roughness: 1 })); deep.position.y = -40; scene.add(deep);
+  /* a soft light from the viewer's side, so a model is never lost in the dark (stronger at night) */
+  const fill = new THREE.DirectionalLight(0xdfe6ff, 0.35); scene.add(fill, fill.target);
+  const look = { spin: true, night: qs.get('night') === '1', bloom: true };
+
+  /* ---------- the models (all nose south, 1 unit = 1 game pixel; the carrier and its guns in the carrier's own units) */
+  const shadows = o => { o.traverse(q => { if (q.isMesh) { q.castShadow = true; q.receiveShadow = true; } }); return o; };
+  const plane = key => () => {
+    const K = api.planeKitFor(key); if (!K) return null;
+    const g = new THREE.Group(), body = new THREE.Group(), mesh = new THREE.Mesh(K.geo, K.mat); g.add(body); body.add(mesh); shadows(body);
+    if (K.pg) { const pm = new THREE.Mesh(K.pg, new THREE.MeshBasicMaterial({ color: 0xdcdcd2, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false })); pm.renderOrder = 7; body.add(pm); }
+    return { obj: g, lift: 0.35, anim: t => { body.rotation.z = Math.sin(t * 0.9) * 0.3; body.rotation.x = Math.sin(t * 0.6) * 0.05; K.mat.emissiveIntensity = look.night ? 0.3 : 0; } };
+  };
+  const tank = key => () => {
+    const K = api.tankKitFor(key); if (!K) return null;
+    const g = new THREE.Group(), hull = new THREE.Mesh(K.hull, K.hullMat[0]), turret = new THREE.Group(); g.add(hull, turret);
+    turret.add(new THREE.Mesh(K.tur, K.turMat)); turret.position.y = K.deck - 0.4;
+    if (K.bg) { const bm = new THREE.Mesh(K.bg, K.bMat); bm.position.y = 0.6; turret.add(bm);
+      const gm = new THREE.MeshStandardMaterial({ color: 0x2a2a32, roughness: 0.5, metalness: 0.5 }), L = K.gunL;
+      const br = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.2, L - 12, 8).rotateX(Math.PI / 2), gm); br.position.set(0, 1.8, 7 + (L - 12) / 2); turret.add(br);
+      const mz = new THREE.Mesh(new THREE.CylinderGeometry(2, 2, 6, 8).rotateX(Math.PI / 2), gm); mz.position.set(0, 1.8, L - 2); turret.add(mz); }
+    shadows(g);
+    return { obj: g, base: K.under, anim: (t, f) => { turret.rotation.y = Math.sin(t * 0.5) * 0.9; hull.material = K.hullMat[(f >> 3) & 1]; } };
+  };
+  const ITEMS = [
+    { key: 'feuervogel', group: 'THE PLAYER', name: 'FEUERVOGEL', note: 'The standard Feuervogel, lofted from the game\'s own 37 x 38 sprite: the wings thicken away from their outline, the hull and the canopy rise over the spine, the twin flames burn under the tail where the game draws them.',
+      make: () => { const g = api.playerModel(); shadows(g.userData.body); const fl = g.userData.flames; return { obj: g, lift: 0.35, anim: (t, f) => { g.userData.body.rotation.z = Math.sin(t * 0.9) * 0.35; for (const [i, c] of fl.entries()) c.scale.set(1, 1, 0.8 + 0.3 * Math.abs(Math.sin(f * 0.7 + i * 1.7))); } }; } },
+    { key: 'fighter', group: 'PLANES', name: 'FIGHTER', note: 'The enemy fighter, lofted from its nose-south sprite, its propeller turning where the game draws it. In the demo it turns to the game\'s heading and rolls into its turns.', make: plane('fighter') },
+    { key: 'fighterL', group: 'PLANES', name: 'FIGHTER LEADER', note: 'The leader of a fighter flight: the fighter in its leader\'s colours.', make: plane('fighterL') },
+    { key: 'pfeil', group: 'PLANES', name: 'PFEIL', note: 'The Pfeil, lofted from its nose-south sprite (the Kolibri flies the same art).', make: plane('pfeil') },
+    { key: 'pfeilL', group: 'PLANES', name: 'PFEIL LEADER', note: 'The Pfeil flight\'s leader, in its leader\'s colours.', make: plane('pfeilL') },
+    { key: 'heavy', group: 'PLANES', name: 'HEAVY FIGHTER', note: 'The twin-engined heavy fighter: engine nacelles raised on the wings, a propeller on each.', make: plane('heavy') },
+    { key: 'bomber', group: 'PLANES', name: 'BOMBER', note: 'The four-engined bomber, a nacelle and a propeller for each engine. In the demo it banks with the game\'s own bank.', make: plane('bomber') },
+    { key: 'sower', group: 'PLANES', name: 'SOWER', note: 'The Sower, lofted from its own art. In the demo it banks with the game\'s own bank.', make: plane('sower') },
+    { key: 'tank', group: 'TANKS', name: 'TANK', note: 'The light tank: a bevelled hull (its tracks swap frames as the game\'s do) and a domed turret that turns on its own.', make: tank('tank') },
+    { key: 'htank', group: 'TANKS', name: 'HEAVY TANK', note: 'The heavy tank, hull and turret each lofted from its own art.', make: tank('htank') },
+    { key: 'drillG', group: 'TANKS', name: 'DRILLING', note: 'The Enigma Run\'s Drilling, its three barrels the art\'s own.', make: tank('drillG') },
+    { key: 'drillS', group: 'TANKS', name: 'DRILLING (SILVER)', note: 'The Drilling in its silver finish.', make: tank('drillS') },
+    { key: 'buechseD', group: 'TANKS', name: 'BUECHSE', note: 'The Enigma Run\'s Buechse: its long gun a real barrel with a muzzle brake.', make: tank('buechseD') },
+    { key: 'buechseN', group: 'TANKS', name: 'BUECHSE (SILVER)', note: 'The Buechse in its silver finish.', make: tank('buechseN') },
+    { key: 'flak', group: 'THE CARRIER', name: 'ANTI-AIRCRAFT GUNS', note: 'The carrier\'s three kinds of gun: the twin open deck mount behind its shield (the game\'s deck guns), the island\'s enclosed 10.5 cm twin turret and the single 2 cm gun of the AA tubs.',
+      make: () => { const g = new THREE.Group(), ms = []; for (const [k, x] of [['heavy', -20], ['turret', 0], ['light', 16]]) { const m = api.aaMount(k); m.grp.position.x = x; m.yaw.rotation.y = Math.PI / 2; g.add(m.grp); ms.push(m); }
+        return { obj: g, anim: t => { ms.forEach((m, i) => { m.yaw.rotation.y = Math.PI / 2 + Math.sin(t * 0.7 + i) * 0.8; m.pitch.rotation.z = 0.5 + Math.sin(t * 0.45 + i * 2) * 0.3; }); } }; } },
+    { key: 'carrier', group: 'THE CARRIER', name: 'GRAF ZEPPELIN', note: 'Enigma level 1\'s carrier, lofted from the outlines the game paints it from, with heights and side detail from the ship\'s plans: scuttles, boat bays, the red boot topping, the island with its domed funnel, mast and directors, 14 guns that turn and the game\'s six deck guns. The deck is the game\'s own.', sea: true,
+      make: () => {
+        if (!api.B.drawCarrier(api.cvx, api.CV_CW, api.CV_CH)) return null;
+        const s = api.B.carrier().s; api.cvTex.repeat.set(s, s); api.cvTex.offset.set((1 - s) / 2, (1 - s) / 2); api.cvTex.needsUpdate = true;
+        const C = api.carrierModel(); api.playRoot.remove(C.grp); C.grp.visible = true;
+        const guns = api.B.CV.GUNS.map(([u, v]) => { const m = api.aaMount('heavy'); m.grp.position.set(u, api.CV_DT - 2, v); m.yaw.rotation.y = u > 0 ? 0 : Math.PI; C.grp.add(m.grp); return m; });
+        const all = [...C.mounts, ...guns], base = all.map(m => m.yaw.rotation.y);
+        return { obj: C.grp, anim: t => all.forEach((m, i) => { m.yaw.rotation.y = base[i] + Math.sin(t * 0.4 + i * 0.7) * 0.7; }) };
+      } },
+    { key: 'leviathan', group: 'BOSSES', name: 'IRON LEVIATHAN', note: 'Level 1\'s boss, the battleship: a 3D hull lofted from the outline of its own art, the game\'s live drawing of it (turrets and all) as its deck. In the demo it turns hard to port, hull and deck together.', sea: true,
+      make: () => {
+        const a = api.B.bossArt(api.actx, 0, 0, 512); if (!a) return null; api.atlasTex.needsUpdate = true;
+        const L = api.leviathan(a); if (!L) return null; api.playRoot.remove(L.grp);
+        return { obj: L.grp, anim: t => { L.grp.position.y = Math.sin(t * 0.8) * 0.3; L.grp.rotation.z = Math.sin(t * 0.55) * 0.01; } };
+      } },
+  ];
+
+  /* ---------- the list */
+  const list = $('.list'); let lastG = '';
+  ITEMS.forEach((it, i) => {
+    if (it.group !== lastG) { const h = document.createElement('h2'); h.textContent = it.group; list.appendChild(h); lastG = it.group; }
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'it'; b.textContent = it.name; b.onclick = () => show(i); it.btn = b; list.appendChild(b);
+  });
+
+  /* ---------- the view: an orbit round the model, by hand */
+  const orb = { th: 0.7, ph: 1.05, d: 100, d0: 100, ty: 0 };
+  let cur = -1, M = null, t = 0, f = 0;
+  function show(i) {
+    i = (i + ITEMS.length) % ITEMS.length; const it = ITEMS[i];
+    if (M) { root.remove(M.obj); }
+    if (!it.built) { try { it.built = it.make(); } catch (e) { console.warn('showroom: ' + it.key, e); it.built = null; } }
+    cur = i; M = it.built;
+    for (const q of ITEMS) q.btn.classList.toggle('on', q === it);
+    it.btn.scrollIntoView({ block: 'nearest' });
+    $('.card b').textContent = it.name; $('.card p').textContent = M ? it.note : 'Not available in this build of the game.';
+    if (!M) return;
+    root.add(M.obj); root.rotation.y = 0; M.obj.position.set(0, 0, 0); root.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(M.obj), sz = box.getSize(new THREE.Vector3()), r = Math.max(4, Math.hypot(sz.x, sz.z) / 2);
+    /* centred on the table; resting on it, flying a little above it, or floating */
+    const cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2;
+    const y = it.sea ? 0 : M.lift ? r * M.lift - box.min.y : M.base !== undefined ? M.base : -box.min.y;
+    M.obj.position.set(-cx, y, -cz);
+    M.r = r; M.h = sz.y;
+    plinth.visible = ringM.visible = !it.sea; deep.visible = !!it.sea; if (api.water) api.water.visible = !!it.sea;
+    plinth.scale.set(r * 1.25, Math.max(1, r * 0.08), r * 1.25); plinth.position.y = -plinth.scale.y / 2; ringM.scale.set(r * 1.25, 1, r * 1.25); ringM.position.y = 0.02;
+    orb.d = orb.d0 = r / Math.tan(camera.fov * Math.PI / 360) * (it.sea ? 0.85 : 1.5); orb.ty = it.sea ? 4 : y + sz.y * 0.3;
+    orb.th = it.sea ? 0.9 : 0.7; orb.ph = it.sea ? 0.95 : 1.05;
+    camera.near = Math.max(0.5, orb.d * 0.02); camera.far = orb.d * 20; camera.updateProjectionMatrix();
+    scene.fog = new THREE.Fog(scene.background, orb.d * 4, orb.d * 12);
+    const sc = sun.shadow.camera, R = r * 1.4; Object.assign(sc, { left: -R, right: R, top: R, bottom: -R, near: r * 0.5, far: r * 12 }); sc.updateProjectionMatrix();
+    sun.shadow.bias = -0.0004; sun.shadow.normalBias = Math.max(0.05, r * 0.004);
+    if (qs.get('item') !== it.key) history.replaceState(null, '', '?showroom&item=' + it.key + (look.night ? '&night=1' : ''));
+  }
+  function setNight(n) {
+    look.night = n; api.setLook(n); if (api.water) api.water.visible = !!(ITEMS[cur] && ITEMS[cur].sea);
+    plinthMat.color.set(n ? 0x16141c : 0x2a2630);
+    if (cur >= 0) scene.fog = new THREE.Fog(scene.background, orb.d * 4, orb.d * 12);
+    $('[data-k="night"]').classList.toggle('on', n);
+  }
+
+  /* ---------- input */
+  const ptr = new Map(); let pinch0 = 0;
+  const cvs = renderer.domElement; cvs.style.touchAction = 'none';
+  cvs.addEventListener('pointerdown', e => { cvs.setPointerCapture(e.pointerId); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (ptr.size === 2) { const [a, b] = [...ptr.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); } });
+  cvs.addEventListener('pointermove', e => {
+    const p = ptr.get(e.pointerId); if (!p) return;
+    if (ptr.size === 1) { orb.th -= (e.clientX - p.x) * 0.008; orb.ph = Math.min(1.5, Math.max(0.15, orb.ph - (e.clientY - p.y) * 0.006)); }
+    p.x = e.clientX; p.y = e.clientY;
+    if (ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch0) zoom(pinch0 / d); pinch0 = d; }
+  });
+  const up = e => { ptr.delete(e.pointerId); pinch0 = 0; };
+  cvs.addEventListener('pointerup', up); cvs.addEventListener('pointercancel', up);
+  cvs.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.001)); }, { passive: false });
+  function zoom(k) { orb.d = Math.min(orb.d0 * 3, Math.max(orb.d0 * 0.3, orb.d * k)); }
+  const tools = { spin: () => { look.spin = !look.spin; }, night: () => setNight(!look.night), bloom: () => { look.bloom = !look.bloom; } };
+  ui.querySelectorAll('.tools button').forEach(b => { b.onclick = () => { tools[b.dataset.k](); b.classList.toggle('on', look[b.dataset.k]); }; });
+  $('.prev').onclick = () => show(cur - 1); $('.next').onclick = () => show(cur + 1);
+  addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { show(cur + 1); e.preventDefault(); }
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { show(cur - 1); e.preventDefault(); }
+    else if (e.key === ' ') { tools.spin(); $('[data-k="spin"]').classList.toggle('on', look.spin); e.preventDefault(); }
+    else if (e.key === 'n' || e.key === 'N') setNight(!look.night);
+  });
+
+  /* ---------- the frame loop */
+  let last = performance.now(), fpsN = 0, fpsT = 0, viewK = '';
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.1, (now - last) / 1000); last = now; t += dt; f++;
+    fpsN++; fpsT += dt; if (fpsT > 0.5) { $('.fps').textContent = Math.round(fpsN / fpsT) + ' FPS · ' + renderer.info.render.calls + ' DRAWS'; fpsN = 0; fpsT = 0; }
+    if (!M) return;
+    if (look.spin && !ptr.size) root.rotation.y += dt * 0.35;
+    if (M.anim) M.anim(t, f);
+    const sp = Math.sin(orb.ph);
+    camera.position.set(Math.sin(orb.th) * sp * orb.d, orb.ty + Math.cos(orb.ph) * orb.d, Math.cos(orb.th) * sp * orb.d);
+    camera.lookAt(0, orb.ty, 0);
+    /* (the model in the middle of the free space: right of the list on a wide screen, and a little up, clear of the caption) */
+    const cw = cvs.clientWidth, ch = cvs.clientHeight, lw = innerWidth > 700 ? list.offsetWidth + 10 : 0, vk = cw + 'x' + ch + 'x' + lw;
+    if (vk !== viewK) { viewK = vk; camera.setViewOffset(cw, ch, -lw / 2, Math.round(ch * 0.07), cw, ch); }
+    const r = M.r; sun.target.position.set(0, 0, 0); sun.position.set(-r * 2.6, r * 4.2, -r * 2.2); sun.castShadow = true;
+    fill.position.copy(camera.position); fill.position.y += M.r; fill.intensity = look.night ? 1.6 : 0.35;
+    renderer.info.reset();
+    bloom.strength = look.night ? 0.7 : 0.35;
+    if (look.bloom) composer.render(); else renderer.render(scene, camera);
+  }
+
+  /* ---------- start: the game up, then level 1 (the carrier at its start, the boss's art), then the first model */
+  loadText.textContent = 'STARTING THE GAME';
+  const wait = setInterval(() => {
+    const B = api.B; if (!B) return; clearInterval(wait);
+    loadText.textContent = 'BUILDING THE MODELS';
+    setTimeout(() => {
+      B.start(1); setNight(look.night);
+      const k = ITEMS.findIndex(it => it.key === qs.get('item'));
+      show(k < 0 ? 0 : k);
+      loadEl.style.display = 'none';
+      window.__fv3room.ready = true;
+      requestAnimationFrame(frame);
+    }, 30);
+  }, 50);
+  window.__fv3room = { ready: false, ITEMS, show, get cur() { return cur; }, get model() { return M; }, look, orb, renderer, camera, setNight };
+}

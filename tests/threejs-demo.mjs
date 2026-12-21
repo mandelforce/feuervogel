@@ -183,6 +183,24 @@ await ready(1);
 const again = await page.evaluate(() => { const f = window.__fv3; f.opt.paused = true; f.step(20); f.draw(); const m = f.carrier3; return { C: !!f.B.carrier(), vis: !!(m && m.grp.visible), inScene: !!(m && m.grp.parent), guns: f.cvGuns.size }; });
 check('level 1 again starts on the carrier', again.C && again.vis && again.inScene && again.guns >= 4, again);
 
+/* the showroom (?showroom): every model so far, built from the game's own art, one at a time on the turntable */
+await page.goto(BASE + 'demos/threejs/?showroom&item=carrier');
+await page.waitForFunction(() => window.__fv3room && window.__fv3room.ready, null, { timeout: 180000 });
+const room = await page.evaluate(async () => {
+  const R = window.__fv3room, out = [];
+  for (let i = 0; i < R.ITEMS.length; i++) {
+    R.show(i); const m = R.model; let meshes = 0; if (m) m.obj.traverse(o => { if (o.isMesh) meshes++; });
+    out.push({ key: R.ITEMS[i].key, ok: !!m, meshes, r: m ? Math.round(m.r) : 0, inScene: !!(m && m.obj.parent) });
+  }
+  R.show(0); await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
+  return { items: out, calls: R.renderer.info.render.calls, loading: document.getElementById('loading').style.display, warn: window.__fv3.B.warn.slice() };
+});
+const roomKeys = ['feuervogel', 'fighter', 'fighterL', 'pfeil', 'pfeilL', 'heavy', 'bomber', 'sower', 'tank', 'htank', 'drillG', 'drillS', 'buechseD', 'buechseN', 'flak', 'carrier', 'leviathan'];
+check('the showroom has every model so far', roomKeys.every(k => room.items.some(q => q.key === k)), room.items.map(q => q.key));
+check('the showroom builds each of them', room.items.every(q => q.ok && q.inScene && q.meshes > 0), room.items.filter(q => !(q.ok && q.inScene && q.meshes > 0)));
+check("the showroom's carrier and Leviathan are full size, the others in their own pixels", room.items.find(q => q.key === 'carrier').r > 150 && room.items.find(q => q.key === 'leviathan').r > 100 && room.items.find(q => q.key === 'fighter').r < 40, room.items.map(q => q.key + ' ' + q.r));
+check('the showroom draws, without bridge warnings', room.calls > 0 && room.loading === 'none' && room.warn.length === 0, { calls: room.calls, warn: room.warn });
+
 check('no page errors', errors.length === 0, errors.slice(0, 5));
 
 await browser.close();

@@ -10,6 +10,7 @@
      shots, bullets   the game's own drawing (an overlay at the flying height), glowing
      the carrier      Enigma level 1's start, the Graf Zeppelin lofted in 3D from the game's outlines, its live deck on top
      the ship         the standard Feuervogel, lofted in 3D from the game's own sprite; explosions, smoke, flashes, the Nova from the game's own events
+   The showroom (?showroom, showroom.js): every 3D model so far on a turntable, from these same builders, the game started but not played.
    Coordinates: x across the 448 px world, wy = screen y - scroll (the ground's own rows, down the screen positive). In 3D: X = x - 224, Z = wy. */
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -29,6 +30,7 @@ const X3 = x => x - W / 2;
 
 /* ================= options */
 const qs = new URLSearchParams(location.search);
+const SHOWROOM = qs.has('showroom'); /* (the showroom: every 3D model so far on a turntable, showroom.js; no game played) */
 const opt = {
   level: clamp(parseInt(qs.get('level') || '1', 10) || 1, 1, 6),
   tex: qs.get('tex') === 'smooth' ? 'smooth' : 'pixel',
@@ -237,6 +239,7 @@ async function bootGame() {
   await new Promise(res => { const t = setInterval(() => { const w = frame.contentWindow; if (w && w.FV3B && w.FV3B.ready) { clearInterval(t); res(); } }, 50); });
   B = frame.contentWindow.FV3B;
   if (B.warn.length) console.warn('3D demo bridge:', B.warn);
+  if (SHOWROOM) return;
   startLevel(opt.level);
 }
 
@@ -1080,7 +1083,9 @@ function loop(now) {
   if (msgT > 0 && !opt.paused && --msgT === 0) msgEl.style.opacity = 0;
   keepChunks(2); hud(); draw();
 }
-requestAnimationFrame(loop);
+if (SHOWROOM) import('./showroom.js').then(m => m.default({ THREE, scene, camera, renderer, composer, bloom, stage, sun, hemi, get B() { return B; }, get water() { return water; }, loadEl, loadText, resize,
+  loftSprite, playerModel, planeKitFor, tankKitFor, carrierModel, aaMount, leviathan, setLook, M, atlas, actx, atlasTex, cvx, cvTex, CV_CW, CV_CH, CV_DT, playRoot, fire, smoke }));
+else requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */

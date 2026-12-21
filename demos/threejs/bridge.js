@@ -158,5 +158,18 @@ B.drawOverlay = (A, ox, oy) => {
   catch (err) { if (B.warn.length < 20) B.warn.push('overlay: ' + err.message); }
   finally { A.restore(); ctx = keep; W = keepW; }
 };
+/* the showroom (main.js ?showroom): the level's boss, spawned by the game's own spawnBoss and drawn by drawBoss into slot (sx, sy, s) of
+   the 3D page's atlas, then taken out of the run again (nothing steps it); and the carrier's deck at its starting scale */
+B.bossArt = (A, sx, sy, s) => {
+  spawnBoss();
+  const e = world.enemies[world.enemies.length - 1]; if (!e || e.type !== 'boss') return null;
+  world.enemies.pop();
+  const keep = ctx, keepW = W; ctx = A; W = VF.on ? VF.W : W;
+  try { A.setTransform(1, 0, 0, 1, 0, 0); A.clearRect(sx, sy, s, s); A.imageSmoothingEnabled = false; A.save(); A.beginPath(); A.rect(sx, sy, s, s); A.clip();
+    A.translate(sx + s / 2 - Math.round(e.x), sy + s / 2 - Math.round(e.y)); drawBoss(e); A.restore(); }
+  catch (err) { if (B.warn.length < 20) B.warn.push('boss art: ' + err.message); }
+  finally { ctx = keep; W = keepW; }
+  return { id: -1, kind: e.kind, sx, sy, s, hd: 0, x: e.x, y: e.y };
+};
 B.ready = true;
 })();
