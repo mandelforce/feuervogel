@@ -7,7 +7,7 @@
      the enemies      the game's own art (drawEnemy / drawBoss into an atlas) on lit, stacked cards that cast real shadows
      the boss         the Iron Leviathan (level 1) as a 3D hull lofted from its own outline, its live art as the deck; other bosses as cards
      shots, bullets   the game's own drawing (an overlay at the flying height), glowing
-     the ship         a 3D model; explosions, smoke, flashes, the Nova from the game's own events
+     the ship         the standard Feuervogel, lofted in 3D from the game's own sprite; explosions, smoke, flashes, the Nova from the game's own events
    Coordinates: x across the 448 px world, wy = screen y - scroll (the ground's own rows, down the screen positive). In 3D: X = x - 224, Z = wy. */
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -99,10 +99,7 @@ const cloudTex = (() => {
 })();
 
 /* ================= materials, shared geometry */
-const std = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.7, metalness: 0.15, flatShading: true }, o));
 const M = {
-  ivory: std(0xf4f2e8, { roughness: 0.45, metalness: 0.3 }), red: std(0xd83a2a, { roughness: 0.5 }), orange: std(0xf2701c), dark: std(0x141018, { roughness: 0.3, metalness: 0.6 }),
-  glass: std(0x203048, { roughness: 0.08, metalness: 0.9, emissive: 0x0a1a30 }),
   flame: new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 2.2, 0.8), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }),
   wall: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 }),
   tree: new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, flatShading: true }),
@@ -110,27 +107,64 @@ const M = {
   ring: new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.4, 1.6), transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
 };
 const G = { blob: new THREE.IcosahedronGeometry(1, 0), cone: new THREE.ConeGeometry(1, 2.6, 6).translate(0, 0.9, 0), ring: new THREE.RingGeometry(0.85, 1, 48) };
-const part = (geo, mat, sx, sy, sz, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; return m; };
-function wingGeo(pts, thick) {
-  const s = new THREE.Shape(); pts.forEach(([x, z], i) => i ? s.lineTo(x, z) : s.moveTo(x, z));
-  const r = new THREE.Shape(); pts.slice().reverse().forEach(([x, z], i) => i ? r.lineTo(-x, z) : r.moveTo(-x, z));
-  const g = new THREE.ExtrudeGeometry([s, r], { depth: thick, bevelEnabled: false }); g.rotateX(Math.PI / 2); g.translate(0, thick / 2, 0); return g;
-}
-/* the player's ship: the fire bird (ivory, red, orange: the game's player palette) */
+/* the player's ship: the standard Feuervogel, lofted from the game's own sprite (SPR.playerSet[1], level flight).
+   Each pixel keeps its colour; its thickness grows with the distance from the outline, the hull (an ellipse
+   round the spine, as buildFeuervogelT draws it) rises above the wings, and the underside mirrors the top.
+   1 world unit = 1 game pixel, the sprite centred on the ship's position as the game draws it. */
 function playerModel() {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const fus = new THREE.CylinderGeometry(1.6, 2.4, 18, 8); fus.rotateX(Math.PI / 2);
-  body.add(part(fus, M.ivory, 1, 0.8, 1, 0, 0, 1));
-  const nose = new THREE.ConeGeometry(1.6, 7, 8); nose.rotateX(-Math.PI / 2); body.add(part(nose, M.red, 1, 0.8, 1, 0, 0, -11.5));
-  body.add(part(G.blob, M.glass, 1.3, 1.1, 3.2, 0, 1.3, -4));
-  body.add(new THREE.Mesh(wingGeo([[0, -4], [13, 6], [13, 8.5], [0, 7]], 0.8), M.red));
-  body.add(new THREE.Mesh(wingGeo([[1, -1], [11.5, 6.4], [11.5, 7.4], [1, 5]], 0.9).translate(0, 0.25, 0), M.ivory));
-  body.add(new THREE.Mesh(wingGeo([[0, 6], [5.5, 11], [5.5, 12.5], [0, 11]], 0.6).translate(0, 0.6, 0), M.orange));
-  const fin = new THREE.Shape(); fin.moveTo(0, 0); fin.lineTo(5.5, 0); fin.lineTo(6.5, 5); fin.lineTo(4.5, 5); fin.lineTo(0, 0);
-  const fg = new THREE.ExtrudeGeometry(fin, { depth: 0.5, bevelEnabled: false }); fg.rotateY(-Math.PI / 2); fg.translate(0.25, 0.5, 4.5); body.add(part(fg, M.red, 1, 1, 1));
-  const fl = []; for (const sx of [-1.2, 1.2]) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.9, 6, 8).rotateX(Math.PI / 2).translate(0, 0, 3), M.flame); c.position.set(sx, -0.2, 11.4); body.add(c); fl.push(c); }
-  body.traverse(o => { if (o.isMesh && o.material !== M.flame) o.castShadow = true; });
-  g.userData = { body, flames: fl }; g.scale.setScalar(0.8);
+  const sp = B.shipSprite(), w = sp.w, h = sp.h;
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const cx2 = cv.getContext('2d'); cx2.drawImage(sp.c, 0, 0);
+  const px = cx2.getImageData(0, 0, w, h).data, on = (i, j) => i >= 0 && j >= 0 && i < w && j < h && px[(j * w + i) * 4 + 3] > 127;
+  /* distance to the outline (a chamfer pass each way) */
+  const d = new Float32Array(w * h);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) d[j * w + i] = on(i, j) ? 99 : 0;
+  const at = (i, j) => i < 0 || j < 0 || i >= w || j >= h ? 0 : d[j * w + i];
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (d[j * w + i]) d[j * w + i] = Math.min(d[j * w + i], at(i - 1, j) + 1, at(i, j - 1) + 1, at(i - 1, j - 1) + 1.4, at(i + 1, j - 1) + 1.4);
+  for (let j = h - 1; j >= 0; j--) for (let i = w - 1; i >= 0; i--) if (d[j * w + i]) d[j * w + i] = Math.min(d[j * w + i], at(i + 1, j) + 1, at(i, j + 1) + 1, at(i + 1, j + 1) + 1.4, at(i - 1, j + 1) + 1.4);
+  /* top of the outline the bounding box gives: the spine runs down the centre column, the hull's middle 16 px below the art's top */
+  let top = h; for (let j = 0; j < h && top === h; j++) for (let i = 0; i < w; i++) if (on(i, j)) { top = j; break; }
+  const cx = (w - 1) / 2, hy = top + 16;
+  const ht = new Float32Array(w * h);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    if (!on(i, j)) continue;
+    const e = Math.min(d[j * w + i], 4), hull = 1 - ((i - cx) / 4.6) ** 2 - ((j + 0.5 - hy) / 12) ** 2, head = 1 - ((i - cx) / 3) ** 2 - ((j + 0.5 - top - 5) / 6) ** 2;
+    ht[j * w + i] = 0.35 + e * 0.22 + Math.sqrt(Math.max(0, hull)) * 2.6 + Math.sqrt(Math.max(0, head)) * 1.6;
+  }
+  /* corner heights: the mean of the pixels round a corner (an empty pixel counts 0), so the edge thins to the outline */
+  const H2 = (i, j) => { let s = 0, n = 0; for (const [a, b] of [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]]) { if (on(a, b)) { s += ht[b * w + a]; n++; } } return n ? s / 4 * (n === 4 ? 1 : 0.85) : 0; };
+  const pos = [], uv = [], idx = [];
+  const V = (i, j, y) => { pos.push(i - w / 2, y, j - h / 2); uv.push(i / w, 1 - j / h); return pos.length / 3 - 1; };
+  /* top and bottom surfaces: one quad a pixel, the bottom mirrored and wound the other way */
+  for (const sg of [1, -1]) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    if (!on(i, j)) continue;
+    const yk = sg > 0 ? 1 : 0.55, a = V(i, j, sg * H2(i, j) * yk), b = V(i + 1, j, sg * H2(i + 1, j) * yk), c = V(i + 1, j + 1, sg * H2(i + 1, j + 1) * yk), e = V(i, j + 1, sg * H2(i, j + 1) * yk);
+    if (sg > 0) idx.push(a, e, b, b, e, c); else idx.push(a, b, e, b, c, e);
+  }
+  /* the rim: a strip down each edge between a pixel and an empty one */
+  const rim = (i0, j0, i1, j1, ui, uj) => {
+    const t0 = H2(i0, j0), t1 = H2(i1, j1), u = ui / w, v = 1 - uj / h;
+    const a = V(i0, j0, t0), b = V(i1, j1, t1), c = V(i1, j1, -t1 * 0.55), e = V(i0, j0, -t0 * 0.55);
+    for (const k of [a, b, c, e]) { uv[k * 2] = u; uv[k * 2 + 1] = v; }
+    idx.push(a, e, b, b, e, c);
+  };
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    if (!on(i, j)) continue; const u = i + 0.5, v = j + 0.5;
+    if (!on(i, j - 1)) rim(i + 1, j, i, j, u, v);
+    if (!on(i, j + 1)) rim(i, j + 1, i + 1, j + 1, u, v);
+    if (!on(i - 1, j)) rim(i, j, i, j + 1, u, v);
+    if (!on(i + 1, j)) rim(i + 1, j + 1, i + 1, j, u, v);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
+  geo.computeVertexNormals();
+  const tex = new THREE.CanvasTexture(cv); tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.42, metalness: 0.15, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.12, envMapIntensity: 0.8 });
+  const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = true; mesh.receiveShadow = false; body.add(mesh);
+  /* the flames: where the game draws them, under the tail at 3 px either side of the spine (drawPlayer: [-3, 12], [3, 13]) */
+  const fl = []; for (const [sx, sy] of [[-3, 12], [3, 13]]) { const c = new THREE.Mesh(new THREE.ConeGeometry(1.1, 7, 8).rotateX(Math.PI / 2).translate(0, 0, 3.5), M.flame); c.position.set(sx + 0.5, -0.2, sy + 1); body.add(c); fl.push(c); }
+  g.userData = { body, flames: fl };
   return g;
 }
 
@@ -756,4 +790,4 @@ requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, get boss3() { return boss3; }, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw };
+window.__fv3 = { opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, get boss3() { return boss3; }, get ship() { return ship; }, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw };

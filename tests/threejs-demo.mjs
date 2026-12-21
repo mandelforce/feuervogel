@@ -1,7 +1,7 @@
 /* The Three.js demo (demos/threejs/): the real game, Enigma Campaign in Vogelfrei, drawn in 3D.
    The page runs the game itself in a hidden frame (demos/threejs/bridge.js) and draws its world with Three.js.
    This loads the page, steps the game by hand (window.__fv3) and checks: the game starts in Vogelfrei 448,
-   its ground and its enemies are drawn, the camera follows the ship across the wide world, shots score,
+   its ground and its enemies are drawn, the ship is the standard Feuervogel and banks in a turn, the camera follows the ship across the wide world, shots score,
    the Nova uses a bomb, a death costs a life, level 1's boss (the Iron Leviathan) gets its 3D hull,
    level 3 is a night level, the frame loop draws, and neither page nor bridge reports errors.
    Serve the folder (python3 -m http.server), then: node tests/threejs-demo.mjs [--verbose]
@@ -53,6 +53,16 @@ const cam = await page.evaluate(() => {
 check('the camera reaches the far left', cam.left < 12, cam);
 check('the camera reaches the far right', cam.right > 212, cam);
 check('the camera centres on a centred ship', Math.abs(cam.mid - 112) < 24, cam);
+
+/* the ship: the standard Feuervogel, lofted from the game's own sprite, banking in a turn */
+const sh = await page.evaluate(() => {
+  const f = window.__fv3, sp = f.B.shipSprite(), body = f.ship && f.ship.userData.body, mesh = body && body.children.find(o => o.isMesh && o.material.map);
+  const img = mesh && mesh.material.map.image, out = { sprite: [sp.w, sp.h], tex: img ? [img.width, img.height] : null, tris: mesh ? mesh.geometry.index.count / 3 : 0 };
+  f.draw(); for (let i = 0; i < 20; i++) { f.B.nudge(-2, 0); f.step(1); f.draw(); } out.roll = body.rotation.z; f.B.nudge(120, 0); f.step(2);
+  return out;
+});
+check('the ship is the standard Feuervogel, from its sprite', sh.tex && sh.tex[0] === sh.sprite[0] && sh.tex[1] === sh.sprite[1] && sh.tris > 1000, sh);
+check('the ship banks in a turn', Math.abs(sh.roll) > 0.2, sh);
 
 /* the Nova */
 const nv = await page.evaluate(() => { const f = window.__fv3, b0 = f.info.bombs; f.B.bomb(); f.step(2); return { b0, b1: f.info.bombs }; });

@@ -55,6 +55,8 @@ B.nudge = (dx, dy) => { if (!player || player.dead) return; player.x = clamp(pla
 /* the game's sound: started from a key or tap on the 3D page, which the game's own page never sees */
 B.sound = on => { muted = !on; if (on) audio(); if (master) master.gain.value = on ? 1 : 0; };
 B.K = () => CityGen.K;
+/* the standard Feuervogel, level flight (the game builds it at boot; the 3D page lofts its model from these pixels) */
+B.shipSprite = () => { const s = SPR.playerSet[1]; return { c: s.c, w: s.w, h: s.h }; };
 B.houses = p => chunkHouses.get(p) || null;
 B.info = () => {
   const S = run.sortie, p = player;

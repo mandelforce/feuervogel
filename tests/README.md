@@ -547,7 +547,7 @@ node tests/dials-probe.mjs --seeds 20 --draws 100 --verbose  # more sorties, and
 
 ## Three.js demo
 
-`threejs-demo.mjs` checks the Three.js demo (`demos/threejs/`), which runs the real game in a hidden frame and draws it in 3D: the game runs level 1 in Vogelfrei 448, the ground scrolls and its chunks are built, the game's enemies are drawn as cards and the bridge reports no drawing errors, shots score, the camera reaches both edges of the wide world, the Nova uses a bomb, a death costs a life, level 1's boss arrives and the Iron Leviathan gets its 3D hull, level 3 is a night level and the page throws no errors. It steps the game by hand (`window.__fv3`) and renders with SwiftShader, so it needs no GPU. Not part of CI. Serve the folder, then:
+`threejs-demo.mjs` checks the Three.js demo (`demos/threejs/`), which runs the real game in a hidden frame and draws it in 3D: the game runs level 1 in Vogelfrei 448, the ground scrolls and its chunks are built, the game's enemies are drawn as cards and the bridge reports no drawing errors, the ship is the standard Feuervogel lofted from its sprite and banks in a turn, shots score, the camera reaches both edges of the wide world, the Nova uses a bomb, a death costs a life, level 1's boss arrives and the Iron Leviathan gets its 3D hull, level 3 is a night level and the page throws no errors. It steps the game by hand (`window.__fv3`) and renders with SwiftShader, so it needs no GPU. Not part of CI. Serve the folder, then:
 
 ```
 node tests/threejs-demo.mjs            # STARFALL_URL for another server or port
