@@ -4,7 +4,7 @@
    this page step it 60 times a second and read it; this page draws what it reads:
      the ground       the game's own chunk canvases on a height field (the level plan's terrain kinds; colour on the older hand-made ground),
                       with the plan's buildings, the older ground's houses and the chunks' trees raised
-     the enemies      the planes and tanks lofted in 3D from their own art (loftSprite), turned (and rolled, or tilted) as they move; the rest the game's own art
+     the enemies      the planes, tanks and trains lofted in 3D from their own art (loftSprite), turned (and rolled, or tilted) as they move; the rest the game's own art
                       (drawEnemy / drawBoss into an atlas) on lit, stacked cards that cast real shadows
      the boss         the Iron Leviathan (level 1) as a 3D hull lofted from its own outline, its live art as the deck; other bosses as cards
      shots, bullets   the game's own drawing (an overlay at the flying height), glowing
@@ -263,7 +263,7 @@ function resetGround() {
   cards.clear(); boss3 = null; clouds.length = 0; rings.length = 0; fire.clear(); smoke.clear();
   if (ship) playRoot.add(ship);
   if (carrier3) { carrier3.grp.visible = false; playRoot.add(carrier3.grp); } /* (built once, kept for the next level 1) */
-  cvGuns.clear(); planes.clear(); tanks.clear();
+  cvGuns.clear(); planes.clear(); tanks.clear(); trains.clear();
 }
 
 /* ================= heights: from the plan's terrain kinds, or the colours of the older hand-made ground */
@@ -827,6 +827,11 @@ function splitGun(s, minLen = 3) {
     let l = P.w, r = -1; for (let j = bot + 1; j <= end; j++) { l = Math.min(l, rows[j].l); r = Math.max(r, rows[j].r); }
     const light = []; for (let i = l; i <= r; i++) { let k = 0, n = 0; for (let j = bot + 1; j <= end; j++) if (pxOn(P, i, j)) { n++; if (pxLum(P, i, j) >= 70) k++; } light.push(n && k / (end - bot) >= 0.5); }
     for (let i = 0; i < light.length;) { if (!light[i]) { i++; continue; } const a = i; while (i < light.length && light[i]) i++; guns.push({ x: l + (a + i) / 2 - P.w / 2, r: Math.max(0.6, (i - a + 1) * 0.36) }); }
+    if (!guns.length) { /* (barrels drawn dark, as the flak gun's: the columns that are on, between gaps) */
+      for (let i = l; i <= r;) { let n = 0; for (let j = bot + 1; j <= end; j++) if (pxOn(P, i, j)) n++; if (n < (end - bot) * 0.5) { i++; continue; }
+        const a = i; i++; while (i <= r) { let m = 0; for (let j = bot + 1; j <= end; j++) if (pxOn(P, i, j)) m++; if (m < (end - bot) * 0.5) break; i++; }
+        guns.push({ x: (a + i) / 2 - P.w / 2, r: Math.max(0.5, (i - a) * 0.4) }); }
+    }
     if (!guns.length) guns.push({ x: (l + r + 1) / 2 - P.w / 2, r: Math.max(0.6, (r - l + 1) * 0.42) });
     for (const g of guns) { g.z0 = bot + 1 - P.h / 2; g.z1 = end + 1 - P.h / 2; }
     P.x.clearRect(0, bot + 1, P.w, P.h - bot - 1);
@@ -914,6 +919,100 @@ function tankFrame(e) {
   return true;
 }
 function tanksSweep(seen) { for (const [id, o] of tanks) if (!seen.has(id)) { playRoot.remove(o.grp); tanks.delete(id); } }
+
+/* ================= the trains: every car lofted from its own nose-south art (the game's sprites) on an underframe with wheels, in 3D
+   Each car's art is its roof or deck; its height, from a profile per car, at a train's proportions (the cars' widths are the art's):
+     loco      the steam engine: the coal tender, the cab and its roof, the round boiler with its domes and the tall stack, the cowcatcher;
+               big driving wheels (smoke from the stack while it runs)
+     locoD     the armoured diesel: its hood bevelled at the edges, its gun boxes raised
+     boxcar, ammocar   a van with a curved roof
+     flatcar   a low deck with the sandbag ring round its flak gun; the gun (the game's own art, its barrels made round and raised) turns
+               to the game's aim (e.ga)
+     tankcar   the flatcar carrying the 3D tank (tankBuild), its turret turned as the game turns it
+   Turned as the game turns the art (by PI when the train runs up the screen, by e.ang on a curve). White when hit; a gun shot off leaves
+   a stub. */
+const trainKit = new Map(), trains = new Map();
+const TR = { y0: 2.6, under: new THREE.MeshStandardMaterial({ color: 0x1e1c1c, roughness: 0.7, metalness: 0.5 }) };
+function carProfile(key, P) {
+  const w = P.w, h = P.h, cx = w / 2, on = (i, j) => pxOn(P, i, j), dark = (i, j) => pxLum(P, i, j) < 45;
+  if (key === 'loco') return (i, j, e) => {
+    if (j < 12) return i < 2 || i > 13 ? 1.2 : e <= 1 ? 7.6 : 8 + (dark(i, j) ? 0.5 : 0);               /* the tender, coal heaped in it */
+    if (j < 21) return i < 1 || i > 14 ? 1.2 : 11;                                                     /* the cab's roof */
+    return j >= 39 ? 0.8 : 1.2;   /* the running boards under the boiler (round, built apart: trainKitFor), the cowcatcher */
+  };
+  if (key === 'locoD') return (i, j, e) => { const gun = i >= 5 && i <= 10 && ((j >= 8 && j < 12) || (j >= 24 && j < 28)); return gun ? 10.5 : e <= 1 ? 7 : e <= 2 ? 8.2 : 8.8; };
+  if (key === 'boxcar' || key === 'ammocar') return (i, j, e) => i < 1 || i > w - 2 ? 0 : e <= 1 ? 9.4 : 9.6 + 1.1 * (1 - ((i + 0.5 - cx) / 6) ** 2);
+  return (i, j) => { /* the flatcar: its deck, the sandbag ring, the gun's base */
+    if (i < 1 || i > w - 2) return 0;
+    const d = Math.hypot((i + 0.5 - 7) / 4.5, (j + 0.5 - 14) / 6);
+    return d < 0.45 ? 1.6 : d < 1.45 && !dark(i, j) && d > 0.6 ? 2.6 : 1;
+  };
+}
+function trainKitFor(key) {
+  if (trainKit.has(key)) return trainKit.get(key);
+  if (key === 'tankcar') { const F = trainKitFor('flatcar'), K = F && Object.assign({}, F, { key, flak: null }); trainKit.set(key, K); return K; } /* (the flatcar, a tank on it) */
+  const sp = B.trainSprite(key); if (!sp) { trainKit.set(key, null); return null; }
+  const P = artPx(sp), w = sp.w, h = sp.h, y0 = TR.y0;
+  const body = loftSprite(sp.c, w, h, carProfile(key, P), { under: 0, sharp: true, rimIn: 2 }); body.geo.translate(0, y0, 0);
+  /* the underframe, and the wheels at the art's own axles (the steam engine's big drivers) */
+  const parts = [new THREE.BoxGeometry(w - 5, y0 - 1.2, h - 5).translate(0, (y0 + 1.2) / 2, 0)], z = j => j - h / 2, wx = w / 2 - 0.9;
+  const axle = (j, r) => { for (const sx of [-wx, wx]) parts.push(new THREE.CylinderGeometry(r, r, 0.8, 12).rotateZ(Math.PI / 2).translate(sx, r, z(j))); };
+  if (key === 'loco') { for (const j of [24, 30, 36]) axle(j, 2.6); for (const j of [3, 9]) axle(j, 1.5); }
+  else if (key === 'locoD') for (const j of [5, 12, 28, 35]) axle(j, 1.7);
+  else for (let j = 5.5; j < h - 3; j += 10) axle(j, 1.5);
+  const K = { key, geo: body.geo, mat: new THREE.MeshStandardMaterial({ map: body.tex, roughness: 0.7, metalness: 0.2, envMapIntensity: 0.4 }), under: mergeGeo(parts), deck: y0 + 1, w, h };
+  if (key === 'loco') { /* the boiler, its bands, the domes and the stack: round, coloured from the art */
+    const col = (i0, j0, i1, j1) => { let r = 0, g = 0, b = 0, n = 0; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (pxOn(P, i, j)) { const q = (j * w + i) * 4; r += P.d[q]; g += P.d[q + 1]; b += P.d[q + 2]; n++; } return new THREE.Color().setRGB(r / n / 255, g / n / 255, b / n / 255, THREE.SRGBColorSpace); };
+    const mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.45, metalness: 0.55, envMapIntensity: 0.6 });
+    const R = 4.6, cy = y0 + 1.2 + R - 0.4, zz = (a, b) => [z(a), z(b)], [za, zb] = zz(21, 40);
+    const iron = [new THREE.CylinderGeometry(R, R, zb - za, 22).rotateX(Math.PI / 2).translate(0, cy, (za + zb) / 2), new THREE.CylinderGeometry(1.1, 1.6, 4.2, 12).translate(0, cy + R + 1.4, z(37.5)), new THREE.CylinderGeometry(1.4, 1.6, 1.6, 12).translate(0, cy + R + 0.2, z(32.5)), new THREE.SphereGeometry(1.4, 12, 6, 0, TAU, 0, Math.PI / 2).translate(0, cy + R + 1, z(32.5))];
+    const band = [25, 30, 35].map(j => new THREE.CylinderGeometry(R + 0.15, R + 0.15, 0.7, 22).rotateX(Math.PI / 2).translate(0, cy, z(j + 0.5))).concat([new THREE.CylinderGeometry(R + 0.1, R + 0.1, 0.8, 22).rotateX(Math.PI / 2).translate(0, cy, zb - 0.3)]);
+    const gold = [new THREE.CylinderGeometry(1.8, 2, 2, 14).translate(0, cy + R + 0.4, z(27.5)), new THREE.SphereGeometry(1.8, 14, 7, 0, TAU, 0, Math.PI / 2).translate(0, cy + R + 1.4, z(27.5))];
+    K.boiler = [[mergeGeo(iron), mat(col(4, 22, 11, 24))], [mergeGeo(band), mat(col(3, 25, 12, 25))], [mergeGeo(gold), mat(col(7, 26, 9, 28))]];
+    K.stack = new THREE.Vector3(0, cy + R + 3.8, z(37.5));
+  }
+  if (key === 'flatcar') { /* the flak gun: its base lofted from the game's art, its barrels round, raised */
+    const fs = B.flakSprite(), S = splitGun(fs), base = loftSprite(S.c, fs.w, fs.h, (i, j, e) => e <= 1 ? 1.2 : 1.6, { under: 0, sharp: true, rimIn: 1 });
+    /* (the game's flak gun is a block 6 px wide ending in two prongs: a twin gun; two thin barrels) */
+    const guns = S.guns.length === 1 && S.guns[0].r > 1.6 ? [-1, 1].map(k => Object.assign({}, S.guns[0], { x: S.guns[0].x + k * S.guns[0].r * 0.5, r: 0.7 })) : S.guns;
+    const gp = []; for (const g of guns) { const len = g.z1 - g.z0 + 2; gp.push(new THREE.CylinderGeometry(Math.max(0.45, g.r * 0.8), g.r, len, 8).rotateX(Math.PI / 2).translate(g.x, 0, len / 2)); }
+    gp.push(new THREE.BoxGeometry(5, 2, 3).translate(0, 0, 0.5));
+    K.flak = { base: base.geo, mat: new THREE.MeshStandardMaterial({ map: base.tex, roughness: 0.7, metalness: 0.3 }), gun: mergeGeo(gp), z0: S.guns.length ? S.guns[0].z0 : 1 };
+  }
+  trainKit.set(key, K); return K;
+}
+/* one car, built from its kit: { grp, gun (the flak gun's yaw group), stub, tank (the tank car's), parts } */
+function trainBuild(K) {
+  const grp = new THREE.Group(), parts = [], add = (par, g, m) => { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; par.add(q); parts.push([q, m]); return q; };
+  add(grp, K.geo, K.mat); add(grp, K.under, TR.under);
+  if (K.boiler) for (const [g, m] of K.boiler) add(grp, g, m);
+  const o = { grp, parts, gun: null, stub: null, tank: null };
+  if (K.flak) {
+    const gun = new THREE.Group(), pitch = new THREE.Group(); gun.position.y = K.deck + 1.4; grp.add(gun);
+    add(gun, K.flak.base, K.flak.mat); pitch.position.set(0, 1.9, K.flak.z0 - 1); pitch.rotation.x = -0.5; gun.add(pitch); add(pitch, K.flak.gun, gunMat);
+    o.gun = gun; o.stub = new THREE.Mesh(stubGeo, stubMat); o.stub.position.y = K.deck + 2; o.stub.visible = false; grp.add(o.stub);
+  }
+  if (K.key === 'tankcar') {
+    const TK = tankKitFor('tank'); if (TK) { const t = tankBuild(TK); t.grp.position.y = K.deck + 1.2; grp.add(t.grp); o.tank = t; o.TK = TK; }
+  }
+  return o;
+}
+const trainHit = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.8 });
+function trainHot(o, K, hot) { for (const [q, m] of o.parts) q.material = hot ? trainHit : m; if (o.tank) tankHot(o.tank, o.TK, hot, 0); }
+function trainFrame(e) {
+  const K = trainKitFor(e.car); if (!K) return false;
+  let o = trains.get(e.id);
+  if (!o || o.key !== e.car) { if (o) playRoot.remove(o.grp); o = Object.assign(trainBuild(K), { key: e.car, lastWy: e.wy }); playRoot.add(o.grp); trains.set(e.id, o); }
+  const a = (e.up ? Math.PI : 0) + e.ang;
+  o.grp.position.set(X3(e.x), Math.max(hAt(e.x, e.wy), 0.3), e.wy); o.grp.rotation.y = -a;
+  if (o.gun) { o.gun.rotation.y = Math.PI / 2 - e.ga + a; o.gun.visible = !e.turDead; o.stub.visible = e.turDead; }
+  if (o.tank) { o.tank.turret.rotation.y = Math.PI / 2 - e.ta + a; o.tank.turret.visible = !e.turDead; o.tank.stub.visible = e.turDead; }
+  trainHot(o, K, e.hit > 0);
+  const moved = Math.abs(e.wy - o.lastWy) > 0.05; o.lastWy = e.wy;
+  if (K.stack && moved && info.gf % 5 === 0) { const v = K.stack.clone(); o.grp.localToWorld(v); smoke.add({ x: v.x, y: v.y, z: v.z, vx: rnd(-0.1, 0.1), vy: rnd(0.25, 0.4), vz: rnd(-0.1, 0.1), life: rnd(50, 80), s0: 4, s1: 14, c: smokeCol(lvNight), drag: 0.97, air: true }); }
+  return true;
+}
+function trainsSweep(seen) { for (const [id, o] of trains) if (!seen.has(id)) { playRoot.remove(o.grp); trains.delete(id); } }
 
 /* the overlay: shots, bullets, pickups, drawn by the game, at the flying height */
 const ov = document.createElement('canvas'); ov.width = W; ov.height = 512;
@@ -1085,6 +1184,7 @@ function draw() {
     if (e.onCv === 'gun' && CV) { cvGunFrame(e, CV); continue; }
     let alt = e.air ? FLY + (e.boss ? 8 : 0) : e.surface ? 0.8 : Math.max(hAt(e.x, e.wy), hAt(e.x - e.hw, e.wy), hAt(e.x + e.hw, e.wy), 0.3) + 1.2;
     if (e.onCv && CV) alt = e.onCv === 'gun' ? (CV_DT - 2) * CV.s + 0.4 : lerp(CV_DT * CV.s + 0.4, FLY, Math.min(1, e.cvAir / 30)); /* (on the carrier: the guns on their sponsons, the planes on the deck until they climb away) */
+    if (e.car && trainFrame(e)) { const c0 = cards.get(e.id); if (c0) { playRoot.remove(c0.grp); cards.delete(e.id); } continue; }
     if (e.tank && tankFrame(e)) { const c0 = cards.get(e.id); if (c0) { playRoot.remove(c0.grp); cards.delete(e.id); } continue; }
     if (e.plane && planeFrame(e, e.air || e.onCv ? alt : alt + 0.6)) { const c0 = cards.get(e.id); if (c0) { playRoot.remove(c0.grp); cards.delete(e.id); } continue; }
     let c = cards.get(e.id);
@@ -1095,7 +1195,7 @@ function draw() {
   }
   for (const [id, c] of cards) if (!seen.has(id)) { playRoot.remove(c.grp); cards.delete(id); }
   cvGunsSweep(seen);
-  planesSweep(seen); tanksSweep(seen);
+  planesSweep(seen); tanksSweep(seen); trainsSweep(seen);
   if (boss3 && !bossE) { boss3.sink = Math.max(boss3.sink, 0.01); boss3.grp.position.y -= 0.05; if (boss3.grp.position.y < -14) { playRoot.remove(boss3.grp); boss3 = null; } }
   /* the ship */
   const p = info.p;
@@ -1171,9 +1271,9 @@ function loop(now) {
   keepChunks(2); hud(); draw();
 }
 if (SHOWROOM) import('./showroom.js').then(m => m.default({ THREE, scene, camera, renderer, composer, bloom, stage, sun, hemi, get B() { return B; }, get water() { return water; }, loadEl, loadText, resize,
-  loftSprite, playerModel, planeKitFor, tankKitFor, tankBuild, tankHot, carrierModel, aaMount, leviathan, setLook, M, atlas, actx, atlasTex, cvx, cvTex, CV_CW, CV_CH, CV_DT, playRoot, fire, smoke }));
+  loftSprite, playerModel, planeKitFor, tankKitFor, tankBuild, tankHot, trainKitFor, trainBuild, carrierModel, aaMount, leviathan, setLook, M, atlas, actx, atlasTex, cvx, cvTex, CV_CW, CV_CH, CV_DT, playRoot, fire, smoke }));
 else requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, get boss3() { return boss3; }, get ship() { return ship; }, get carrier3() { return carrier3; }, cvGuns, planes, tanks, tankKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw };
+window.__fv3 = { opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, get boss3() { return boss3; }, get ship() { return ship; }, get carrier3() { return carrier3; }, cvGuns, planes, tanks, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw };

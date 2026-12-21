@@ -1,6 +1,15 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Three.js demo, the trains in 3D (owner: "Do the trains next"). Every train car is a 3D model instead of stacked cards. Each is its own nose-south art lofted onto an underframe with wheels at the art's axles, to a profile per car:
+  - **The steam engine:** the coal tender, the cab with its roof, the running boards, the cowcatcher, big driving wheels. Its boiler is a real cylinder with three bands, a gold steam dome, a sand dome and the stack, coloured from the art. Its stack smokes while it runs.
+  - **The armoured diesel:** its hood bevelled at the edges, its two gun boxes raised.
+  - **The boxcar and level 5's ammunition car:** vans with a curved roof.
+  - **The flak car:** a low deck with the sandbag ring. Its flak gun is the game's own art with the base lofted and the barrels made round and raised (the art's 6 px block ending in two prongs becomes two thin barrels), turned to the game's aim.
+  - **The tank car:** the flatcar carrying the 3D tank, its turret turned as the game turns it.
+  - Turned as the game turns the art (by PI when the train runs up the screen, by `e.ang` on a curve); white when hit; a gun shot off leaves a stub. `splitGun` also finds barrels drawn dark (the columns that are on, between gaps).
+  - **The showroom** has a TRAINS group: the six cars (23 models in all).
+  - **Tests:** `tests/threejs-demo.mjs` (now 47 checks) spawns a train of every kind of car (one running up a curve) and checks that each car is a 3D model, turned as the game turns its art, the flak gun and the tank car's turret aimed, and gone from the scene when gone from the game.
 - Three.js demo, the tanks at real proportions (owner: "The tanks are all too flat, the chassis as well as the turret. Check these references", with pictures of a Tiger I). The tanks were lofted barely 2 px high. They are now built to the Tiger's proportions, from each hull's length: tracks a sixth of it high, the superstructure's deck at 0.3, the turret another 0.15 (a tank's deck at 7 px, its turret roof at 11).
   - **The hull:** the dark columns down each side of the art are the tracks, a low run with rounded ends, road wheels along the outside, a drive sprocket at the front and an idler at the back. Between them the superstructure stands up to the deck, its front a sloped glacis and its rear stepped down; the art (camouflage, hatches, grilles) covers the top, its walls coloured from just inside the outline.
   - **The turret:** a box with sloped sides, the art on its roof, a cupola. Its gun is cut out of the art and made a round barrel with a mantlet and a muzzle brake: the gun is found from its muzzle end (the rows about as narrow as the last ones), and the barrels inside it by the dark lines between them, so the Drilling gets its three. The Büchse's long gun is found the same way in its own art.

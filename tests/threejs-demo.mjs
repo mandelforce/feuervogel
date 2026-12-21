@@ -100,6 +100,29 @@ check('the tanks are 3D models, not cards', tk.tanks >= 2 && tk.models === tk.ta
 check("a tank's hull and turret each turn as the game turns them", tk.hullErr < 0.15 && tk.turErr < 0.15, tk);
 check('a turret shot off leaves a stub', tk.stub, tk);
 check('a tank gone from the game goes from the scene', tk.left === 0, tk);
+
+/* the trains: every car a 3D model, turned as the game turns its art (by PI running up, by e.ang on a curve), the flak gun aimed */
+const tr = await page.evaluate(() => {
+  const f = window.__fv3, sf = document.querySelector('iframe').contentWindow.__sf;
+  const ids = sf(`(() => { const c = vfCam(), wy = y => y - Math.floor(world.scroll), tid = ++world.trainId; world.trainLeft[tid] = 7;
+    const L = [G('loco', c + 60, wy(200), { train: tid, hp: 999, hh: 20, v: 0 }), G('loco', c + 100, wy(200), { train: tid, hp: 999, hh: 19, v: 0, diesel: true })];
+    ['boxcar', 'flatcar', 'tankcar', 'ammocar'].forEach((k, i) => L.push(G(k, c + 60, wy(164 - i * 30), { train: tid, hp: 999, v: 0, ga: 2.2, ta: 0.7, cd: 99999 })));
+    L.push(G('flatcar', c + 160, wy(180), { train: tid, hp: 999, v: 0, up: true, ang: 0.2, ga: -1.0, cd: 99999 }));
+    for (const e of L) world.enemies.push(e); return L; })()`);
+  f.step(1); f.draw();
+  const sc = document.createElement('canvas'); sc.width = sc.height = 1024;
+  const ents = f.B.drawAtlas(sc.getContext('2d')).filter(e => e.car), out = { cars: ents.length, keys: [...new Set(ents.map(e => e.car))].sort(), models: 0, asCards: 0, carErr: 0, gunErr: 0, turErr: 0 };
+  const ang = v => Math.atan2(v.z, v.x), dif = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))), dir = o => { o.updateMatrixWorld(true); const p0 = o.localToWorld(new o.position.constructor(0, 0, 0)); return ang(o.localToWorld(new o.position.constructor(0, 0, 10)).sub(p0)); };
+  for (const e of ents) { if (f.cards.has(e.id)) out.asCards++; const o = f.trains.get(e.id); if (!o) continue; out.models++;
+    out.carErr = Math.max(out.carErr, dif(dir(o.grp), Math.PI / 2 + (e.up ? Math.PI : 0) + e.ang));
+    if (o.gun) out.gunErr = Math.max(out.gunErr, dif(dir(o.gun), e.ga));
+    if (o.tank) out.turErr = Math.max(out.turErr, dif(dir(o.tank.turret), e.ta)); }
+  const mine = ids.map(e => e.__fv); for (const e of ids) e.dead = true; f.step(1); f.draw(); out.left = mine.filter(id => f.trains.has(id)).length;
+  return out;
+});
+check('the trains are 3D models, not cards (every kind of car)', tr.cars >= 7 && tr.models === tr.cars && tr.asCards === 0 && ['ammocar', 'boxcar', 'flatcar', 'loco', 'locoD', 'tankcar'].every(k => tr.keys.includes(k)), tr);
+check('each car turns as the game turns its art, the flak gun and the tank car turret to their aim', tr.carErr < 0.01 && tr.gunErr < 0.01 && tr.turErr < 0.01, tr);
+check('a train gone from the game goes from the scene', tr.left === 0, tr);
 check('the bridge reports no drawing errors', fly.warn.length === 0, fly);
 
 /* the camera: the ship at the world's far left shows its far left, at the far right its far right */
@@ -195,7 +218,7 @@ const room = await page.evaluate(async () => {
   R.show(0); await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
   return { items: out, calls: R.renderer.info.render.calls, loading: document.getElementById('loading').style.display, warn: window.__fv3.B.warn.slice() };
 });
-const roomKeys = ['feuervogel', 'fighter', 'fighterL', 'pfeil', 'pfeilL', 'heavy', 'bomber', 'sower', 'tank', 'htank', 'drillG', 'drillS', 'buechseD', 'buechseN', 'flak', 'carrier', 'leviathan'];
+const roomKeys = ['feuervogel', 'fighter', 'fighterL', 'pfeil', 'pfeilL', 'heavy', 'bomber', 'sower', 'tank', 'htank', 'drillG', 'drillS', 'buechseD', 'buechseN', 'loco', 'locoD', 'boxcar', 'ammocar', 'flatcar', 'tankcar', 'flak', 'carrier', 'leviathan'];
 const tkp = await page.evaluate(() => ['tank', 'htank', 'drillG', 'buechseD'].map(k => { const K = window.__fv3.tankKitFor(k); return { k, len: K.len, deck: +K.deck.toFixed(2), guns: K.guns.length, r: K.guns.map(g => +g.r.toFixed(2)) }; }));
 check('the tanks stand at real proportions (deck at 0.3 of the hull length)', tkp.every(q => q.deck >= q.len * 0.28), tkp);
 check('their guns are barrels of their own (the Drilling has three, none thicker than the art)', tkp.find(q => q.k === 'drillG').guns === 3 && tkp.every(q => q.guns >= 1 && Math.max(...q.r) < 2), tkp);
