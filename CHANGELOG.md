@@ -5,8 +5,8 @@
   - **The steam engine:** the coal tender, the cab with its roof, the running boards, the cowcatcher, big driving wheels. Its boiler is a real cylinder with three bands, a gold steam dome, a sand dome and the stack, coloured from the art. Its stack smokes while it runs.
   - **The armoured diesel:** its hood bevelled at the edges, its two gun boxes raised.
   - **The boxcar and level 5's ammunition car:** vans with a curved roof.
-  - **The flak car:** a low deck with the sandbag ring. Its flak gun is the game's own art with the base lofted and the barrels made round and raised (the art's 6 px block ending in two prongs becomes two thin barrels), turned to the game's aim.
-  - **The tank car:** the flatcar carrying the 3D tank, its turret turned as the game turns it.
+  - **The flak car** (revised, owner: "The turret car of the train might need a revision"): a flat deck with a lip, a ring of sandbags (one course of ten chunky, low-poly bags in the art's sand colour: owner, of a first try with two courses of detailed bags, "too detailed now, find some middle ground"), and the carrier's twin flak mount on a pedestal: two long barrels behind a curved shield on a turntable, turned to the game's aim. (The first version lofted the sandbags into a lumpy blanket and the game's gun art into a block with stubby barrels.)
+  - **The tank car:** the flatcar carrying the 3D tank, its turret turned as the game turns it; the tank at 0.8 of its size on the ground, so its tracks stand on the car's deck (the game's art overhangs it).
   - Turned as the game turns the art (by PI when the train runs up the screen, by `e.ang` on a curve); white when hit; a gun shot off leaves a stub. `splitGun` also finds barrels drawn dark (the columns that are on, between gaps).
   - **The showroom** has a TRAINS group: the six cars (23 models in all).
   - **Tests:** `tests/threejs-demo.mjs` (now 47 checks) spawns a train of every kind of car (one running up a curve) and checks that each car is a 3D model, turned as the game turns its art, the flak gun and the tank car's turret aimed, and gone from the scene when gone from the game.

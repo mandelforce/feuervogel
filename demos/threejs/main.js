@@ -932,6 +932,7 @@ function tanksSweep(seen) { for (const [id, o] of tanks) if (!seen.has(id)) { pl
    Turned as the game turns the art (by PI when the train runs up the screen, by e.ang on a curve). White when hit; a gun shot off leaves
    a stub. */
 const trainKit = new Map(), trains = new Map();
+const flakPed = new THREE.CylinderGeometry(3.4, 3.8, 1.3, 16).translate(0, 0.65, 0); /* (the flak gun's pedestal) */
 const TR = { y0: 2.6, under: new THREE.MeshStandardMaterial({ color: 0x1e1c1c, roughness: 0.7, metalness: 0.5 }) };
 function carProfile(key, P) {
   const w = P.w, h = P.h, cx = w / 2, on = (i, j) => pxOn(P, i, j), dark = (i, j) => pxLum(P, i, j) < 45;
@@ -942,11 +943,7 @@ function carProfile(key, P) {
   };
   if (key === 'locoD') return (i, j, e) => { const gun = i >= 5 && i <= 10 && ((j >= 8 && j < 12) || (j >= 24 && j < 28)); return gun ? 10.5 : e <= 1 ? 7 : e <= 2 ? 8.2 : 8.8; };
   if (key === 'boxcar' || key === 'ammocar') return (i, j, e) => i < 1 || i > w - 2 ? 0 : e <= 1 ? 9.4 : 9.6 + 1.1 * (1 - ((i + 0.5 - cx) / 6) ** 2);
-  return (i, j) => { /* the flatcar: its deck, the sandbag ring, the gun's base */
-    if (i < 1 || i > w - 2) return 0;
-    const d = Math.hypot((i + 0.5 - 7) / 4.5, (j + 0.5 - 14) / 6);
-    return d < 0.45 ? 1.6 : d < 1.45 && !dark(i, j) && d > 0.6 ? 2.6 : 1;
-  };
+  return (i, j, e) => i < 1 || i > w - 2 ? 0 : e <= 1 ? 1.4 : 1; /* the flatcar: a flat deck, a lip round its edge (the sandbags and the gun are built apart) */
 }
 function trainKitFor(key) {
   if (trainKit.has(key)) return trainKit.get(key);
@@ -971,13 +968,14 @@ function trainKitFor(key) {
     K.boiler = [[mergeGeo(iron), mat(col(4, 22, 11, 24))], [mergeGeo(band), mat(col(3, 25, 12, 25))], [mergeGeo(gold), mat(col(7, 26, 9, 28))]];
     K.stack = new THREE.Vector3(0, cy + R + 3.8, z(37.5));
   }
-  if (key === 'flatcar') { /* the flak gun: its base lofted from the game's art, its barrels round, raised */
-    const fs = B.flakSprite(), S = splitGun(fs), base = loftSprite(S.c, fs.w, fs.h, (i, j, e) => e <= 1 ? 1.2 : 1.6, { under: 0, sharp: true, rimIn: 1 });
-    /* (the game's flak gun is a block 6 px wide ending in two prongs: a twin gun; two thin barrels) */
-    const guns = S.guns.length === 1 && S.guns[0].r > 1.6 ? [-1, 1].map(k => Object.assign({}, S.guns[0], { x: S.guns[0].x + k * S.guns[0].r * 0.5, r: 0.7 })) : S.guns;
-    const gp = []; for (const g of guns) { const len = g.z1 - g.z0 + 2; gp.push(new THREE.CylinderGeometry(Math.max(0.45, g.r * 0.8), g.r, len, 8).rotateX(Math.PI / 2).translate(g.x, 0, len / 2)); }
-    gp.push(new THREE.BoxGeometry(5, 2, 3).translate(0, 0, 0.5));
-    K.flak = { base: base.geo, mat: new THREE.MeshStandardMaterial({ map: base.tex, roughness: 0.7, metalness: 0.3 }), gun: mergeGeo(gp), z0: S.guns.length ? S.guns[0].z0 : 1 };
+  if (key === 'flatcar') { /* the flak position: a ring of sandbags (in the art's sand colour), round the twin gun (built in trainBuild) */
+    let r = 0, g = 0, bl = 0, n = 0; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { if (!pxOn(P, i, j)) continue; const q = (j * w + i) * 4, d = P.d; if (d[q] > d[q + 2] + 30 && d[q + 1] > d[q + 2] + 10) { r += d[q]; g += d[q + 1]; bl += d[q + 2]; n++; } }
+    const sand = n ? new THREE.Color().setRGB(r / n / 255, g / n / 255, bl / n / 255, THREE.SRGBColorSpace) : new THREE.Color(0xc8b07a), bags = [], RR = 5.2, NB = 10;
+    for (let k = 0; k < NB; k++) { /* (one course of chunky, low-poly bags: a parapet that reads as sandbags without counting them) */
+      const an = k / NB * TAU, bag = new THREE.CapsuleGeometry(0.85, 2.1, 1, 6).rotateZ(Math.PI / 2).scale(1, 0.85, 1.1);
+      bag.rotateY(-an + Math.PI / 2).translate(Math.cos(an) * RR, y0 + 1 + 0.72, Math.sin(an) * RR * 1.12); bags.push(bag);
+    }
+    K.flak = { bags: mergeGeo(bags), bagMat: new THREE.MeshStandardMaterial({ color: sand, roughness: 0.95, metalness: 0, flatShading: true }) };
   }
   trainKit.set(key, K); return K;
 }
@@ -987,13 +985,15 @@ function trainBuild(K) {
   add(grp, K.geo, K.mat); add(grp, K.under, TR.under);
   if (K.boiler) for (const [g, m] of K.boiler) add(grp, g, m);
   const o = { grp, parts, gun: null, stub: null, tank: null };
-  if (K.flak) {
-    const gun = new THREE.Group(), pitch = new THREE.Group(); gun.position.y = K.deck + 1.4; grp.add(gun);
-    add(gun, K.flak.base, K.flak.mat); pitch.position.set(0, 1.9, K.flak.z0 - 1); pitch.rotation.x = -0.5; gun.add(pitch); add(pitch, K.flak.gun, gunMat);
-    o.gun = gun; o.stub = new THREE.Mesh(stubGeo, stubMat); o.stub.position.y = K.deck + 2; o.stub.visible = false; grp.add(o.stub);
+  if (K.flak) { /* the twin flak mount (the carrier's: two long barrels behind a curved shield, on a turntable), its barrels along the gun group's +Z */
+    add(grp, K.flak.bags, K.flak.bagMat);
+    const gun = new THREE.Group(), m = aaMount('heavy'); gun.position.y = K.deck + 1.3; m.grp.scale.setScalar(0.85);
+    add(grp, flakPed, TR.under).position.y = K.deck; m.grp.rotation.y = -Math.PI / 2; gun.add(m.grp); grp.add(gun);
+    m.grp.traverse(q => { if (q.isMesh) { q.castShadow = q.receiveShadow = true; parts.push([q, q.material]); } });
+    o.gun = gun; o.mount = m; o.stub = new THREE.Mesh(stubGeo, stubMat); o.stub.position.y = K.deck + 0.6; o.stub.visible = false; grp.add(o.stub);
   }
   if (K.key === 'tankcar') {
-    const TK = tankKitFor('tank'); if (TK) { const t = tankBuild(TK); t.grp.position.y = K.deck + 1.2; grp.add(t.grp); o.tank = t; o.TK = TK; }
+    const TK = tankKitFor('tank'); if (TK) { const t = tankBuild(TK); t.grp.position.y = K.deck + 0.4; t.grp.scale.setScalar(0.8); grp.add(t.grp); /* (a little smaller than on the ground, so its tracks stand on the car's deck: the game's art overhangs it) */ o.tank = t; o.TK = TK; }
   }
   return o;
 }
