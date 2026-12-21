@@ -1214,7 +1214,13 @@ function defKitFor(key) {
       if (D.base === 'tower') { const ax = Math.abs(i + 0.5 - cx), az = Math.abs(j + 0.5 - cy); if (ax < 6 && az < 6) return D.bh + 2.4; if (Math.hypot(ax - 12, az - 12) < 4.6 && lum < 80) return D.bh - 1.2; return sand ? D.bh + 1.2 : D.bh * (e <= 1 ? 0.97 : 1); }
       return D.bh * (e <= 1 ? 0.88 : 1);
     };
-    const L = loftSprite(s.c, s.w, s.h, hgt, D.base === 'tower' ? { under: 0, sharp: true, rimIn: 4 } : opts); K.base = L.geo; K.baseMat = mk(L.tex); K.bw = s.w;
+    if (D.base === 'tower') { /* the AA fort: its deck a slab (the art on top) on a concrete block, its sides painted as concrete (fortWall) */
+      const slab = 1.6, lift = D.bh - slab, L = loftSprite(s.c, s.w, s.h, (i, j, e) => Math.max(0.3, hgt(i, j, e) - lift), opts); L.geo.translate(0, lift, 0);
+      K.base = L.geo; K.baseMat = mk(L.tex); K.bw = s.w;
+      let mr = 0, mg = 0, mb = 0, mn = 0; for (let j = 0; j < s.h; j++) for (let i = 0; i < s.w; i++) if (pxOn(P, i, j)) { const [r, g, b] = defAt(P, i, j); if (Math.abs(r - b) > 25 || r + g + b < 150) continue; mr += r; mg += g; mb += b; mn++; }
+      const deck = mn ? [mr / mn, mg / mn, mb / mn] : [120, 124, 130], grey = deck.map((v, k) => v * 0.35 + [158, 154, 144][k] * 0.65); /* (the deck's grey, warmed toward a concrete's) */
+      K.walls = new THREE.BoxGeometry(s.w - 0.1, lift + 0.05, s.h - 0.1).translate(0, lift / 2, 0); K.wallMat = fortWall(grey, s.w, Math.round(lift));
+    } else { const L = loftSprite(s.c, s.w, s.h, hgt, opts); K.base = L.geo; K.baseMat = mk(L.tex); K.bw = s.w; }
   }
   if (D.rack && A.gun) { /* the launcher's missiles: each white column of the art a round missile with its red nose, the rest of the rack lofted */
     const mk2 = s2 => { const P = artPx(s2), lit = (i, j) => pxOn(P, i, j) && pxLum(P, i, j) > 120;
@@ -1283,6 +1289,32 @@ function defKitFor(key) {
   defKit.set(key, K); return K;
 }
 const misMat = new THREE.MeshStandardMaterial({ color: 0xa8a498, roughness: 0.5, metalness: 0.1 }), noseMat = new THREE.MeshStandardMaterial({ color: 0xc83a2a, roughness: 0.5 });
+/* the AA fort's sides: concrete, one texel a pixel as the game's art, in the deck's own grey. Four styles to choose from (?fortwall=a|b|c|d):
+   a plain cast concrete, b board-formed (shuttering lines, tie holes, rain streaks), c cast panels (joints, each panel its tone, grime at
+   the foot), d a weathered bunker (stains, a damp plinth, observation slits, the hazard stripe kept as a band along the parapet) */
+const FORT_WALL = (qs.get('fortwall') || 'a').toLowerCase();
+function fortWall(grey, w, h) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); let rs2 = 7;
+  const r = () => { rs2 = (rs2 * 16807) % 2147483647; return rs2 / 2147483647; }, px = (i, j, k, a = 1) => { x.fillStyle = `rgba(${grey.map(v => Math.round(Math.max(0, Math.min(255, v * k)))).join(',')},${a})`; x.fillRect(i, j, 1, 1); };
+  const st = FORT_WALL;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { /* the concrete: its grey, speckled, a little lighter at the top (the light falls from above) */
+    let k = 0.86 + r() * 0.1 + (1 - j / h) * 0.06;
+    if (st === 'b') { if (j % 3 === 2) k -= 0.1; if (j % 3 === 0) k += 0.03; }
+    if (st === 'c') { const pi = Math.floor(i / 9.5), pj = Math.floor(j / 6.5); k += ((pi * 7 + pj * 3) % 5 - 2) * 0.025; if (i % 9.5 < 1 || j % 6.5 < 1) k -= 0.22; }
+    if (st === 'd') k -= 0.14 + r() * 0.04;
+    px(i, j, k);
+  }
+  if (st === 'b') { for (let j = 1; j < h - 1; j += 3) for (let i = 3; i < w; i += 6) px(i, j, 0.55); for (let n = 0; n < 7; n++) { const i = Math.floor(r() * w), L = 2 + Math.floor(r() * h * 0.6); for (let j = 0; j < L; j++) px(i, j, 0.72, 0.6 * (1 - j / L)); } }
+  if (st === 'c') for (let i = 0; i < w; i++) { px(i, h - 1, 0.6, 0.7); px(i, h - 2, 0.7, 0.4); }
+  if (st === 'd') {
+    for (let i = 0; i < w; i++) { px(i, h - 1, 0.5); px(i, h - 2, 0.58); if (r() < 0.5) px(i, h - 3, 0.62); }
+    for (let n = 0; n < 10; n++) { const i = Math.floor(r() * w), L = 2 + Math.floor(r() * h * 0.7); for (let j = 1; j < L; j++) px(i, j, 0.6, 0.55 * (1 - j / L)); }
+    for (let i = 0; i < w; i++) { x.fillStyle = ((i >> 1) & 1) ? '#c8a41c' : '#1a1a1e'; x.fillRect(i, 0, 1, 1); }
+    for (const sx of [Math.round(w * 0.22), Math.round(w * 0.62)]) { x.fillStyle = '#0c0c0e'; x.fillRect(sx, Math.round(h * 0.35), Math.round(w * 0.16), 2); px(sx, Math.round(h * 0.35) - 1, 0.6); x.fillStyle = 'rgba(255,255,255,0.12)'; x.fillRect(sx, Math.round(h * 0.35) + 2, Math.round(w * 0.16), 1); }
+  }
+  const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshStandardMaterial({ map: t, roughness: 0.92, metalness: 0.02 });
+}
 const lensMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.55, 1.3) }), lensOff = new THREE.MeshStandardMaterial({ color: 0xb8c4cc, roughness: 0.15, metalness: 0.6 });
 const beamMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.26, 0.26, 0.21), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
 /* the beam: a cone, its tip at the origin, opening along +Z (one unit long, one wide at the end) */
@@ -1294,6 +1326,7 @@ function defBuild(K) {
   const grp = new THREE.Group(), parts = [], o = { grp, guns: [], parts }, add = (par, g, m) => { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; par.add(q); parts.push([q, m]); return q; };
   const D = K.D;
   if (K.base) add(grp, K.base, K.baseMat);
+  if (K.walls) add(grp, K.walls, K.wallMat);
   if (K.gun) for (const [gx, gz] of D.guns) {
     const t = new THREE.Group(), p = new THREE.Group(); t.position.set(gx, D.gy, gz); grp.add(t);
     const body = add(t, K.gun, K.gunMat); if (K.gun2) { o.full = body; o.empty = add(t, K.gun2, K.gun2Mat); o.empty.visible = false; }
