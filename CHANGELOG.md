@@ -1,6 +1,14 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Three.js demo, the ground defences in 3D (owner: "Do ground defenses next"). Every defence the Enigma campaign has is a 3D model instead of stacked cards, built from the game's live art (the Enigma Run's own where it has it): the flak guns (1, 2 and 4 barrels, and the Enigma Run's twin flak), the bunker, the AA fort, the armoured cupola, the missile site, the artillery piece, the pop-up turret, the searchlight and the radar.
+  - **The bases:** each base is its art lofted by what each pixel shows. Sandbags stand up, crates and kit half as high, and the pit's floor and the dark gun rings stay low. Concrete stands as a block; the AA fort is the 14 px tower the game extrudes it as, with its command hub raised and its corner pits sunk.
+  - **The guns:** the mount is lofted from the game's gun art, the barrels cut out and made round. Barrels drawn as one dark block are told apart by their tips on the muzzle row (the flak's two and four). The AA guns are raised to the sky, the cannon near level. Each turns to the game's aim (the AA fort's four each to its own), recoils with `e.rc`, and leaves a stub when shot off.
+  - **The missile site:** its three missiles are round, with red noses, raised on the launcher; one is gone after a launch, as in the game's art.
+  - **The radar** turns its antenna with the game's; **the artillery piece** has its long barrel behind a shield, as the game draws it; **the pop-up turret** rises out of its hatch as the doors slide open, its guns showing once it is up.
+  - **The searchlight:** a lamp on a yoke turns to the game's beam (`e.ba`). At night its lens shines and a cone of light reaches out to the planes' height at the beam's 150 px reach, fading as it goes; it goes dark when its generator is destroyed.
+  - **The showroom** has a GROUND DEFENCES group (38 models in all).
+  - **Tests:** `tests/threejs-demo.mjs` (now 56 checks) spawns one of every kind. It checks that each is a 3D model, that every gun, the radar's antenna and the searchlight's lamp turn as the game turns them, and that the pop-up turret is risen when up and hidden when down.
 - Three.js demo, the boats in 3D (owner: "Let's do the boats next"). The PT boat, the destroyer and the submarine are 3D models instead of stacked cards, each lofted from its own bow-south art.
   - **The hull:** lofted to its deck, which rises to the bow (the destroyer's forecastle), with a bulwark along its outline; its bottom goes on below the waterline under the see-through sea.
   - **The superstructure:** the boxes the game paints, lofted again on the deck: the PT boat's cabin, the destroyer's deckhouse and bridge, the submarine's conning tower.

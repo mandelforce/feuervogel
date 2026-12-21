@@ -102,6 +102,13 @@ B.flakSprite = () => { const s = SPR.flakGun[dirIdx(PI / 2)]; return { c: s.c, w
 const BOATS = new Set(['pt', 'destroyer', 'sub']);
 B.boatSprites = key => { const one = s => s ? { c: s.c, w: s.w, h: s.h } : null; return { hull: one(SPR[key]), gun: one((key === 'destroyer' ? SPR.dGun : SPR.ptGun)[dirIdx(PI / 2)]) }; };
 for (const t of BOATS) { const real = ENT[t].wreck; ENT[t].wreck = function (e) { B.events.push({ k: 'sink', id: e.__fv }); return real.apply(this, arguments); }; }
+/* the ground defences: which art each draws (its base, and its gun unturned, pointing south), as the game picks it: the Enigma Run's twin
+   flak (2 and 4 barrels) sits in a sandbag pit; the SAM's rack has a second picture with one missile gone (just fired) */
+const DEF_ART = { flak: ['flakBase', 'flakGun'], flak2: ['flakBase', 'flakGun2'], flak4: ['flakBase', 'flakGun4'], flakZ: ['aaPit', 'aaZw'], bunker: ['bunker', 'bunkerGun'], aatower: ['aatower', 'aaQ'],
+  fortgun: ['fortBase', 'fortGun'], sam: ['samBase', 'samRack'], search: ['searchBase', null], radar: ['radarBase', 'dish'], arty: ['artyBase', null], popup: [null, null] };
+const defOf = e => e.type === 'flak' ? (ENIG_GUN.on && e.barrels >= 2 ? 'flakZ' : e.barrels === 4 ? 'flak4' : e.barrels === 2 ? 'flak2' : 'flak') : DEF_ART[e.type] ? e.type : null;
+B.defSprites = key => { const A = DEF_ART[key]; if (!A) return null; const one = k => { if (!k) return null; let s = SPR[k]; if (Array.isArray(s)) s = s[dirIdx(PI / 2)]; return s ? { c: s.c, w: s.w, h: s.h } : null; };
+  return { base: one(A[0]), gun: one(A[1]), gun2: key === 'sam' ? one('samRack2') : null }; };
 B.planeProps = key => key === 'fighter' || key === 'fighterL' ? [[0, 9, 4]] : key === 'heavy' ? [-7, 7].map(x => [x, ENIG_ART.on ? 10 : 6, 3.5]) : key === 'bomber' ? (run.sortie ? BOMBER_E : [-14, -7, 7, 14]).map(x => [x, 5, 3.5]) : [];
 
 /* the standard Feuervogel, level flight (the game builds it at boot; the 3D page lofts its model from these pixels) */
@@ -148,7 +155,7 @@ B.drawAtlas = A => {
       if (hd) { A.translate(Math.round(e.x), Math.round(e.y)); A.rotate(-hd); A.translate(-Math.round(e.x), -Math.round(e.y)); }
       try { if (boss) drawBoss(e); else drawEnemy(e); } catch (err) { if (B.warn.length < 20) B.warn.push(e.type + ': ' + err.message); }
       A.restore();
-      out.push({ id: e.__fv, type: e.type, x: e.x, y: e.y, wy: e.y - world.scroll, sx, sy, s, boss, ground: !!e.ground, surface: !!e.surface, air: boss ? !!e.air && e.phase !== 'parked' && e.phase !== 'spool' : !e.ground && !e.surface, dying: !!e.dying, hw: e.hw, hh: e.hh, hd, onCv: e.type === 'cgun' ? 'gun' : e.type === 'cparked' || e.type === 'cfighter' ? 'deck' : null, cvAir: e.type === 'cfighter' ? e.air || 0 : 0, ga: e.ga || 0, cd: e.cd || 0, hit: e.hit || 0, plane: planeOf(e), h: headOf(e), bank: e.bank || 0, k: e.k || 1, crash: e.crash ? (e.ct || 0) : -1, tank: tankOf(e), car: carOf(e), up: !!e.up, ang: e.ang || 0, hdT: e.hd || 0, ta: e.ta === undefined ? e.hd || 0 : e.ta, moving: !!e.moving, turDead: !!e.turDead, boat: BOATS.has(e.type) ? e.type : null, bh: e.rv && e.hd !== undefined ? e.hd : PI / 2, tb: e.tb || 0, st: e.st || '', stT: e.stT || 0, mother: !!e.mother });
+      out.push({ id: e.__fv, type: e.type, x: e.x, y: e.y, wy: e.y - world.scroll, sx, sy, s, boss, ground: !!e.ground, surface: !!e.surface, air: boss ? !!e.air && e.phase !== 'parked' && e.phase !== 'spool' : !e.ground && !e.surface, dying: !!e.dying, hw: e.hw, hh: e.hh, hd, onCv: e.type === 'cgun' ? 'gun' : e.type === 'cparked' || e.type === 'cfighter' ? 'deck' : null, cvAir: e.type === 'cfighter' ? e.air || 0 : 0, ga: e.ga || 0, cd: e.cd || 0, hit: e.hit || 0, plane: planeOf(e), h: headOf(e), bank: e.bank || 0, k: e.k || 1, crash: e.crash ? (e.ct || 0) : -1, tank: tankOf(e), car: carOf(e), up: !!e.up, ang: e.ang || 0, hdT: e.hd || 0, ta: e.ta === undefined ? e.hd || 0 : e.ta, moving: !!e.moving, turDead: !!e.turDead, boat: BOATS.has(e.type) ? e.type : null, bh: e.rv && e.hd !== undefined ? e.hd : PI / 2, tb: e.tb || 0, st: e.st || '', stT: e.stT || 0, mother: !!e.mother, def: defOf(e), gas: e.gas ? e.gas.slice() : null, rc: e.rc ? (Array.isArray(e.rc) ? e.rc.slice() : e.rc) : 0, rot: e.rot || 0, ba: e.ba === undefined ? PI / 2 : e.ba, off: !!(e.off && e.off > 60), empty: !!e.empty, rocket: !!e.rocket });
     }
   } finally { ctx = keep; W = keepW; }
   return out;

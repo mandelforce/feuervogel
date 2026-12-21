@@ -263,7 +263,7 @@ function resetGround() {
   cards.clear(); boss3 = null; clouds.length = 0; rings.length = 0; fire.clear(); smoke.clear();
   if (ship) playRoot.add(ship);
   if (carrier3) { carrier3.grp.visible = false; playRoot.add(carrier3.grp); } /* (built once, kept for the next level 1) */
-  cvGuns.clear(); planes.clear(); tanks.clear(); trains.clear(); boats.clear(); wrecks.length = 0;
+  cvGuns.clear(); planes.clear(); tanks.clear(); trains.clear(); boats.clear(); defs.clear(); wrecks.length = 0;
 }
 
 /* ================= heights: from the plan's terrain kinds, or the colours of the older hand-made ground */
@@ -1174,6 +1174,168 @@ function boatsSweep(seen) {
   }
 }
 
+/* ================= the ground defences: the flak guns, the bunker, the AA fort, the armoured cupola, the SAM site, the searchlight, the
+   radar, the artillery piece and the pop-up turret, lofted from their own art (the game's live sprites, the Enigma Run's where it has them)
+   The base is its art lofted by what each pixel shows: sandbags stand up, crates and kit half as high, the pit's floor and the dark gun
+   rings stay low; concrete stands as a block (the AA fort as the 14 px tower the game extrudes it as). The gun is its own art: the mount
+   lofted, the barrels cut out (splitGun) and made round, raised to the sky on the AA guns, near level on the cannon; it turns as the game
+   aims it (e.ga; the fort's four e.gas), recoils (e.rc), and leaves a stub when shot off. The radar's antenna turns (e.rot); the
+   searchlight's lamp turns to its beam (e.ba), a cone of light at night; the artillery piece's long barrel is drawn as the game draws it;
+   the pop-up turret rises out of its hatch as its doors slide open (e.st). White when hit. */
+const defKit = new Map(), defs = new Map();
+/* each kind's heights, in the art's pixels: the base (`pit`: sandbags by brightness; `block`: a slab of this height; `tower`); where the
+   guns stand ([x, z] from the middle) and how high; the gun's mount height (th), its barrels' elevation, their length beyond the art */
+const DEF = {
+  flak: { base: 'pit', guns: [[0, 0]], gy: 0.4, th: 3, elev: 0.75 },
+  flak2: { base: 'pit', guns: [[0, 0]], gy: 0.4, th: 3, elev: 0.75 },
+  flak4: { base: 'pit', guns: [[0, 0]], gy: 0.4, th: 3, elev: 0.75 },
+  flakZ: { base: 'pit', guns: [[0, 0]], gy: 0.4, th: 3, elev: 0.7 },
+  bunker: { base: 'block', bh: 6, guns: [[0, 0]], gy: 6, th: 3.4, elev: 0.06 },
+  aatower: { base: 'tower', bh: 14, guns: [[-12, -12], [12, -12], [-12, 12], [12, 12]], gy: 12.9, th: 2.6, elev: 0.6 },
+  fortgun: { base: 'block', bh: 5, guns: [[0, 0]], gy: 5, th: 6, dome: true, elev: 0.05 },
+  sam: { base: 'pad', bh: 1.3, guns: [[0, 0]], gy: 1.3, th: 2.2, elev: 0.3, rack: true },
+  search: { base: 'block', bh: 2.2 },
+  radar: { base: 'block', bh: 4.5 },
+  arty: { base: 'pit', guns: [], gy: 0.4 },
+  popup: { base: null },
+};
+const defAt = (P, i, j) => { const o = (j * P.w + i) * 4; return [P.d[o], P.d[o + 1], P.d[o + 2]]; };
+function defKitFor(key) {
+  if (defKit.has(key)) return defKit.get(key);
+  const D = DEF[key], A = B.defSprites(key); if (!D || !A) { defKit.set(key, null); return null; }
+  const mk = tex => new THREE.MeshStandardMaterial({ map: tex, roughness: 0.78, metalness: 0.12, envMapIntensity: 0.4 });
+  const opts = { under: 0, sharp: true, rimIn: 1 }, K = { key, D, hit: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.8 }) };
+  if (A.base) {
+    const s = A.base, P = artPx(s), cx = s.w / 2, cy = s.h / 2;
+    const hgt = (i, j, e) => {
+      const [r, g, b] = defAt(P, i, j), lum = 0.3 * r + 0.59 * g + 0.11 * b, sand = r > g && g > b && r - b > 28 && lum > 95, rr = Math.hypot(i + 0.5 - cx, j + 0.5 - cy);
+      if (D.base === 'pit') return sand ? (e <= 1 ? 2.4 : 3.3) : lum > 60 && rr > s.w * 0.3 ? 1.7 : 0.35; /* (sandbags; crates and kit at the rim; the pit's floor) */
+      if (D.base === 'pad') return lum < 45 ? D.bh * 0.6 : D.bh + (rr > s.w * 0.34 && lum > 70 && !sand ? 1.4 : 0);
+      if (D.base === 'tower') { const ax = Math.abs(i + 0.5 - cx), az = Math.abs(j + 0.5 - cy); if (ax < 6 && az < 6) return D.bh + 2.4; if (Math.hypot(ax - 12, az - 12) < 4.6 && lum < 80) return D.bh - 1.2; return sand ? D.bh + 1.2 : D.bh * (e <= 1 ? 0.97 : 1); }
+      return D.bh * (e <= 1 ? 0.88 : 1);
+    };
+    const L = loftSprite(s.c, s.w, s.h, hgt, D.base === 'tower' ? { under: 0, sharp: true, rimIn: 4 } : opts); K.base = L.geo; K.baseMat = mk(L.tex); K.bw = s.w;
+  }
+  if (D.rack && A.gun) { /* the launcher's missiles: each white column of the art a round missile with its red nose, the rest of the rack lofted */
+    const mk2 = s2 => { const P = artPx(s2), lit = (i, j) => pxOn(P, i, j) && pxLum(P, i, j) > 120;
+      /* the missiles' columns: the runs of light pixels on the lowest row that has two or more of them (just above the noses), each run one missile */
+      let jr = -1, runs = [];
+      for (let j = P.h - 1; j >= 0 && jr < 0; j--) { const rr = []; for (let i = 0; i < P.w;) { if (!lit(i, j)) { i++; continue; } const a = i; while (i < P.w && lit(i, j)) i++; if (i - a >= 2) rr.push({ i0: a, i1: i - 1 }); } if (rr.length >= 2) { jr = j; runs = rr; } }
+      /* up the rack while the dark gap between two missiles holds (the frame's bands across it, up to 3 rows, allowed) */
+      let top = jr; if (runs.length >= 2) { const sep = runs[0].i1 + 1; let lt = 0; for (let j = jr; j >= 0; j--) { if (pxOn(P, sep, j) && pxLum(P, sep, j) >= 60) { if (++lt > 3) break; } else { lt = 0; top = j; } } }
+      const parts = [], noses = [];
+      for (const r of runs) { const c = (r.i0 + r.i1) >> 1; let bot = jr; while (bot + 1 < P.h && pxOn(P, c, bot + 1)) bot++;
+        const rr = (r.i1 - r.i0 + 1) / 2 * 0.9, x = (r.i0 + r.i1 + 1) / 2 - P.w / 2, z0 = top - P.h / 2, z1 = bot + 1 - P.h / 2, zn = Math.max(z0 + 2, z1 - 3);
+        parts.push(new THREE.CylinderGeometry(rr, rr, zn - z0, 10).rotateX(Math.PI / 2).translate(x, 0, (z0 + zn) / 2)); noses.push(new THREE.ConeGeometry(rr, z1 - zn, 10).rotateX(Math.PI / 2).translate(x, 0, (zn + z1) / 2));
+        for (let j = top; j <= bot; j++) P.x.clearRect(r.i0, j, r.i1 - r.i0 + 1, 1); }
+      for (let j = top; j < P.h; j++) for (let i = 0; i < P.w; i++) if (j > jr) P.x.clearRect(i, j, 1, 1); /* (the noses' pixels and the gaps between them) */
+      const L = loftSprite(P.c, s2.w, s2.h, (i, j, e) => D.th * (e <= 1 ? 0.8 : 1), opts);
+      const rm = mk(L.tex); rm.color.setScalar(0.7); /* (the rack's white art toned down: lit by the sun it would bloom) */
+      return { rack: L.geo, mat: rm, mis: parts.length ? mergeGeo(parts) : null, nose: noses.length ? mergeGeo(noses) : null, z0: top - P.h / 2 }; };
+    K.racks = [mk2(A.gun), A.gun2 ? mk2(A.gun2) : null];
+  } else if (A.gun && key !== 'radar') {
+    const gs = splitGun(A.gun), TH = D.th, g = loftSprite(gs.c, A.gun.w, A.gun.h, (i, j, e) => D.dome ? TH * Math.sqrt(Math.min(1, (e + 0.3) / 4)) : TH * (e <= 1 ? 0.8 : 1), opts);
+    K.gun = g.geo; K.gunMat = mk(g.tex);
+    /* the barrels, from their breech (z0, the pivot they are raised about) */
+    let guns = gs.guns; if (!guns.length) guns = [{ x: 0, z0: 2, z1: 12, r: 0.7 }];
+    { /* the barrels drawn as one dark block show apart only at their muzzles: two or more tips on the art's last row are that many barrels */
+      const P = artPx(A.gun); let jm = P.h - 1; while (jm > 0 && ![...Array(P.w).keys()].some(i => pxOn(P, i, jm))) jm--;
+      const tips = []; for (let i = 0; i < P.w;) { if (!pxOn(P, i, jm)) { i++; continue; } const a0 = i; while (i < P.w && pxOn(P, i, jm)) i++; tips.push((a0 + i) / 2 - P.w / 2); }
+      if (tips.length >= 2 && tips.length > guns.length) { const z0 = Math.min(...guns.map(q => q.z0)), z1 = Math.max(...guns.map(q => q.z1)); guns = tips.map(x => ({ x, z0, z1, r: tips.length > 2 ? 0.5 : 0.6 })); } }
+    const z0 = Math.min(...guns.map(q => q.z0)), parts = [];
+    for (const q of guns) { const len = q.z1 - q.z0 + 1.2, r = Math.min(q.r, D.dome ? 2.2 : 0.9); parts.push(new THREE.CylinderGeometry(r, r * 1.15, len, 8).rotateX(Math.PI / 2).translate(q.x, 0, q.z0 - z0 - 1.2 + len / 2)); }
+    K.barrels = mergeGeo(parts); K.bz0 = z0; K.by = TH * 0.55;
+    if (A.gun2) { const g2 = splitGun(A.gun2), l2 = loftSprite(g2.c, A.gun2.w, A.gun2.h, (i, j, e) => TH * (e <= 1 ? 0.8 : 1), opts); K.gun2 = l2.geo; K.gun2Mat = mk(l2.tex); }
+  }
+  if (key === 'radar' && A.gun) { /* the antenna: a frame as wide as the art's bar, standing up, facing its way */
+    const P = artPx(A.gun); let l = P.w, r = -1; for (let j = 0; j < P.h; j++) for (let i = 0; i < P.w; i++) if (pxOn(P, i, j)) { l = Math.min(l, i); r = Math.max(r, i); }
+    const bw = r - l + 1; K.ant = mergeGeo([new THREE.BoxGeometry(bw, 6, 0.8).translate(0, 4, 0), new THREE.BoxGeometry(bw * 0.9, 0.5, 2.4).translate(0, 1.2, -0.8), new THREE.CylinderGeometry(0.6, 0.8, 2, 6).translate(0, 0.6, -1)]);
+    K.mast = new THREE.CylinderGeometry(0.9, 1.2, 4, 8).translate(0, D.bh + 2, 0);
+  }
+  if (key === 'search') { /* the lamp: a drum on a yoke, its lens at the front (+Z), the beam a cone of light from it */
+    K.lamp = mergeGeo([new THREE.CylinderGeometry(2.4, 2.7, 3.6, 14).rotateX(Math.PI / 2), new THREE.BoxGeometry(0.7, 2.6, 1.2).translate(-3, -1.1, 0), new THREE.BoxGeometry(0.7, 2.6, 1.2).translate(3, -1.1, 0)]);
+    K.lens = new THREE.CircleGeometry(2.1, 16).translate(0, 0, 1.85);
+  }
+  if (key === 'arty') { /* the gun as the game draws it: a 3 px barrel 14 px long from 2 px below the middle, behind a shield */
+    K.artyGun = mergeGeo([new THREE.CylinderGeometry(1.05, 1.3, 15, 10).rotateX(Math.PI / 2).translate(0, 0, 6.5), new THREE.CylinderGeometry(1.5, 1.5, 1.6, 10).rotateX(Math.PI / 2).translate(0, 0, 14)]);
+    K.shield = new THREE.BoxGeometry(8, 3.4, 0.6).translate(0, 0.6, 1.6);
+  }
+  if (key === 'popup') { /* the hatch: a dark ring with its hazard marks, two doors that slide apart, a round turret that rises with its twin barrels */
+    const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#141416'; x.beginPath(); x.arc(32, 32, 32, 0, TAU); x.fill();
+    for (let a = 0; a < 12; a++) { x.strokeStyle = a % 2 ? '#e8c040' : '#1a1a1e'; x.lineWidth = 6; x.beginPath(); x.arc(32, 32, 28, a * TAU / 12, (a + 1) * TAU / 12); x.stroke(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    K.ringMat = new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    K.ring = new THREE.CircleGeometry(8.5, 28).rotateX(-Math.PI / 2);
+    K.door = new THREE.BoxGeometry(6, 0.7, 10); K.doorMat = new THREE.MeshStandardMaterial({ color: 0x4a4e56, roughness: 0.6, metalness: 0.4 });
+    K.pop = mergeGeo([new THREE.CylinderGeometry(5.6, 6, 4, 18).translate(0, 2, 0), new THREE.SphereGeometry(5.6, 18, 8, 0, TAU, 0, Math.PI / 2).scale(1, 0.45, 1).translate(0, 4, 0)]);
+    K.popMat = new THREE.MeshStandardMaterial({ color: 0x5a616c, roughness: 0.55, metalness: 0.45 });
+    K.popGun = mergeGeo([-1.4, 1.4].map(px => new THREE.CylinderGeometry(0.6, 0.7, 10, 8).rotateX(Math.PI / 2).translate(px, 0, 5)));
+  }
+  defKit.set(key, K); return K;
+}
+const misMat = new THREE.MeshStandardMaterial({ color: 0xa8a498, roughness: 0.5, metalness: 0.1 }), noseMat = new THREE.MeshStandardMaterial({ color: 0xc83a2a, roughness: 0.5 });
+const lensMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.55, 1.3) }), lensOff = new THREE.MeshStandardMaterial({ color: 0xb8c4cc, roughness: 0.15, metalness: 0.6 });
+const beamMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.26, 0.26, 0.21), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
+/* the beam: a cone, its tip at the origin, opening along +Z (one unit long, one wide at the end) */
+const beamGeo = (() => { const g = new THREE.ConeGeometry(1, 1, 24, 8, true).translate(0, -0.5, 0).rotateX(-Math.PI / 2), p = g.attributes.position, c = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) { const k = Math.pow(1 - p.getZ(i), 1.6); c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = k; } /* (bright at the lamp, fading to nothing at the beam's reach: added onto the night, black adds nothing) */
+  g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; })();
+/* one defence, built from its kit: { grp, guns: [{ t (turns), p (raised), stub }], parts: [[mesh, its own material]], ... } */
+function defBuild(K) {
+  const grp = new THREE.Group(), parts = [], o = { grp, guns: [], parts }, add = (par, g, m) => { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; par.add(q); parts.push([q, m]); return q; };
+  const D = K.D;
+  if (K.base) add(grp, K.base, K.baseMat);
+  if (K.gun) for (const [gx, gz] of D.guns) {
+    const t = new THREE.Group(), p = new THREE.Group(); t.position.set(gx, D.gy, gz); grp.add(t);
+    const body = add(t, K.gun, K.gunMat); if (K.gun2) { o.full = body; o.empty = add(t, K.gun2, K.gun2Mat); o.empty.visible = false; }
+    p.position.set(0, K.by, K.bz0); p.rotation.x = -D.elev; t.add(p); add(p, K.barrels, gunMat);
+    const stub = new THREE.Mesh(stubGeo, stubMat); stub.scale.setScalar(D.dome ? 1.6 : 0.9); stub.position.set(gx, D.gy + 0.3, gz); stub.visible = false; grp.add(stub);
+    o.guns.push({ t, p, stub });
+  }
+  if (K.racks) { const t = new THREE.Group(); t.position.set(0, D.gy, 0); grp.add(t);
+    const rk = K.racks.map(R => { if (!R) return null; const g = new THREE.Group(); t.add(g); add(g, R.rack, R.mat); const p = new THREE.Group(); p.position.set(0, D.th + 1.1, R.z0); p.rotation.x = -D.elev; g.add(p);
+      if (R.mis) { const m = add(p, R.mis, misMat); m.position.z = -R.z0; } if (R.nose) { const m = add(p, R.nose, noseMat); m.position.z = -R.z0; } return g; });
+    o.full = rk[0]; o.empty = rk[1]; if (o.empty) o.empty.visible = false;
+    const stub = new THREE.Mesh(stubGeo, stubMat); stub.position.set(0, D.gy + 0.3, 0); stub.visible = false; grp.add(stub); o.guns.push({ t, p: null, stub }); }
+  if (K.ant) { add(grp, K.mast, gunMat); const a = new THREE.Group(); a.position.y = D.bh + 4; grp.add(a); add(a, K.ant, gunMat); o.ant = a; }
+  if (K.lamp) { const l = new THREE.Group(); l.position.y = D.bh + 2.8; grp.add(l); add(l, K.lamp, gunMat); o.lens = new THREE.Mesh(K.lens, lensOff); l.add(o.lens); o.lamp = l;
+    o.beam = new THREE.Mesh(beamGeo, beamMat); o.beam.renderOrder = 6; o.beam.visible = false; o.beam.position.z = 1.9; l.add(o.beam); }
+  if (K.artyGun) { const t = new THREE.Group(); t.position.set(0, 2.6, 2); grp.add(t); const p = new THREE.Group(); p.rotation.x = -0.2; t.add(p); add(p, K.artyGun, gunMat); add(t, K.shield, K.baseMat || gunMat);
+    const stub = new THREE.Mesh(stubGeo, stubMat); stub.position.set(0, 1, 2); stub.visible = false; grp.add(stub); o.guns.push({ t, p, stub }); }
+  if (K.pop) { const ring = new THREE.Mesh(K.ring, K.ringMat); ring.position.y = 0.25; ring.renderOrder = 3; grp.add(ring);
+    o.doors = [-1, 1].map(sd => { const d = add(grp, K.door, K.doorMat); d.position.set(sd * 3.2, 0.4, 0); d.userData.sd = sd; return d; });
+    const t = new THREE.Group(); grp.add(t); add(t, K.pop, K.popMat); const p = new THREE.Group(); p.position.y = 3.2; t.add(p); add(p, K.popGun, gunMat); o.pop = t; o.popGun = p; }
+  return o;
+}
+function defHot(o, K, hot) { for (const [q, m] of o.parts) q.material = hot ? K.hit : m; }
+function defFrame(e) {
+  const K = defKitFor(e.def); if (!K) return false;
+  let o = defs.get(e.id);
+  if (!o || o.key !== e.def) { if (o) playRoot.remove(o.grp); o = Object.assign(defBuild(K), { key: e.def }); playRoot.add(o.grp); defs.set(e.id, o); }
+  const D = K.D, r = (K.bw || 16) * 0.38, g = (dx, dy) => Math.max(hAt(e.x + dx, e.wy + dy), 0.3);
+  o.grp.position.set(X3(e.x), (g(0, 0) * 2 + g(r, r) + g(-r, r) + g(r, -r) + g(-r, -r)) / 6 - 0.2, e.wy);
+  /* the guns: turned to the game's aim (a south-pointing model turned by PI/2 - a), back by the recoil */
+  o.guns.forEach((q, i) => {
+    const a = e.def === 'aatower' && e.gas ? (e.gas[i] === undefined ? Math.PI / 2 : e.gas[i]) : e.ga, rc = Array.isArray(e.rc) ? e.rc[i] || 0 : e.rc || 0;
+    q.t.rotation.y = Math.PI / 2 - a; q.t.visible = !e.turDead; q.stub.visible = e.turDead;
+    const back = rc * (e.def === 'fortgun' ? 0.4 : 0.35), x0 = e.def === 'arty' ? 0 : D.guns[i][0], z0 = e.def === 'arty' ? 2 : D.guns[i][1];
+    q.t.position.x = x0 - Math.cos(a) * back; q.t.position.z = z0 - Math.sin(a) * back;
+  });
+  if (o.empty) { o.empty.visible = e.empty; o.full.visible = !e.empty; }
+  if (o.ant) o.ant.rotation.y = Math.PI / 2 - e.rot;
+  if (o.lamp) { o.lamp.rotation.set(0, 0, 0); o.lamp.rotation.order = 'YXZ'; o.lamp.rotation.y = Math.PI / 2 - e.ba; o.lamp.rotation.x = -0.24; /* (raised to meet the planes' height, 36 px, at the beam's 150 px reach) */
+    const lit = lvNight && !e.off; o.lens.material = lit ? lensMat : lensOff; o.beam.visible = lit;
+    if (lit) { const len = 150 / Math.cos(0.24); o.beam.scale.set(len * Math.tan(0.2), len * Math.tan(0.2), len); } }
+  if (o.pop) { /* the doors slide 6 px apart as it rises (18 frames), the turret comes up from under them; the barrels show once it is well up */
+    const f = e.st === 'rise' ? 1 - e.stT / 18 : e.st === 'sink' ? e.stT / 18 : e.st === 'up' ? 1 : 0;
+    for (const d of o.doors) d.position.x = d.userData.sd * (3.2 + f * 6);
+    o.pop.position.y = lerp(-7.5, -1.2, f); o.pop.visible = f > 0; o.popGun.visible = f > 0.6; o.pop.rotation.y = Math.PI / 2 - e.ga; o.popGun.rotation.x = -0.15;
+    o.popGun.scale.set(1, 1, Math.max(0.1, f)); }
+  defHot(o, K, e.hit > 0);
+  return true;
+}
+function defsSweep(seen) { for (const [id, o] of defs) if (!seen.has(id)) { playRoot.remove(o.grp); defs.delete(id); } }
+
 /* ================= the ship, effects */
 let ship = null, shipBank = 0, lastPX = null;
 const rings = [], clouds = [];
@@ -1340,6 +1502,7 @@ function draw() {
     let alt = e.air ? FLY + (e.boss ? 8 : 0) : e.surface ? 0.8 : Math.max(hAt(e.x, e.wy), hAt(e.x - e.hw, e.wy), hAt(e.x + e.hw, e.wy), 0.3) + 1.2;
     if (e.onCv && CV) alt = e.onCv === 'gun' ? (CV_DT - 2) * CV.s + 0.4 : lerp(CV_DT * CV.s + 0.4, FLY, Math.min(1, e.cvAir / 30)); /* (on the carrier: the guns on their sponsons, the planes on the deck until they climb away) */
     if (e.car && trainFrame(e)) { const c0 = cards.get(e.id); if (c0) { playRoot.remove(c0.grp); cards.delete(e.id); } continue; }
+    if (e.def && defFrame(e)) { const c0 = cards.get(e.id); if (c0) { playRoot.remove(c0.grp); cards.delete(e.id); } continue; }
     if (e.boat && boatFrame(e)) { const c0 = cards.get(e.id); if (c0) { playRoot.remove(c0.grp); cards.delete(e.id); } continue; }
     if (e.tank && tankFrame(e)) { const c0 = cards.get(e.id); if (c0) { playRoot.remove(c0.grp); cards.delete(e.id); } continue; }
     if (e.plane && planeFrame(e, e.air || e.onCv ? alt : alt + 0.6)) { const c0 = cards.get(e.id); if (c0) { playRoot.remove(c0.grp); cards.delete(e.id); } continue; }
@@ -1351,7 +1514,7 @@ function draw() {
   }
   for (const [id, c] of cards) if (!seen.has(id)) { playRoot.remove(c.grp); cards.delete(id); }
   cvGunsSweep(seen);
-  planesSweep(seen); tanksSweep(seen); trainsSweep(seen); boatsSweep(seen); wrecksFrame();
+  planesSweep(seen); tanksSweep(seen); trainsSweep(seen); boatsSweep(seen); defsSweep(seen); wrecksFrame();
   if (boss3 && !bossE) { boss3.sink = Math.max(boss3.sink, 0.01); boss3.grp.position.y -= 0.05; if (boss3.grp.position.y < -14) { playRoot.remove(boss3.grp); boss3 = null; } }
   /* the ship */
   const p = info.p;
@@ -1427,9 +1590,9 @@ function loop(now) {
   keepChunks(2); hud(); draw();
 }
 if (SHOWROOM) import('./showroom.js').then(m => m.default({ THREE, scene, camera, renderer, composer, bloom, stage, sun, hemi, get B() { return B; }, get water() { return water; }, loadEl, loadText, resize,
-  loftSprite, playerModel, planeKitFor, tankKitFor, tankBuild, tankHot, trainKitFor, trainBuild, boatKitFor, boatBuild, boatHot, carrierModel, aaMount, leviathan, setLook, M, atlas, actx, atlasTex, cvx, cvTex, CV_CW, CV_CH, CV_DT, playRoot, fire, smoke }));
+  loftSprite, playerModel, planeKitFor, tankKitFor, tankBuild, tankHot, trainKitFor, trainBuild, boatKitFor, boatBuild, boatHot, defKitFor, defBuild, defHot, lensMat, lensOff, carrierModel, aaMount, leviathan, setLook, M, atlas, actx, atlasTex, cvx, cvTex, CV_CW, CV_CH, CV_DT, playRoot, fire, smoke }));
 else requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, get boss3() { return boss3; }, get ship() { return ship; }, get carrier3() { return carrier3; }, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw };
+window.__fv3 = { opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, get boss3() { return boss3; }, get ship() { return ship; }, get carrier3() { return carrier3; }, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, defs, defKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw };

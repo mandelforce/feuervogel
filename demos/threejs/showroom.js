@@ -1,5 +1,5 @@
 /* FEUERVOGEL 89, Three.js demo: the showroom (index.html?showroom). Every 3D model the demo has so far, one at a time on a turntable:
-   the Feuervogel, the planes, the tanks, the trains, the boats, the carrier's guns, the carrier, the Iron Leviathan. The models are main.js's own builders, fed
+   the Feuervogel, the planes, the tanks, the trains, the boats, the ground defences, the carrier's guns, the carrier, the Iron Leviathan. The models are main.js's own builders, fed
    from the real game in its hidden frame (its sprites, its carrier deck, its level 1 boss), so what is shown here is what the demo flies.
    Drag to turn the view, wheel or pinch to zoom; arrows or the list to choose; ?showroom&item=<key> opens one. No game is played. */
 export default function showroom(api) {
@@ -75,6 +75,16 @@ export default function showroom(api) {
     const o = api.boatBuild(K);
     return { obj: o.grp, anim: t => { o.guns.forEach((g, i) => { g.t.rotation.y = Math.sin(t * 0.6 + i * 1.7) * 1.1; }); o.body.rotation.z = Math.sin(t * 1.1) * 0.025; o.grp.position.y = Math.sin(t * 1.4) * 0.12; } };
   };
+  const def = key => () => {
+    const K = api.defKitFor(key); if (!K) return null;
+    const o = api.defBuild(K);
+    return { obj: o.grp, base: 0, anim: t => {
+      o.guns.forEach((g, i) => { g.t.rotation.y = Math.sin(t * 0.5 + i * 1.3) * 1.2; });
+      if (o.ant) o.ant.rotation.y = t * 1.5;
+      if (o.lamp) { o.lamp.rotation.order = 'YXZ'; o.lamp.rotation.y = Math.sin(t * 0.4) * 0.9; o.lamp.rotation.x = -0.42; o.lens.material = look.night ? api.lensMat : api.lensOff; o.beam.visible = false; }
+      if (o.pop) { const f = Math.min(1, Math.max(0, Math.sin(t * 0.7) * 1.6 + 0.4)); for (const d of o.doors) d.position.x = d.userData.sd * (3.2 + f * 6); o.pop.position.y = -7.5 + 6.3 * f; o.pop.visible = f > 0; o.popGun.visible = f > 0.6; o.popGun.scale.set(1, 1, Math.max(0.1, f)); o.pop.rotation.y = Math.sin(t * 0.5) * 1.2; }
+    } };
+  };
   const ITEMS = [
     { key: 'feuervogel', group: 'THE PLAYER', name: 'FEUERVOGEL', note: 'The standard Feuervogel, lofted from the game\'s own 37 x 38 sprite: the wings thicken away from their outline, the hull and the canopy rise over the spine, the twin flames burn under the tail where the game draws them.',
       make: () => { const g = api.playerModel(); shadows(g.userData.body); const fl = g.userData.flames; return { obj: g, lift: 0.35, anim: (t, f) => { g.userData.body.rotation.z = Math.sin(t * 0.9) * 0.35; for (const [i, c] of fl.entries()) c.scale.set(1, 1, 0.8 + 0.3 * Math.abs(Math.sin(f * 0.7 + i * 1.7))); } }; } },
@@ -100,6 +110,18 @@ export default function showroom(api) {
     { key: 'pt', group: 'BOATS', name: 'PT BOAT', note: 'The PT boat, lofted from its own art: the hull rising to the bow, its cabin, the twin gun on the foredeck (the game\'s gun art, its barrels round), turning to the game\'s aim.', sea: true, make: boat('pt') },
     { key: 'destroyer', group: 'BOATS', name: 'DESTROYER', note: 'The destroyer: the raised forecastle, the deckhouse and bridge, the oval funnel (smoking in the demo), a mast, and its two twin guns fore and aft, each turning on its own.', sea: true, make: boat('destroyer') },
     { key: 'sub', group: 'BOATS', name: 'SUBMARINE', note: 'The submarine, surfaced: the low round hull, the conning tower with its periscope, the deck gun. In the demo it dives and surfaces as the game\'s does.', sea: true, make: boat('sub') },
+    { key: 'flak1', group: 'GROUND DEFENCES', name: 'FLAK GUN', note: 'The flak gun in its ring of sandbags: the pit lofted from its own art (the bags stand up, the floor stays low), the gun\'s barrels round and raised to the sky, turning to the game\'s aim.', make: def('flak') },
+    { key: 'flak2', group: 'GROUND DEFENCES', name: 'FLAK GUN (2 BARRELS)', note: 'The two-barrel flak gun, its own gun art on the same pit.', make: def('flak2') },
+    { key: 'flak4', group: 'GROUND DEFENCES', name: 'FLAK GUN (4 BARRELS)', note: 'The four-barrel flak gun.', make: def('flak4') },
+    { key: 'flakZ', group: 'GROUND DEFENCES', name: 'TWIN FLAK', note: 'The Enigma Run\'s twin flak (it flies both the 2 and the 4 barrel guns): a light twin mount in a sandbag pit with its ammunition crates.', make: def('flakZ') },
+    { key: 'bunker', group: 'GROUND DEFENCES', name: 'BUNKER', note: 'The concrete bunker, its gun turning on the roof.', make: def('bunker') },
+    { key: 'aatower', group: 'GROUND DEFENCES', name: 'AA FORT', note: 'The four-gun AA fort: the concrete tower the game raises 14 px, its command hub, and a twin gun in each corner pit, each turning on its own.', make: def('aatower') },
+    { key: 'fortgun', group: 'GROUND DEFENCES', name: 'ARMOURED CUPOLA', note: 'The armoured gun cupola: a riveted concrete ring, a steel dome and one heavy barrel that recoils when it fires.', make: def('fortgun') },
+    { key: 'sam', group: 'GROUND DEFENCES', name: 'MISSILE SITE', note: 'The missile site: its pad and the three-rail launcher (the game\'s own art, one missile gone after a launch) on its turntable.', make: def('sam') },
+    { key: 'arty', group: 'GROUND DEFENCES', name: 'ARTILLERY', note: 'The artillery piece in its sandbagged pit, its long barrel behind a shield, as the game draws it.', make: def('arty') },
+    { key: 'popup', group: 'GROUND DEFENCES', name: 'POP-UP TURRET', note: 'The pop-up turret: its doors slide open, the turret rises out of the ground and shows its guns, then sinks again.', make: def('popup') },
+    { key: 'search', group: 'GROUND DEFENCES', name: 'SEARCHLIGHT', note: 'The searchlight: a lamp on a yoke turning to the game\'s beam. At night it shines, a cone of light sweeping the sky.', make: def('search') },
+    { key: 'radar', group: 'GROUND DEFENCES', name: 'RADAR', note: 'The radar: a concrete base and a mast, its antenna turning as the game\'s does.', make: def('radar') },
     { key: 'flak', group: 'THE CARRIER', name: 'ANTI-AIRCRAFT GUNS', note: 'The carrier\'s three kinds of gun: the twin open deck mount behind its shield (the game\'s deck guns), the island\'s enclosed 10.5 cm twin turret and the single 2 cm gun of the AA tubs.',
       make: () => { const g = new THREE.Group(), ms = []; for (const [k, x] of [['heavy', -20], ['turret', 0], ['light', 16]]) { const m = api.aaMount(k); m.grp.position.x = x; m.yaw.rotation.y = Math.PI / 2; g.add(m.grp); ms.push(m); }
         return { obj: g, anim: t => { ms.forEach((m, i) => { m.yaw.rotation.y = Math.PI / 2 + Math.sin(t * 0.7 + i) * 0.8; m.pitch.rotation.z = 0.5 + Math.sin(t * 0.45 + i * 2) * 0.3; }); } }; } },

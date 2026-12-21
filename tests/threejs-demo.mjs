@@ -170,6 +170,32 @@ check('the boats are 3D models, not cards (the PT boat, the destroyer, the subma
 check('each boat lies as the game draws it, every gun turned to its aim', bt.hullErr < 0.01 && bt.guns >= 5 && bt.gunErr < 0.01, bt);
 check('a submarine under the water when it dives, on it when surfaced', bt.subUnder < -5 && Math.abs(bt.subUp) < 0.5, bt);
 check('a boat sunk goes down, then from the scene; the others go when the game drops them', bt.sinking && bt.sunkY < -8 && bt.sunkGone && bt.left === 0, bt);
+
+/* the ground defences: every kind a 3D model from its own art, every gun turned to the game's aim (the AA fort's four each to its own),
+   the radar's antenna and the searchlight's lamp turned as the game turns them, the pop-up turret risen when up and hidden when down */
+const gd = await page.evaluate(() => {
+  const f = window.__fv3, sf = document.querySelector('iframe').contentWindow.__sf;
+  const ids = sf(`(() => { const c = vfCam(), wy = y => y - Math.floor(world.scroll), Z = { cd: 1e9, hp: 999 }, A = o => Object.assign(o, Z);
+    const L = [G('flak', c + 40, wy(150), A({ ga: 1.0, barrels: 1 })), G('flak', c + 95, wy(150), A({ ga: 2.0, barrels: 2 })), G('bunker', c + 150, wy(150), A({ ga: 1.2 })), G('fortgun', c + 205, wy(150), A({ ga: 2.2 })),
+      G('aatower', c + 40, wy(95), A({ gas: [0.5, 1.5, 2.5, 3.0] })), G('sam', c + 95, wy(95), A({ ga: 1.4 })), G('search', c + 150, wy(95), A({ ba: 1.2, ph: 0 })), G('radar', c + 205, wy(95), A({ rot: 0.5 })),
+      G('arty', c + 40, wy(40), A({ ga: 1.9 })), G('popup', c + 95, wy(40), A({ st: 'up', stT: 1e9, ga: 1.3 })), G('flak', c + 205, wy(40), A({ ga: 2.6, barrels: 4 }))];
+    for (const e of L) world.enemies.push(e); return L; })()`);
+  f.step(1); f.draw();
+  const sc = document.createElement('canvas'); sc.width = sc.height = 1024;
+  const ents = f.B.drawAtlas(sc.getContext('2d')).filter(e => e.def), out = { defs: ents.length, keys: [...new Set(ents.map(e => e.def))].sort(), models: 0, asCards: 0, gunErr: 0, guns: 0, antErr: 1, lampErr: 1 };
+  const ang = v => Math.atan2(v.z, v.x), dif = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))), dir = o => { o.updateMatrixWorld(true); const p0 = o.localToWorld(new o.position.constructor(0, 0, 0)); return ang(o.localToWorld(new o.position.constructor(0, 0, 10)).sub(p0)); };
+  for (const e of ents) { if (f.cards.has(e.id)) out.asCards++; const o = f.defs.get(e.id); if (!o) continue; out.models++;
+    o.guns.forEach((q, i) => { out.guns++; out.gunErr = Math.max(out.gunErr, dif(dir(q.t), e.def === 'aatower' ? e.gas[i] : e.ga)); });
+    if (o.ant) out.antErr = dif(dir(o.ant), e.rot);
+    if (o.lamp) { o.lamp.updateMatrixWorld(true); const p0 = o.lamp.localToWorld(new o.lamp.position.constructor(0, 0, 0)), v = o.lamp.localToWorld(new o.lamp.position.constructor(0, 0, 10)).sub(p0); out.lampErr = dif(ang(v), e.ba); out.lampUp = +v.y.toFixed(2); }
+    if (o.pop) { out.pops = (out.pops || []).concat(e.st); if (e.st === 'up') out.popY = +o.pop.position.y.toFixed(2); else out.downVis = o.pop.visible; } }
+  const pu = ids.find(e => e.type === 'popup'); pu.st = 'down'; pu.stT = 1e9; f.step(1); f.draw(); { const o = f.defs.get(pu.__fv); out.downVis = o ? o.pop.visible : null; }
+  const mine = ids.map(e => e.__fv); for (const e of ids) e.dead = true; f.step(1); f.draw(); out.left = mine.filter(id => f.defs.has(id)).length;
+  return out;
+});
+check('the ground defences are 3D models, not cards (every kind)', gd.defs >= 11 && gd.models === gd.defs && gd.asCards === 0 && ['aatower', 'arty', 'bunker', 'flak', 'fortgun', 'popup', 'radar', 'sam', 'search'].every(k => gd.keys.includes(k)), gd);
+check("every defence's gun turns to the game's aim (the AA fort's four each its own), the radar and the searchlight too", gd.guns >= 12 && gd.gunErr < 0.01 && gd.antErr < 0.01 && gd.lampErr < 0.01 && gd.lampUp > 0, gd);
+check('the pop-up turret is risen when up, hidden in its hatch when down; defences the game drops go from the scene', gd.popY > -2 && gd.downVis === false && gd.left === 0, gd);
 check('the bridge reports no drawing errors', fly.warn.length === 0, fly);
 
 /* the camera: the ship at the world's far left shows its far left, at the far right its far right */
@@ -265,7 +291,7 @@ const room = await page.evaluate(async () => {
   R.show(0); await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
   return { items: out, calls: R.renderer.info.render.calls, loading: document.getElementById('loading').style.display, warn: window.__fv3.B.warn.slice() };
 });
-const roomKeys = ['feuervogel', 'fighter', 'fighterL', 'pfeil', 'pfeilL', 'heavy', 'bomber', 'sower', 'tank', 'htank', 'drillG', 'drillS', 'buechseD', 'buechseN', 'loco', 'locoD', 'boxcar', 'ammocar', 'flatcar', 'tankcar', 'pt', 'destroyer', 'sub', 'flak', 'carrier', 'leviathan'];
+const roomKeys = ['feuervogel', 'fighter', 'fighterL', 'pfeil', 'pfeilL', 'heavy', 'bomber', 'sower', 'tank', 'htank', 'drillG', 'drillS', 'buechseD', 'buechseN', 'loco', 'locoD', 'boxcar', 'ammocar', 'flatcar', 'tankcar', 'pt', 'destroyer', 'sub', 'flak1', 'flak2', 'flak4', 'flakZ', 'bunker', 'aatower', 'fortgun', 'sam', 'arty', 'popup', 'search', 'radar', 'flak', 'carrier', 'leviathan'];
 const tkp = await page.evaluate(() => ['tank', 'htank', 'drillG', 'buechseD'].map(k => { const K = window.__fv3.tankKitFor(k); return { k, len: K.len, deck: +K.deck.toFixed(2), guns: K.guns.length, r: K.guns.map(g => +g.r.toFixed(2)) }; }));
 check('the tanks stand at real proportions (deck at 0.3 of the hull length)', tkp.every(q => q.deck >= q.len * 0.28), tkp);
 check('their guns are barrels of their own (the Drilling has three, none thicker than the art)', tkp.find(q => q.k === 'drillG').guns === 3 && tkp.every(q => q.guns >= 1 && Math.max(...q.r) < 2), tkp);
