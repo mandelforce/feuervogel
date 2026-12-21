@@ -87,6 +87,9 @@ jobs:
           # The Vogelfrei demo: level 1 in a world twice as wide as the screen, the proportional camera; its entry, steering, end, and nothing left at 448 afterwards.
           - name: Vogelfrei demo test
             run: node tests/vogelfrei.mjs
+          # The owner's in-game feedback: the pause menu's panel, the report it posts (to a fake address), the offline queue, Share, and the resume record (tests/feedback.mjs).
+          - name: Feedback test
+            run: node tests/feedback.mjs
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

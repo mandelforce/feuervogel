@@ -57,6 +57,23 @@ node tests/resume-exact.mjs --sample=1 --after=120   # compare every frame for 1
 
 If a difference shows up after you changed the game, the usual cause is new state that the snapshot does not save: add it to `takeSnapshot` / `snapApply` (see "exact resume" in `index.html`), or make it a named function if it is a delayed callback. Weather and birds draw from the free random stream and are left out of the comparison on purpose.
 
+## Feedback test (runs in CI, blocking)
+
+`feedback.mjs` checks the owner's in-game feedback (`docs/feedback.md`) against a fake server address, so nothing leaves the machine:
+- the key from `?fb=` and `?fb=off`, and the menu button that follows it;
+- the panel over the paused game, with the screenshot taken without the pause dimming and a tap that marks a spot;
+- that typing a comment flies nothing;
+- the report it posts: the comment, the kind, a 3x PNG, the context of the moment, and the resume record with its snapshot;
+- that the record resumes exactly on a fresh page;
+- the server's answers (a wrong key, feedback off), the offline queue and its flush;
+- Share's download (without the key) and a report from the title screen.
+
+The Worker's side of it is in `worker.test.mjs`.
+
+```
+node tests/feedback.mjs
+```
+
 ## Replay test (runs in CI, blocking)
 
 `replay.mjs` plays eight fixed scenarios with the bot and compares score, stage, lives, kills and more with `golden.json`. Together they cover all six bosses, Easy, Normal and Hard, a run where the bot can die and continue, Endless, two-player, and a run saved and resumed the way the game does after a page reload. It catches any change that alters how the game plays or scores. Run it while the folder is served (`python3 -m http.server 8000`):

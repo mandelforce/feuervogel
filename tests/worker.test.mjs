@@ -236,3 +236,82 @@ test('rating: allowed origins and a daily limit', async () => {
   assert.equal((await rate(goodRating(), { today: 40 })).status, 429);
   assert.equal((await rate(goodRating(), { today: 39 })).status, 200);
 });
+
+/* ---------- /feedback: the owner's in-game reports become GitHub issues (a fake GitHub API records the calls) ---------- */
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+const goodFb = () => ({ key: 'owner-key-123456', id: 'fb-0123456789ab', at: Date.UTC(2026, 11, 21, 10), text: 'The flak sits on the tracks\nsecond line', tag: 'looks', shot: PNG,
+  ctx: { build: '1.2.6.113', mode: 'daily', where: 'night · city_small', 'odd|key': 'a|b', nested: { x: 1 } }, rec: { v: '1.2.6.113', stage: 1, snap: '{}' } });
+function fakeGitHub({ branch = true, seen = false, moved = 0 } = {}) {
+  const calls = [];
+  const fetchFn = async (url, init) => {
+    const path = url.replace('https://api.github.com/repos/mandelforce/feuervogel', ''), m = init.method, body = init.body ? JSON.parse(init.body) : null;
+    calls.push({ m, path, body, auth: init.headers.Authorization });
+    const res = (status, data) => new Response(data === undefined ? null : JSON.stringify(data), { status });
+    if (m === 'GET' && path.startsWith('/contents/')) return seen ? res(200, { sha: 'x' }) : res(404, { message: 'Not Found' });
+    if (m === 'GET' && path === '/git/ref/heads/feedback') return branch ? res(200, { object: { sha: 'head1' } }) : res(404, { message: 'Not Found' });
+    if (m === 'GET' && path.startsWith('/git/commits/')) return res(200, { tree: { sha: 'tree0' } });
+    if (m === 'POST' && path === '/git/blobs') return res(201, { sha: 'blob' + calls.length });
+    if (m === 'POST' && path === '/git/trees') return res(201, { sha: 'tree' + calls.length });
+    if (m === 'POST' && path === '/git/commits') return res(201, { sha: 'commit' + calls.length });
+    if (m === 'POST' && path === '/git/refs') return res(201, {});
+    if (m === 'PATCH' && path === '/git/refs/heads/feedback') return moved-- > 0 ? res(422, { message: 'not a fast forward' }) : res(200, {});
+    if (m === 'POST' && path === '/issues') return res(201, { number: 77, html_url: 'https://github.com/mandelforce/feuervogel/issues/77' });
+    return res(500, {});
+  };
+  return { fetchFn, calls };
+}
+async function feedback(body, { env = {}, gh = {} } = {}) {
+  const G = fakeGitHub(gh);
+  const req = new Request('https://worker.test/feedback', { method: 'POST', headers: { Origin: ORIGIN, 'Content-Type': 'text/plain' }, body: typeof body === 'string' ? body : JSON.stringify(body) });
+  const res = await worker.fetch(req, { DB: fakeDb().db, FEEDBACK_KEY: 'owner-key-123456', GITHUB_TOKEN: 'ghp-test', FETCH: G.fetchFn, ...env });
+  return { status: res.status, body: await res.json(), calls: G.calls };
+}
+
+test('feedback is off without both secrets', async () => {
+  for (const env of [{ FEEDBACK_KEY: undefined }, { GITHUB_TOKEN: undefined }]) { const r = await feedback(goodFb(), { env }); assert.equal(r.status, 503); assert.equal(r.calls.length, 0); }
+});
+test('feedback needs the right key, an id and a PNG screenshot', async () => {
+  assert.equal((await feedback({ ...goodFb(), key: 'owner-key-12345' })).status, 403);
+  assert.equal((await feedback({ ...goodFb(), key: undefined })).status, 403);
+  assert.equal((await feedback({ ...goodFb(), id: '../x' })).status, 400);
+  assert.equal((await feedback({ ...goodFb(), shot: 'R0lGODlhAQABAAAAACw=' })).status, 400);
+  assert.equal((await feedback({ ...goodFb(), shot: 'iVBORw0KGgo<script>' })).status, 400);
+  assert.equal((await feedback('not json')).status, 400);
+  const r = await feedback({ ...goodFb(), key: 'wrong-key-123456' }); assert.equal(r.calls.length, 0);
+});
+test('feedback commits the screenshot and the report, then opens an issue', async () => {
+  const r = await feedback(goodFb());
+  assert.equal(r.status, 200); assert.equal(r.body.issue, 77);
+  assert.ok(r.calls.every(c => c.auth === 'Bearer ghp-test'));
+  const blobs = r.calls.filter(c => c.path === '/git/blobs');
+  assert.deepEqual(blobs.map(c => c.body.encoding), ['base64', 'utf-8']);
+  const report = JSON.parse(blobs[1].body.content); assert.equal(report.text, goodFb().text); assert.deepEqual(report.rec, goodFb().rec); assert.equal(report.tag, 'looks');
+  const tree = r.calls.find(c => c.path === '/git/trees'); assert.equal(tree.body.base_tree, 'tree0');
+  assert.deepEqual(tree.body.tree.map(t => t.path), ['2026-12-21/fb-0123456789ab/shot.png', '2026-12-21/fb-0123456789ab/report.json']);
+  const ref = r.calls.find(c => c.m === 'PATCH'); assert.equal(ref.body.force, false);
+  const issue = r.calls.find(c => c.path === '/issues');
+  assert.equal(issue.body.title, 'Feedback: The flak sits on the tracks'); assert.deepEqual(issue.body.labels, ['feedback', 'looks']);
+  assert.match(issue.body.body, /!\[screenshot\]\(https:\/\/github\.com\/mandelforce\/feuervogel\/blob\/feedback\/2026-12-21\/fb-0123456789ab\/shot\.png\?raw=true\)/);
+  assert.match(issue.body.body, /\| mode \| daily \|/); assert.match(issue.body.body, /\| odd\\\|key \| a\\\|b \|/); assert.doesNotMatch(issue.body.body, /nested/);
+  assert.match(issue.body.body, /exact snapshot/);
+});
+test('feedback makes the branch on first use, without the game\'s history', async () => {
+  const r = await feedback(goodFb(), { gh: { branch: false } });
+  assert.equal(r.status, 200);
+  const root = r.calls.find(c => c.path === '/git/commits' && c.body.parents.length === 0); assert.ok(root);
+  assert.ok(r.calls.some(c => c.path === '/git/refs' && c.body.ref === 'refs/heads/feedback'));
+});
+test('feedback sent twice opens one issue', async () => {
+  const r = await feedback(goodFb(), { gh: { seen: true } });
+  assert.equal(r.status, 200); assert.equal(r.body.dup, true); assert.ok(!r.calls.some(c => c.m === 'POST'));
+});
+test('feedback tries again when the branch moved meanwhile, and reports a GitHub failure', async () => {
+  const r = await feedback(goodFb(), { gh: { moved: 1 } });
+  assert.equal(r.status, 200); assert.equal(r.calls.filter(c => c.m === 'PATCH').length, 2);
+  const bad = await feedback(goodFb(), { gh: { moved: 5 } });
+  assert.equal(bad.status, 502); assert.match(bad.body.error, /422/); assert.doesNotMatch(bad.body.error, /ghp/);
+});
+test('feedback without a tag or comment still has a title', async () => {
+  const r = await feedback({ ...goodFb(), text: '', tag: 'nonsense' });
+  const issue = r.calls.find(c => c.path === '/issues'); assert.deepEqual(issue.body.labels, ['feedback']); assert.equal(issue.body.title, 'Feedback: daily night · city_small');
+});

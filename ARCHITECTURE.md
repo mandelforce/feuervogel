@@ -15,7 +15,8 @@ Line numbers drift as the file changes; search for the section comment (for exam
 | `tools/widescroll.html` | The Vogelfrei demo page, a tool, not part of the game (Settings > Vogelfrei demo now starts the in-game demo, see `docs/vogelfrei-findings.md`): a level twice as wide as the screen (448 px of ground behind the same 224 px playfield), with the view sliding sideways with the ship. Three cameras to compare (proportional, edge push, off). The ground is the game's own, generated again at W = 448: the Campaign's levels 1 and 3 to 6 (their `CityGen.generate` opts in `tools/vogelfrei-levels.js`, recorded from the running game by `scripts/vogelfrei-levels.mjs`; run it again when a level's ground changes), today's Daily Sortie and the composer's kits, and plain settlements. Level 2's builder is 224 px wide inside and is left out; level 5 ends where its gorge stretch stops painting at 448. |
 | `sw.js` | Service worker: offline play. `VERSION` here must match `VERSION` in `index.html`. |
 | `manifest.json`, `icons/` | Install-to-home-screen data. |
-| `worker.js`, `schema.sql` | Leaderboard backend (Cloudflare Worker + D1). The repo copy lags the deployed Worker; see the note in the roadmap. |
+| `worker.js`, `schema.sql` | Leaderboard backend (Cloudflare Worker + D1). The repo copy lags the deployed Worker; see the note in the roadmap. It also takes the owner's in-game feedback (`/feedback`) and turns it into GitHub issues (`docs/feedback.md`). |
+| `tools/feedback.mjs` | Opens a feedback report at the moment it was sent: prints it, resumes its run in a browser and saves the picture (`docs/feedback.md`). |
 | `tests/` | `worker.test.mjs` unit tests, `smoke.mjs` browser smoke test, `harness.js` + `balance.mjs` balance bot. See `tests/README.md`. |
 | `.github/workflows/smoke.yml` | Runs the unit and smoke tests on pull requests. |
 

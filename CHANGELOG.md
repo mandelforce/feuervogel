@@ -1,6 +1,17 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- In-game feedback for the owner (build 1.2.6.113; owner: "I need a simple system to give you feedback from within the game", then "build the GitHub version with the share fallback"; `docs/feedback.md`). The pause menu gets **Send feedback** on a device that holds the feedback key (`?fb=<key>`; players never see it).
+  - **The panel:** the paused frame without the pause dimming (tap to mark a spot), an optional kind (Bug, Balance, Looks, Idea) and a comment.
+  - **Send:** posts it to the Worker's new `/feedback`, which commits the screenshot and the report to the `feedback` branch and opens a GitHub issue labelled `feedback`. The report holds the context (mode, Daily date and kit, the stretch under the screen, the encounter, a boss, frame, score, ship) and the run's resume record with the snapshot of that moment. Without a connection it is kept on the device and sent later.
+  - **Share:** hands the screenshot and the report to the share sheet, or downloads them; it needs no server.
+  - **Opening a report:** `node tools/feedback.mjs <issue>` resumes the run exactly where the report was sent and saves the picture; `--headed` plays on from there.
+  - **Setup:** the Worker needs two secrets, `GITHUB_TOKEN` and `FEEDBACK_KEY`, before Send works (`docs/feedback.md`, `SETUP.md`).
+  - **Code:** `saveResume` now builds its record in `resumeRecord()`, which the report shares; `render` skips the pause dimming for the screenshot (`app.cleanShot`).
+  - **Tests:** `tests/worker.test.mjs` (7 new tests against a fake GitHub); `tests/feedback.mjs` (26 checks, in CI).
+  - **Found, not changed:** a resumed run shows a black screen through its whole countdown: its fade-in only starts once play has started again.
+  - **Found, older:** `tests/resume-exact.mjs` (run by hand, not in CI) fails 6 of its cases on main too, identically: five differ by one to three decals right after the save, and `stage6-final` differs 180 frames after it.
+  - **Checked:** the unit tests (172), `feedback.mjs`, `smoke.mjs`, `layout.mjs`, `daily.mjs` (382), `fortress.mjs` (100) and `enigma.mjs` (213) pass.
 - Daily Sortie: the night kit gets its own encounters for the airbase, the town and the yard (build 1.2.6.112, composer 9; owner: "Add night encounters for the airbase, town and yard"; `docs/composed-plan-builder-plan.md` section 12). Built from the existing encounter verbs. **Every night date's sortie changes** from this build on; the fingerprint is refreshed.
   - **NIGHT SCRAMBLE** over the searchlight airbase: flak on both sides, fighters taking off in sweeps from either side, a heavy over the runway, a formation, a dive and the chase.
   - **BURNING TOWN** in the small town: a convoy and flak, a line of strafers, tankers, a bomber, a second convoy on Veteran and Ace, a dive and the chase.

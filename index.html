@@ -170,6 +170,7 @@ canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;box-s
 .fortbadge{color:#fff;background:#c03020;border:1px solid #ff6040;font-size:11px;line-height:1;padding:1px 3px}
 #fortResult{min-height:0;margin:2px 0}
 #rateAsk{position:absolute;inset:0;display:none;place-items:center;background:rgba(18,14,26,.6);z-index:8}#rateAsk.open{display:grid}#rateAsk .panel{width:min(90%,340px)}#rateAsk .note{text-align:center;font-size:14px;color:#f2ecd8}#rateStars{display:flex;gap:6px;margin:12px 0 4px}#rateStars button{flex:1;font:28px/1 'StarFall Text',monospace;padding:6px 0 4px;background:#241f3c;color:#f4d050;border:2px solid #120e1a;box-shadow:inset 0 0 0 2px #6e62a8,0 3px 0 #120e1a;cursor:pointer}#rateStars button small{display:block;font-size:12px;color:#c8c0ec;margin-top:2px}#rateStars button:hover,#rateStars button:focus-visible{background:#352e58;outline:none;box-shadow:inset 0 0 0 2px #d0a020,0 3px 0 #120e1a}#rateAsk .lbrow{display:flex;gap:8px;margin-top:10px}#rateAsk .lbrow button{flex:1;padding:10px}
+#fbPanel{position:absolute;inset:0;display:none;place-items:center;background:rgba(18,14,26,.6);z-index:8}#fbPanel.open{display:grid}#fbPanel .panel{width:min(94%,380px);max-height:96%;overflow-y:auto;box-sizing:border-box}#fbShot{display:block;margin:0 auto;max-width:100%;max-height:38vh;image-rendering:pixelated;border:2px solid #6e62a8;cursor:crosshair;touch-action:none}#fbPanel .note{text-align:center;font-size:13px;color:#c8c0ec;margin:4px 0}#fbMsg{min-height:1.2em;color:#f2ecd8}#fbTags{display:flex;gap:4px;justify-content:center;margin:4px 0 6px}#fbTags button{flex:1;padding:6px 2px;font-size:13px}#fbTags button[aria-pressed="true"]{background:#352e58;box-shadow:inset 0 0 0 2px #d0a020,0 3px 0 #120e1a;color:#fff0a0}#fbText{font:15px 'StarFall Text',ui-monospace,monospace;color:#f2ecd8;background:#120e1a;border:2px solid #6e62a8;border-radius:3px;padding:7px 8px;width:100%;box-sizing:border-box;resize:vertical}#fbPanel .lbrow{display:flex;gap:6px;margin-top:6px}#fbPanel .lbrow button{flex:1;padding:10px 4px}
 #resumeAsk,#installAsk{position:absolute;inset:0;display:none;place-items:center;background:rgba(18,14,26,.6);z-index:8}#resumeAsk.open,#installAsk.open{display:grid}#resumeAsk .panel,#installAsk .panel{width:min(90%,340px)}#resumeAsk .note,#installAsk .note{font-size:14px;color:#f2ecd8}#resumeAsk .lbrow,#installAsk .lbrow{display:flex;gap:8px;margin-top:10px}#resumeAsk .lbrow button,#installAsk .lbrow button{flex:1;padding:10px}
 #howto{position:absolute;inset:0;display:none;place-items:center;background:rgba(18,14,26,.6);line-height:1.25;z-index:7}
 #howto.open{display:grid}
@@ -433,6 +434,7 @@ body[data-results="1"] #bombBtn{display:none !important}
         <div class="menu">
           <button type="button" class="primary" id="pmResume">Resume</button>
           <button type="button" id="pmFreeze">Freeze for screenshot</button>
+          <button type="button" id="pmFeedback" style="display:none">Send feedback</button>
           <button type="button" id="pmMusic" aria-label="Music: On">Music<i>ON</i></button>
           <button type="button" id="pmSound" aria-label="Sound: On">Sound<i>ON</i></button>
           <div class="sep" aria-hidden="true"></div>
@@ -444,6 +446,17 @@ body[data-results="1"] #bombBtn{display:none !important}
           <button type="button" id="pmRestart" class="danger">Restart stage</button>
           <button type="button" id="pmQuit" class="danger">Quit to title</button>
         </div>
+      </div>
+    </div>
+    <div id="fbPanel" role="dialog" aria-modal="true" aria-labelledby="fbTitle">
+      <div class="panel">
+        <h2 id="fbTitle">Feedback</h2>
+        <canvas id="fbShot" aria-label="The paused frame: tap to mark a spot"></canvas>
+        <p class="note">Tap the picture to mark a spot.</p>
+        <div class="seg" id="fbTags" role="group" aria-label="Kind"><button type="button" data-v="bug">Bug</button><button type="button" data-v="balance">Balance</button><button type="button" data-v="looks">Looks</button><button type="button" data-v="idea">Idea</button></div>
+        <textarea id="fbText" rows="3" maxlength="4000" placeholder="What do you see?" aria-label="Comment"></textarea>
+        <p class="note" id="fbMsg" role="status"></p>
+        <div class="lbrow"><button type="button" id="fbCancel">Cancel</button><button type="button" id="fbShare">Share</button><button type="button" class="primary" id="fbSend">Send</button></div>
       </div>
     </div>
     <div id="diffAsk" role="dialog" aria-modal="true" aria-labelledby="diffTitle">
@@ -7297,7 +7310,7 @@ function rsRun(o, k, fn) { const po = rsObj, pk = rsKey; rsObj = o; rsKey = k; t
 const onStream = (on, fn) => function (...a) { const was = simOn; simOn = on; try { return fn.apply(this, a); } finally { simOn = was; } };
 // fx(): run a visual-effect block on the free stream. Used where an effect only runs when lowFX is off (a speed setting that differs between devices).
 const fx = fn => onStream(false, fn)();
-const VERSION = '1.2.6.112'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
+const VERSION = '1.2.6.113'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
 const FRAME2 = document.documentElement.classList.contains('standalone') ? 0 : 12; // the 6px frame on both sides (none in the Home Screen app)
 /* W: the width of the world the game is flown in; SW: the screen's (the canvas, the HUD, the menus). They are the same 224, except in the Vogelfrei demo
    (VF, Settings > Vogelfrei demo), whose world is twice as wide: W is 448 while it runs, and the screen shows a 224 px window of it (vfCam). */
@@ -7335,7 +7348,7 @@ const KEY = {
   settings: 'starfall-settings', survival: 'feuervogel-survival', muted: 'starfall44-muted', hi: 'starfall44-hi', loops: 'starfall-loops', endless: 'starfall-endless',
   arts: 'starfall-arts', tut: 'starfall-tut', player: 'starfall-player', local: 'starfall-local', seen: 'starfall-seen',
   status: 'starfall-status', name: 'starfall-name', resume: 'starfall-resume', lastError: 'starfall-lasterror',
-  report: 'starfall-report', rated: 'starfall-rated', lbCache: 'starfall-lbcache', lbQueue: 'starfall-lbqueue', runs: 'starfall-runs', lastRun: 'starfall-lastrun', overs: 'starfall-overs', lastBeat: 'starfall-lastbeat', nacht: 'feuervogel-nachtvogel', phoenix: 'feuervogel-phoenix', robin: 'feuervogel-rotkehlchen', raptor: 'feuervogel-raptor', install: 'feuervogel-install', achv: 'feuervogel-achv', chainBest: 'feuervogel-chainbest', fortress: 'feuervogel-fortress' /* (the Fortress Run's own state: tools/fortress.js) */
+  report: 'starfall-report', rated: 'starfall-rated', lbCache: 'starfall-lbcache', lbQueue: 'starfall-lbqueue', runs: 'starfall-runs', lastRun: 'starfall-lastrun', overs: 'starfall-overs', lastBeat: 'starfall-lastbeat', nacht: 'feuervogel-nachtvogel', phoenix: 'feuervogel-phoenix', robin: 'feuervogel-rotkehlchen', raptor: 'feuervogel-raptor', install: 'feuervogel-install', achv: 'feuervogel-achv', chainBest: 'feuervogel-chainbest', fortress: 'feuervogel-fortress' /* (the Fortress Run's own state: tools/fortress.js) */, fbKey: 'feuervogel-fbkey', fbQueue: 'feuervogel-fbqueue' /* (the owner's feedback key, set by ?fb=<key>, and reports waiting to be sent) */
 };
 // localStorage can throw (private windows, blocked site data) or hold junk: every read falls back, every write is best effort.
 const store = {
@@ -15257,7 +15270,7 @@ function startTutorial() {
   run.start = 99; store.set(KEY.tut, '1');
   showMsg('TUTORIAL', 'LEARN TO FLY THE FEUERVOGEL', 150);
 }
-function closeAllPanels() { for (const id of ['howto', 'settings', 'lbPanel', 'diffAsk', 'resumeAsk', 'rateAsk', 'installAsk', 'credits', 'fortAsk']) { const el = document.getElementById(id); if (el) el.classList.remove('open'); } if (typeof app.panelPaused !== 'undefined' && app.panelPaused) { app.panelPaused = false; app.paused = false; } }
+function closeAllPanels() { for (const id of ['howto', 'settings', 'fbPanel', 'lbPanel', 'diffAsk', 'resumeAsk', 'rateAsk', 'installAsk', 'credits', 'fortAsk']) { const el = document.getElementById(id); if (el) el.classList.remove('open'); } if (typeof app.panelPaused !== 'undefined' && app.panelPaused) { app.panelPaused = false; app.paused = false; } }
 function tutSpawn(o) { world.enemies.push(o); app.tut.ids.push(o); return o; }
 function tutAlive() { return app.tut.ids.filter(e => !e.dead && !e.dying && e.y < H + 20).length; }
 function tutFeed(T, p) { /* one pod of the ship's own colour at a time, until it is taken */
@@ -15963,20 +15976,21 @@ function doContinue() {
 // weapon and continues as they were when the game was left. It can't gain points or undo a death, so it still counts.
 
 function markStage() { app.snap = null; app.stageMark = { score: run.score, nextExtend: run.nextExtend, extendsGot: run.extendsGot, camp: Object.assign({}, run.camp) }; rrStage(); }
-function saveResume() {
-  if (app.state !== 'play' || app.tut || !player || !app.stageMark || app.ending) return;
+function saveResume() { const r = resumeRecord(); if (r) store.setJSON(KEY.resume, r); }
+function resumeRecord() { /* the record saveResume keeps (null when there is nothing to resume); a feedback report carries it too */
+  if (app.state !== 'play' || app.tut || !player || !app.stageMark || app.ending) return null;
   let st = run.stage, theme = world.curTheme, mark = app.stageMark, lv = run.lives, cn = run.conts;
   if ((app.results || app.congrats) && !run.sortie) { // the stage is already cleared: pick up at the next one with the bonus banked
     st = run.stage + 1; theme = run.endless ? (world.curTheme + 1 + ((Math.random() * 5) | 0)) % 6 : STAGE_ORDER[(st - 1) % 6];
     mark = { score: run.score + (app.results ? app.results.total - app.results.counted : 0), nextExtend: run.nextExtend, extendsGot: run.extendsGot, camp: Object.assign({}, run.camp) };
   }
-  if (run.gameOverPending || app.cont > 0) { if (run.conts >= maxCont()) return; cn = run.conts + 1; lv = DIFF.lives[run.diff]; } // at the continue prompt: resuming spends a continue
+  if (run.gameOverPending || app.cont > 0) { if (run.conts >= maxCont()) return null; cn = run.conts + 1; lv = DIFF.lives[run.diff]; } // at the continue prompt: resuming spends a continue
   const r = { v: VERSION, at: Date.now(), stage: st, theme, endless: run.endless, diff: run.diff, runStart: run.start, conts: cn, credits: app.credits + (cn - run.conts), frames: run.frames,
     score: mark.score, nextExtend: mark.nextExtend, extendsGot: mark.extendsGot, camp: mark.camp, lives: lv, bombs: run.bombs, wpn: player.wpn, lvl: player.lvl, sup: player.sup || 0, supT: player.supT || 0, twoP: run.twoP, enigma: run.enigma, sortie: run.sortie ? sortieRef(run.sortie) : null, lvn: 2, ranked: run.ranked, retro: run.retro };
   if (run.survival) r.surv = 1; /* (a Survival run: resumeRun makes run.survival before the level is rebuilt; the snapshot puts its state back) */
   if (VF.on) r.vf = 1; /* (a wide run: resumeRun turns the wide world on before the level is rebuilt) */
   if (app.snap && !app.snap.vf === !VF.on && app.snap.stage === run.stage && app.snap.seed === run.seed && st === run.stage && !run.gameOverPending && !(app.cont > 0) && !app.results && !app.congrats) { r.snap = app.snap.text; r.sv = VERSION; r.snapScore = app.snap.score; }
-  store.setJSON(KEY.resume, r);
+  return r;
 }
 function snapNow() { // keep the newest snapshot the game can write down (the one before it stays if this moment can't be)
   const text = takeSnapshot(); if (text) app.snap = { text, stage: run.stage, seed: run.seed, score: run.score, gf, vf: VF.on ? 1 : 0 }; /* (vf: a wide run's snapshot is never put into a 224 run, nor the other way) */
@@ -21661,7 +21675,7 @@ function targetPos(e) {
 }
 
 // menus: the D-pad moves between buttons, A presses, B goes back; on the name entry, the D-pad picks letters arcade-style
-function openDialog() { for (const id of ['credits', 'lbPanel', 'howto', 'settings', 'pauseMenu', 'diffAsk', 'resumeAsk', 'rateAsk', 'installAsk', 'fortAsk', 'svAsk']) { const el = document.getElementById(id); if (el && el.classList.contains('open')) return el; } const tb = document.getElementById('tutBtns'); return tb && tb.classList.contains('on') && app.tut ? tb : null; } // (the tutorial's own difficulty buttons count as a dialog)
+function openDialog() { for (const id of ['credits', 'lbPanel', 'howto', 'settings', 'fbPanel', 'pauseMenu', 'diffAsk', 'resumeAsk', 'rateAsk', 'installAsk', 'fortAsk', 'svAsk']) { const el = document.getElementById(id); if (el && el.classList.contains('open')) return el; } const tb = document.getElementById('tutBtns'); return tb && tb.classList.contains('on') && app.tut ? tb : null; } // (the tutorial's own difficulty buttons count as a dialog)
 // Menus by keyboard and controller: the highlight (the focus) starts on the saved difficulty / Resume, the arrows and the D-pad move it to the nearest button in that direction, Enter / Space / A press it
 const menuItems = dlg => [...dlg.querySelectorAll('button, input')].filter(el => el.offsetParent !== null && !el.disabled);
 function menuDefault(dlg) {
@@ -24528,7 +24542,7 @@ function renderMain() {
     }
     drawFlybyOverlay();
   }
-  if (app.paused && app.state === 'play') { ctx.fillStyle = 'rgba(18,14,26,0.45)'; ctx.fillRect(0, 0, W, H); }
+  if (app.paused && app.state === 'play' && !app.cleanShot) { ctx.fillStyle = 'rgba(18,14,26,0.45)'; ctx.fillRect(0, 0, W, H); } /* (cleanShot: the feedback screenshot's redraw, without the pause dimming) */
   drawToasts();
   if (app.fade) { const a = app.fade.phase === 'out' ? app.fade.t / 24 : 1 - app.fade.t / 32, lv = Math.round(clamp(a, 0, 1) * 16); if (lv > 0) { ctx.fillStyle = FADE_PATS()[lv]; ctx.fillRect(0, 0, W, H); } }
   syncBody();
@@ -24557,6 +24571,7 @@ function showPauseMenu(v) {
   pauseMenu.classList.toggle('open', !!v);
   const inGame = app.state === 'play';
   for (const id of ['pmSep2', 'pmRestart', 'pmQuit', 'pmFreeze']) document.getElementById(id).style.display = inGame ? '' : 'none';
+  document.getElementById('pmFeedback').style.display = fbKey() ? '' : 'none'; /* (the owner's: shown once this device has the feedback key) */
   document.getElementById('pmResume').textContent = inGame ? 'Resume' : 'Close';
   setSoundLabel(); achLabel(); if (v) { const b = document.getElementById('pmResume'); if (b && b.focus) b.focus(); } }
 
@@ -24570,6 +24585,134 @@ document.getElementById('pmFreeze').addEventListener('click', () => {
   const t0 = performance.now(), off = e => { if (performance.now() - t0 < 500) return; e.stopPropagation(); e.preventDefault(); removeEventListener('pointerdown', off, true); removeEventListener('keydown', off, true); app.frozenShot = false; menuBtn.style.visibility = ''; if (app.paused) togglePause(); };
   addEventListener('pointerdown', off, true); addEventListener('keydown', off, true);
 });
+/* ================= feedback: the owner's reports from the pause menu (docs/feedback.md)
+   Send feedback (in the menu once this device has the key: open the game with ?fb=<key>; ?fb=off forgets it) opens a panel with the
+   paused frame, a tap-to-mark spot, a kind and a comment. Send posts it to the Worker's /feedback, which opens a GitHub issue with the
+   screenshot, the context and the resume record of this moment (worker.js). Without a connection the report waits on the device
+   (KEY.fbQueue, the newest 3) and goes out at the next start or when the device is online again. Share hands the screenshot and the
+   report to the device's share sheet (or downloads both), with no server at all. Nothing here touches the run: the game stays paused. */
+const FB_URL = String(window.STARFALL_FEEDBACK || LB_URL || '').trim().replace(/\/+$/, '');
+const fbPanel = document.getElementById('fbPanel'), fbShot = document.getElementById('fbShot'), fbMsg = document.getElementById('fbMsg'), fbText = document.getElementById('fbText');
+const fb = { src: null, mark: null, tag: null, rec: null, ctx: null, busy: false, id: '' };
+function fbKey() { return store.get(KEY.fbKey, '') || ''; }
+{ const q = new URLSearchParams(location.search), k = q.get('fb'); /* ?fb=<key> keeps the key on this device and leaves the address bar without it */
+  if (k !== null) { if (k === 'off' || k === '') store.remove(KEY.fbKey); else store.set(KEY.fbKey, k.slice(0, 200)); q.delete('fb'); try { history.replaceState(history.state, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); } catch (e) {} } }
+function fbContext() { /* what the issue shows beside the comment: plain strings and numbers only */
+  const c = { build: VERSION, state: app.state, screen: W + 'x' + H, device: (navigator.userAgentData && navigator.userAgentData.platform) || (/iPhone|iPad/.test(navigator.userAgent) ? 'iOS' : /Android/.test(navigator.userAgent) ? 'Android' : navigator.platform || '?'), input: app.rrIn || '', page: location.origin + location.pathname };
+  if (app.state !== 'play' || !player) return c;
+  const S = run.sortie, D = S && S.daily;
+  c.mode = D ? (S.fortress ? 'fortress' : 'daily') : run.survival ? 'survival' : run.endless ? 'endless' : run.retro ? 'retro' : S ? 'campaign' : 'arcade';
+  if (VF.on) c.mode += ' (wide)';
+  c.difficulty = ['Rookie', 'Veteran', 'Ace'][run.diff] || run.diff; c.stage = run.stage;
+  if (S) { c.level = S.level; c.seed = S.seed; }
+  if (D) { c.date = D.date; c.kit = D.kit; if (D.twist) c.twist = D.twist; if (D.flavour) c.flavour = D.flavour; if (D.tod) c.light = D.tod; c.sub = D.sub | 0; c.composer = D.v; }
+  if (S && S.segs) { const ch = Math.floor((world.scroll + H / 2) / CH), g = sortieSeg(S, ch); c.chunk = ch; c.where = (D ? D.kit + ' · ' : '') + (g ? g.t : ch >= S.len ? 'boss ground' : '?'); }
+  else c.where = STAGE_NAMES[world.curTheme] || '';
+  if (world.enc) c.encounter = world.enc.id + ' (' + world.enc.st + ', ' + world.enc.t + ' frames)';
+  { const b = world.enemies.find(e => e.type === 'boss' && !e.dead); if (b) c.boss = b.kind + (b.hp !== undefined ? ' (hp ' + Math.round(b.hp) + ')' : ''); }
+  c.frame = gf; c.time = Math.round(run.frames / 6) / 10 + ' s'; c.score = run.score; c.lives = run.lives; c.bombs = run.bombs; c.weapon = player.wpn + ' ' + player.lvl; c.ship = Math.round(player.x) + ', ' + Math.round(player.y);
+  if (run.twoP) c.players = 2;
+  return c;
+}
+function fbCleanShot() { /* the frame as it was, without the pause dimming: drawn once more (a paused render changes nothing), then dimmed again by the loop */
+  if (app.state === 'play' && app.paused) { app.cleanShot = true; try { resetCtx(); render(); } catch (e) { logError('feedback render', e); } finally { app.cleanShot = false; resetCtx(); } }
+  const o = document.createElement('canvas'); o.width = cv.width; o.height = cv.height; o.getContext('2d').drawImage(cv, 0, 0);
+  if (app.state === 'play' && app.paused) try { resetCtx(); render(); } catch (e) {} finally { resetCtx(); }
+  return o;
+}
+function fbDraw(withMark) { /* the screenshot at 3x (2x when wide), with the marked spot when asked */
+  const k = W > 300 ? 2 : 3, o = document.createElement('canvas'); o.width = fb.src.width * k; o.height = fb.src.height * k;
+  const x = o.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(fb.src, 0, 0, o.width, o.height);
+  if (withMark && fb.mark) { const mx = fb.mark[0] * o.width, my = fb.mark[1] * o.height, r = 7 * k; x.lineWidth = 2 * k; x.strokeStyle = '#120e1a'; x.beginPath(); x.arc(mx, my, r + k, 0, TAU); x.stroke(); x.lineWidth = k; x.strokeStyle = '#ff40d0'; x.beginPath(); x.arc(mx, my, r, 0, TAU); x.moveTo(mx - r * 1.8, my); x.lineTo(mx - r * 0.6, my); x.moveTo(mx + r * 0.6, my); x.lineTo(mx + r * 1.8, my); x.moveTo(mx, my - r * 1.8); x.lineTo(mx, my - r * 0.6); x.moveTo(mx, my + r * 0.6); x.lineTo(mx, my + r * 1.8); x.stroke(); }
+  return o;
+}
+function fbPreview() { const o = fbDraw(true); fbShot.width = o.width; fbShot.height = o.height; fbShot.getContext('2d').drawImage(o, 0, 0); }
+function fbReport() { /* everything one report holds (the screenshot as base64 PNG) */
+  const shot = fbDraw(true).toDataURL('image/png').split(',')[1];
+  return { key: fbKey(), id: fb.id, at: Date.now(), text: fbText.value.trim().slice(0, 4000), tag: fb.tag, shot, ctx: fb.ctx, rec: fb.rec };
+}
+function fbSay(t) { fbMsg.textContent = t; }
+function openFeedback() {
+  if (fb.busy) return;
+  fb.src = fbCleanShot(); /* the paused frame, before anything covers it */
+  fb.mark = null; fb.tag = null; fb.id = 'fb-' + Date.now().toString(36) + '-' + Math.floor(realRandom() * 1e9).toString(36);
+  fb.ctx = fbContext();
+  try { if (app.state === 'play' && app.paused) snapNow(); fb.rec = resumeRecord(); } catch (e) { fb.rec = null; logError('feedback snapshot', e); }
+  if (fb.rec) fb.rec.at = Date.now();
+  fbText.value = ''; fbSay(fbKey() ? '' : 'No feedback key on this device: Share works, Send does not.');
+  for (const b of document.querySelectorAll('#fbTags button')) b.setAttribute('aria-pressed', 'false');
+  fbPreview(); showPauseMenu(false); fbPanel.classList.add('open');
+  setTimeout(() => { try { fbText.focus({ preventScroll: true }); } catch (e) {} }, 50);
+}
+function closeFeedback(back = true) { fbPanel.classList.remove('open'); fb.src = null; fb.rec = null; if (back) showPauseMenu(true); }
+fbShot.addEventListener('pointerdown', e => { const r = fbShot.getBoundingClientRect(); if (!r.width || !fb.src) return; fb.mark = [clamp((e.clientX - r.left) / r.width, 0, 1), clamp((e.clientY - r.top) / r.height, 0, 1)]; fbPreview(); });
+document.getElementById('fbTags').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; fb.tag = fb.tag === b.dataset.v ? null : b.dataset.v; for (const q of document.querySelectorAll('#fbTags button')) q.setAttribute('aria-pressed', String(q.dataset.v === fb.tag)); });
+fbPanel.addEventListener('pointerdown', e => e.stopPropagation());
+fbPanel.addEventListener('keydown', e => { e.stopPropagation(); /* typing a comment must not fly the ship or open menus */
+  if (e.key === 'Escape') { e.preventDefault(); closeFeedback(); } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); fbSend(); } });
+document.getElementById('fbCancel').addEventListener('click', () => closeFeedback());
+document.getElementById('pmFeedback').addEventListener('click', openFeedback);
+async function fbPost(p) { /* 'sent' (with the issue), 'key', 'off', or 'later' (no connection or a server error: worth trying again) */
+  if (!FB_URL || !p.key) return { st: 'off' };
+  const ac = typeof AbortController === 'function' ? new AbortController() : null, to = setTimeout(() => ac && ac.abort(), 45000);
+  try {
+    const res = await fetch(FB_URL + '/feedback', { method: 'POST', body: JSON.stringify(p), headers: { 'Content-Type': 'text/plain' }, signal: ac ? ac.signal : undefined }); /* (text/plain: no preflight) */
+    const d = await res.json().catch(() => ({}));
+    if (res.ok) return { st: 'sent', issue: d.issue, dup: d.dup };
+    if (res.status === 403) return { st: 'key' };
+    if (res.status === 503) return { st: 'off' };
+    if (res.status === 400 || res.status === 413) return { st: 'bad', why: d.error || res.status };
+    return { st: 'later', why: d.error || res.status };
+  } catch (e) { return { st: 'later', why: 'no connection' }; } finally { clearTimeout(to); }
+}
+function fbQueue() { const q = store.getJSON(KEY.fbQueue, []); return Array.isArray(q) ? q : []; }
+function fbKeep(p) { /* keep a report to send later; false when the device can't hold it */
+  const q = fbQueue().filter(r => r.id !== p.id).concat([p]).slice(-3);
+  try { localStorage.setItem(KEY.fbQueue, JSON.stringify(q)); return true; } catch (e) {}
+  try { const p2 = Object.assign({}, p, { rec: null, ctx: Object.assign({}, p.ctx, { note: 'resume record left out: no room on the device' }) }); localStorage.setItem(KEY.fbQueue, JSON.stringify(q.slice(0, -1).concat([p2]).slice(-2))); return true; } catch (e) { return false; }
+}
+let fbFlushing = false;
+async function fbFlush() { /* send what waits; called at start and when the device comes online */
+  if (fbFlushing || !fbKey() || !FB_URL) return; fbFlushing = true;
+  try { for (const p of fbQueue()) { const r = await fbPost(Object.assign({}, p, { key: fbKey() })); if (r.st === 'later') break; store.setJSON(KEY.fbQueue, fbQueue().filter(q => q.id !== p.id)); } }
+  finally { fbFlushing = false; }
+}
+async function fbSend() {
+  if (fb.busy || !fb.src) return;
+  if (!fbKey()) { fbSay('No feedback key on this device: use Share.'); return; }
+  if (!FB_URL) { fbSay('No server set: use Share.'); return; }
+  const p = fbReport(); fb.busy = true; fbSay('Sending...');
+  for (const id of ['fbSend', 'fbShare', 'fbCancel']) document.getElementById(id).disabled = true;
+  try {
+    const r = await fbPost(p);
+    if (r.st === 'sent') { fbSay(r.issue ? 'Sent: issue #' + r.issue : 'Sent.'); setTimeout(() => { if (fbPanel.classList.contains('open')) closeFeedback(); }, 1300); }
+    else if (r.st === 'key') fbSay('The server does not know this key. Open the game with ?fb=<key> again.');
+    else if (r.st === 'off') fbSay('Feedback is off on the server (see docs/feedback.md). Use Share.');
+    else if (r.st === 'bad') fbSay('Not accepted (' + r.why + '). Use Share.');
+    else if (fbKeep(p)) { fbSay('Kept on this device: it goes out when you are online (' + r.why + ').'); setTimeout(() => { if (fbPanel.classList.contains('open')) closeFeedback(); }, 1800); }
+    else fbSay('Could not send or keep it (' + r.why + '). Use Share.');
+  } finally { fb.busy = false; for (const id of ['fbSend', 'fbShare', 'fbCancel']) document.getElementById(id).disabled = false; if (fbPanel.classList.contains('open')) try { fbText.focus({ preventScroll: true }); } catch (e) {} } /* (a disabled button drops the focus) */
+}
+document.getElementById('fbSend').addEventListener('click', fbSend);
+function fbShare() { /* the share sheet with the screenshot and the report (no key in it), or a download of both */
+  if (!fb.src) return;
+  const p = fbReport(); delete p.key;
+  const bin = atob(p.shot), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  const report = Object.assign({}, p); delete report.shot;
+  const png = new File([u8], p.id + '.png', { type: 'image/png' }), js = new File([JSON.stringify(report, null, 1)], p.id + '.json', { type: 'application/json' });
+  const summary = (p.text || '(no comment)') + '\n\n' + Object.keys(p.ctx).map(k => k + ': ' + p.ctx[k]).join('\n');
+  const files = [png, js];
+  if (navigator.canShare && navigator.share) {
+    let ok = false; try { ok = navigator.canShare({ files }); } catch (e) {}
+    if (!ok) try { ok = navigator.canShare({ files: [png] }) && (files.length = 1, true); } catch (e) {}
+    if (ok) { navigator.share({ files, title: 'FEUERVOGEL 89 feedback', text: summary }).then(() => fbSay('Shared.'), e => { if (e && e.name !== 'AbortError') fbDownload(files); }); return; }
+  }
+  fbDownload([png, js]);
+}
+function fbDownload(files) { for (const f of files) { const a = document.createElement('a'), u = URL.createObjectURL(f); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); } fbSay('Saved ' + files.map(f => f.name).join(' and ') + '.'); }
+document.getElementById('fbShare').addEventListener('click', fbShare);
+addEventListener('online', () => { fbFlush(); });
+setTimeout(() => { fbFlush(); }, 8000);
 menuBtn.addEventListener('pointerdown', e => e.stopPropagation());
 menuBtn.addEventListener('click', () => { pauseMenu.classList.contains('open') ? closeMenu() : openMenu(); menuBtn.blur(); });
 pauseMenu.addEventListener('pointerdown', e => { e.stopPropagation(); if (e.target === pauseMenu) closeMenu(); });
@@ -24928,6 +25071,7 @@ addEventListener('keydown', e => {
   if (app.ending && app.state !== 'play') return;
   if (document.getElementById('credits').classList.contains('open')) { if (k === 'escape') closeCredits(); return; }
   if (setPanel.classList.contains('open')) { if (k === 'escape') closeSettings(); return; }
+  if (document.getElementById('fbPanel').classList.contains('open')) { if (k === 'escape') closeFeedback(); return; } /* (the feedback panel, when the focus is not in it) */
   if (pauseMenu.classList.contains('open')) { if (k === 'escape' || k === 'p') closeMenu(); return; }
   if (document.getElementById('installAsk').classList.contains('open')) { if (k === 'escape') document.getElementById('insNo').click(); return; }
   if (document.getElementById('fortAsk').classList.contains('open')) { if (k === 'escape') closeFortress(); return; }

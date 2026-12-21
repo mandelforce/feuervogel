@@ -30,6 +30,10 @@ from the same code and talks to the same database, so scores are the same on bot
 **Database changes** (new tables or columns in `schema.sql`) are not part of the deploy: run them once in the D1 console
 (**Storage & Databases > D1 > starfall > Console**) before merging the Worker change that needs them.
 
+## In-game feedback (the owner's reports as GitHub issues)
+Two Worker secrets turn it on: `GITHUB_TOKEN` (a fine-grained token for this repository with Contents and Issues, read and write) and
+`FEEDBACK_KEY` (a key you choose). Then open the game once on each device with `?fb=<key>`. The steps and the rest are in `docs/feedback.md`.
+
 ## Adding run reports (anonymous play data)
 1. **Database:** in the D1 console, paste the `runs` part at the end of `schema.sql` (the `CREATE TABLE runs`
    and the two `CREATE INDEX` lines) and click **Execute**.

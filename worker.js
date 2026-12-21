@@ -11,10 +11,73 @@ function isoWeek(ms) {
   return y + '-W' + String(Math.ceil(((d - start) / 86400000 + 1) / 7)).padStart(2, '0');
 }
 function cors(origin) {
-  const ok = ALLOWED_ORIGINS.includes(origin);
+  const ok = ALLOWED_ORIGINS.includes(origin) || origin === '*'; /* ('*': /feedback answers any page, a local or LAN build too; its key is the gate) */
   return { 'Access-Control-Allow-Origin': ok ? origin : ALLOWED_ORIGINS[0], 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Vary': 'Origin' };
 }
 function json(data, status, origin) { return new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...cors(origin) } }); }
+
+/* ---------- in-game feedback (the owner's own reports, not the players') ----------
+   POST /feedback from the game's pause menu: a comment, a screenshot and the resume record of that moment. The Worker commits the
+   screenshot and the record to the `feedback` branch and opens a GitHub issue labelled `feedback` that shows them. Off unless the
+   Worker has both secrets: FEEDBACK_KEY (the key the game sends; the owner opens the game once with ?fb=<key>) and GITHUB_TOKEN
+   (a fine-grained token for this one repository: Contents and Issues, read and write). FEEDBACK_REPO and FEEDBACK_BRANCH may override
+   the defaults below. The token never leaves the Worker. */
+const FB = { repo: 'mandelforce/feuervogel', branch: 'feedback', tags: ['bug', 'balance', 'looks', 'idea', 'other'], maxBody: 8e6, maxText: 4000, maxShot: 4e6, maxRec: 3e6 };
+function sameKey(a, b) { a = String(a || ''); b = String(b || ''); let d = a.length ^ b.length; for (let i = 0; i < Math.max(a.length, b.length); i++) d |= (a.charCodeAt(i) | 0) ^ (b.charCodeAt(i) | 0); return d === 0; }
+async function gh(env, method, path, body) {
+  const res = await (env.FETCH || fetch)('https://api.github.com/repos/' + (env.FEEDBACK_REPO || FB.repo) + path, { method, body: body ? JSON.stringify(body) : undefined,
+    headers: { Authorization: 'Bearer ' + env.GITHUB_TOKEN, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'feuervogel-feedback', ...(body ? { 'Content-Type': 'application/json' } : {}) } });
+  const data = res.status === 204 ? null : await res.json().catch(() => null);
+  return { status: res.status, data };
+}
+async function ghOk(env, method, path, body) { const r = await gh(env, method, path, body); if (r.status >= 300) throw new Error(`GitHub ${method} ${path.split('?')[0]}: ${r.status}`); return r.data; }
+async function fbHead(env, branch) { // the branch's newest commit; the branch is made on first use, with no history of its own (it holds only feedback)
+  const r = await gh(env, 'GET', '/git/ref/heads/' + branch);
+  if (r.status === 200) return r.data.object.sha;
+  if (r.status !== 404) throw new Error('GitHub ref: ' + r.status);
+  const tree = await ghOk(env, 'POST', '/git/trees', { tree: [{ path: 'README.md', mode: '100644', type: 'blob', content: '# Feedback\n\nReports sent from the game\'s pause menu (Send feedback): one folder per report with the screenshot (`shot.png`) and the report (`report.json`: the comment, the context and the resume record of that moment). Each has a GitHub issue labelled `feedback`. Open one in the game with `node tools/feedback.mjs <issue number>`.\n' }] });
+  const c = await ghOk(env, 'POST', '/git/commits', { message: 'Feedback branch', tree: tree.sha, parents: [] });
+  await ghOk(env, 'POST', '/git/refs', { ref: 'refs/heads/' + branch, sha: c.sha });
+  return c.sha;
+}
+async function fbCommit(env, branch, files, message) { // one commit with every file; tried again if the branch moved meanwhile
+  for (let tries = 0; ; tries++) {
+    const head = await fbHead(env, branch), base = await ghOk(env, 'GET', '/git/commits/' + head), tree = [];
+    for (const f of files) { const b = await ghOk(env, 'POST', '/git/blobs', { content: f.content, encoding: f.base64 ? 'base64' : 'utf-8' }); tree.push({ path: f.path, mode: '100644', type: 'blob', sha: b.sha }); }
+    const t = await ghOk(env, 'POST', '/git/trees', { base_tree: base.tree.sha, tree });
+    const c = await ghOk(env, 'POST', '/git/commits', { message, tree: t.sha, parents: [head] });
+    const u = await gh(env, 'PATCH', '/git/refs/heads/' + branch, { sha: c.sha, force: false });
+    if (u.status === 200) return c.sha;
+    if (tries >= 2 || u.status !== 422) throw new Error('GitHub update ref: ' + u.status);
+  }
+}
+const cell = v => String(v).replace(/[\r\n]+/g, ' ').replace(/\|/g, '\\|').slice(0, 200);
+function fbIssueBody(p, links) {
+  const rows = []; for (const k of Object.keys(p.ctx).slice(0, 40)) { const v = p.ctx[k]; if (v !== null && v !== undefined && v !== '' && typeof v !== 'object') rows.push(`| ${cell(k)} | ${cell(v)} |`); }
+  return [p.text || '_(no comment)_', '', `![screenshot](${links.shot})`, '', '| | |', '|---|---|', ...rows, '',
+    `Files: [shot.png](${links.shot}) · [report.json](${links.report})${p.rec ? (p.rec.snap ? ' (with the exact snapshot of this moment)' : ' (no exact snapshot at this moment: resuming restarts the stage)') : ' (no resume record: not in a run)'}`,
+    '', 'Open this moment in the game: `node tools/feedback.mjs <this issue\'s number>`', '', `<sub>report ${p.id} · sent ${new Date(p.at).toISOString()}</sub>`].join('\n');
+}
+async function handleFeedback(req, env, origin) {
+  if (!env.FEEDBACK_KEY || !env.GITHUB_TOKEN) return json({ error: 'feedback is off' }, 503, origin);
+  const raw = await req.text(); if (raw.length > FB.maxBody) return json({ error: 'too large' }, 413, origin);
+  let p; try { p = JSON.parse(raw); } catch (e) { return json({ error: 'bad json' }, 400, origin); }
+  if (!p || !sameKey(p.key, env.FEEDBACK_KEY)) return json({ error: 'wrong key' }, 403, origin);
+  if (!/^[a-z0-9-]{8,40}$/.test(String(p.id || ''))) return json({ error: 'bad id' }, 400, origin);
+  const text = String(p.text || '').slice(0, FB.maxText), tag = FB.tags.includes(p.tag) ? p.tag : null;
+  const shot = String(p.shot || ''); if (!shot || shot.length > FB.maxShot || !/^[A-Za-z0-9+/=]+$/.test(shot) || !shot.startsWith('iVBORw0KGgo')) return json({ error: 'bad screenshot' }, 400, origin);
+  const ctx = p.ctx && typeof p.ctx === 'object' && !Array.isArray(p.ctx) ? p.ctx : {}, rec = p.rec && typeof p.rec === 'object' ? p.rec : null;
+  const at = +p.at > 0 ? +p.at : Date.now(), branch = env.FEEDBACK_BRANCH || FB.branch, repo = env.FEEDBACK_REPO || FB.repo;
+  const dir = `${new Date(at).toISOString().slice(0, 10)}/${p.id}`;
+  const report = JSON.stringify({ id: p.id, at, text, tag, ctx, rec }, null, 1); if (report.length > FB.maxRec) return json({ error: 'too large' }, 413, origin);
+  const seen = await gh(env, 'GET', `/contents/${dir}/report.json?ref=${branch}`); // sent before (the answer was lost): don't open a second issue
+  if (seen.status === 200) return json({ ok: true, dup: true }, 200, origin);
+  await fbCommit(env, branch, [{ path: `${dir}/shot.png`, content: shot, base64: true }, { path: `${dir}/report.json`, content: report }], `Feedback ${p.id}`);
+  const blob = f => `https://github.com/${repo}/blob/${branch}/${dir}/${f}`;
+  const first = text.split('\n')[0].trim(), title = 'Feedback: ' + (first ? (first.length > 70 ? first.slice(0, 67) + '...' : first) : `${ctx.mode || 'game'} ${ctx.where || ''}`.trim());
+  const issue = await ghOk(env, 'POST', '/issues', { title, body: fbIssueBody({ id: p.id, at, text, ctx, rec }, { shot: blob('shot.png') + '?raw=true', report: blob('report.json') }), labels: tag ? ['feedback', tag] : ['feedback'] });
+  return json({ ok: true, issue: issue.number, url: issue.html_url }, 200, origin);
+}
 
 export default {
   async fetch(req, env) {
@@ -111,6 +174,7 @@ export default {
             await env.DB.prepare('INSERT INTO daily_ratings (player, date, cv, kit, sub, diff, plat, stars, score, dur, version, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12) ' + upd).bind(...vals).run(); } }
         return json({ ok: true }, 200, origin);
       }
+      if (req.method === 'POST' && url.pathname === '/feedback') { const fo = '*'; try { return await handleFeedback(req, env, fo); } catch (e) { return json({ error: String(e.message || e).slice(0, 200) }, 502, fo); } } /* (the reason goes back to the pause menu: only a method, a path and a status) */
       return json({ error: 'not found' }, 404, origin);
     } catch (e) {
       return json({ error: 'server error' }, 500, origin);
