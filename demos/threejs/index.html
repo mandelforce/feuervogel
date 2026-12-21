@@ -46,28 +46,28 @@
 <body>
 <div id="side">
   <h1>FEUERVOGEL 89 · 3D</h1>
-  <p>A Three.js demo, not part of the game. The Enigma Campaign's own ground, built by the game's generator (<code>tools/citygen.js</code>) 448 px wide, flown Vogelfrei style: a world twice the screen's width, the view sliding sideways with the ship by the proportional camera.</p>
-  <p>The painted level is the colour of the land; its water, wood and rock raise a height field. Buildings, trees, ships and gun posts come from the level plan.</p>
-  <p>Arrows / WASD fly · Z or Space fire · X bomb · P pause · F fast · C camera · L next level</p>
+  <p>A Three.js demo, not part of the game. The real game runs underneath: the Enigma Campaign's levels, waves, enemies and bosses, flown Vogelfrei style (a world twice the screen's width, the view sliding sideways with the ship). This page draws what it plays in 3D.</p>
+  <p>The game's own ground lies on a height field; its buildings and trees stand up. Every enemy is the game's own art, on lit cards that cast shadows. Level 1's boss, the Iron Leviathan, is a 3D hull with its live art as the deck.</p>
+  <p>Arrows / WASD fly · fire is automatic · X or Space Nova · P pause · F fast · L next level</p>
 </div>
 <div id="stage">
   <div id="top" class="hud"><span>SCORE <b id="score">0</b></span><span id="lvl">LEVEL 1</span><span>LIVES <b id="lives">3</b> · NOVA <b id="bombs">3</b></span></div>
   <div id="msg" class="hud"></div>
-  <div id="bottom" class="hud"><span id="cam">CAMERA: PROPORTIONAL</span><span id="fps"></span></div>
+  <div id="bottom" class="hud"><span>THE REAL GAME · IN 3D</span><span id="fps"></span></div>
   <button id="panelBtn" type="button">MENU</button>
   <div id="panel">
     <label>LEVEL <select id="selLevel">
       <option value="1">1 · ISLANDS</option><option value="2">2 · SEA OF SAND</option><option value="3">3 · THE LONG NIGHT</option>
       <option value="4">4 · THE IRON FOREST</option><option value="5">5 · THE WINTER LINE</option><option value="6">6 · THE HARBOUR CITY</option>
     </select></label>
-    <label>CAMERA <select id="selCam"><option value="prop">PROPORTIONAL</option><option value="push">EDGE PUSH</option><option value="off">OFF (224)</option></select></label>
     <label>GROUND <select id="selTex"><option value="pixel">PIXEL CRISP</option><option value="smooth">SMOOTH</option></select></label>
     <label>BLOOM <input type="checkbox" id="ckBloom" checked></label>
     <label>SHADOWS <input type="checkbox" id="ckShadow" checked></label>
     <label>CLOUDS <input type="checkbox" id="ckClouds" checked></label>
+    <label>SOUND <input type="checkbox" id="ckSound" checked></label>
     <label>IMMORTAL <input type="checkbox" id="ckGod"></label>
     <div class="row"><button id="btnRestart" type="button">RESTART</button><button id="btnClose" type="button">CLOSE</button></div>
-    <div class="keys">ARROWS/WASD FLY · Z/SPACE FIRE · X NOVA<br>P PAUSE · F FAST · C CAMERA · L NEXT LEVEL<br>TOUCH: DRAG TO FLY, FIRE IS AUTOMATIC</div>
+    <div class="keys">ARROWS/WASD FLY · FIRE IS AUTOMATIC · X/SPACE NOVA<br>P PAUSE · F FAST · L NEXT LEVEL<br>TOUCH: DRAG TO FLY, DOUBLE TAP NOVA</div>
   </div>
   <div id="loading"><div class="t">FEUERVOGEL 89</div><div class="bar"><i></i></div><div id="loadText">LOADING</div></div>
 </div>
