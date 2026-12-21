@@ -62,9 +62,8 @@ body.fs-lock{overflow:hidden}
     <section>
       <h2>Look</h2>
       <label class="row"><span>Compare</span><input type="range" id="split" min="0" max="100" value="50"><span id="splitV"></span></label>
-      <label class="row"><span>Darkness</span><input type="range" id="dark" min="0" max="90" value="55"><span id="darkV"></span></label>
+      <label class="row"><span>Darkness</span><input type="range" id="dark" min="0" max="90" value="0"><span id="darkV"></span></label>
       <label class="row"><span>Intensity</span><input type="range" id="intensity" min="50" max="200" value="100"><span id="intensityV"></span></label>
-      <label class="row"><span>Reflections</span><input type="range" id="reflK" min="0" max="300" value="100"><span id="reflKV"></span></label>
       <label class="row"><span>Retro</span><input type="range" id="retro" min="0" max="4" step="1" value="0"><span id="retroV"></span></label>
       <p class="note" id="retroNote"></p>
       <div class="seg" style="margin-top:8px">
@@ -98,42 +97,39 @@ body.fs-lock{overflow:hidden}
 <script>
 {
   const frame = document.getElementById('game'), D = document.body.dataset;
-  const SCENES = [['night', 'Long Night', 0.55], ['hammer', 'Night Hammer boss', 0.55], ['moon', 'Moonrise', 0.45], ['harbour', 'Harbour at dawn', 0.3], ['day', 'Day', 0]];
+  const SCENES = [['night', 'Long Night'], ['hammer', 'Night Hammer boss'], ['moon', 'Moonrise'], ['harbour', 'Harbour at dawn'], ['day', 'Day']];
   const GROUPS = [
     ['Explosions', [['explosions', 'Fire light'], ['flash', 'Flash frame'], ['shock', 'Shockwave'], ['embers', 'Embers'], ['blastShadows', 'Blast shadows']]],
-    ['Your weapons', [['shots', 'Shot light'], ['wcolour', 'Weapon colours'], ['beams', 'Beams'], ['muzzle', 'Muzzle flash'], ['power', 'Power level'], ['hits', 'Hits'], ['wreflect', 'Reflections']]],
-    ['The level', [['fires', 'Fires'], ['lamps', 'Lamps'], ['powerCuts', 'Power cuts'], ['search', 'Searchlights'], ['lightning', 'Lightning'], ['water', 'Water'], ['pickups', 'Pickups'], ['telegraph', 'Warnings'], ['nova', 'Nova wave']]],
+    ['Your weapons', [['shots', 'Shot light'], ['wcolour', 'Weapon colours'], ['beams', 'Beams'], ['muzzle', 'Muzzle flash'], ['power', 'Power level'], ['hits', 'Hits'], ['wreflect', 'Glow on the ground']]],
+    ['The level', [['fires', 'Fires'], ['lamps', 'Lamps'], ['powerCuts', 'Power cuts'], ['search', 'Searchlights'], ['lightning', 'Lightning'], ['pickups', 'Pickups'], ['telegraph', 'Warnings'], ['nova', 'Nova wave']]],
     ['Planes and bullets', [['engines', 'Engines'], ['bullets', 'Enemy fire'], ['flashes', 'Enemy muzzle'], ['guard', 'Readable bullets'], ['shipLight', 'Ship light'], ['bloom', 'Bloom']]]];
   const ALL = GROUPS.flatMap(g => g[1].map(x => x[0]));
   const V1 = ['explosions', 'shots', 'bullets', 'flashes', 'engines', 'fires', 'lamps', 'search', 'bloom'];
   const sw = on => Object.fromEntries(ALL.map(k => [k, on(k)]));
-  /* the presets: what each sets; darkness is the scene's own plus add, or a fixed value */
+  /* the presets: what each sets; darkness starts at 0 (the game's own colours) except in Blackout */
   const PRESETS = {
-    today: { label: 'Today', note: 'The game as it is: no light pass.', o: { on: false }, add: 0 },
-    playable: { label: 'Playable', note: 'Punchy at half strength on Low: the light stays out of the way of play.', o: Object.assign({ on: true, retro: 0, quality: 0, ampK: 0.9, size: 1.5, linger: 1.6, intensity: 0.5, bulletK: 0.6 }, sw(k => k !== 'shipLight' && k !== 'guard')), add: 0.05 },
-    subtle: { label: 'Subtle', note: 'The first version: small, short lights.', o: Object.assign({ on: true, retro: 0, ampK: 0.6, size: 1, linger: 1, intensity: 1, bulletK: 1 }, sw(k => V1.includes(k))), add: 0 },
-    punchy: { label: 'Punchy', note: 'Bigger, brighter, longer lights; every effect but the ship light and the bullet boost.', o: Object.assign({ on: true, retro: 0, ampK: 0.9, size: 1.5, linger: 1.6, intensity: 1, bulletK: 0.6 }, sw(k => k !== 'shipLight' && k !== 'guard')), add: 0.05 },
-    arcade: { label: 'Arcade', note: 'Retro 4: lights as dithered pixel sprites, added straight onto the frame. The cheapest look with light.', o: Object.assign({ on: true, retro: 4, ampK: 0.9, size: 1.5, linger: 1.6, intensity: 1, bulletK: 0.6 }, sw(k => k !== 'shipLight' && k !== 'guard')), add: 0.05 },
-    cinematic: { label: 'Cinematic', note: 'Punchy, darker and stronger still: for trailers more than for play.', o: Object.assign({ on: true, retro: 0, ampK: 1, size: 1.75, linger: 2.2, intensity: 1.15, bulletK: 0.55 }, sw(k => k !== 'shipLight' && k !== 'guard')), add: 0.15 },
+    today: { label: 'Today', note: 'The game as it is: no light pass.', o: { on: false } },
+    playable: { label: 'Playable', note: 'Punchy at half strength on Low: the light stays out of the way of play.', o: Object.assign({ on: true, retro: 0, quality: 0, ampK: 0.9, size: 1.5, linger: 1.6, intensity: 0.5, bulletK: 0.6 }, sw(k => k !== 'shipLight' && k !== 'guard')) },
+    subtle: { label: 'Subtle', note: 'The first version: small, short lights.', o: Object.assign({ on: true, retro: 0, ampK: 0.6, size: 1, linger: 1, intensity: 1, bulletK: 1 }, sw(k => V1.includes(k))) },
+    punchy: { label: 'Punchy', note: 'Bigger, brighter, longer lights; every effect but the ship light and the bullet boost.', o: Object.assign({ on: true, retro: 0, ampK: 0.9, size: 1.5, linger: 1.6, intensity: 1, bulletK: 0.6 }, sw(k => k !== 'shipLight' && k !== 'guard')) },
+    arcade: { label: 'Arcade', note: 'Retro 4: lights as dithered pixel sprites, added straight onto the frame. The cheapest look with light.', o: Object.assign({ on: true, retro: 4, ampK: 0.9, size: 1.5, linger: 1.6, intensity: 1, bulletK: 0.6 }, sw(k => k !== 'shipLight' && k !== 'guard')) },
+    cinematic: { label: 'Cinematic', note: 'Punchy, bigger and stronger still: for trailers more than for play.', o: Object.assign({ on: true, retro: 0, ampK: 1, size: 1.75, linger: 2.2, intensity: 1.15, bulletK: 0.55 }, sw(k => k !== 'shipLight' && k !== 'guard')) },
     blackout: { label: 'Blackout', note: 'A night built on light: very dark, your ship carries a light, bullets stay bright.', o: Object.assign({ on: true, retro: 0, ampK: 1, size: 1.6, linger: 2, intensity: 1, bulletK: 0.8 }, sw(() => true)), fixed: 0.88 } };
   /* the retro dial: from smooth light to pixel sprites; 1 to 3 replace the quality's buffer size, 4 has no buffer at all */
   const RETRO = [['Smooth', 'Soft light, as the quality below sets it.'], ['Chunky', 'The light in big square blocks: a quarter-size buffer, enlarged without smoothing.'],
     ['Banded', 'Chunky, its brightness in 4 hard steps, like a palette.'], ['Dithered', 'Finer blocks, 3 steps mixed with an ordered dither pattern.'],
     ['Sprites', 'No light buffer: each light is a small dithered pixel sprite added onto the frame. The cheapest of all.']];
   const QUALITY = [[0, 'Low'], [1, 'Medium'], [2, 'High']];
-  const KEY = 'feuervogel-lightdemo2';
-  const opts = { auto: true, split: 0.5, quality: 1, retro: 0, reflK: 1 };
+  const KEY = 'feuervogel-lightdemo3'; /* (3: darkness now starts at 0; older saves carried the old darker defaults) */
+  const opts = { auto: true, split: 0.5, quality: 1, retro: 0 };
   let scene = 'night', preset = 'punchy', bossStart = false;
-  /* any level: 'lv:<level>:<loop>'; its darkness comes from the level's time of day, which the game reports once it starts */
-  const TOD_DARK = { night: 0.55, dusk: 0.35, sunset: 0.35, dawn: 0.3, morning: 0.3, day: 0 };
-  let todOf = {};
+  /* any level: 'lv:<level>:<loop>' */
   const isLv = k => /^lv:[1-6]:[01]$/.test(k);
   const lvOf = () => isLv(scene) ? scene.split(':').map(Number).slice(1) : null;
-  const sceneDark = () => { if (isLv(scene)) return TOD_DARK[todOf[scene]] ?? 0.3; return SCENES.find(x => x[0] === scene)[2]; };
-  function applyPreset(k) { const P = PRESETS[k]; preset = k; Object.assign(opts, P.o); opts.dark = P.fixed !== undefined ? P.fixed : Math.min(0.9, sceneDark() + P.add); }
+  function applyPreset(k) { const P = PRESETS[k]; preset = k; Object.assign(opts, P.o); opts.dark = P.fixed ?? 0; }
   applyPreset('punchy');
-  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) { if (SCENES.some(x => x[0] === s.scene) || isLv(s.scene)) scene = s.scene; bossStart = !!s.boss; todOf = s.tod || {}; if (PRESETS[s.preset]) applyPreset(s.preset); else preset = 'custom'; Object.assign(opts, s.opts || {}); } } catch (e) {}
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ opts, scene, preset, boss: bossStart, tod: todOf })); } catch (e) {} };
+  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) { if (SCENES.some(x => x[0] === s.scene) || isLv(s.scene)) scene = s.scene; bossStart = !!s.boss; if (PRESETS[s.preset]) applyPreset(s.preset); else preset = 'custom'; Object.assign(opts, s.opts || {}); } } catch (e) {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ opts, scene, preset, boss: bossStart })); } catch (e) {} };
   const send = m => { try { frame.contentWindow.postMessage(Object.assign({ lightDemo: true }, m), '*'); } catch (e) {} };
   const push = () => { send({ opts }); save(); };
   const $ = id => document.getElementById(id);
@@ -165,7 +161,7 @@ body.fs-lock{overflow:hidden}
   }
   addEventListener('message', ev => {
     const d = ev.data; if (!d || !d.lightDemo || ev.source !== frame.contentWindow) return;
-    if (d.ready) { if (isLv(scene) && d.tod && todOf[scene] !== d.tod) { todOf[scene] = d.tod; if (PRESETS[preset]) applyPreset(preset); syncAll(); }
+    if (d.ready) {
       $('sceneNote').textContent = isLv(scene) ? `Level ${d.level}${d.loops ? ', loop 2' : ''}: ${d.tod}.` + (bossStart ? (d.level >= 2 ? ' Started a little before its boss.' : ' Level 1 has no boss start; it flies from the beginning.') : '') : ''; push(); }
     if (d.stats) { const s = d.stats; $('ms').textContent = s.ms.toFixed(2); $('fps').textContent = s.fps || '–'; $('lights').textContent = s.lights;
       $('bufs').textContent = `Light buffer ${s.light} for a ${s.canvas} canvas, stretched up: light is soft, so it needs few pixels.` + (s.lowFX ? ' The game has switched to its lite mode on this device.' : ''); }
@@ -192,7 +188,7 @@ body.fs-lock{overflow:hidden}
     setTimeout(() => { try { frame.focus(); } catch (e) {} }, 300); }
   function exitFs() { if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); pseudo(false); }
   $('fs').addEventListener('click', enterFs); $('fsExit').addEventListener('click', exitFs);
-  const RANGES = { split: [v => v / 100, v => v * 100, v => v === 0 ? 'lit' : v === 100 ? 'today' : v + '%'], dark: [v => v / 100, v => v * 100, v => v + '%'], intensity: [v => v / 100, v => v * 100, v => (v / 100).toFixed(1) + '×'], retro: [v => v, v => v, v => RETRO[v][0]], reflK: [v => v / 100, v => v * 100, v => (v / 100).toFixed(1) + '×'] };
+  const RANGES = { split: [v => v / 100, v => v * 100, v => v === 0 ? 'lit' : v === 100 ? 'today' : v + '%'], dark: [v => v / 100, v => v * 100, v => v + '%'], intensity: [v => v / 100, v => v * 100, v => (v / 100).toFixed(1) + '×'], retro: [v => v, v => v, v => RETRO[v][0]] };
   function syncRanges() { for (const id in RANGES) { const r = $(id), v = Math.round(RANGES[id][1](opts[id] ?? 0)); r.value = v; $(id + 'V').textContent = RANGES[id][2](v); } $('retroNote').textContent = RETRO[opts.retro | 0][1]; }
   for (const id in RANGES) $(id).addEventListener('input', e => { const v = +e.target.value; opts[id] = RANGES[id][0](v); $(id + 'V').textContent = RANGES[id][2](v); if (id === 'retro') $('retroNote').textContent = RETRO[v][1]; if (id !== 'split') { custom(); $('presetNote').textContent = 'Custom: changed from a preset.'; syncs[0](); } push(); });
   const COST = [['≈1', 'ms, today (it grows with the action)'], ['+1', 'ms, Punchy, Medium'], ['+2.5', 'ms, Punchy, High'], ['≈4–5', 'ms, today, CPU 4× slower'], ['+3–5', 'ms, Punchy, Medium, 4× slower'], ['+10', 'ms, Punchy, High, 4× slower'], ['+0.5', 'ms, Arcade (retro sprites)'], ['+2', 'ms, Arcade, 4× slower']];
