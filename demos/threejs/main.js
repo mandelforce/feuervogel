@@ -1191,8 +1191,8 @@ const DEF = {
   flak4: { base: 'pit', guns: [[0, 0]], gy: 0.4, th: 3, elev: 0.75 },
   flakZ: { base: 'pit', guns: [[0, 0]], gy: 0.4, th: 3, elev: 0.7 },
   bunker: { base: 'block', bh: 6, guns: [[0, 0]], gy: 6, th: 3.4, elev: 0.06 },
-  aatower: { base: 'tower', bh: 14, guns: [[-12, -12], [12, -12], [-12, 12], [12, 12]], gy: 12.9, th: 2.6, elev: 0.6 },
-  fortgun: { base: 'block', bh: 5, guns: [[0, 0]], gy: 5, th: 6, dome: true, elev: 0.05 },
+  aatower: { base: 'tower', bh: 14, guns: [[-12, -12], [12, -12], [-12, 12], [12, 12]], gy: 12.9, th: 3.6, dome: true, elev: 0.6 }, /* (its turrets domed like the cupola's: owner, "a rounded turret hull") */
+  fortgun: { base: 'block', bh: 5, guns: [[0, 0]], gy: 5, th: 6, dome: true, big: true, elev: 0.05 },
   sam: { base: 'pad', bh: 1.3, guns: [[0, 0]], gy: 1.3, th: 2.2, elev: 0.3, rack: true },
   search: { base: 'block', bh: 2.2 },
   radar: { base: 'block', bh: 4.5 },
@@ -1252,8 +1252,8 @@ function defKitFor(key) {
     K.gun = g.geo; K.gunMat = mk(g.tex);
     /* the barrels, from their breech (z0, the pivot they are raised about) */
     const z0 = Math.min(...guns.map(q => q.z0)), parts = [];
-    for (const q of guns) { const len = q.z1 - q.z0 + 1.2, r = Math.min(q.r, D.dome ? 2.2 : 0.9); parts.push(new THREE.CylinderGeometry(r, r * 1.15, len, 8).rotateX(Math.PI / 2).translate(q.x, 0, q.z0 - z0 - 1.2 + len / 2)); }
-    K.barrels = mergeGeo(parts); K.bz0 = z0; K.by = TH * 0.55;
+    for (const q of guns) { const len = q.z1 - q.z0 + 1.2, r = Math.min(q.r, D.big ? 2.2 : 0.9); parts.push(new THREE.CylinderGeometry(r, r * 1.15, len, 8).rotateX(Math.PI / 2).translate(q.x, 0, q.z0 - z0 - 1.2 + len / 2)); }
+    K.barrels = mergeGeo(parts); K.bz0 = z0; K.by = TH * (D.dome && !D.big ? 0.4 : 0.55);
     if (A.gun2) { const g2 = splitGun(A.gun2), l2 = loftSprite(g2.c, A.gun2.w, A.gun2.h, (i, j, e) => TH * (e <= 1 ? 0.8 : 1), opts); K.gun2 = l2.geo; K.gun2Mat = mk(l2.tex); }
   }
   if (key === 'radar' && A.gun) { /* the antenna: a frame as wide as the art's bar, standing up, facing its way */
@@ -1298,7 +1298,7 @@ function defBuild(K) {
     const t = new THREE.Group(), p = new THREE.Group(); t.position.set(gx, D.gy, gz); grp.add(t);
     const body = add(t, K.gun, K.gunMat); if (K.gun2) { o.full = body; o.empty = add(t, K.gun2, K.gun2Mat); o.empty.visible = false; }
     p.position.set(0, K.by, K.bz0); p.rotation.x = -D.elev; t.add(p); add(p, K.barrels, gunMat);
-    const stub = new THREE.Mesh(stubGeo, stubMat); stub.scale.setScalar(D.dome ? 1.6 : 0.9); stub.position.set(gx, D.gy + 0.3, gz); stub.visible = false; grp.add(stub);
+    const stub = new THREE.Mesh(stubGeo, stubMat); stub.scale.setScalar(D.big ? 1.6 : 0.9); stub.position.set(gx, D.gy + 0.3, gz); stub.visible = false; grp.add(stub);
     o.guns.push({ t, p, stub });
   }
   if (K.racks) { const t = new THREE.Group(); t.position.set(0, D.gy, 0); grp.add(t);
