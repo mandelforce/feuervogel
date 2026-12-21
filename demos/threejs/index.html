@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>FEUERVOGEL 89 · Three.js demo · Enigma in Vogelfrei</title>
+<style>
+  :root { --ink: #f4f2e8; --hot: #ffa030; --red: #d83a2a; --dim: #8a8494; --bg: #0c0a10; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); overflow: hidden;
+    font: 12px/1.3 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; letter-spacing: .08em; text-transform: uppercase;
+    -webkit-user-select: none; user-select: none; touch-action: none; }
+  #stage { position: absolute; top: 0; bottom: 0; left: 50%; transform: translateX(-50%); width: min(100vw, 62.5vh); overflow: hidden; background: #000; }
+  #stage canvas { display: block; width: 100%; height: 100%; }
+  .hud { position: absolute; left: 0; right: 0; pointer-events: none; text-shadow: 0 1px 0 #000, 0 0 6px #000; }
+  #top { top: 0; display: flex; justify-content: space-between; padding: 8px 10px; font-size: 13px; }
+  #top b { color: var(--hot); font-weight: normal; }
+  #bottom { bottom: 0; display: flex; justify-content: space-between; padding: 8px 10px; color: var(--dim); }
+  #msg { top: 38%; text-align: center; font-size: 18px; color: var(--ink); letter-spacing: .2em; transition: opacity .3s; }
+  #msg small { display: block; font-size: 11px; color: var(--dim); margin-top: 6px; letter-spacing: .1em; }
+  #loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: rgba(12,10,16,.82); z-index: 5; }
+  #loading .t { color: var(--hot); font-size: 16px; letter-spacing: .3em; }
+  #loading .bar { width: 50%; height: 3px; background: #2a2430; overflow: hidden; }
+  #loading .bar i { display: block; width: 30%; height: 100%; background: var(--hot); animation: slide 1.1s ease-in-out infinite alternate; }
+  @keyframes slide { from { transform: translateX(-40%); } to { transform: translateX(280%); } }
+  #panelBtn { position: absolute; right: 8px; top: 30px; z-index: 6; pointer-events: auto; background: rgba(20,16,24,.75); color: var(--ink); border: 1px solid #3a3242; font: inherit; padding: 4px 8px; cursor: pointer; }
+  #panel { position: absolute; right: 8px; top: 58px; z-index: 6; background: rgba(20,16,24,.92); border: 1px solid #3a3242; padding: 10px; width: 220px; display: none; }
+  #panel.open { display: block; }
+  #panel label { display: flex; justify-content: space-between; align-items: center; margin: 5px 0; gap: 8px; }
+  #panel select, #panel button { font: inherit; background: #1c1822; color: var(--ink); border: 1px solid #3a3242; padding: 2px 4px; }
+  #panel .keys { color: var(--dim); margin-top: 8px; font-size: 10px; line-height: 1.5; }
+  #panel .row { display: flex; gap: 6px; margin-top: 6px; }
+  #panel .row button { flex: 1; cursor: pointer; }
+  #side { position: fixed; left: 12px; top: 12px; width: calc((100vw - min(100vw, 62.5vh)) / 2 - 24px); max-width: 300px; color: var(--dim); font-size: 11px; line-height: 1.6; }
+  #side h1 { color: var(--hot); font-size: 15px; font-weight: normal; letter-spacing: .25em; margin: 0 0 6px; }
+  #side p { margin: 0 0 10px; }
+  @media (max-aspect-ratio: 3/4) { #side { display: none; } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three/three.module.js",
+  "three/addons/": "./vendor/three/addons/"
+} }
+</script>
+</head>
+<body>
+<div id="side">
+  <h1>FEUERVOGEL 89 · 3D</h1>
+  <p>A Three.js demo, not part of the game. The Enigma Campaign's own ground, built by the game's generator (<code>tools/citygen.js</code>) 448 px wide, flown Vogelfrei style: a world twice the screen's width, the view sliding sideways with the ship by the proportional camera.</p>
+  <p>The painted level is the colour of the land; its water, wood and rock raise a height field. Buildings, trees, ships and gun posts come from the level plan.</p>
+  <p>Arrows / WASD fly · Z or Space fire · X bomb · P pause · F fast · C camera · L next level</p>
+</div>
+<div id="stage">
+  <div id="top" class="hud"><span>SCORE <b id="score">0</b></span><span id="lvl">LEVEL 1</span><span>LIVES <b id="lives">3</b> · NOVA <b id="bombs">3</b></span></div>
+  <div id="msg" class="hud"></div>
+  <div id="bottom" class="hud"><span id="cam">CAMERA: PROPORTIONAL</span><span id="fps"></span></div>
+  <button id="panelBtn" type="button">MENU</button>
+  <div id="panel">
+    <label>LEVEL <select id="selLevel">
+      <option value="1">1 · ISLANDS</option><option value="2">2 · SEA OF SAND</option><option value="3">3 · THE LONG NIGHT</option>
+      <option value="4">4 · THE IRON FOREST</option><option value="5">5 · THE WINTER LINE</option><option value="6">6 · THE HARBOUR CITY</option>
+    </select></label>
+    <label>CAMERA <select id="selCam"><option value="prop">PROPORTIONAL</option><option value="push">EDGE PUSH</option><option value="off">OFF (224)</option></select></label>
+    <label>GROUND <select id="selTex"><option value="pixel">PIXEL CRISP</option><option value="smooth">SMOOTH</option></select></label>
+    <label>BLOOM <input type="checkbox" id="ckBloom" checked></label>
+    <label>SHADOWS <input type="checkbox" id="ckShadow" checked></label>
+    <label>CLOUDS <input type="checkbox" id="ckClouds" checked></label>
+    <label>IMMORTAL <input type="checkbox" id="ckGod"></label>
+    <div class="row"><button id="btnRestart" type="button">RESTART</button><button id="btnClose" type="button">CLOSE</button></div>
+    <div class="keys">ARROWS/WASD FLY · Z/SPACE FIRE · X NOVA<br>P PAUSE · F FAST · C CAMERA · L NEXT LEVEL<br>TOUCH: DRAG TO FLY, FIRE IS AUTOMATIC</div>
+  </div>
+  <div id="loading"><div class="t">FEUERVOGEL 89</div><div class="bar"><i></i></div><div id="loadText">LOADING</div></div>
+</div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
