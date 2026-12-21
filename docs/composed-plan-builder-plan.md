@@ -227,3 +227,26 @@ Owner: "Have it join the rotation". Composer `VERSION` 7 → 8.
 - The unit tests (165, fingerprint refreshed), `compose.mjs`, `daily.mjs` (381), `fortress.mjs`.
 - **The real-date flight gate,** 42 days from 2026-12-20, every kit × twist pair once, on all three difficulties:
   126 flights and 42 determinism twins, 0 FAIL, the longest quiet stretch 6.5 s; 0 of 7 dates fail for each kit; no date needs a reroll. The night's first date is 2026-12-22.
+
+## 12. The night's own encounters: airbase, town and yard (build 1.2.6.112)
+
+Owner: "Add night encounters for the airbase, town and yard". Composer `VERSION` 8 → 9.
+
+The night's middle stretches had encounters only for the power works, light industry and the rail corridor (the Campaign's REFINERY RAID and SEARCHLIGHT NET, the first loop's NIGHT CONVOY). The searchlight airbase, the small burning town and the marshalling yard had none. Three new ones fill them. They are built from the existing verbs only (`ENC_VERB`), as the city's four were (`docs/daily-sortie-plan.md` 12.8), and are in `ENC` next to the others, each with its timetable length in `TT_ENC`.
+
+| Encounter | Stretch | Place (`at`–`end`) | Pattern |
+|---|---|---|---|
+| NIGHT SCRAMBLE (`scramble`) | `airbase_searchlight` | 1–2 | Flak on both sides of the runway, then two fighter sweeps taking off in turn from the left and the right (`sweep`, the 4th of each on Veteran and Ace), a heavy that holds over the runway, a formation, a dive and the chase. |
+| BURNING TOWN (`burningtown`) | `city_small` | 0–1 | A convoy on the town's road and flak across it, a line of five strafers (the last two on Veteran and Ace), tankers, a bomber, a second convoy (Veteran and Ace), a dive and the chase. |
+| YARD RAID (`yardraid`) | `station_marshalling` | 0–3 | Flak by the tracks, tankers and a convoy; a formation once the first flak is seen (`when: 'seen'`), a bomber, a second pair of tankers (Veteran and Ace), a dive and the chase. |
+
+Each lasts 1,000 to 1,100 frames, rests 180 and ends with a pod. A ground verb that finds no ground (a convoy without a road, tankers without a route) is retried until its `wait` runs out, so none of them leaves a gap when the ground has nothing for it.
+
+**Placement** (the composer, 1,580 land days over 2,000 seeds): a night sortie now has 3.04 encounters on average instead of 2.26. The new ones were placed 463 (scramble), 448 (burning town) and 816 times (yard raid). NIGHT CONVOY fell from 936 to 669 and SEARCHLIGHT NET from 717 to 550: an encounter placed earlier now takes the room (`ENC_REST`) they had. Every date with the night kit composes a different sortie from this build on, so the fingerprint is refreshed.
+
+**Checked:**
+- An in-page probe on Veteran (the first 450 frames of each, then to its end): every one ends "done" in about 830 frames with no page error. Its ground parts spawn on their own biome: flak and troops on the airbase (base), tanks and fuel trucks in the town (city), flak, fuel trucks and tanks in the yard (factory).
+- Screenshots read at night: searchlights and flak on the airbase, fires across the town, tankers and flak around the yard's tracks.
+- The flight gate, `--sweep 40 --kit night --all 10 --det 5 --no-bots`: 60 flights and 8 determinism twins, 0 FAIL, 0 of 40 sorties fail. Every encounter flown ended done (scramble 11, burning town 26, yard raid 31, night convoy 18, searchlight net 10, refinery raid 52); the longest quiet stretch was 9.2 s.
+- **The real-date flight gate,** 42 days from 2026-12-20 (every kit × twist pair once) on all three difficulties: 126 flights and 42 determinism twins. The night's 7 dates pass on every difficulty. Two twins differed on Rookie, forest 2027-01-10 and winter 2027-01-23, while `compose.mjs` ran beside the gate. Flown again alone, both match with the same numbers. Neither kit changed in this build.
+- The unit tests (165, fingerprint refreshed), `compose.mjs` (132), `daily.mjs` (382, composer 9), `fortress.mjs` (100; its encounter facts, `tests/fortress-enc-facts.json`, refreshed for the three new entries), `encounter.mjs` (102), `enigma.mjs` (213) and `smoke.mjs` pass.
