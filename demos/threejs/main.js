@@ -7,6 +7,7 @@
      the enemies      the game's own art (drawEnemy / drawBoss into an atlas) on lit, stacked cards that cast real shadows
      the boss         the Iron Leviathan (level 1) as a 3D hull lofted from its own outline, its live art as the deck; other bosses as cards
      shots, bullets   the game's own drawing (an overlay at the flying height), glowing
+     the carrier      Enigma level 1's start, the Graf Zeppelin lofted in 3D from the game's outlines, its live deck on top
      the ship         the standard Feuervogel, lofted in 3D from the game's own sprite; explosions, smoke, flashes, the Nova from the game's own events
    Coordinates: x across the 448 px world, wy = screen y - scroll (the ground's own rows, down the screen positive). In 3D: X = x - 224, Z = wy. */
 import * as THREE from 'three';
@@ -249,6 +250,8 @@ function resetGround() {
   for (const o of [...playRoot.children]) playRoot.remove(o);
   cards.clear(); boss3 = null; clouds.length = 0; rings.length = 0; fire.clear(); smoke.clear();
   if (ship) playRoot.add(ship);
+  if (carrier3) { carrier3.grp.visible = false; playRoot.add(carrier3.grp); } /* (built once, kept for the next level 1) */
+  cvGuns.clear();
 }
 
 /* ================= heights: from the plan's terrain kinds, or the colours of the older hand-made ground */
@@ -551,6 +554,179 @@ function leviathan(e) {
   return { id: e.id, grp, rows, sink: 0, bow: rows[0], stern: rows[rows.length - 1], e };
 }
 
+/* ================= the carrier: Enigma level 1's start, the Graf Zeppelin
+   A 3D model in the game's native carrier units (1 = a pixel at scale 1; u across, v along, bow up at v = -184; the centre line at u = -4),
+   lofted from the same outlines the game paints it from (carrierPaint: the hull, the "zeppelin" flight deck, the island to starboard,
+   the gun sponsons and AA tubs), with heights and side detail from the ship's plans: a grey hull with rows of scuttles, boat bays and a
+   red boot topping, the flight deck overhanging a rounded stern, the island with its bridge, tripod mast, director domes and the big
+   domed funnel. Every top face wears the game's live deck (drawCarrier: the painted deck, parked planes, crew, lights, wrecked guns).
+   The group is scaled by the carrier's scale C.s, as the game scales its picture (large on the deck, shrinking as the ship climbs away). */
+const CVM = -4, CV_HT = 11, CV_DT = 14, CV_CW = 320, CV_CH = 800;
+const cvDeckW = y => { if (y < -160 || y > 174) return 0; let hw = 44; const f = Math.min(1, (y + 160) / 50); hw = Math.min(hw, 28 + 16 * (1 - (1 - f) * (1 - f)));
+  let d = -157 - y; if (d > 0) hw -= 3 - Math.sqrt(Math.max(0, 9 - d * d)); d = y - 154; if (d > 0) hw -= 20 - Math.sqrt(Math.max(0, 400 - d * d)); return hw; };
+const cvHullW = y => y < -184 ? 0 : y < -104 ? 2 + 38 * (1 - Math.pow(1 - (y + 184) / 80, 2)) : y <= 150 ? 40 : y > 170 ? 0 : 40 - (y - 150) * 0.5;
+const cvCanvas = document.createElement('canvas'); cvCanvas.width = CV_CW; cvCanvas.height = CV_CH;
+const cvx = cvCanvas.getContext('2d');
+const cvTex = new THREE.CanvasTexture(cvCanvas); cvTex.colorSpace = THREE.SRGBColorSpace; cvTex.magFilter = THREE.NearestFilter; cvTex.minFilter = THREE.LinearFilter; cvTex.generateMipmaps = false;
+/* the hull's side: scuttles in two rows, boat bays and casemate openings amidships, the waterline and the red boot topping (V: 0 the keel side, 1 the hull top) */
+function cvSideTex() {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 64; const x = c.getContext('2d'), R = mulberry(77);
+  const g = x.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, '#d4d8dc'); g.addColorStop(0.7, '#aeb3b9'); g.addColorStop(1, '#9ca1a8'); x.fillStyle = g; x.fillRect(0, 0, 1024, 64);
+  x.fillStyle = '#5a2c2a'; x.fillRect(0, 52, 1024, 12); x.fillStyle = '#1a1c20'; x.fillRect(0, 50, 1024, 2.5); /* (V 0.19 is the waterline: y 0 of -3 ... 11) */
+  x.fillStyle = '#e8ecee'; x.fillRect(0, 0, 1024, 2); x.fillStyle = '#6a6e74'; x.fillRect(0, 2, 1024, 1);
+  for (const [y0, pr] of [[10, 0.75], [18, 0.6], [30, 0.35]]) for (let i = 30; i < 1000; i += 7) if (R() < pr) { x.fillStyle = '#26292e'; x.fillRect(i, y0, 2, 2); }
+  for (const [a, b] of [[250, 330], [345, 430], [445, 520], [560, 640], [655, 730]]) { x.fillStyle = '#3a3e44'; x.fillRect(a, 20, b - a, 9); x.fillStyle = '#c8ccd0'; for (let i = a + 6; i < b - 10; i += 22) x.fillRect(i, 22, 14, 4); } /* the boat bays, a launch in each */
+  for (const a of [180, 820, 900]) { x.fillStyle = '#4a4e54'; x.fillRect(a, 24, 24, 10); x.fillStyle = '#2a2c30'; x.fillRect(a + 10, 28, 16, 2); } /* casemates, a barrel each */
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+/* An anti-aircraft mount, in native carrier units, its barrels along +X (yaw: rotation.y = -the game's screen angle; pitch: rotation.z raises them).
+   heavy: the carrier's deck guns (the game's 'cgun', on the round sponsons): a twin open mount behind a curved shield, on a pedestal ring.
+   turret: the island's enclosed 10.5 cm twin turrets. light: a single 2 cm gun on a pedestal with a small shield, in the AA tubs. */
+const AAM = {
+  steel: new THREE.MeshStandardMaterial({ color: 0x8a9098, roughness: 0.55, metalness: 0.4, side: THREE.DoubleSide }),
+  dark: new THREE.MeshStandardMaterial({ color: 0x2e3238, roughness: 0.45, metalness: 0.6 }),
+  ring: new THREE.MeshStandardMaterial({ color: 0x4a4e56, roughness: 0.6, metalness: 0.4 }),
+};
+function aaMount(kind) {
+  const grp = new THREE.Group(), yaw = new THREE.Group(), pitch = new THREE.Group(); grp.add(yaw);
+  const steel = kind === 'heavy' ? AAM.steel.clone() : AAM.steel, dark = kind === 'heavy' ? AAM.dark.clone() : AAM.dark, tips = [];
+  /* (parts are gathered by parent and material and merged into one mesh each at the end: a mount costs three draws, not ten) */
+  const parts = new Map(), put = (g, m, x, y, z, par = yaw) => { const k = par.uuid + m.uuid; if (!parts.has(k)) parts.set(k, { par, m, gs: [] }); const q = g.index ? g.toNonIndexed() : g; q.translate(x, y, z); parts.get(k).gs.push(q); };
+  const barrel = (len, r, z, brake) => { put(new THREE.CylinderGeometry(r, r * 1.15, len, 8).rotateZ(-Math.PI / 2), dark, len / 2, 0, z, pitch);
+    if (brake) put(new THREE.CylinderGeometry(r * 1.6, r * 1.6, 1, 8).rotateZ(-Math.PI / 2), dark, len, 0, z, pitch);
+    const t = new THREE.Object3D(); t.position.set(len + 0.6, 0, z); pitch.add(t); tips.push(t); };
+  if (kind === 'heavy') {
+    put(new THREE.CylinderGeometry(5.2, 5.6, 1.2, 20), AAM.ring, 0, 0.6, 0, grp);
+    put(new THREE.CylinderGeometry(3.6, 4.2, 2.2, 16), steel, 0, 2.3, 0);
+    put(new THREE.CylinderGeometry(4.6, 4.6, 3.4, 16, 1, true, Math.PI / 2 - 0.9, 1.8), steel, 0, 2.9, 0); /* (the shield: an arc round the front, +X) */
+    put(new THREE.BoxGeometry(2.2, 1.6, 3.6), steel, -2.6, 2.6, 0);
+    pitch.position.set(1.2, 3.2, 0); pitch.rotation.z = 0.55; yaw.add(pitch);
+    barrel(9, 0.45, -1.1, true); barrel(9, 0.45, 1.1, true);
+  } else if (kind === 'turret') {
+    put(new THREE.CylinderGeometry(3.2, 3.4, 0.8, 14), AAM.ring, 0, 0.4, 0, grp);
+    const g = new THREE.BoxGeometry(6.4, 2.6, 5.4); const p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0 && p.getX(i) > 0) p.setX(i, p.getX(i) - 1.4); g.computeVertexNormals(); /* (the house slopes back at its front) */
+    put(g, steel, 0, 2.1, 0);
+    pitch.position.set(2.4, 2.2, 0); pitch.rotation.z = 0.42; yaw.add(pitch);
+    barrel(8, 0.42, -1.1, false); barrel(8, 0.42, 1.1, false);
+  } else {
+    put(new THREE.CylinderGeometry(0.9, 1.3, 1.8, 8), AAM.ring, 0, 0.9, 0, grp);
+    put(new THREE.BoxGeometry(0.4, 2, 2.8), steel, 1.1, 2.4, 0);
+    pitch.position.set(0, 2.2, 0); pitch.rotation.z = 0.6; yaw.add(pitch);
+    put(new THREE.BoxGeometry(2.4, 1, 1), dark, 0.2, 0, 0, pitch);
+    barrel(5, 0.22, 0, false);
+  }
+  for (const { par, m, gs } of parts.values()) {
+    const n = gs.reduce((a, g) => a + g.attributes.position.count, 0), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3); let o = 0;
+    for (const g of gs) { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); o += g.attributes.position.count; g.dispose(); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    const mesh = new THREE.Mesh(geo, m); mesh.castShadow = kind !== 'light'; mesh.receiveShadow = true; par.add(mesh);
+  }
+  return { grp, yaw, pitch, tips, mats: kind === 'heavy' ? [steel, dark] : null, kind };
+}
+/* the game's deck guns, one 3D mount each: on the sponson, turned to the game's aim (e.ga), white when hit, a muzzle flash when it fires */
+const cvGuns = new Map();
+function cvGunFrame(e, C) {
+  let g = cvGuns.get(e.id);
+  if (!g) { g = aaMount('heavy'); playRoot.add(g.grp); cvGuns.set(e.id, g); g.cd = e.cd; }
+  g.grp.position.set(X3(e.x), (CV_DT - 2) * C.s, e.wy); g.grp.scale.setScalar(C.s);
+  g.yaw.rotation.y = -e.ga;
+  const hot = e.hit > 0 ? 0.9 : 0; for (const m of g.mats) { m.emissive.setScalar(hot); }
+  if (e.cd > g.cd + 5) { /* (its cooldown has just been reset: it fired) */
+    const v = new THREE.Vector3();
+    for (const t of g.tips) { t.getWorldPosition(v); for (let i = 0; i < 6; i++) fire.add({ x: v.x, y: v.y, z: v.z, vx: Math.cos(e.ga) * rnd(0.4, 1.4) + rnd(-0.3, 0.3), vy: rnd(0.1, 0.7), vz: Math.sin(e.ga) * rnd(0.4, 1.4) + rnd(-0.3, 0.3), life: rnd(6, 12), s0: 3, s1: 1, c: sparkCol, drag: 0.85 });
+      smoke.add({ x: v.x, y: v.y, z: v.z, vx: Math.cos(e.ga) * 0.3, vy: 0.2, vz: Math.sin(e.ga) * 0.3, life: rnd(30, 50), s0: 3, s1: 10, c: smokeCol(lvNight), drag: 0.96 }); }
+    flash(v.x + W / 2, v.z, v.y - 6, 1800, 8);
+  }
+  g.cd = e.cd;
+}
+function cvGunsSweep(seen) { for (const [id, g] of cvGuns) if (!seen.has(id)) { playRoot.remove(g.grp); cvGuns.delete(id); } }
+
+function carrierModel() {
+  const tops = { p: [], uv: [] }, sides = { p: [], c: [] }, hullS = { p: [], uv: [] };
+  const TUV = (u, v) => [(CV_CW / 2 + u) / CV_CW, 1 - (CV_CH / 2 + v) / CV_CH];
+  const top = (a, b, c, d, y) => { for (const q of [a, b, c, a, c, d]) { tops.p.push(q[0], y, q[1]); tops.uv.push(...TUV(q[0], q[1])); } };
+  const COL = { grey: [0.62, 0.65, 0.69], dark: [0.3, 0.32, 0.36], deckEdge: [0.42, 0.44, 0.48], win: [0.09, 0.11, 0.14] };
+  const wall = (x0, z0, x1, z1, y0, y1, col, col2) => { const c2 = col2 || col; for (const [x, y, z, c] of [[x0, y0, z0, col], [x1, y0, z1, col], [x1, y1, z1, c2], [x0, y0, z0, col], [x1, y1, z1, c2], [x0, y1, z0, c2]]) { sides.p.push(x, y, z); sides.c.push(...c); } };
+  const box = (u0, v0, u1, v1, y0, y1, col = COL.grey, band) => {
+    top([u0, v0], [u1, v0], [u1, v1], [u0, v1], y1);
+    const W4 = [[u0, v0, u1, v0], [u1, v0, u1, v1], [u1, v1, u0, v1], [u0, v1, u0, v0]];
+    for (const [a, b, c, d] of W4) { if (band) { wall(a, b, c, d, y0, band[0], col); wall(a, b, c, d, band[0], band[1], COL.win); wall(a, b, c, d, band[1], y1, col); } else wall(a, b, c, d, y0, y1, col); }
+  };
+  /* the hull: its outline from the bow to the stern, sides tucked in a little at the waterline */
+  const hv = []; for (let v = -184; v <= 170; v += 2) hv.push(v);
+  for (let i = 0; i < hv.length - 1; i++) {
+    const va = hv[i], vb = hv[i + 1], wa = cvHullW(va), wb = cvHullW(vb), yb = -3, yt = CV_HT;
+    top([CVM - wa, va], [CVM + wa, va], [CVM + wb, vb], [CVM - wb, vb], yt);
+    for (const sg of [-1, 1]) {
+      const U0 = (va + 184) / 372, U1 = (vb + 184) / 372, q = [[CVM + sg * wa * 0.9, yb, va, U0, 0], [CVM + sg * wb * 0.9, yb, vb, U1, 0], [CVM + sg * wb, yt, vb, U1, 1], [CVM + sg * wa, yt, va, U0, 1]];
+      for (const k of [0, 1, 2, 0, 2, 3]) { const z = q[k]; hullS.p.push(z[0], z[1], z[2]); hullS.uv.push(z[3], z[4]); }
+    }
+  }
+  { const w = cvHullW(170); wall(CVM - w, 170, CVM + w, 170, -3, CV_HT, COL.grey); } /* the transom */
+  /* the flight deck: a slab over the hull, wider than it, rounded at the stern */
+  const dv = []; for (let v = -160; v <= 174; v += 2) dv.push(v);
+  for (let i = 0; i < dv.length - 1; i++) {
+    const va = dv[i], vb = dv[i + 1], wa = cvDeckW(va), wb = cvDeckW(vb); if (wa <= 0 && wb <= 0) continue;
+    top([CVM - wa, va], [CVM + wa, va], [CVM + wb, vb], [CVM - wb, vb], CV_DT);
+    wall(CVM - wa, va, CVM - wb, vb, CV_HT - 0.5, CV_DT, COL.dark, COL.deckEdge); wall(CVM + wa, va, CVM + wb, vb, CV_HT - 0.5, CV_DT, COL.dark, COL.deckEdge);
+  }
+  { const w = cvDeckW(-160); wall(CVM - w, -160, CVM + w, -160, CV_HT - 0.5, CV_DT, COL.dark, COL.deckEdge); }
+  /* the deck guns' round sponsons (on struts below the deck edge) and the light AA tubs along both edges */
+  const disc = (cu, cv, r, y0, y1, n = 14) => { for (let k = 0; k < n; k++) { const a0 = k / n * TAU, a1 = (k + 1) / n * TAU, p0 = [cu + Math.cos(a0) * r, cv + Math.sin(a0) * r], p1 = [cu + Math.cos(a1) * r, cv + Math.sin(a1) * r];
+    for (const q of [[cu, cv], p1, p0]) { tops.p.push(q[0], y1, q[1]); tops.uv.push(...TUV(q[0], q[1])); } wall(p0[0], p0[1], p1[0], p1[1], y0, y1, COL.grey, COL.deckEdge); } };
+  for (const [u, v] of B.CV.GUNS) { const e = Math.min(40, cvDeckW(v) - 2); disc(u, v, 8, CV_DT - 7, CV_DT - 2); const a = u > 0 ? CVM + e : u, b = u > 0 ? u : CVM - e; box(Math.min(a, b), v - 3, Math.max(a, b), v + 3, CV_DT - 6, CV_DT - 2.5, COL.dark); }
+  for (const v of [-100, -20, 44, 90, 140]) if (cvDeckW(v) >= 42) for (const sg of [-1, 1]) disc(CVM + sg * 47, v, 5, CV_DT - 4, CV_DT - 1, 10);
+  /* the island, to starboard: platforms fore and aft with the twin 10.5 cm mounts, the long block, the bridge with its wings */
+  const I = CV_DT;
+  box(40, -92, 54, -66, I, I + 5); box(40, 34, 54, 56, I, I + 5);
+  for (const v of [-86, -74, 40, 50]) box(43, v - 3.5, 50, v + 3.5, I + 5, I + 6, COL.dark); /* (the twin mounts' barbettes: their turrets are aaMount's, below) */
+  box(40, -62, 56, 32, I, I + 10, COL.grey, [I + 6.5, I + 7.5]);
+  box(41, -58, 55, -40, I + 10, I + 16, COL.grey, [I + 13.5, I + 15]);
+  box(38, -54, 41, -50, I + 13, I + 14.5); box(55, -54, 58, -50, I + 13, I + 14.5);
+  box(46, -44, 50, -38, I + 16, I + 18, COL.dark);
+  const geo = (b, uvKey, colKey) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); if (uvKey) g.setAttribute('uv', new THREE.Float32BufferAttribute(b[uvKey], 2)); if (colKey) g.setAttribute('color', new THREE.Float32BufferAttribute(b[colKey], 3)); g.computeVertexNormals(); return g; };
+  const grp = new THREE.Group(), steel = new THREE.MeshStandardMaterial({ color: 0x9ca1a8, roughness: 0.6, metalness: 0.3, side: THREE.DoubleSide });
+  const mTop = new THREE.MeshStandardMaterial({ map: cvTex, roughness: 0.8, metalness: 0.05, side: THREE.DoubleSide });
+  const mSide = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.25, side: THREE.DoubleSide });
+  const mHull = new THREE.MeshStandardMaterial({ map: cvSideTex(), roughness: 0.55, metalness: 0.2, side: THREE.DoubleSide });
+  grp.add(new THREE.Mesh(geo(tops, 'uv'), mTop), new THREE.Mesh(geo(sides, null, 'c'), mSide), new THREE.Mesh(geo(hullS, 'uv'), mHull));
+  const add = (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); grp.add(o); return o; };
+  /* the funnel: an oval trunk under the big dome (the Graf Zeppelin's hood), its smoke opening aft; the director domes fore and aft */
+  const fun = add(new THREE.CylinderGeometry(1, 1, 8, 24), steel, 48, I + 14, 8); fun.scale.set(7, 1, 14);
+  const dome = add(new THREE.SphereGeometry(1, 24, 12, 0, TAU, 0, Math.PI / 2), steel, 48, I + 18, 8); dome.scale.set(7, 10, 14);
+  add(new THREE.CylinderGeometry(2.2, 2.2, 1.2, 12), new THREE.MeshStandardMaterial({ color: 0x141418, roughness: 0.9 }), 48, I + 27, 13);
+  for (const [v, r, y] of [[-30, 5, I + 10], [25, 4.5, I + 10]]) { add(new THREE.CylinderGeometry(r, r, 2, 16), steel, 48, y + 1, v); add(new THREE.SphereGeometry(r, 16, 8, 0, TAU, 0, Math.PI / 2), steel, 48, y + 2, v); }
+  /* the mast: a tall pole with a yard and a lookout top, stays to the island */
+  add(new THREE.CylinderGeometry(0.55, 0.8, 26, 8), steel, 48, I + 31, -41);
+  add(new THREE.BoxGeometry(20, 0.5, 0.6), steel, 48, I + 38, -41);
+  add(new THREE.CylinderGeometry(2.2, 2, 1.6, 10), steel, 48, I + 32, -41);
+  /* the guns that turn: the island's four 10.5 cm twin turrets (fore ones facing the bow, aft ones the stern) and a light 2 cm gun in every
+     AA tub along both deck edges; all of them track the Feuervogel (carrierFrame) */
+  const mounts = [];
+  for (const v of [-86, -74, 40, 50]) { const m = aaMount('turret'); m.grp.position.set(46.5, I + 6, v); m.yaw.rotation.y = v < 0 ? Math.PI / 2 : -Math.PI / 2; grp.add(m.grp); mounts.push(Object.assign(m, { u: 46.5, v, turn: 0.035 })); }
+  for (const v of [-100, -20, 44, 90, 140]) if (cvDeckW(v) >= 42) for (const sg of [-1, 1]) { const m = aaMount('light'); m.grp.position.set(CVM + sg * 47, CV_DT - 1, v); m.yaw.rotation.y = sg < 0 ? Math.PI : 0; grp.add(m.grp); mounts.push(Object.assign(m, { u: CVM + sg * 47, v, turn: 0.09 })); }
+  grp.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  playRoot.add(grp);
+  return { grp, vis: false, mounts };
+}
+let carrier3 = null;
+function carrierFrame() {
+  const C = B.carrier();
+  if (!C) { if (carrier3) carrier3.grp.visible = false; return null; }
+  if (!carrier3) carrier3 = carrierModel();
+  B.drawCarrier(cvx, CV_CW, CV_CH); cvTex.needsUpdate = true;
+  cvTex.repeat.set(C.s, C.s); cvTex.offset.set((1 - C.s) * 0.5, (1 - C.s) * 0.5);
+  carrier3.grp.visible = true; carrier3.grp.position.set(X3(C.x), 0, C.wy); carrier3.grp.scale.setScalar(C.s);
+  carrier3.C = C;
+  const p = info.p;
+  if (p) for (const m of carrier3.mounts) { /* (each turns toward the Feuervogel at its own pace) */
+    const want = Math.atan2((p.y - C.y) / C.s - m.v, (p.x - C.x) / C.s - m.u), cur = -m.yaw.rotation.y;
+    let d = want - cur; d = Math.atan2(Math.sin(d), Math.cos(d)); m.yaw.rotation.y = -(cur + clamp(d, -m.turn, m.turn));
+  }
+  return C;
+}
+
 /* the overlay: shots, bullets, pickups, drawn by the game, at the flying height */
 const ov = document.createElement('canvas'); ov.width = W; ov.height = 512;
 const ovx = ov.getContext('2d');
@@ -672,6 +848,16 @@ function step() {
     c.s.position.x += c.vx; c.s.position.z += 0.1; c.s.visible = opt.clouds; c.s.material.opacity = (lvNight ? 0.14 : 0.34) * clamp(1.6 - f * 2.4, 0, 1);
     if (f > 0.75) { playRoot.remove(c.s); c.s.material.dispose(); clouds.splice(i, 1); }
   }
+  /* the carrier: its bow wave, the foam along its hull and its wake, and the funnel's smoke */
+  if (carrier3 && carrier3.grp.visible && carrier3.C) {
+    const C = carrier3.C, P = (u, v, y) => [X3(C.x + u * C.s), y * C.s, C.wy + v * C.s];
+    if (info.gf % 2 === 0) {
+      { const [x, y, z] = P(CVM + rnd(-3, 3), -185, 0.4); smoke.add({ x, y, z, vx: rnd(-0.5, 0.5), vy: 0.02, vz: rnd(0, 0.3), life: rnd(40, 70), s0: 5, s1: 18, c: foamCol, drag: 0.97 }); }
+      for (const sg of [-1, 1]) { const v = rnd(-160, 165), [x, y, z] = P(CVM + sg * (cvHullW(v) + 1), v, 0.4); smoke.add({ x, y, z, vx: sg * rnd(0.1, 0.4), vy: 0.01, vz: rnd(0.1, 0.4), life: rnd(40, 80), s0: 4, s1: 14, c: foamCol, drag: 0.98 }); }
+      { const [x, y, z] = P(CVM + rnd(-30, 30), 172, 0.4); smoke.add({ x, y, z, vx: rnd(-0.2, 0.2), vy: 0.01, vz: rnd(0.2, 0.6), life: rnd(60, 110), s0: 8, s1: 26, c: foamCol, drag: 0.985 }); }
+    }
+    if (info.gf % 5 === 0) { const [x, y, z] = P(48 + rnd(-1.5, 1.5), 13, CV_DT + 27); smoke.add({ x, y, z, vx: rnd(-0.1, 0.1), vy: rnd(0.3, 0.6), vz: rnd(0.4, 0.8), life: rnd(60, 100), s0: 5, s1: 22, c: smokeCol(lvNight), drag: 0.985, rise: 0.003 }); }
+  }
   /* the boss's hull: foam at the bow and along its sides */
   if (boss3 && !boss3.sink && info.gf % 3 === 0) {
     const e = boss3.e, c = Math.cos(e.hd), s = Math.sin(e.hd); /* (foam at the bow and along the sides, turned with the hull) */
@@ -691,6 +877,7 @@ function draw() {
   water.position.set(cx, 0, cz); water.material.normalMap.offset.set(info.gf * 0.0006, info.gf * 0.0011 + sc / 240);
   /* the game's art: enemies and bosses into the atlas, shots and bullets into the overlay */
   const list = B.drawAtlas(actx);
+  const CV = carrierFrame(); /* (the carrier first: the guns and planes on its deck stand on its heights) */
   ovx.clearRect(0, 0, W, ov.height); B.drawOverlay(ovx, 0, 0);
   atlasTex.needsUpdate = true; ovTex.needsUpdate = true;
   ovMesh.scale.set(W, 1, ov.height); ovMesh.position.set(0, FLY + 1, -sc + ov.height / 2);
@@ -707,21 +894,25 @@ function draw() {
         continue;
       }
     }
+    if (e.onCv === 'gun' && CV) { cvGunFrame(e, CV); continue; }
     let c = cards.get(e.id);
     if (c && (c.sx !== e.sx || c.sy !== e.sy || c.s !== e.s)) { playRoot.remove(c.grp); c = null; }
     if (!c) { c = cardFor(e); cards.set(e.id, c); }
-    const alt = e.air ? FLY + (e.boss ? 8 : 0) : e.surface ? 0.8 : Math.max(hAt(e.x, e.wy), hAt(e.x - e.hw, e.wy), hAt(e.x + e.hw, e.wy), 0.3) + 1.2;
+    let alt = e.air ? FLY + (e.boss ? 8 : 0) : e.surface ? 0.8 : Math.max(hAt(e.x, e.wy), hAt(e.x - e.hw, e.wy), hAt(e.x + e.hw, e.wy), 0.3) + 1.2;
+    if (e.onCv && CV) alt = e.onCv === 'gun' ? (CV_DT - 2) * CV.s + 0.4 : lerp(CV_DT * CV.s + 0.4, FLY, Math.min(1, e.cvAir / 30)); /* (on the carrier: the guns on their sponsons, the planes on the deck until they climb away) */
     c.grp.position.set(X3(e.x), alt + (e.air ? 0 : (c.layers.length - 1) * c.gap), e.wy);
     c.grp.rotation.y = -e.hd;
   }
   for (const [id, c] of cards) if (!seen.has(id)) { playRoot.remove(c.grp); cards.delete(id); }
+  cvGunsSweep(seen);
   if (boss3 && !bossE) { boss3.sink = Math.max(boss3.sink, 0.01); boss3.grp.position.y -= 0.05; if (boss3.grp.position.y < -14) { playRoot.remove(boss3.grp); boss3 = null; } }
   /* the ship */
   const p = info.p;
   if (!ship) { ship = playerModel(); playRoot.add(ship); }
   if (p) {
     const wy = p.y - sc, dx = lastPX === null ? 0 : p.x - lastPX; lastPX = p.x; shipBank = lerp(shipBank, clamp(dx / 2.2, -1, 1), 0.15);
-    ship.position.set(X3(p.x), FLY + Math.sin(info.gf * 0.05) * 0.5, wy);
+    const lowY = CV ? CV_DT * CV.s + 2.5 : FLY; /* (on the carrier's deck, then climbing away as the game's altitude rises) */
+    ship.position.set(X3(p.x), lerp(lowY, FLY, p.alt) + Math.sin(info.gf * 0.05) * 0.5 * p.alt, wy);
     ship.userData.body.rotation.set(0, -shipBank * 0.15, -shipBank * 0.6, 'YXZ');
     ship.visible = !p.dead && !p.out && !(p.inv > 0 && (info.gf >> 2) % 2);
     for (const f of ship.userData.flames) f.scale.set(1, 1, 0.7 + Math.sin(info.gf * 0.9 + f.position.x) * 0.25 + rnd(0, 0.2));
@@ -792,4 +983,4 @@ requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, get boss3() { return boss3; }, get ship() { return ship; }, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw };
+window.__fv3 = { opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, get boss3() { return boss3; }, get ship() { return ship; }, get carrier3() { return carrier3; }, cvGuns, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw };

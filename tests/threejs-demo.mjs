@@ -1,6 +1,6 @@
 /* The Three.js demo (demos/threejs/): the real game, Enigma Campaign in Vogelfrei, drawn in 3D.
    The page runs the game itself in a hidden frame (demos/threejs/bridge.js) and draws its world with Three.js.
-   This loads the page, steps the game by hand (window.__fv3) and checks: the game starts in Vogelfrei 448,
+   This loads the page, steps the game by hand (window.__fv3) and checks: the game starts in Vogelfrei 448, level 1 starts on the carrier in 3D (the Feuervogel on its deck, its anti-aircraft guns as 3D mounts that aim as the game does and track the ship),
    its ground and its enemies are drawn, the ship is the standard Feuervogel and banks in a turn, the camera follows the ship across the wide world, shots score,
    the Nova uses a bomb, a death costs a life, level 1's boss (the Iron Leviathan) gets its 3D hull, which turns with its deck art in its "Hard to port",
    level 3 is a night level, the frame loop draws, and neither page nor bridge reports errors.
@@ -30,6 +30,29 @@ const l1 = await page.evaluate(() => { const f = window.__fv3, i = f.info; retur
 check('the game runs level 1 in Vogelfrei 448', l1.W === 448 && l1.state === 'play' && l1.level === 1, l1);
 check('level 1 is a day level', l1.night === false, l1);
 check('the level has its ground plan', l1.plan, l1);
+
+/* level 1's start: the carrier (the Graf Zeppelin) in 3D, the Feuervogel on its deck, its guns on their sponsons; gone once it has fallen behind */
+const cv = await page.evaluate(() => {
+  const f = window.__fv3; for (let i = 0; i < 60; i++) { f.step(1); f.draw(); }
+  const C = f.B.carrier(), m = f.carrier3, out = { C: !!C, model: !!m, vis: !!(m && m.grp.visible), scale: m ? m.grp.scale.x : 0, s: C ? C.s : 0, meshes: 0, alt: f.info.p.alt, shipY: f.ship.position.y };
+  if (m) m.grp.traverse(o => { if (o.isMesh) out.meshes++; });
+  const sc = document.createElement('canvas'); sc.width = sc.height = 1024;
+  const gl = f.B.drawAtlas(sc.getContext('2d')).filter(e => e.onCv === 'gun'), guns = gl.map(e => f.cvGuns.get(e.id)).filter(Boolean);
+  out.guns = guns.length; out.gunCards = gl.filter(e => f.cards.has(e.id)).length; out.gunY = guns.map(g => +g.grp.position.y.toFixed(2));
+  out.aimed = gl.every(e => { const g = f.cvGuns.get(e.id); return !g || Math.abs(g.yaw.rotation.y + e.ga) < 1e-6; });
+  out.mounts = m ? m.mounts.length : 0;
+  const pl = f.info.p, C2 = f.B.carrier(); out.tracking = m ? m.mounts.filter(q => { const want = Math.atan2((pl.y - C2.y) / C2.s - q.v, (pl.x - C2.x) / C2.s - q.u), d = Math.atan2(Math.sin(want + q.yaw.rotation.y), Math.cos(want + q.yaw.rotation.y)); return Math.abs(d) < 0.1; }).length : 0;
+  let n = 0; while (f.B.carrier() && n < 4000) { f.step(50); n += 50; } f.draw();
+  out.goneAt = n; out.hidden = !!(m && !m.grp.visible);
+  return out;
+});
+check('level 1 starts on the carrier, built in 3D', cv.C && cv.model && cv.vis && cv.meshes > 10, cv);
+check("the carrier's model follows the game's scale", Math.abs(cv.scale - cv.s) < 1e-6 && cv.s > 1, cv);
+check('the Feuervogel stands on its deck', cv.alt === 0 && cv.shipY > 18 && cv.shipY < 30, cv);
+check("the carrier's deck guns are 3D mounts on their sponsons, not cards", cv.guns >= 4 && cv.gunCards === 0 && cv.gunY.every(y => Math.abs(y - 12 * cv.s) < 0.01), cv);
+check("the deck guns turn to the game's aim", cv.aimed, cv);
+check("the island's turrets and the light AA guns track the Feuervogel", cv.mounts === 14 && cv.tracking >= 10, cv);
+check('the carrier goes once it has fallen behind', cv.goneAt < 4000 && cv.hidden, cv);
 
 /* flying: the ground scrolls, chunks and enemy cards are built, shots score */
 const fly = await page.evaluate(() => {
@@ -116,6 +139,12 @@ await ready(3);
 const l3 = await page.evaluate(() => { const f = window.__fv3; f.opt.paused = true; f.step(600); f.keepChunks(8); f.draw(); return { level: f.info.level, night: f.info.night, chunks: f.chunks.size, warn: f.B.warn.slice() }; });
 check('level 3 is a night level', l3.level === 3 && l3.night === true, l3);
 check('level 3 builds its ground', l3.chunks >= 3, l3);
+
+/* back to level 1: the carrier is there again (the scene is cleared between levels; the model is kept) */
+await page.evaluate(() => window.__fv3.startLevel(1));
+await ready(1);
+const again = await page.evaluate(() => { const f = window.__fv3; f.opt.paused = true; f.step(20); f.draw(); const m = f.carrier3; return { C: !!f.B.carrier(), vis: !!(m && m.grp.visible), inScene: !!(m && m.grp.parent), guns: f.cvGuns.size }; });
+check('level 1 again starts on the carrier', again.C && again.vis && again.inScene && again.guns >= 4, again);
 
 check('no page errors', errors.length === 0, errors.slice(0, 5));
 
