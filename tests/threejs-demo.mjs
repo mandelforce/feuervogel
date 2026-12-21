@@ -2,7 +2,7 @@
    The page runs the game itself in a hidden frame (demos/threejs/bridge.js) and draws its world with Three.js.
    This loads the page, steps the game by hand (window.__fv3) and checks: the game starts in Vogelfrei 448, level 1 starts on the carrier in 3D (the Feuervogel on its deck, its anti-aircraft guns as 3D mounts that aim as the game does and track the ship),
    its ground and its enemies are drawn (the planes and tanks as 3D models lofted from their art, turned as the game turns them), the ship is the standard Feuervogel and banks in a turn, the camera follows the ship across the wide world, shots score,
-   the Nova uses a bomb, a death costs a life, level 1's boss (the Iron Leviathan) gets its 3D hull, which turns with its deck art in its "Hard to port",
+   the Nova uses a bomb, a death costs a life, level 1's boss (the Iron Leviathan) gets its 3D hull, which turns with its deck art in its "Hard to port", its guns the carrier's 3D mounts turned to the game's aim, its deck raised amidships,
    level 3 is a night level, the frame loop draws, and neither page nor bridge reports errors.
    Serve the folder (python3 -m http.server), then: node tests/threejs-demo.mjs [--verbose]
    Prints only failures and a count of the checks that passed, unless --verbose. */
@@ -285,6 +285,20 @@ const turn = await page.evaluate(() => {
 check('the Leviathan comes about ("Hard to port")', turn.t >= 230 && Math.abs(turn.hd) > 0.5, turn);
 check('its 3D hull turns with it', turn.rotY !== null && Math.abs(turn.rotY + turn.hd) < 0.01, turn);
 check('its deck art stays on the hull through the turn', Math.abs(turn.w1 - turn.w0) < 12, turn);
+
+/* its guns: the carrier's 3D mounts (four main turrets, four AA guns), each turned to the game's aim through the turn, none left in the
+   deck art; its deck raised amidships (the deckhouse, the bridge, the funnel) */
+const lg = await page.evaluate(() => {
+  const f = window.__fv3, o = f.boss3; if (!o) return null;
+  const e = o.e, V = o.grp.position.constructor, out = { guns: o.guns.length, main: (e.bp || []).filter(p => p.k === 'main').length, err: 0, live: 0 };
+  o.grp.updateMatrixWorld(true);
+  (e.bp || []).forEach((p, i) => { const g = o.guns[i]; if (p.dead || !g) return; out.live++; const p0 = g.m.yaw.localToWorld(new V(0, 0, 0)), v = g.m.yaw.localToWorld(new V(10, 0, 0)).sub(p0), a = Math.atan2(v.z, v.x);
+    out.err = Math.max(out.err, Math.abs(Math.atan2(Math.sin(a - p.a), Math.cos(a - p.a)))); });
+  const deck = o.grp.children[1]; deck.geometry.computeBoundingBox(); out.top = +deck.geometry.boundingBox.max.y.toFixed(1);
+  return out;
+});
+check("the Leviathan's guns are the carrier's 3D mounts (4 turrets, 4 AA), each turned to the game's aim", lg && lg.guns === 8 && lg.main === 4 && lg.live > 0 && lg.err < 0.01, lg);
+check('its deck is raised amidships (deckhouse, bridge, funnel)', lg && lg.top > 20, lg);
 
 /* level 3 is the night level */
 await page.evaluate(() => window.__fv3.startLevel(3));

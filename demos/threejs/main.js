@@ -541,7 +541,7 @@ function cardFor(e) {
 /* the Iron Leviathan: a hull lofted from its own outline in the atlas, the live art its deck */
 let boss3 = null;
 function leviathan(e) {
-  const d = actx.getImageData(e.sx, e.sy, e.s, e.s).data, s = e.s, rows = [];
+  const d = actx.getImageData(e.sx, e.sy, e.s, e.s).data, s = e.s, rows = [], K = {};
   for (let y = 0; y < s; y += 2) { let l = -1, r = -1; for (let x = 0; x < s; x++) if (d[(y * s + x) * 4 + 3] > 128) { if (l < 0) l = x; r = x; } if (l >= 0 && r - l > 3) rows.push({ y: y - s / 2, l: l - s / 2, r: r - s / 2 + 1 }); }
   if (rows.length < 8) return null;
   const DH = 9, pos = [], col = [], dpos = [], duv = [];
@@ -551,7 +551,6 @@ function leviathan(e) {
   const tuck = h => 1 - (DH - h) * 0.02; /* the sides lean in a little below the deck */
   for (let i = 0; i < rows.length - 1; i++) {
     const a = rows[i], b = rows[i + 1];
-    for (const tr of [[[a.l, a.y], [b.l, b.y], [a.r, a.y]], [[a.r, a.y], [b.l, b.y], [b.r, b.y]]]) for (const v of tr) { dpos.push(v[0], DH, v[1]); duv.push(...U(v[0], v[1])); }
     for (const [ys, ye, cc] of BANDS) {
       tri([a.l * tuck(ys), ys, a.y], [a.l * tuck(ye), ye, a.y], [b.l * tuck(ys), ys, b.y], cc); tri([b.l * tuck(ys), ys, b.y], [a.l * tuck(ye), ye, a.y], [b.l * tuck(ye), ye, b.y], cc);
       tri([a.r * tuck(ys), ys, a.y], [b.r * tuck(ys), ys, b.y], [a.r * tuck(ye), ye, a.y], cc); tri([b.r * tuck(ys), ys, b.y], [b.r * tuck(ye), ye, b.y], [a.r * tuck(ye), ye, a.y], cc);
@@ -559,11 +558,48 @@ function leviathan(e) {
   }
   for (const r of [rows[0], rows[rows.length - 1]]) for (const [ys, ye, cc] of BANDS) { tri([r.l, ys, r.y], [r.r, ys, r.y], [r.l, ye, r.y], cc); tri([r.r, ys, r.y], [r.r, ye, r.y], [r.l, ye, r.y], cc); }
   const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); hg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); hg.computeVertexNormals();
+  /* the deck: a height field over the art, a pixel a cell, the live art on its top and its walls. Raised as a destroyer's amidships: the
+     deckhouse between the AA guns, the bridge on it forward, the funnel; the inner turret of each pair on a barbette, firing over the outer */
+  const inside = (x, y) => { const j = y + s / 2; if (j < 0 || j >= s) return false; const o = (j * s + x + s / 2) * 4; return x >= -s / 2 && x < s / 2 && d[o + 3] > 128; };
+  const hgt = (x, y) => { const cx = x + 0.5, cy = y + 0.5;
+    if ((cx + 0.5) ** 2 + (cy + 36) ** 2 <= 30) return DH + 13; /* (the funnel) */
+    if (cx >= -12 && cx <= 11 && cy >= 2 && cy <= 22) return DH + 9.5; /* (the bridge) */
+    if (cx >= -17 && cx <= 16 && cy >= -27 && cy <= 29) return DH + 5; /* (the deckhouse) */
+    if ((cx - 0.5) ** 2 + (cy + 60) ** 2 <= 90 || (cx - 0.5) ** 2 + (cy - 52) ** 2 <= 90) return DH + 3; /* (the barbettes) */
+    return DH; };
+  K.hgt = hgt;
+  const quad = (p0, p1, p2, p3, u) => { for (const q of [p0, p1, p2, p0, p2, p3]) { dpos.push(...q); duv.push(...u); } };
+  for (let y = -s / 2; y < s / 2; y++) for (let x = -s / 2; x < s / 2; x++) {
+    if (!inside(x, y)) continue; const h = hgt(x, y);
+    for (const q of [[x, h, y], [x, h, y + 1], [x + 1, h, y + 1], [x, h, y], [x + 1, h, y + 1], [x + 1, h, y]]) { dpos.push(...q); duv.push(...U(q[0], q[2])); }
+    const uc = U(x + 0.5, y + 0.5);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { /* (a wall where the neighbour is lower: coloured from this cell's pixel) */
+      const hn = inside(x + dx, y + dy) ? hgt(x + dx, y + dy) : DH; if (hn >= h - 0.01) continue;
+      const ex = dx > 0 ? x + 1 : dx < 0 ? x : null, ey = dy > 0 ? y + 1 : dy < 0 ? y : null;
+      if (ex !== null) quad([ex, hn, y + (dx > 0 ? 1 : 0)], [ex, h, y + (dx > 0 ? 1 : 0)], [ex, h, y + (dx > 0 ? 0 : 1)], [ex, hn, y + (dx > 0 ? 0 : 1)], uc);
+      else quad([x + (dy > 0 ? 0 : 1), hn, ey], [x + (dy > 0 ? 0 : 1), h, ey], [x + (dy > 0 ? 1 : 0), h, ey], [x + (dy > 0 ? 1 : 0), hn, ey], uc);
+    }
+  }
   const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.Float32BufferAttribute(dpos, 3)); dg.setAttribute('uv', new THREE.Float32BufferAttribute(duv, 2)); dg.computeVertexNormals();
   const grp = new THREE.Group(), hull = new THREE.Mesh(hg, M.hull), deck = new THREE.Mesh(dg, new THREE.MeshStandardMaterial({ map: atlasTex, roughness: 0.55, metalness: 0.3, side: THREE.DoubleSide }));
   hull.castShadow = deck.castShadow = true; hull.receiveShadow = deck.receiveShadow = true; hull.material.side = THREE.DoubleSide;
   grp.add(hull, deck); playRoot.add(grp);
-  return { id: e.id, grp, rows, sink: 0, bow: rows[0], stern: rows[rows.length - 1], e };
+  /* its guns: the carrier's own 3D mounts, in the same navy's style. The four main turrets are the carrier's enclosed twin turrets made
+     large, the four AA guns its open twin mounts; each stands on the deck where the game has it, turns to the game's aim (p.ang), goes
+     white when hit and leaves a stub when shot off */
+  const guns = (e.bp || []).map(p => { const main = p.k === 'main', m = aaMount(main ? 'turret' : 'heavy'), sc = main ? 2.6 : 1.15, stub = new THREE.Mesh(stubGeo, stubMat);
+    m.grp.scale.setScalar(sc); m.grp.position.set(p.x, hgt(Math.floor(p.x), Math.floor(p.y)) - 0.1, p.y); if (main) m.pitch.rotation.z = 0.1;
+    stub.scale.setScalar(main ? 2.2 : 1.1); stub.position.set(p.x, hgt(Math.floor(p.x), Math.floor(p.y)) + 0.5, p.y); stub.visible = false;
+    const meshes = []; m.grp.traverse(o => { if (o.isMesh) meshes.push([o, o.material]); });
+    grp.add(m.grp, stub); return { m, stub, meshes }; });
+  return { id: e.id, grp, rows, sink: 0, bow: rows[0], stern: rows[rows.length - 1], e, guns };
+}
+const bossHit = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.8 });
+function leviathanGuns(o, e) {
+  (e.bp || []).forEach((p, i) => { const g = o.guns[i]; if (!g) return;
+    g.m.grp.visible = !p.dead && !p.off; g.stub.visible = p.dead;
+    g.m.yaw.rotation.y = (e.hd || 0) - p.a; /* (the mount's barrels lie along +X; in the hull, turned by -hd, the game's screen angle a is hd - a) */
+    for (const [q, mat] of g.meshes) q.material = p.hit && (info.gf & 2) ? bossHit : mat; });
 }
 
 /* ================= the carrier: Enigma level 1's start, the Graf Zeppelin
@@ -1614,7 +1650,7 @@ function draw() {
       bossE = e;
       if (!boss3 || boss3.id !== e.id) { if (boss3) playRoot.remove(boss3.grp); boss3 = leviathan(e); }
       if (boss3) {
-        boss3.e = e; boss3.grp.position.set(X3(e.x), 0, e.wy); boss3.grp.rotation.y = -e.hd; /* (the game turns by e.hd on screen, y down: the same turn in 3D, Z down the screen, is -e.hd about Y) */
+        boss3.e = e; leviathanGuns(boss3, e); boss3.grp.position.set(X3(e.x), 0, e.wy); boss3.grp.rotation.y = -e.hd; /* (the game turns by e.hd on screen, y down: the same turn in 3D, Z down the screen, is -e.hd about Y) */
         if (e.dying) { boss3.sink = Math.min(1, boss3.sink + 0.002); boss3.grp.position.y = -boss3.sink * 9; boss3.grp.rotation.z = boss3.sink * 0.22; }
         continue;
       }
