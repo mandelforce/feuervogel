@@ -1234,14 +1234,23 @@ function defKitFor(key) {
       return { rack: L.geo, mat: rm, mis: parts.length ? mergeGeo(parts) : null, nose: noses.length ? mergeGeo(noses) : null, z0: top - P.h / 2 }; };
     K.racks = [mk2(A.gun), A.gun2 ? mk2(A.gun2) : null];
   } else if (A.gun && key !== 'radar') {
-    const gs = splitGun(A.gun), TH = D.th, g = loftSprite(gs.c, A.gun.w, A.gun.h, (i, j, e) => D.dome ? TH * Math.sqrt(Math.min(1, (e + 0.3) / 4)) : TH * (e <= 1 ? 0.8 : 1), opts);
+    const gs = splitGun(A.gun), TH = D.th;
+    let guns = gs.guns; if (!guns.length) guns = [{ x: 0, z0: 2, z1: 12, r: 0.7 }];
+    { /* the barrels below the mount: from the muzzle up, every row with no light pixel in it (the barrels are drawn dark, the mount lit).
+         They are cut out of the art (or they would lie flat in the lofted mount, under the round ones), and as one dark block they show
+         apart only at their muzzles: two or more tips on the last row are that many barrels */
+      const P = artPx(A.gun), lit = j => { for (let i = 0; i < P.w; i++) if (pxOn(P, i, j) && pxLum(P, i, j) > 120) return true; return false; }, any = j => { for (let i = 0; i < P.w; i++) if (pxOn(P, i, j)) return true; return false; };
+      let jm = P.h - 1; while (jm > 0 && !any(jm)) jm--;
+      let jt = jm; while (jt > 0 && any(jt - 1) && !lit(jt - 1)) jt--;
+      const tips = []; for (let i = 0; i < P.w;) { if (!pxOn(P, i, jm)) { i++; continue; } const a0 = i; while (i < P.w && pxOn(P, i, jm)) i++; tips.push((a0 + i) / 2 - P.w / 2); }
+      if (jm - jt >= 4) {
+        const z0 = jt - P.h / 2, z1 = jm + 1 - P.h / 2, gx = gs.c.getContext('2d'); gx.clearRect(0, jt, P.w, P.h - jt);
+        guns = tips.length >= 2 ? tips.map(x => ({ x, z0, z1, r: tips.length > 2 ? 0.5 : 0.6 })) : guns.map(q => Object.assign({}, q, { z0, z1 }));
+      } else if (tips.length >= 2 && tips.length > guns.length) { const z0 = Math.min(...guns.map(q => q.z0)), z1 = Math.max(...guns.map(q => q.z1)); guns = tips.map(x => ({ x, z0, z1, r: tips.length > 2 ? 0.5 : 0.6 })); }
+    }
+    const g = loftSprite(gs.c, A.gun.w, A.gun.h, (i, j, e) => D.dome ? TH * Math.sqrt(Math.min(1, (e + 0.3) / 4)) : TH * (e <= 1 ? 0.8 : 1), opts);
     K.gun = g.geo; K.gunMat = mk(g.tex);
     /* the barrels, from their breech (z0, the pivot they are raised about) */
-    let guns = gs.guns; if (!guns.length) guns = [{ x: 0, z0: 2, z1: 12, r: 0.7 }];
-    { /* the barrels drawn as one dark block show apart only at their muzzles: two or more tips on the art's last row are that many barrels */
-      const P = artPx(A.gun); let jm = P.h - 1; while (jm > 0 && ![...Array(P.w).keys()].some(i => pxOn(P, i, jm))) jm--;
-      const tips = []; for (let i = 0; i < P.w;) { if (!pxOn(P, i, jm)) { i++; continue; } const a0 = i; while (i < P.w && pxOn(P, i, jm)) i++; tips.push((a0 + i) / 2 - P.w / 2); }
-      if (tips.length >= 2 && tips.length > guns.length) { const z0 = Math.min(...guns.map(q => q.z0)), z1 = Math.max(...guns.map(q => q.z1)); guns = tips.map(x => ({ x, z0, z1, r: tips.length > 2 ? 0.5 : 0.6 })); } }
     const z0 = Math.min(...guns.map(q => q.z0)), parts = [];
     for (const q of guns) { const len = q.z1 - q.z0 + 1.2, r = Math.min(q.r, D.dome ? 2.2 : 0.9); parts.push(new THREE.CylinderGeometry(r, r * 1.15, len, 8).rotateX(Math.PI / 2).translate(q.x, 0, q.z0 - z0 - 1.2 + len / 2)); }
     K.barrels = mergeGeo(parts); K.bz0 = z0; K.by = TH * 0.55;
