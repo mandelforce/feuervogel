@@ -1,7 +1,7 @@
 /* The Three.js demo (demos/threejs/): the real game, Enigma Campaign in Vogelfrei, drawn in 3D.
    The page runs the game itself in a hidden frame (demos/threejs/bridge.js) and draws its world with Three.js.
    This loads the page, steps the game by hand (window.__fv3) and checks: the game starts in Vogelfrei 448, level 1 starts on the carrier in 3D (the Feuervogel on its deck, its anti-aircraft guns as 3D mounts that aim as the game does and track the ship),
-   its ground and its enemies are drawn, the ship is the standard Feuervogel and banks in a turn, the camera follows the ship across the wide world, shots score,
+   its ground and its enemies are drawn (the planes as 3D models lofted from their art, noses along the game's headings), the ship is the standard Feuervogel and banks in a turn, the camera follows the ship across the wide world, shots score,
    the Nova uses a bomb, a death costs a life, level 1's boss (the Iron Leviathan) gets its 3D hull, which turns with its deck art in its "Hard to port",
    level 3 is a night level, the frame loop draws, and neither page nor bridge reports errors.
    Serve the folder (python3 -m http.server), then: node tests/threejs-demo.mjs [--verbose]
@@ -63,6 +63,21 @@ check('the ground scrolls', fly.scrolled > 400, fly);
 check('ground chunks are built round the view', fly.chunks >= 3, fly);
 check("the game's enemies are drawn as cards", fly.cards > 0, fly);
 check('shots score', fly.score > 0, fly);
+
+/* the planes: 3D models lofted from their own art, not cards, each nose along the game's heading (flown on until some are in the air) */
+const pl = await page.evaluate(() => {
+  const f = window.__fv3, sc = document.createElement('canvas'); sc.width = sc.height = 1024;
+  let ents = [], n = 0;
+  do { f.step(30); n += 30; f.draw(); ents = f.B.drawAtlas(sc.getContext('2d')).filter(e => e.plane); } while (ents.filter(e => e.air).length < 2 && n < 3000);
+  f.draw();
+  const out = { n, planes: ents.length, types: [...new Set(ents.map(e => e.type))], models: 0, asCards: 0, worst: 0 };
+  for (const e of ents) { if (f.cards.has(e.id)) out.asCards++; const o = f.planes.get(e.id); if (!o) continue; out.models++;
+    o.grp.updateMatrixWorld(true); const p0 = o.grp.position, nose = o.grp.localToWorld(p0.clone().set(0, 0, 10)).sub(p0);
+    const d = Math.atan2(Math.sin(Math.atan2(nose.z, nose.x) - e.h), Math.cos(Math.atan2(nose.z, nose.x) - e.h)); out.worst = Math.max(out.worst, Math.abs(d)); }
+  return out;
+});
+check('the planes are 3D models, not cards', pl.planes >= 2 && pl.models === pl.planes && pl.asCards === 0, pl);
+check("each plane's nose points along the game's heading", pl.models > 0 && pl.worst < 0.01, pl);
 check('the bridge reports no drawing errors', fly.warn.length === 0, fly);
 
 /* the camera: the ship at the world's far left shows its far left, at the far right its far right */
