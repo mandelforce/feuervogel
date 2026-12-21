@@ -674,8 +674,9 @@ function step() {
   }
   /* the boss's hull: foam at the bow and along its sides */
   if (boss3 && !boss3.sink && info.gf % 3 === 0) {
-    const e = boss3.e, bx = X3(e.x), bz = e.wy + boss3.bow.y;
-    for (const sgn of [-1, 1]) smoke.add({ x: bx + sgn * rnd(2, 10), y: 0.6, z: bz + rnd(0, 30), vx: sgn * rnd(0.1, 0.35), vy: 0.02, vz: rnd(0.1, 0.4), life: rnd(50, 90), s0: 4, s1: 14, c: foamCol, drag: 0.98 });
+    const e = boss3.e, c = Math.cos(e.hd), s = Math.sin(e.hd); /* (foam at the bow and along the sides, turned with the hull) */
+    for (const sgn of [-1, 1]) { const lx = sgn * rnd(2, 10), ly = boss3.bow.y + rnd(0, 30), vl = sgn * rnd(0.1, 0.35), vf = rnd(0.1, 0.4);
+      smoke.add({ x: X3(e.x) + lx * c - ly * s, y: 0.6, z: e.wy + lx * s + ly * c, vx: vl * c - vf * s, vy: 0.02, vz: vl * s + vf * c, life: rnd(50, 90), s0: 4, s1: 14, c: foamCol, drag: 0.98 }); }
   }
 }
 
@@ -701,7 +702,7 @@ function draw() {
       bossE = e;
       if (!boss3 || boss3.id !== e.id) { if (boss3) playRoot.remove(boss3.grp); boss3 = leviathan(e); }
       if (boss3) {
-        boss3.e = e; boss3.grp.position.set(X3(e.x), 0, e.wy);
+        boss3.e = e; boss3.grp.position.set(X3(e.x), 0, e.wy); boss3.grp.rotation.y = -e.hd; /* (the game turns by e.hd on screen, y down: the same turn in 3D, Z down the screen, is -e.hd about Y) */
         if (e.dying) { boss3.sink = Math.min(1, boss3.sink + 0.002); boss3.grp.position.y = -boss3.sink * 9; boss3.grp.rotation.z = boss3.sink * 0.22; }
         continue;
       }
@@ -711,6 +712,7 @@ function draw() {
     if (!c) { c = cardFor(e); cards.set(e.id, c); }
     const alt = e.air ? FLY + (e.boss ? 8 : 0) : e.surface ? 0.8 : Math.max(hAt(e.x, e.wy), hAt(e.x - e.hw, e.wy), hAt(e.x + e.hw, e.wy), 0.3) + 1.2;
     c.grp.position.set(X3(e.x), alt + (e.air ? 0 : (c.layers.length - 1) * c.gap), e.wy);
+    c.grp.rotation.y = -e.hd;
   }
   for (const [id, c] of cards) if (!seen.has(id)) { playRoot.remove(c.grp); cards.delete(id); }
   if (boss3 && !bossE) { boss3.sink = Math.max(boss3.sink, 0.01); boss3.grp.position.y -= 0.05; if (boss3.grp.position.y < -14) { playRoot.remove(boss3.grp); boss3 = null; } }

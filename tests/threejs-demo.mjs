@@ -2,7 +2,7 @@
    The page runs the game itself in a hidden frame (demos/threejs/bridge.js) and draws its world with Three.js.
    This loads the page, steps the game by hand (window.__fv3) and checks: the game starts in Vogelfrei 448,
    its ground and its enemies are drawn, the ship is the standard Feuervogel and banks in a turn, the camera follows the ship across the wide world, shots score,
-   the Nova uses a bomb, a death costs a life, level 1's boss (the Iron Leviathan) gets its 3D hull,
+   the Nova uses a bomb, a death costs a life, level 1's boss (the Iron Leviathan) gets its 3D hull, which turns with its deck art in its "Hard to port",
    level 3 is a night level, the frame loop draws, and neither page nor bridge reports errors.
    Serve the folder (python3 -m http.server), then: node tests/threejs-demo.mjs [--verbose]
    Prints only failures and a count of the checks that passed, unless --verbose. */
@@ -93,6 +93,22 @@ const boss = await page.evaluate(() => {
 });
 check("level 1's boss arrives", boss.boss && boss.level === 1, boss);
 check('the Iron Leviathan gets its 3D hull', boss.boss3, boss);
+
+/* its "Hard to port" turn: the 3D hull turns with the game's heading, and its deck art stays straight in the atlas (it lies on the hull, not across it) */
+const turn = await page.evaluate(() => {
+  const f = window.__fv3, sf = document.querySelector('iframe').contentWindow.__sf;
+  const width = () => { const c = document.createElement('canvas'); c.width = c.height = 1024; const x = c.getContext('2d'); f.B.drawAtlas(x);
+    const d = x.getImageData(0, 0, 512, 512).data; let l = 512, r = -1; for (let y = 0; y < 512; y++) for (let i = 0; i < 512; i++) if (d[(y * 512 + i) * 4 + 3] > 128) { l = Math.min(l, i); r = Math.max(r, i); } return r - l + 1; };
+  const w0 = width();
+  sf("(() => { const b = flagship(); if (b) { const c = b.parts.find(q => q.k === 'core'); c.hp = Math.min(c.hp, c.maxhp * 0.6); } })()");
+  let t = 0;
+  for (let i = 0; i < 3000; i++) { const b = sf('flagship()'); if (!b) break; if (b.ram) t = b.ram.t; if (t >= 230) break; b.parts.forEach(q => { if (q.k === 'core') q.hp = Math.max(q.hp, q.maxhp * 0.5); }); f.step(1); }
+  f.draw(); const b = sf('flagship()'), hd = b ? b.hd || 0 : 0;
+  return { t, hd, rotY: f.boss3 ? f.boss3.grp.rotation.y : null, w0, w1: width() };
+});
+check('the Leviathan comes about ("Hard to port")', turn.t >= 230 && Math.abs(turn.hd) > 0.5, turn);
+check('its 3D hull turns with it', turn.rotY !== null && Math.abs(turn.rotY + turn.hd) < 0.01, turn);
+check('its deck art stays on the hull through the turn', Math.abs(turn.w1 - turn.w0) < 12, turn);
 
 /* level 3 is the night level */
 await page.evaluate(() => window.__fv3.startLevel(3));

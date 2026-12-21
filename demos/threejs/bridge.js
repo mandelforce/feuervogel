@@ -93,9 +93,13 @@ B.drawAtlas = A => {
       if (e.__fv === undefined) e.__fv = ++nid;
       A.save(); A.beginPath(); A.rect(sx, sy, s, s); A.clip();
       A.translate(sx + s / 2 - Math.round(e.x), sy + s / 2 - Math.round(e.y));
+      /* the flagship's turn ("Hard to port"): the game turns its hull art by e.hd round its centre. Here it is drawn straight,
+         turned back by the same angle, so the art keeps lying on the 3D hull, and the 3D page turns the hull instead */
+      const hd = boss && e.kind === 'ship' ? e.hd || 0 : 0;
+      if (hd) { A.translate(Math.round(e.x), Math.round(e.y)); A.rotate(-hd); A.translate(-Math.round(e.x), -Math.round(e.y)); }
       try { if (boss) drawBoss(e); else drawEnemy(e); } catch (err) { if (B.warn.length < 20) B.warn.push(e.type + ': ' + err.message); }
       A.restore();
-      out.push({ id: e.__fv, type: e.type, x: e.x, y: e.y, wy: e.y - world.scroll, sx, sy, s, boss, ground: !!e.ground, surface: !!e.surface, air: boss ? !!e.air && e.phase !== 'parked' && e.phase !== 'spool' : !e.ground && !e.surface, dying: !!e.dying, hw: e.hw, hh: e.hh });
+      out.push({ id: e.__fv, type: e.type, x: e.x, y: e.y, wy: e.y - world.scroll, sx, sy, s, boss, ground: !!e.ground, surface: !!e.surface, air: boss ? !!e.air && e.phase !== 'parked' && e.phase !== 'spool' : !e.ground && !e.surface, dying: !!e.dying, hw: e.hw, hh: e.hh, hd });
     }
   } finally { ctx = keep; W = keepW; }
   return out;
