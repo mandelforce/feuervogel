@@ -1,0 +1,793 @@
+/* FEUERVOGEL 89, Three.js demo: the real game, drawn in 3D, flown Vogelfrei style (the 448 px world behind the 224 px screen).
+   Not part of the game. The game itself runs in a hidden frame (its own index.html, opened to tests like the lighting demo's copy) and does
+   all the playing: the Campaign's levels, their waves, every enemy and boss, scoring, pickups, the next level. bridge.js, run inside it, lets
+   this page step it 60 times a second and read it; this page draws what it reads:
+     the ground       the game's own chunk canvases on a height field (the level plan's terrain kinds; colour on the older hand-made ground),
+                      with the plan's buildings, the older ground's houses and the chunks' trees raised
+     the enemies      the game's own art (drawEnemy / drawBoss into an atlas) on lit, stacked cards that cast real shadows
+     the boss         the Iron Leviathan (level 1) as a 3D hull lofted from its own outline, its live art as the deck; other bosses as cards
+     shots, bullets   the game's own drawing (an overlay at the flying height), glowing
+     the ship         the standard Feuervogel, lofted in 3D from the game's own sprite; explosions, smoke, flashes, the Nova from the game's own events
+   Coordinates: x across the 448 px world, wy = screen y - scroll (the ground's own rows, down the screen positive). In 3D: X = x - 224, Z = wy. */
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+/* ================= constants */
+const W = 448, FLY = 36, XPAD = 176, FOV = 40, TAU = Math.PI * 2;
+const TILT = (parseFloat(new URLSearchParams(location.search).get('tilt')) || 18) * Math.PI / 180; /* (the view's lean from straight down) */
+const LEVEL_NAMES = { 1: 'ISLANDS', 2: 'SEA OF SAND', 3: 'THE LONG NIGHT', 4: 'THE IRON FOREST', 5: 'THE WINTER LINE', 6: 'THE HARBOUR CITY' };
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+let rs = 1989;
+const rnd = (a = 0, b = 1) => { rs = (rs * 1664525 + 1013904223) >>> 0; return a + (b - a) * rs / 4294967296; };
+const X3 = x => x - W / 2;
+
+/* ================= options */
+const qs = new URLSearchParams(location.search);
+const opt = {
+  level: clamp(parseInt(qs.get('level') || '1', 10) || 1, 1, 6),
+  tex: qs.get('tex') === 'smooth' ? 'smooth' : 'pixel',
+  bloom: qs.get('bloom') !== '0', shadows: qs.get('shadows') !== '0', clouds: qs.get('clouds') !== '0',
+  god: qs.get('god') === '1', sound: qs.get('sound') !== '0', paused: false, fast: false,
+};
+
+/* ================= renderer, scene, post */
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.info.autoReset = false; /* (counted over the whole frame, every pass) */
+stage.insertBefore(renderer.domElement, stage.firstChild);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(FOV, 0.625, 20, 3000);
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: 4 }));
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(2, 2), 0.55, 0.45, 0.92);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+const hemi = new THREE.HemisphereLight(0xc8dcff, 0x4a3a2a, 1.1);
+const sun = new THREE.DirectionalLight(0xfff0d8, 2.4);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -300, right: 300, top: 340, bottom: -340, near: 10, far: 1400 });
+sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.6;
+scene.add(hemi, sun, sun.target);
+/* a pool of point lights for blasts (a fixed count: no shader rebuilds) */
+const flashes = [];
+for (let i = 0; i < 6; i++) { const l = new THREE.PointLight(0xffa040, 0, 170, 1.6); scene.add(l); flashes.push({ l, t: 1, life: 1, i0: 0 }); }
+function flash(x, wy, alt, power, life, color) {
+  let f = flashes[0]; for (const q of flashes) if (q.t >= q.life) { f = q; break; } else if (q.life - q.t < f.life - f.t) f = q;
+  f.l.position.set(X3(x), alt + 6, wy); f.l.color.set(color || 0xffa040); f.t = 0; f.life = life; f.i0 = power;
+}
+const engineLight = new THREE.PointLight(0xff8a30, 0, 90, 1.6);
+scene.add(engineLight);
+
+function skyEnv(night) {
+  const sky = new THREE.Scene(), g = new THREE.SphereGeometry(100, 32, 16);
+  const m = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { top: { value: new THREE.Color(night ? 0x0a1428 : 0x5d8fd8) }, bot: { value: new THREE.Color(night ? 0x02040a : 0xe8eef4) }, sunDir: { value: new THREE.Vector3(-0.5, 0.7, -0.4).normalize() }, sunC: { value: new THREE.Color(night ? 0x4060a0 : 0xfff2d0) } },
+    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    fragmentShader: 'uniform vec3 top, bot, sunDir, sunC; varying vec3 vP; void main(){ float h = clamp(vP.y*0.5+0.5,0.,1.); vec3 c = mix(bot, top, pow(h, 0.7)); c += sunC * pow(max(dot(vP, sunDir), 0.), 180.) * 6.; gl_FragColor = vec4(c, 1.); }' });
+  sky.add(new THREE.Mesh(g, m));
+  const pm = new THREE.PMREMGenerator(renderer), tex = pm.fromScene(sky, 0.02).texture;
+  pm.dispose(); g.dispose(); m.dispose();
+  return tex;
+}
+
+/* ================= small textures made at start */
+const waterNormals = (() => {
+  const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), img = x.createImageData(N, N);
+  const hgt = (i, j) => { let s = 0; for (let k = 0; k < 7; k++) { const a = k * 2.399, f = 2 + k * 1.7 | 0, fx = Math.round(Math.cos(a) * f), fy = Math.round(Math.sin(a) * f); s += Math.sin((fx * i + fy * j) / N * TAU + k * 1.3) / (1 + k * 0.6); } return s; };
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const dx = hgt(i + 1, j) - hgt(i - 1, j), dy = hgt(i, j + 1) - hgt(i, j - 1), n = new THREE.Vector3(-dx * 2.5, -dy * 2.5, 1).normalize(), o = (j * N + i) * 4;
+    img.data[o] = (n.x * 0.5 + 0.5) * 255; img.data[o + 1] = (n.y * 0.5 + 0.5) * 255; img.data[o + 2] = (n.z * 0.5 + 0.5) * 255; img.data[o + 3] = 255;
+  }
+  x.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(10, 10); return t;
+})();
+const cloudTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 26; i++) { const cx = 256 * (0.22 + r() * 0.56), cy = 256 * (0.3 + r() * 0.4), rr = 256 * (0.1 + r() * 0.16), g = x.createRadialGradient(cx, cy - rr * 0.2, 0, cx, cy, rr); g.addColorStop(0, 'rgba(255,255,255,0.55)'); g.addColorStop(0.6, 'rgba(240,244,250,0.25)'); g.addColorStop(1, 'rgba(230,236,245,0)'); x.fillStyle = g; x.beginPath(); x.arc(cx, cy, rr, 0, TAU); x.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+})();
+
+/* ================= materials, shared geometry */
+const M = {
+  flame: new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 2.2, 0.8), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }),
+  wall: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 }),
+  tree: new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, flatShading: true }),
+  hull: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.35, flatShading: true }),
+  ring: new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.4, 1.6), transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
+};
+const G = { blob: new THREE.IcosahedronGeometry(1, 0), cone: new THREE.ConeGeometry(1, 2.6, 6).translate(0, 0.9, 0), ring: new THREE.RingGeometry(0.85, 1, 48) };
+/* the player's ship: the standard Feuervogel, lofted from the game's own sprite (SPR.playerSet[1], level flight).
+   Each pixel keeps its colour; its thickness grows with the distance from the outline, the hull (an ellipse
+   round the spine, as buildFeuervogelT draws it) rises above the wings, and the underside mirrors the top.
+   1 world unit = 1 game pixel, the sprite centred on the ship's position as the game draws it. */
+function playerModel() {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const sp = B.shipSprite(), w = sp.w, h = sp.h;
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const cx2 = cv.getContext('2d'); cx2.drawImage(sp.c, 0, 0);
+  const px = cx2.getImageData(0, 0, w, h).data, on = (i, j) => i >= 0 && j >= 0 && i < w && j < h && px[(j * w + i) * 4 + 3] > 127;
+  /* distance to the outline (a chamfer pass each way) */
+  const d = new Float32Array(w * h);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) d[j * w + i] = on(i, j) ? 99 : 0;
+  const at = (i, j) => i < 0 || j < 0 || i >= w || j >= h ? 0 : d[j * w + i];
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (d[j * w + i]) d[j * w + i] = Math.min(d[j * w + i], at(i - 1, j) + 1, at(i, j - 1) + 1, at(i - 1, j - 1) + 1.4, at(i + 1, j - 1) + 1.4);
+  for (let j = h - 1; j >= 0; j--) for (let i = w - 1; i >= 0; i--) if (d[j * w + i]) d[j * w + i] = Math.min(d[j * w + i], at(i + 1, j) + 1, at(i, j + 1) + 1, at(i + 1, j + 1) + 1.4, at(i - 1, j + 1) + 1.4);
+  /* top of the outline the bounding box gives: the spine runs down the centre column, the hull's middle 16 px below the art's top */
+  let top = h; for (let j = 0; j < h && top === h; j++) for (let i = 0; i < w; i++) if (on(i, j)) { top = j; break; }
+  const cx = (w - 1) / 2, hy = top + 16;
+  const ht = new Float32Array(w * h);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    if (!on(i, j)) continue;
+    const e = Math.min(d[j * w + i], 4), hull = 1 - ((i - cx) / 4.6) ** 2 - ((j + 0.5 - hy) / 12) ** 2, head = 1 - ((i - cx) / 3) ** 2 - ((j + 0.5 - top - 5) / 6) ** 2;
+    ht[j * w + i] = 0.35 + e * 0.22 + Math.sqrt(Math.max(0, hull)) * 2.6 + Math.sqrt(Math.max(0, head)) * 1.6;
+  }
+  /* corner heights: the mean of the pixels round a corner (an empty pixel counts 0), so the edge thins to the outline */
+  const H2 = (i, j) => { let s = 0, n = 0; for (const [a, b] of [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]]) { if (on(a, b)) { s += ht[b * w + a]; n++; } } return n ? s / 4 * (n === 4 ? 1 : 0.85) : 0; };
+  const pos = [], uv = [], idx = [];
+  const V = (i, j, y) => { pos.push(i - w / 2, y, j - h / 2); uv.push(i / w, 1 - j / h); return pos.length / 3 - 1; };
+  /* top and bottom surfaces: one quad a pixel, the bottom mirrored and wound the other way */
+  for (const sg of [1, -1]) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    if (!on(i, j)) continue;
+    const yk = sg > 0 ? 1 : 0.55, a = V(i, j, sg * H2(i, j) * yk), b = V(i + 1, j, sg * H2(i + 1, j) * yk), c = V(i + 1, j + 1, sg * H2(i + 1, j + 1) * yk), e = V(i, j + 1, sg * H2(i, j + 1) * yk);
+    if (sg > 0) idx.push(a, e, b, b, e, c); else idx.push(a, b, e, b, c, e);
+  }
+  /* the rim: a strip down each edge between a pixel and an empty one */
+  const rim = (i0, j0, i1, j1, ui, uj) => {
+    const t0 = H2(i0, j0), t1 = H2(i1, j1), u = ui / w, v = 1 - uj / h;
+    const a = V(i0, j0, t0), b = V(i1, j1, t1), c = V(i1, j1, -t1 * 0.55), e = V(i0, j0, -t0 * 0.55);
+    for (const k of [a, b, c, e]) { uv[k * 2] = u; uv[k * 2 + 1] = v; }
+    idx.push(a, e, b, b, e, c);
+  };
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    if (!on(i, j)) continue; const u = i + 0.5, v = j + 0.5;
+    if (!on(i, j - 1)) rim(i + 1, j, i, j, u, v);
+    if (!on(i, j + 1)) rim(i, j + 1, i + 1, j + 1, u, v);
+    if (!on(i - 1, j)) rim(i, j, i, j + 1, u, v);
+    if (!on(i + 1, j)) rim(i + 1, j + 1, i + 1, j, u, v);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
+  geo.computeVertexNormals();
+  const tex = new THREE.CanvasTexture(cv); tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.42, metalness: 0.15, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.12, envMapIntensity: 0.8 });
+  const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = true; mesh.receiveShadow = false; body.add(mesh);
+  /* the flames: where the game draws them, under the tail at 3 px either side of the spine (drawPlayer: [-3, 12], [3, 13]) */
+  const fl = []; for (const [sx, sy] of [[-3, 12], [3, 13]]) { const c = new THREE.Mesh(new THREE.ConeGeometry(1.1, 7, 8).rotateX(Math.PI / 2).translate(0, 0, 3.5), M.flame); c.position.set(sx + 0.5, -0.2, sy + 1); body.add(c); fl.push(c); }
+  g.userData = { body, flames: fl };
+  return g;
+}
+
+/* ================= particles: fire (additive) and smoke */
+class Particles {
+  constructor(cap, additive) {
+    this.cap = cap; this.p = [];
+    const geo = new THREE.BufferGeometry();
+    this.pos = new Float32Array(cap * 3); this.col = new Float32Array(cap * 4); this.size = new Float32Array(cap);
+    geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('color', new THREE.BufferAttribute(this.col, 4).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('size', new THREE.BufferAttribute(this.size, 1).setUsage(THREE.DynamicDrawUsage));
+    this.mat = new THREE.ShaderMaterial({
+      uniforms: { scale: { value: 400 } }, transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+      vertexShader: 'attribute float size; attribute vec4 color; varying vec4 vC; uniform float scale; void main(){ vC = color; vec4 mv = modelViewMatrix * vec4(position,1.); gl_PointSize = size * scale / -mv.z; gl_Position = projectionMatrix * mv; }',
+      fragmentShader: additive
+        ? 'varying vec4 vC; void main(){ float d = length(gl_PointCoord - .5) * 2.; float a = vC.a * pow(max(1. - d, 0.), 1.6); gl_FragColor = vec4(vC.rgb * a, a); }'
+        : 'varying vec4 vC; void main(){ float d = length(gl_PointCoord - .5) * 2.; float a = vC.a * smoothstep(1., .2, d); gl_FragColor = vec4(vC.rgb, a); }',
+    });
+    this.pts = new THREE.Points(geo, this.mat); this.pts.frustumCulled = false; this.pts.renderOrder = 6; scene.add(this.pts);
+  }
+  add(o) { if (this.p.length >= this.cap) this.p.shift(); this.p.push(Object.assign({ t: 0, drag: 0.96, rise: 0, s0: 3, s1: 6 }, o)); }
+  clear() { this.p.length = 0; }
+  step(dz) {
+    const ps = this.p;
+    for (let i = ps.length - 1; i >= 0; i--) { const q = ps[i]; q.t++; if (q.t >= q.life) { ps.splice(i, 1); continue; } q.x += q.vx; q.y += q.vy; q.z += q.vz; q.vx *= q.drag; q.vy = q.vy * q.drag + q.rise; q.vz *= q.drag; if (q.air) q.z += dz; }
+  }
+  write() {
+    const ps = this.p, n = ps.length;
+    for (let i = 0; i < n; i++) {
+      const q = ps[i], f = q.t / q.life, c = q.c(f);
+      this.pos[i * 3] = q.x; this.pos[i * 3 + 1] = q.y; this.pos[i * 3 + 2] = q.z;
+      this.col[i * 4] = c[0]; this.col[i * 4 + 1] = c[1]; this.col[i * 4 + 2] = c[2]; this.col[i * 4 + 3] = c[3];
+      this.size[i] = lerp(q.s0, q.s1, f);
+    }
+    const g = this.pts.geometry; g.setDrawRange(0, n); for (const k of ['position', 'color', 'size']) g.attributes[k].needsUpdate = true;
+  }
+}
+const fire = new Particles(2400, true), smoke = new Particles(1600, false);
+const fireCol = f => f < 0.18 ? [6, 5, 3.2, 1] : f < 0.5 ? [5, 1.9, 0.5, 1 - (f - 0.18)] : [2.2, 0.5, 0.15, Math.max(0, 1.4 * (1 - f))];
+const sparkCol = f => [6, 3.4, 1.2, 1 - f];
+const smokeCol = night => f => night ? [0.06, 0.06, 0.08, 0.7 * (1 - f)] : [0.16, 0.14, 0.13, 0.62 * (1 - f) * Math.min(1, f * 6)];
+const foamCol = f => [0.85, 0.9, 0.95, 0.55 * (1 - f)];
+
+/* ================= the game, in a hidden frame */
+const loadEl = document.getElementById('loading'), loadText = document.getElementById('loadText');
+const frame = document.createElement('iframe');
+frame.title = 'the game (hidden: this page draws it)'; frame.setAttribute('aria-hidden', 'true'); frame.tabIndex = -1;
+frame.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;z-index:-1;pointer-events:none;';
+stage.appendChild(frame);
+let B = null;              /* the bridge, once the game is up */
+async function bootGame() {
+  const get = u => fetch(u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(u + ': ' + r.status); return r.text(); });
+  let g, bridge;
+  try { [g, bridge] = await Promise.all([get('../../index.html'), get('./bridge.js')]); }
+  catch (e) { loadText.textContent = 'CANNOT LOAD THE GAME: ' + e.message; return; }
+  const swap = (a, b) => { if (!g.includes(a)) console.warn('3D demo: not found in the game:', a); g = g.replace(a, () => b); };
+  swap('const LB_TEST = location.protocol', 'const LB_TEST = true || location.protocol'); /* (a test build: the hook, and nothing goes to the leaderboard) */
+  const base = new URL('../../', location.href).href;
+  const tail = `<script>(function go() { if (!window.__sf) { setTimeout(go, 50); return; } window.__sf(${JSON.stringify(bridge).replace(/<\//g, '<\\/')}); })();<\/script>`;
+  g = g.replace('<head>', () => `<head><base href="${base}">`).replace(/<\/body>(?![\s\S]*<\/body>)/, () => tail + '</body>');
+  frame.srcdoc = g;
+  loadText.textContent = 'STARTING THE GAME';
+  await new Promise(res => { const t = setInterval(() => { const w = frame.contentWindow; if (w && w.FV3B && w.FV3B.ready) { clearInterval(t); res(); } }, 50); });
+  B = frame.contentWindow.FV3B;
+  if (B.warn.length) console.warn('3D demo bridge:', B.warn);
+  startLevel(opt.level);
+}
+
+/* ================= world state */
+const groundRoot = new THREE.Group(), playRoot = new THREE.Group(); scene.add(groundRoot, playRoot);
+let water = null, lvNight = false, curLevel = 0, info = null, lastScroll = 0;
+const view = { camX: W / 2, H: 400 };
+const rig = { D: 400, b: -150, t: 250 };
+const chunks = new Map();          /* chunk p -> { grp, tex, cv, rv, h, ... } */
+const raw = new Map();             /* chunk p -> its unblurred heights, canopy */
+const CH = 64, GW = W / 2 + 1;
+
+function resetGround() {
+  for (const k of [...chunks.keys()]) dropChunk(k);
+  raw.clear();
+  for (const o of [...playRoot.children]) playRoot.remove(o);
+  cards.clear(); boss3 = null; clouds.length = 0; rings.length = 0; fire.clear(); smoke.clear();
+  if (ship) playRoot.add(ship);
+}
+
+/* ================= heights: from the plan's terrain kinds, or the colours of the older hand-made ground */
+let KH = null, KK = null;
+function kindHeights(K) {
+  const h = new Float32Array(64).fill(2.2), set = (n, v) => { if (K[n] !== undefined) h[K[n]] = v; };
+  set('SEA', -6); set('WATER', -5); set('RIVER', -4.5); set('SURF', -2.5); set('OASIS', -3); set('DITCH', 0.4); set('BEACH', 0.7); set('ICE', 0.25);
+  set('RAVINE', -1.2); set('WADI', 0.2); set('CLIFF', 9); set('CRAG', 10); set('LEDGE', 6.5); set('ROCK', 5); set('SLOPE', 4.5); set('WOOD', 2.8); set('BERM', 3.5); set('SPOIL', 3.5); set('TRENCH', 0.6);
+  set('ROAD', 2); set('STREET', 2); set('RUNWAY', 2); set('APRON', 2); set('RAIL', 2.1); set('QUAY', 2.4); set('BRIDGE', 2.6); set('RBRIDGE', 2.6);
+  return h;
+}
+function hash(x, y) { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+function vnoise(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+/* a chunk's heights before blurring, one per 2 x 2 px cell, 32 rows: base and canopy */
+function rawHeights(p, px) {
+  const n = GW * 32, base = new Float32Array(n), can = new Float32Array(n);
+  const ci = B.chunkInfo(p), PL = ci && ci.plan ? B.plan() : null, wy0 = -p * CH;
+  for (let j = 0; j < 32; j++) {
+    const ly = j * 2, wy = wy0 + ly;
+    let P = null, py = 0;
+    if (PL) { py = PL.planY0 - wy; P = PL.plan; if (py >= P.L && P.arena) { py -= P.arena.y0 || 0; P = P.arena; } if (py < 0 || py >= P.L || !P.K) P = null; }
+    for (let i = 0; i < GW; i++) {
+      const x = Math.min(W - 1, i * 2), o = (ly * W + x) * 4, r = px[o], g = px[o + 1], b = px[o + 2], q = j * GW + i, lum = (r + g + b) / 765;
+      if (P) {
+        const k = P.K[py * P.W + x];
+        base[q] = KH[k];
+        can[q] = k === KK.WOOD || (!lvNight && KH[k] > 0 && g > r + 4 && g >= b && r + g + b < 260) ? 0.6 + lum : 0;
+      } else if (lvNight) base[q] = 2;
+      else {
+        const wat = b > r + 14 && b >= g - 6;
+        base[q] = wat ? -6 : 2.2;
+        if (!wat && g > r + 4 && g >= b && r + g + b < 260) can[q] = 0.6 + lum;
+        if (!wat && Math.abs(r - g) < 12 && Math.abs(g - b) < 14 && r + g + b > 240 && r + g + b < 560) base[q] += 2.5;
+      }
+    }
+  }
+  return { base, can };
+}
+function blurRows(a, w, h, r) {
+  const t = new Float32Array(a.length);
+  for (let y = 0; y < h; y++) { let s = 0; const o = y * w; for (let x = -r; x <= r; x++) s += a[o + clamp(x, 0, w - 1)]; for (let x = 0; x < w; x++) { t[o + x] = s / (2 * r + 1); s += a[o + Math.min(w - 1, x + r + 1)] - a[o + Math.max(0, x - r)]; } }
+  for (let x = 0; x < w; x++) { let s = 0; for (let y = -r; y <= r; y++) s += t[clamp(y, 0, h - 1) * w + x]; for (let y = 0; y < h; y++) { a[y * w + x] = s / (2 * r + 1); s += t[Math.min(h - 1, y + r + 1) * w + x] - t[Math.max(0, y - r) * w + x]; } }
+}
+/* the final heights of chunk p's 33 rows of cells (the last is the next chunk's first): its raw heights with those of the chunks above and below,
+   blurred together, so that two chunks agree on the row they share */
+function chunkHeights(p) {
+  const A = raw.get(p + 1) || raw.get(p), Bc = raw.get(p), C = raw.get(p - 1) || raw.get(p), n = GW * 32, buf = new Float32Array(n * 3), cb = new Float32Array(n * 3);
+  buf.set(A.base, 0); buf.set(Bc.base, n); buf.set(C.base, 2 * n); cb.set(A.can, 0); cb.set(Bc.can, n); cb.set(C.can, 2 * n);
+  blurRows(buf, GW, 96, 3); blurRows(buf, GW, 96, 2); blurRows(cb, GW, 96, 1);
+  const out = new Float32Array(GW * 33), wy0 = -p * CH;
+  for (let j = 0; j <= 32; j++) for (let i = 0; i < GW; i++) {
+    const q = (32 + j) * GW + i, s = buf[q], wy = wy0 + j * 2, landF = clamp((s + 1) / 3, 0, 1);
+    out[j * GW + i] = s + landF * ((vnoise(i / 22, wy / 44) - 0.5) * 4 + (vnoise(i / 7, wy / 14) - 0.5)) + cb[q] * 3.2;
+  }
+  return out;
+}
+/* the height at a world point, from the built chunks (0 where none is built) */
+function hAt(x, wy) {
+  if (x < 0) x = -x; if (x > W) x = 2 * W - x;
+  const p = -Math.floor(wy / CH), c = chunks.get(p); if (!c || !c.h) return 0;
+  const fi = clamp(x / 2, 0, GW - 1.001), fj = clamp((wy + p * CH) / 2, 0, 31.999), i = fi | 0, j = fj | 0, u = fi - i, v = fj - j, H = c.h;
+  return lerp(lerp(H[j * GW + i], H[j * GW + i + 1], u), lerp(H[(j + 1) * GW + i], H[(j + 1) * GW + i + 1], u), v);
+}
+
+/* ================= ground chunks: the game's own canvases */
+function copyChunk(c) {
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = CH; cv.getContext('2d', { willReadFrequently: true }).drawImage(c, 0, 0); return cv;
+}
+function chunkTex(cv) {
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.MirroredRepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping;
+  t.magFilter = opt.tex === 'pixel' ? THREE.NearestFilter : THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return t;
+}
+function terrainGeo(p, Hh) {
+  const wy0 = -p * CH, ni = (W + 2 * XPAD) / 2 + 1, nj = 33, pos = new Float32Array(ni * nj * 3), nor = new Float32Array(ni * nj * 3), uv = new Float32Array(ni * nj * 2), idx = [];
+  const hh = (i, j) => { let x = i * 2 - XPAD; if (x < 0) x = -x; if (x > W) x = 2 * W - x; return Hh[clamp(j, 0, 32) * GW + clamp(Math.round(x / 2), 0, GW - 1)]; };
+  for (let j = 0; j < nj; j++) for (let i = 0; i < ni; i++) {
+    const x = i * 2 - XPAD, q = j * ni + i, h = hh(i, j);
+    pos[q * 3] = X3(x); pos[q * 3 + 1] = h; pos[q * 3 + 2] = wy0 + j * 2;
+    const dx = hh(i + 1, j) - hh(i - 1, j), dy = hh(i, j + 1) - hh(i, j - 1), l = Math.hypot(dx / 4, 1, dy / 4);
+    nor[q * 3] = -dx / 4 / l; nor[q * 3 + 1] = 1 / l; nor[q * 3 + 2] = -dy / 4 / l;
+    uv[q * 2] = x / W; uv[q * 2 + 1] = 1 - (j * 2) / CH;
+  }
+  for (let j = 0; j < nj - 1; j++) for (let i = 0; i < ni - 1; i++) { const a = j * ni + i, b = a + 1, c = a + ni, d = c + 1; idx.push(a, c, b, b, c, d); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeBoundingSphere(); return g;
+}
+const BH = { house: 5, farmhouse: 5.5, farm: 5, barn: 6.5, church: 9, works: 8, terrace: 7.5, civic: 10, station: 7, cube: 6, store: 6, block: 12, shed: 3, monument: 13 };
+const PLASTER = { house: [0.85, 0.8, 0.7], farmhouse: [0.86, 0.8, 0.68], farm: [0.66, 0.45, 0.3], barn: [0.6, 0.38, 0.24], church: [0.86, 0.83, 0.77], works: [0.55, 0.52, 0.5], station: [0.62, 0.5, 0.42], store: [0.6, 0.57, 0.52], shed: [0.5, 0.42, 0.34], terrace: [0.76, 0.68, 0.58], block: [0.7, 0.66, 0.6], civic: [0.8, 0.76, 0.66], monument: [0.78, 0.75, 0.68], cube: [0.82, 0.8, 0.74] };
+/* buildings: boxes with flat or gable roofs; the roof carries the painted roof (the stacked canvas of this chunk and its neighbours) */
+function buildingsGeo(list, sy0, sh) {
+  const rp = [], ru = [], wp = [], wc = [];
+  const UV = (x, wy) => [x / W, 1 - (wy - sy0) / sh];
+  const quadR = (a, b, c, d) => { for (const p of [a, b, c, a, c, d]) { rp.push(p[0], p[1], p[2]); ru.push(...UV(p[3], p[4])); } };
+  const quadW = (a, b, c, d, col) => { for (const p of [a, b, c, a, c, d]) { wp.push(p[0], p[1], p[2]); wc.push(...col); } };
+  const triW = (a, b, c, col) => { for (const p of [a, b, c]) { wp.push(p[0], p[1], p[2]); wc.push(...col); } };
+  for (const it of list) {
+    const x0 = it.x0, x1 = it.x0 + it.w, y0 = it.wy0, y1 = it.wy0 + it.h, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    const base = Math.min(hAt(x0, y0), hAt(x1, y0), hAt(x0, y1), hAt(x1, y1), hAt(cx, cy)) - 0.6, top = Math.max(hAt(cx, cy), base + 0.6) + it.ht;
+    const nk = lvNight ? 0.3 : 1, col = [it.col[0] * nk, it.col[1] * nk, it.col[2] * nk];
+    const P = (x, wy, h) => [X3(x), h, wy, x, wy];
+    const A = P(x0, y1, base), Bq = P(x1, y1, base), C = P(x1, y0, base), D = P(x0, y0, base);
+    const At = P(x0, y1, top), Bt = P(x1, y1, top), Ct = P(x1, y0, top), Dt = P(x0, y0, top);
+    quadW(A, Bq, Bt, At, col); quadW(Bq, C, Ct, Bt, col); quadW(C, D, Dt, Ct, col); quadW(D, A, At, Dt, col);
+    if (!it.gable) { quadR(At, Bt, Ct, Dt); continue; }
+    const rh = Math.min(it.w, it.h) * 0.42;
+    if (it.h >= it.w) { const R1 = P(cx, y1, top + rh), R0 = P(cx, y0, top + rh); quadR(At, R1, R0, Dt); quadR(R1, Bt, Ct, R0); triW(At, Bt, R1, col); triW(Ct, Dt, R0, col); }
+    else { const R0 = P(x0, cy, top + rh), R1 = P(x1, cy, top + rh); quadR(At, Bt, R1, R0); quadR(R0, R1, Ct, Dt); triW(Bt, Ct, R1, col); triW(Dt, At, R0, col); }
+  }
+  if (!rp.length) return null;
+  const n = rp.length / 3, m = wp.length / 3, g = new THREE.BufferGeometry();
+  const pos = new Float32Array((n + m) * 3); pos.set(rp); pos.set(wp, n * 3);
+  const uv = new Float32Array((n + m) * 2); uv.set(ru);
+  const cc = new Float32Array((n + m) * 3); cc.fill(1, 0, n * 3); cc.set(wc, n * 3);
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(cc, 3));
+  g.addGroup(0, n, 0); g.addGroup(n, m, 1); g.computeVertexNormals();
+  return g;
+}
+/* the buildings whose middle is in chunk p: the plan's (in plan chunks) and the older ground's houses */
+function chunkBuildings(p, px) {
+  const wy0 = -p * CH, out = [], ci = B.chunkInfo(p);
+  const colAt = (x, wy) => { const ly = clamp(Math.floor(wy - wy0), 0, CH - 1), o = (ly * W + clamp(Math.floor(x), 0, W - 1)) * 4; return [px[o] / 255, px[o + 1] / 255, px[o + 2] / 255]; };
+  if (ci && ci.plan) {
+    const PL = B.plan();
+    if (PL) for (const it of PL.plan.items || []) {
+      if (it.t === 'gone' || it.gone || !(it.w > 1 && it.h > 1)) continue;
+      const wy = PL.planY0 - it.y0 - it.h + 1, cy = wy + it.h / 2; if (cy < wy0 || cy >= wy0 + CH) continue;
+      let ht = (BH[it.t] || 6) * (0.85 + (((it.seed | 0) * 37) % 10) / 30);
+      if (it.t === 'church' && it.part === 'tower') ht = 18;
+      if (it.t === 'block' || it.t === 'civic') ht += Math.min(it.w, it.h) * 0.15;
+      const pc = PLASTER[it.t] || [0.75, 0.72, 0.66], rc = colAt(it.x0 + it.w / 2, cy);
+      out.push({ x0: it.x0, wy0: wy, w: it.w, h: it.h, ht, gable: it.style === 'gable' || (/house|farm|barn|church|terrace/.test(it.t) && it.part !== 'tower' && Math.min(it.w, it.h) < 14), col: pc.map((v, k) => lerp(v, rc[k], 0.2)) });
+    }
+  } else for (const [hx, hy, hw = 18, hh = 14] of (B.houses(p) || [])) {
+    if (hy < wy0 || hy >= wy0 + CH) continue;
+    const rc = colAt(hx, hy);
+    out.push({ x0: hx - hw / 2, wy0: hy - hh / 2, w: hw, h: hh, ht: 5, gable: true, col: [lerp(0.85, rc[0], 0.2), lerp(0.8, rc[1], 0.2), lerp(0.7, rc[2], 0.2)] });
+  }
+  return out;
+}
+/* trees: the chunk's own list of the trees it painted, and more where it shows wood with no tree listed */
+function treesMesh(p, px, c) {
+  const wy0 = -p * CH, list = [], occ = new Set(), key = (x, y) => (x >> 3) + ',' + (y >> 3);
+  for (const t of (c.trees || [])) { if (t.y < wy0 || t.y >= wy0 + CH || t.ghost) continue; const r = Math.max(1.8, (t.r || (t.s && t.s.w ? t.s.w / 2.4 : 3))); list.push({ x: t.x, y: t.y, r, k: 'blob' }); occ.add(key(t.x | 0, t.y | 0)); }
+  const R = raw.get(p);
+  if (R) for (let ly = 2; ly < CH; ly += 5) for (let x = 2; x < W - 2; x += 5) {
+    const jx = x + ((x * 7 + ly * 13) % 5) - 2, jy = clamp(ly + ((x * 11 + ly * 3) % 5) - 2, 0, CH - 1), q = (jy >> 1) * GW + (jx >> 1);
+    if (R.can[q] < 0.6 || occ.has(key(jx, wy0 + jy)) || ((jx * 92821 + (wy0 + jy) * 68917) >>> 0) % 7 > 4) continue;
+    list.push({ x: jx, y: wy0 + jy, r: 2.6 + ((jx * 31 + jy * 17) % 7) * 0.25, k: 'cone' });
+  }
+  if (!list.length) return null;
+  const grp = new THREE.Group(), m4 = new THREE.Matrix4(), col = new THREE.Color(), q = new THREE.Quaternion(), s = new THREE.Vector3(), pp = new THREE.Vector3(), e = new THREE.Euler();
+  const conifer = curLevel === 4 || curLevel === 5;
+  for (const kind of ['blob', 'cone']) {
+    const L = list.filter(t => t.k === kind); if (!L.length) continue;
+    const cone = kind === 'cone' && conifer, mesh = new THREE.InstancedMesh(cone ? G.cone : G.blob, M.tree, L.length);
+    L.forEach((t, i) => {
+      const h = hAt(t.x, t.y), r = t.r * 1.15;
+      pp.set(X3(t.x), h + (cone ? 0 : r * 0.75), t.y); e.set(0, (t.x * 1.7 + t.y) % TAU, 0); q.setFromEuler(e); s.set(r, cone ? r * 1.25 : r * 0.9, r);
+      m4.compose(pp, q, s); mesh.setMatrixAt(i, m4);
+      const o = (clamp(Math.floor(t.y - wy0), 0, CH - 1) * W + clamp(t.x | 0, 0, W - 1)) * 4, lift = lvNight ? 1 : 1.12;
+      col.setRGB(px[o] / 255 * lift, px[o + 1] / 255 * lift, px[o + 2] / 255 * lift, THREE.SRGBColorSpace); mesh.setColorAt(i, col);
+    });
+    mesh.castShadow = mesh.receiveShadow = true; mesh.userData.trees = L; grp.add(mesh);
+  }
+  return grp;
+}
+function buildChunk(p) {
+  const c = B.chunk(p); if (!c) return false;
+  const cv = copyChunk(c), px = cv.getContext('2d').getImageData(0, 0, W, CH).data;
+  if (!raw.has(p)) raw.set(p, rawHeights(p, px));
+  const above = B.chunk(p + 1); if (above && !raw.has(p + 1)) raw.set(p + 1, rawHeights(p + 1, copyChunk(above).getContext('2d').getImageData(0, 0, W, CH).data));
+  const h = chunkHeights(p), tex = chunkTex(cv);
+  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92, metalness: 0 });
+  if (lvNight) { mat.emissiveMap = tex; mat.emissive = new THREE.Color(1, 1, 1); mat.emissiveIntensity = 0.75; }
+  const grp = new THREE.Group(), ter = new THREE.Mesh(terrainGeo(p, h), mat); ter.receiveShadow = true; grp.add(ter);
+  const rec = { grp, tex, cv, rv: c._rv | 0, h, mat, extra: [] };
+  chunks.set(p, rec);
+  const bl = chunkBuildings(p, px);
+  if (bl.length) {
+    /* the roofs: this chunk and the ones above and below, stacked, so a roof that crosses a chunk line keeps its paint */
+    const st = document.createElement('canvas'); st.width = W; st.height = CH * 3; const sx = st.getContext('2d');
+    for (const [k, dy] of [[p + 1, 0], [p, CH], [p - 1, CH * 2]]) { const q = B.chunk(k); if (q) sx.drawImage(q, 0, dy); }
+    const g = buildingsGeo(bl, -(p + 1) * CH, CH * 3);
+    if (g) {
+      const rt = chunkTex(st), rm = new THREE.MeshStandardMaterial({ map: rt, roughness: 0.85, metalness: 0 });
+      if (lvNight) { rm.emissiveMap = rt; rm.emissive = new THREE.Color(1, 1, 1); rm.emissiveIntensity = 0.6; }
+      const b = new THREE.Mesh(g, [rm, M.wall]); b.castShadow = b.receiveShadow = true; b.userData.list = bl; grp.add(b); rec.extra.push(rt, rm); rec.bld = b;
+    }
+  }
+  const tr = treesMesh(p, px, c); if (tr) { grp.add(tr); rec.trees = tr; }
+  groundRoot.add(grp);
+  return true;
+}
+function dropChunk(p) {
+  const c = chunks.get(p); if (!c) return;
+  groundRoot.remove(c.grp);
+  c.grp.traverse(o => { if (o.geometry && o.geometry !== G.blob && o.geometry !== G.cone) o.geometry.dispose(); });
+  c.mat.dispose(); c.tex.dispose(); for (const x of c.extra) x.dispose(); chunks.delete(p); raw.delete(p + 2);
+}
+/* keep the chunks round the view built; a chunk the game paints again (a crater, a burnt house) is copied again */
+function keepChunks(budget) {
+  const sc = info.scroll, lo = -Math.floor((view.H - sc + 80) / CH), hi = -Math.floor((-sc - Math.max(0, rig.b - rig.t - view.H) - 60) / CH);
+  for (const k of [...chunks.keys()]) if (k < lo - 1 || k > hi + 2) dropChunk(k);
+  for (let k = lo; k <= hi && budget > 0; k++) {
+    const rec = chunks.get(k), c = B.chunk(k);
+    if (!rec) { if (c && B.chunk(k + 1) && buildChunk(k)) budget--; continue; }
+    if (c && (c._rv | 0) !== rec.rv) { rec.rv = c._rv | 0; rec.cv.getContext('2d').drawImage(c, 0, 0); rec.tex.needsUpdate = true; }
+  }
+}
+/* the game's ground damage: buildings in the blast fall, trees there burn away */
+function groundDamage(x, wy, r) {
+  for (const [p, rec] of chunks) {
+    if (Math.abs(-p * CH + CH / 2 - wy) > CH + r) continue;
+    if (rec.bld) {
+      const L = rec.bld.userData.list, keep = L.filter(b => Math.hypot(b.x0 + b.w / 2 - x, b.wy0 + b.h / 2 - wy) > r + 8);
+      if (keep.length !== L.length) {
+        for (const b of L) if (!keep.includes(b)) explodeAt(b.x0 + b.w / 2, b.wy0 + b.h / 2, hAt(b.x0, b.wy0) + 4, 10, true);
+        const g = buildingsGeo(keep, -(p + 1) * CH, CH * 3); rec.bld.geometry.dispose();
+        if (g) { rec.bld.geometry = g; rec.bld.userData.list = keep; } else { rec.grp.remove(rec.bld); rec.bld = null; }
+      }
+    }
+    if (rec.trees) for (const m of rec.trees.children) {
+      const L = m.userData.trees, z = new THREE.Matrix4().makeScale(0, 0, 0); let ch = false;
+      L.forEach((t, i) => { if (!t.gone && Math.hypot(t.x - x, t.y - wy) < r + 5) { t.gone = true; ch = true; m.setMatrixAt(i, z); } });
+      if (ch) m.instanceMatrix.needsUpdate = true;
+    }
+  }
+}
+
+/* ================= the camera rig: a tilted view of the game's screen; its bottom edge shows the screen's 224 px, its bottom row is the screen's */
+const ray = new THREE.Raycaster(), flyPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -FLY), hitV = new THREE.Vector3();
+function onFly(nx, ny) { ray.setFromCamera(new THREE.Vector2(nx, ny), camera); return ray.ray.intersectPlane(flyPlane, hitV) ? { x: hitV.x, y: hitV.z } : null; }
+function placeCam(tx, twy, D) { camera.position.set(tx, FLY + D * Math.cos(TILT), twy + D * Math.sin(TILT)); camera.lookAt(tx, FLY, twy); camera.updateMatrixWorld(); }
+function solveRig() {
+  let lo = 50, hi = 4000;
+  for (let i = 0; i < 40; i++) { const D = (lo + hi) / 2; placeCam(0, 0, D); const a = onFly(-1, -1), b = onFly(1, -1); if (b.x - a.x > 224) hi = D; else lo = D; }
+  rig.D = (lo + hi) / 2; placeCam(0, 0, rig.D);
+  const bl = onFly(-1, -1), br = onFly(1, -1), t = onFly(0, 1), tl = onFly(-1, 1), tr = onFly(1, 1);
+  Object.assign(rig, { b: bl.y, t: t.y, wB: br.x - bl.x, wT: tr.x - tl.x });
+}
+
+/* ================= enemies: the game's own art on cards */
+const atlas = document.createElement('canvas'); atlas.width = atlas.height = 1024;
+const actx = atlas.getContext('2d', { willReadFrequently: true });
+const atlasTex = new THREE.CanvasTexture(atlas); atlasTex.colorSpace = THREE.SRGBColorSpace; atlasTex.magFilter = THREE.NearestFilter; atlasTex.minFilter = THREE.LinearFilter; atlasTex.generateMipmaps = false;
+const cardMat = new THREE.MeshStandardMaterial({ map: atlasTex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.6, metalness: 0.2 });
+const cardDepth = new THREE.MeshDepthMaterial({ map: atlasTex, alphaTest: 0.5, depthPacking: THREE.RGBADepthPacking });
+const stackMats = [0.62, 0.45, 0.32, 0.24, 0.18].map(k => new THREE.MeshStandardMaterial({ map: atlasTex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.8, metalness: 0.1, color: new THREE.Color(k, k, k * 1.05) }));
+const slotGeo = new Map();
+function cardGeo(sx, sy, s) {
+  const k = sx + ',' + sy + ',' + s; if (slotGeo.has(k)) return slotGeo.get(k);
+  const g = new THREE.PlaneGeometry(s, s); g.rotateX(-Math.PI / 2);
+  const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (sx + uv.getX(i) * s) / 1024, 1 - (sy + (1 - uv.getY(i)) * s) / 1024);
+  slotGeo.set(k, g); return g;
+}
+const cards = new Map();   /* an enemy's id -> its stacked card */
+const LAYERS = { small: [0.6, 3], big: [0.9, 4], boss: [1.4, 5] };
+function cardFor(e) {
+  const cls = e.boss ? 'boss' : e.s >= 128 ? 'big' : 'small', [gap, n] = LAYERS[cls], grp = new THREE.Group(), layers = [];
+  for (let k = 0; k < n; k++) {
+    const m = new THREE.Mesh(cardGeo(e.sx, e.sy, e.s), k ? stackMats[k - 1] : cardMat);
+    m.position.y = -k * gap; m.scale.setScalar(1 - k * 0.012); m.castShadow = k === 0; m.receiveShadow = k === 0;
+    if (k === 0) m.customDepthMaterial = cardDepth;
+    grp.add(m); layers.push(m);
+  }
+  playRoot.add(grp);
+  return { grp, layers, gap, sx: e.sx, sy: e.sy, s: e.s };
+}
+/* the Iron Leviathan: a hull lofted from its own outline in the atlas, the live art its deck */
+let boss3 = null;
+function leviathan(e) {
+  const d = actx.getImageData(e.sx, e.sy, e.s, e.s).data, s = e.s, rows = [];
+  for (let y = 0; y < s; y += 2) { let l = -1, r = -1; for (let x = 0; x < s; x++) if (d[(y * s + x) * 4 + 3] > 128) { if (l < 0) l = x; r = x; } if (l >= 0 && r - l > 3) rows.push({ y: y - s / 2, l: l - s / 2, r: r - s / 2 + 1 }); }
+  if (rows.length < 8) return null;
+  const DH = 9, pos = [], col = [], dpos = [], duv = [];
+  const U = (x, y) => [(e.sx + s / 2 + x) / 1024, 1 - (e.sy + s / 2 + y) / 1024];
+  const BANDS = [[DH, 0.9, [0.2, 0.22, 0.26]], [0.9, -0.4, [0.42, 0.1, 0.08]], [-0.4, -3, [0.08, 0.08, 0.1]]];
+  const tri = (a, b, c, cc) => { for (const p of [a, b, c]) { pos.push(...p); col.push(...cc); } };
+  const tuck = h => 1 - (DH - h) * 0.02; /* the sides lean in a little below the deck */
+  for (let i = 0; i < rows.length - 1; i++) {
+    const a = rows[i], b = rows[i + 1];
+    for (const tr of [[[a.l, a.y], [b.l, b.y], [a.r, a.y]], [[a.r, a.y], [b.l, b.y], [b.r, b.y]]]) for (const v of tr) { dpos.push(v[0], DH, v[1]); duv.push(...U(v[0], v[1])); }
+    for (const [ys, ye, cc] of BANDS) {
+      tri([a.l * tuck(ys), ys, a.y], [a.l * tuck(ye), ye, a.y], [b.l * tuck(ys), ys, b.y], cc); tri([b.l * tuck(ys), ys, b.y], [a.l * tuck(ye), ye, a.y], [b.l * tuck(ye), ye, b.y], cc);
+      tri([a.r * tuck(ys), ys, a.y], [b.r * tuck(ys), ys, b.y], [a.r * tuck(ye), ye, a.y], cc); tri([b.r * tuck(ys), ys, b.y], [b.r * tuck(ye), ye, b.y], [a.r * tuck(ye), ye, a.y], cc);
+    }
+  }
+  for (const r of [rows[0], rows[rows.length - 1]]) for (const [ys, ye, cc] of BANDS) { tri([r.l, ys, r.y], [r.r, ys, r.y], [r.l, ye, r.y], cc); tri([r.r, ys, r.y], [r.r, ye, r.y], [r.l, ye, r.y], cc); }
+  const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); hg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); hg.computeVertexNormals();
+  const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.Float32BufferAttribute(dpos, 3)); dg.setAttribute('uv', new THREE.Float32BufferAttribute(duv, 2)); dg.computeVertexNormals();
+  const grp = new THREE.Group(), hull = new THREE.Mesh(hg, M.hull), deck = new THREE.Mesh(dg, new THREE.MeshStandardMaterial({ map: atlasTex, roughness: 0.55, metalness: 0.3, side: THREE.DoubleSide }));
+  hull.castShadow = deck.castShadow = true; hull.receiveShadow = deck.receiveShadow = true; hull.material.side = THREE.DoubleSide;
+  grp.add(hull, deck); playRoot.add(grp);
+  return { id: e.id, grp, rows, sink: 0, bow: rows[0], stern: rows[rows.length - 1], e };
+}
+
+/* the overlay: shots, bullets, pickups, drawn by the game, at the flying height */
+const ov = document.createElement('canvas'); ov.width = W; ov.height = 512;
+const ovx = ov.getContext('2d');
+const ovTex = new THREE.CanvasTexture(ov); ovTex.colorSpace = THREE.SRGBColorSpace; ovTex.magFilter = THREE.NearestFilter; ovTex.minFilter = THREE.LinearFilter; ovTex.generateMipmaps = false;
+const ovMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: ovTex, transparent: true, alphaTest: 0.04, depthWrite: false, color: new THREE.Color(1.7, 1.7, 1.7), fog: false }));
+ovMesh.renderOrder = 8; ovMesh.frustumCulled = false; scene.add(ovMesh);
+
+/* ================= the ship, effects */
+let ship = null, shipBank = 0, lastPX = null;
+const rings = [], clouds = [];
+function explodeAt(x, wy, alt, size, ground) {
+  const X = X3(x), big = size >= 16, n = Math.round(clamp(size * 1.6, 6, 70)), k = clamp(size / 14, 0.5, 1.6);
+  for (let i = 0; i < n; i++) { const a = rnd(0, TAU), b = rnd(-1, 1), s = rnd(0.25, big ? 2.4 : 1.4) * k; fire.add({ x: X, y: alt, z: wy, vx: Math.cos(a) * s, vy: Math.abs(b) * s * 0.8 + 0.2, vz: Math.sin(a) * s, life: rnd(16, big ? 48 : 30), s0: rnd(3, big ? 10 : 6), s1: rnd(6, big ? 20 : 11), c: fireCol, drag: 0.92, air: !ground }); }
+  for (let i = 0; i < n / 3; i++) { const a = rnd(0, TAU), s = rnd(1.5, big ? 4.5 : 3); fire.add({ x: X, y: alt, z: wy, vx: Math.cos(a) * s, vy: rnd(0.5, 2.5), vz: Math.sin(a) * s, life: rnd(12, 28), s0: 1.5, s1: 0.4, c: sparkCol, drag: 0.95, rise: -0.08, air: !ground }); }
+  const sc = smokeCol(lvNight);
+  for (let i = 0; i < n / 3; i++) { const a = rnd(0, TAU), s = rnd(0.1, big ? 1 : 0.5); smoke.add({ x: X, y: alt + 2, z: wy, vx: Math.cos(a) * s, vy: rnd(0.1, 0.5), vz: Math.sin(a) * s, life: rnd(50, big ? 120 : 80), s0: rnd(5, 9), s1: rnd(16, big ? 38 : 24), c: sc, drag: 0.97, rise: 0.004, air: !ground }); }
+  if (size >= 8) flash(x, wy, alt, big ? 9000 : 3500, big ? 26 : 14);
+}
+function nova(x, wy) {
+  const m = new THREE.Mesh(G.ring, M.ring.clone()); m.rotation.x = -Math.PI / 2; m.position.set(X3(x), FLY - 4, wy - 60); playRoot.add(m); rings.push({ m, t: 0 });
+  flash(x, wy - 60, FLY, 30000, 40, 0xfff0d0);
+}
+
+/* ================= a level: the look, then the game's own start */
+function setLook(night) {
+  lvNight = night;
+  scene.background = new THREE.Color(night ? 0x05070d : 0x9db8d0);
+  scene.fog = new THREE.Fog(night ? 0x05070d : 0xa8bfd4, 900, 1700);
+  if (scene.environment) scene.environment.dispose();
+  scene.environment = skyEnv(night);
+  hemi.color.set(night ? 0x2a3a66 : 0xc8dcff); hemi.groundColor.set(night ? 0x0a0806 : 0x4a3a2a); hemi.intensity = night ? 0.35 : 1.1;
+  sun.color.set(night ? 0x8aa0ff : 0xfff0d8); sun.intensity = night ? 0.45 : 2.4;
+  for (const m of [cardMat, ...stackMats]) { m.emissive = new THREE.Color(night ? 0x505050 : 0x000000); m.emissiveMap = night ? atlasTex : null; m.needsUpdate = true; }
+  if (water) { scene.remove(water); water.geometry.dispose(); water.material.dispose(); }
+  water = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400).rotateX(-Math.PI / 2),
+    new THREE.MeshPhysicalMaterial({ color: night ? 0x0a1830 : 0x1d5a86, transparent: true, opacity: night ? 0.45 : 0.32, roughness: 0.22, metalness: 0, specularIntensity: 0.35, normalMap: waterNormals, normalScale: new THREE.Vector2(0.25, 0.25), envMapIntensity: night ? 0.3 : 0.55, depthWrite: false }));
+  water.receiveShadow = true; water.renderOrder = 2; scene.add(water);
+}
+function startLevel(n) {
+  opt.level = n; document.getElementById('selLevel').value = String(n);
+  loadEl.style.display = 'flex'; loadText.textContent = 'BUILDING LEVEL ' + n;
+  /* a frame for the message first: building a level's ground holds the page for a moment */
+  setTimeout(() => requestAnimationFrame(() => setTimeout(() => { B.god = opt.god; B.start(n); onLevel(); loadEl.style.display = 'none'; }, 0)), 30);
+}
+function onLevel() {
+  info = B.info(); curLevel = info.level; lastScroll = info.scroll; opt.level = curLevel || opt.level;
+  if (!KH) { KK = B.K(); KH = kindHeights(KK); }
+  setLook(info.night); view.H = info.H; solveRig(); resetGround();
+  rs = 1989 + curLevel * 77; hud(true);
+  toast('LEVEL ' + curLevel, (LEVEL_NAMES[curLevel] || '') + ' · VOGELFREI 448');
+}
+function readEvents() {
+  const ev = B.events; if (!ev.length) return;
+  let budget = 14;
+  for (const e of ev) {
+    if (e.k === 'boom') { if (budget-- <= 0) continue; const g = e.layer === 'g'; explodeAt(e.x, e.wy, g ? Math.max(0.5, hAt(e.x, e.wy)) + 3 : FLY, e.size, g); }
+    else if (e.k === 'dmg') groundDamage(e.x, e.wy, e.r);
+    else if (e.k === 'nova') nova(e.x, e.wy);
+  }
+  ev.length = 0;
+}
+
+/* ================= input: into the game's own keys */
+const KEYMAP = { ArrowLeft: 'arrowleft', ArrowRight: 'arrowright', ArrowUp: 'arrowup', ArrowDown: 'arrowdown', KeyA: 'arrowleft', KeyD: 'arrowright', KeyW: 'arrowup', KeyS: 'arrowdown' };
+let soundOn = false;
+function wakeSound() { if (soundOn || !opt.sound || !B) return; soundOn = true; try { B.sound(true); } catch (e) { soundOn = false; } }
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+  wakeSound();
+  if (KEYMAP[e.code] && B) B.keys[KEYMAP[e.code]] = true;
+  if ((e.code === 'KeyX' || e.code === 'Space') && !e.repeat && B) B.bomb();
+  else if (e.code === 'KeyP' || e.code === 'Escape') { opt.paused = !opt.paused; toast(opt.paused ? 'PAUSED' : ''); }
+  else if (e.code === 'KeyF') { opt.fast = !opt.fast; toast(opt.fast ? 'FAST FORWARD' : ''); }
+  else if (e.code === 'KeyL' && B) startLevel(opt.level % 6 + 1);
+  if (/^Arrow|^Space$/.test(e.code)) e.preventDefault();
+});
+addEventListener('keyup', e => { if (KEYMAP[e.code] && B) B.keys[KEYMAP[e.code]] = false; });
+let drag = null;
+renderer.domElement.addEventListener('pointerdown', e => { wakeSound(); drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { renderer.domElement.setPointerCapture(e.pointerId); } catch (err) { /* (not every browser) */ } });
+renderer.domElement.addEventListener('pointermove', e => {
+  if (!drag || drag.id !== e.pointerId || !B) return;
+  const sc = renderer.domElement.getBoundingClientRect().width / 224;
+  B.nudge((e.clientX - drag.x) / sc * 1.3, (e.clientY - drag.y) / sc * 1.3); drag.x = e.clientX; drag.y = e.clientY;
+});
+const endDrag = e => { if (drag && drag.id === e.pointerId) drag = null; };
+renderer.domElement.addEventListener('pointerup', endDrag); renderer.domElement.addEventListener('pointercancel', endDrag);
+renderer.domElement.addEventListener('dblclick', () => B && B.bomb());
+document.addEventListener('visibilitychange', () => { if (document.hidden) opt.paused = true; });
+let padBomb = false;
+function padInput() {
+  if (!B || !navigator.getGamepads) return;
+  for (const p of navigator.getGamepads()) if (p) {
+    const b = i => p.buttons[i] && p.buttons[i].pressed;
+    B.keys.arrowleft = p.axes[0] < -0.3 || b(14); B.keys.arrowright = p.axes[0] > 0.3 || b(15); B.keys.arrowup = p.axes[1] < -0.3 || b(12); B.keys.arrowdown = p.axes[1] > 0.3 || b(13);
+    const bomb = b(0) || b(1); if (bomb && !padBomb) B.bomb(); padBomb = bomb; return;
+  }
+}
+
+/* ================= one step: the game's, then what this page keeps of it */
+let ending = false;
+function step() {
+  B.god = opt.god;
+  const st = B.step();
+  info = B.info();
+  if (st !== 'play' || info.state !== 'play') { if (info.state === 'title' && !ending) { ending = true; toast('THE END', 'FROM THE TOP'); setTimeout(() => { ending = false; startLevel(1); }, 1500); } return; }
+  if (info.level !== curLevel || info.scroll < lastScroll - 50) onLevel();
+  const dz = -(info.scroll - lastScroll); lastScroll = info.scroll;
+  readEvents();
+  fire.step(dz); smoke.step(dz);
+  for (const f of flashes) if (f.t < f.life) f.t++;
+  for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i]; r.t++; const s = 8 + r.t * 5; r.m.scale.set(s, s, 1); r.m.material.opacity = Math.max(0, 1 - r.t / 34); r.m.position.z += dz; if (r.t > 34) { playRoot.remove(r.m); r.m.material.dispose(); rings.splice(i, 1); } }
+  if (opt.clouds && info.gf % 150 === 0 && clouds.length < 9) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, transparent: true, opacity: lvNight ? 0.14 : 0.34, depthWrite: false, fog: false, color: lvNight ? 0x5a6a8a : 0xffffff }));
+    const sz = rnd(140, 240); s.scale.set(sz, sz * 0.62, 1); s.position.set(X3(rnd(-40, W + 40)), FLY + rnd(55, 95), -info.scroll - rnd(150, 400)); s.renderOrder = 9;
+    playRoot.add(s); clouds.push({ s, vx: rnd(-0.15, 0.15) });
+  }
+  for (let i = clouds.length - 1; i >= 0; i--) {
+    const c = clouds[i], f = (c.s.position.z + info.scroll) / view.H; /* (where it is down the screen: it thins out before it can cover the ship) */
+    c.s.position.x += c.vx; c.s.position.z += 0.1; c.s.visible = opt.clouds; c.s.material.opacity = (lvNight ? 0.14 : 0.34) * clamp(1.6 - f * 2.4, 0, 1);
+    if (f > 0.75) { playRoot.remove(c.s); c.s.material.dispose(); clouds.splice(i, 1); }
+  }
+  /* the boss's hull: foam at the bow and along its sides */
+  if (boss3 && !boss3.sink && info.gf % 3 === 0) {
+    const e = boss3.e, bx = X3(e.x), bz = e.wy + boss3.bow.y;
+    for (const sgn of [-1, 1]) smoke.add({ x: bx + sgn * rnd(2, 10), y: 0.6, z: bz + rnd(0, 30), vx: sgn * rnd(0.1, 0.35), vy: 0.02, vz: rnd(0.1, 0.4), life: rnd(50, 90), s0: 4, s1: 14, c: foamCol, drag: 0.98 });
+  }
+}
+
+/* ================= drawing */
+function draw() {
+  const sc = info.scroll, H = view.H;
+  view.camX = lerp(view.camX, info.cam + 112, 0.3);
+  placeCam(X3(view.camX), (H - sc) - rig.b, rig.D);
+  const cx = X3(view.camX), cz = -sc + H * 0.45;
+  sun.target.position.set(cx, 0, cz); sun.position.set(cx - 260, 420, cz - 220); sun.castShadow = opt.shadows;
+  scene.fog.near = rig.D + 120; scene.fog.far = rig.D + 1100;
+  water.position.set(cx, 0, cz); water.material.normalMap.offset.set(info.gf * 0.0006, info.gf * 0.0011 + sc / 240);
+  /* the game's art: enemies and bosses into the atlas, shots and bullets into the overlay */
+  const list = B.drawAtlas(actx);
+  ovx.clearRect(0, 0, W, ov.height); B.drawOverlay(ovx, 0, 0);
+  atlasTex.needsUpdate = true; ovTex.needsUpdate = true;
+  ovMesh.scale.set(W, 1, ov.height); ovMesh.position.set(0, FLY + 1, -sc + ov.height / 2);
+  const seen = new Set();
+  let bossE = null;
+  for (const e of list) {
+    seen.add(e.id);
+    if (e.boss && e.surface && curLevel === 1) {
+      bossE = e;
+      if (!boss3 || boss3.id !== e.id) { if (boss3) playRoot.remove(boss3.grp); boss3 = leviathan(e); }
+      if (boss3) {
+        boss3.e = e; boss3.grp.position.set(X3(e.x), 0, e.wy);
+        if (e.dying) { boss3.sink = Math.min(1, boss3.sink + 0.002); boss3.grp.position.y = -boss3.sink * 9; boss3.grp.rotation.z = boss3.sink * 0.22; }
+        continue;
+      }
+    }
+    let c = cards.get(e.id);
+    if (c && (c.sx !== e.sx || c.sy !== e.sy || c.s !== e.s)) { playRoot.remove(c.grp); c = null; }
+    if (!c) { c = cardFor(e); cards.set(e.id, c); }
+    const alt = e.air ? FLY + (e.boss ? 8 : 0) : e.surface ? 0.8 : Math.max(hAt(e.x, e.wy), hAt(e.x - e.hw, e.wy), hAt(e.x + e.hw, e.wy), 0.3) + 1.2;
+    c.grp.position.set(X3(e.x), alt + (e.air ? 0 : (c.layers.length - 1) * c.gap), e.wy);
+  }
+  for (const [id, c] of cards) if (!seen.has(id)) { playRoot.remove(c.grp); cards.delete(id); }
+  if (boss3 && !bossE) { boss3.sink = Math.max(boss3.sink, 0.01); boss3.grp.position.y -= 0.05; if (boss3.grp.position.y < -14) { playRoot.remove(boss3.grp); boss3 = null; } }
+  /* the ship */
+  const p = info.p;
+  if (!ship) { ship = playerModel(); playRoot.add(ship); }
+  if (p) {
+    const wy = p.y - sc, dx = lastPX === null ? 0 : p.x - lastPX; lastPX = p.x; shipBank = lerp(shipBank, clamp(dx / 2.2, -1, 1), 0.15);
+    ship.position.set(X3(p.x), FLY + Math.sin(info.gf * 0.05) * 0.5, wy);
+    ship.userData.body.rotation.set(0, -shipBank * 0.15, -shipBank * 0.6, 'YXZ');
+    ship.visible = !p.dead && !p.out && !(p.inv > 0 && (info.gf >> 2) % 2);
+    for (const f of ship.userData.flames) f.scale.set(1, 1, 0.7 + Math.sin(info.gf * 0.9 + f.position.x) * 0.25 + rnd(0, 0.2));
+    engineLight.position.set(X3(p.x), FLY - 4, wy + 14); engineLight.intensity = lvNight && ship.visible ? 900 : 0;
+  } else ship.visible = false;
+  for (const f of flashes) { const k = f.t >= f.life ? 0 : 1 - f.t / f.life; f.l.intensity = f.i0 * k * k * (lvNight ? 1.6 : 1); }
+  fire.write(); smoke.write();
+  fire.mat.uniforms.scale.value = smoke.mat.uniforms.scale.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+  /* the haze over the strip beyond the game's top edge, where its enemies appear and its ground is still being made */
+  const top = new THREE.Vector3(cx, FLY, -sc).project(camera), f = clamp((1 - top.y) / 2, 0, 0.4);
+  if (Math.abs(f - hazeF) > 0.002 || hazeN !== lvNight) { hazeF = f; hazeN = lvNight; const c = lvNight ? '5,7,13' : '168,191,212'; haze.style.background = `linear-gradient(to bottom, rgba(${c},1) 0%, rgba(${c},0.92) ${(f * 55).toFixed(1)}%, rgba(${c},0) ${(f * 100 + 6).toFixed(1)}%)`; }
+  bloom.enabled = opt.bloom;
+  renderer.info.reset();
+  composer.render();
+}
+
+/* ================= HUD */
+const haze = document.createElement('div'); haze.style.cssText = 'position:absolute;inset:0;pointer-events:none;'; stage.insertBefore(haze, renderer.domElement.nextSibling);
+let hazeF = -1, hazeN = null;
+const $ = id => document.getElementById(id);
+const msgEl = $('msg');
+let msgT = 0, hudLast = '', bossWas = false;
+function toast(s, sub) { msgEl.innerHTML = s ? s + (sub ? '<small>' + sub + '</small>' : '') : ''; msgEl.style.opacity = s ? 1 : 0; msgT = s ? 150 : 0; }
+function hud(force) {
+  if (!info) return;
+  if (info.boss && !bossWas) toast('WARNING', 'A BOSS APPROACHES'); bossWas = info.boss;
+  const s = info.score + '|' + info.lives + '|' + info.bombs + '|' + curLevel;
+  if (!force && s === hudLast) return; hudLast = s;
+  $('score').textContent = info.score; $('lives').textContent = Math.max(0, info.lives); $('bombs').textContent = info.bombs; $('lvl').textContent = 'LEVEL ' + curLevel + ' · ' + (LEVEL_NAMES[curLevel] || '');
+}
+$('panelBtn').onclick = () => $('panel').classList.toggle('open');
+$('btnClose').onclick = () => $('panel').classList.remove('open');
+$('btnRestart').onclick = () => { $('panel').classList.remove('open'); if (B) startLevel(opt.level); };
+$('selLevel').onchange = e => { $('panel').classList.remove('open'); if (B) startLevel(+e.target.value); };
+$('selTex').value = opt.tex;
+$('selTex').onchange = e => { opt.tex = e.target.value; for (const c of chunks.values()) { c.tex.magFilter = opt.tex === 'pixel' ? THREE.NearestFilter : THREE.LinearFilter; c.tex.needsUpdate = true; } };
+for (const [id, k] of [['ckBloom', 'bloom'], ['ckShadow', 'shadows'], ['ckClouds', 'clouds'], ['ckGod', 'god'], ['ckSound', 'sound']]) {
+  $(id).checked = opt[k];
+  $(id).onchange = e => { opt[k] = e.target.checked; if (k === 'sound' && B) { soundOn = opt.sound; try { B.sound(opt.sound); } catch (err) { /* (no sound) */ } } };
+}
+
+/* ================= sizing, loop */
+function resize() {
+  const r = stage.getBoundingClientRect(), w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
+  renderer.setSize(w, h, false); composer.setSize(w, h); bloom.resolution.set(w, h);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  if (B && info) { info = B.info(); view.H = info.H; }
+  solveRig();
+}
+addEventListener('resize', () => setTimeout(resize, 80));
+resize();
+let last = performance.now(), acc = 0, fpsN = 0, fpsT = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  fpsN++; fpsT += dt; if (fpsT > 0.5) { $('fps').textContent = Math.round(fpsN / fpsT) + ' FPS · ' + renderer.info.render.calls + ' DRAWS'; fpsN = 0; fpsT = 0; }
+  if (!B || !info || loadEl.style.display !== 'none') return;
+  padInput();
+  if (!opt.paused) {
+    acc += dt; let n = 0; const steps = opt.fast ? 4 : 1;
+    while (acc >= 1 / 60 && n < 4 * steps) { for (let k = 0; k < steps; k++) step(); acc -= 1 / 60; n++; }
+    if (acc > 0.1) acc = 0;
+  }
+  if (msgT > 0 && !opt.paused && --msgT === 0) msgEl.style.opacity = 0;
+  keepChunks(2); hud(); draw();
+}
+requestAnimationFrame(loop);
+bootGame();
+
+/* a test hook (tests/threejs-demo.mjs) */
+window.__fv3 = { opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, get boss3() { return boss3; }, get ship() { return ship; }, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw };

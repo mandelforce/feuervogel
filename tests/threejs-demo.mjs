@@ -1,0 +1,108 @@
+/* The Three.js demo (demos/threejs/): the real game, Enigma Campaign in Vogelfrei, drawn in 3D.
+   The page runs the game itself in a hidden frame (demos/threejs/bridge.js) and draws its world with Three.js.
+   This loads the page, steps the game by hand (window.__fv3) and checks: the game starts in Vogelfrei 448,
+   its ground and its enemies are drawn, the ship is the standard Feuervogel and banks in a turn, the camera follows the ship across the wide world, shots score,
+   the Nova uses a bomb, a death costs a life, level 1's boss (the Iron Leviathan) gets its 3D hull,
+   level 3 is a night level, the frame loop draws, and neither page nor bridge reports errors.
+   Serve the folder (python3 -m http.server), then: node tests/threejs-demo.mjs [--verbose]
+   Prints only failures and a count of the checks that passed, unless --verbose. */
+import { chromium } from 'playwright';
+
+const BASE = (process.env.STARFALL_URL || 'http://localhost:8000/').replace(/\/?$/, '/');
+const VERBOSE = process.argv.includes('--verbose');
+let pass = 0, fail = 0;
+const check = (name, ok, info) => { if (ok) { pass++; if (VERBOSE) console.log('ok   ' + name + (info !== undefined ? '  ' + JSON.stringify(info) : '')); } else { fail++; console.log('FAIL ' + name + (info !== undefined ? '  ' + JSON.stringify(info) : '')); } };
+
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const page = await browser.newPage({ viewport: { width: 560, height: 900 } });
+const errors = [];
+page.on('pageerror', e => errors.push(e.message));
+/* (the game asks its leaderboard host for scores; a test server without network refuses that, which is not the demo's fault) */
+page.on('console', m => { if (m.type() === 'error' && !/leaderboard|workers\.dev|Failed to load resource|net::ERR/i.test(m.text())) errors.push(m.text()); });
+
+const ready = n => page.waitForFunction(k => { const f = window.__fv3; return f && f.info && f.info.level === k && document.getElementById('loading').style.display === 'none'; }, n, { timeout: 180000 });
+
+await page.goto(BASE + 'demos/threejs/?level=1&god=1&sound=0');
+await ready(1);
+await page.evaluate(() => { window.__fv3.opt.paused = true; });
+
+const l1 = await page.evaluate(() => { const f = window.__fv3, i = f.info; return { W: i.W, state: i.state, level: i.level, night: i.night, plan: !!f.B.plan(), warn: f.B.warn.slice() }; });
+check('the game runs level 1 in Vogelfrei 448', l1.W === 448 && l1.state === 'play' && l1.level === 1, l1);
+check('level 1 is a day level', l1.night === false, l1);
+check('the level has its ground plan', l1.plan, l1);
+
+/* flying: the ground scrolls, chunks and enemy cards are built, shots score */
+const fly = await page.evaluate(() => {
+  const f = window.__fv3, s0 = f.info.scroll; f.step(1500); f.keepChunks(8); f.draw();
+  return { scrolled: f.info.scroll - s0, score: f.info.score, chunks: f.chunks.size, cards: f.cards.size, warn: f.B.warn.slice() };
+});
+check('the ground scrolls', fly.scrolled > 400, fly);
+check('ground chunks are built round the view', fly.chunks >= 3, fly);
+check("the game's enemies are drawn as cards", fly.cards > 0, fly);
+check('shots score', fly.score > 0, fly);
+check('the bridge reports no drawing errors', fly.warn.length === 0, fly);
+
+/* the camera: the ship at the world's far left shows its far left, at the far right its far right */
+const cam = await page.evaluate(() => {
+  const f = window.__fv3, out = {};
+  f.B.nudge(-999, 0); f.step(90); out.left = f.info.cam;
+  f.B.nudge(999, 0); f.step(90); out.right = f.info.cam;
+  f.B.nudge(224 - f.info.p.x, 0); f.step(90); out.mid = f.info.cam; out.x = f.info.p.x;
+  return out;
+});
+check('the camera reaches the far left', cam.left < 12, cam);
+check('the camera reaches the far right', cam.right > 212, cam);
+check('the camera centres on a centred ship', Math.abs(cam.mid - 112) < 24, cam);
+
+/* the ship: the standard Feuervogel, lofted from the game's own sprite, banking in a turn */
+const sh = await page.evaluate(() => {
+  const f = window.__fv3, sp = f.B.shipSprite(), body = f.ship && f.ship.userData.body, mesh = body && body.children.find(o => o.isMesh && o.material.map);
+  const img = mesh && mesh.material.map.image, out = { sprite: [sp.w, sp.h], tex: img ? [img.width, img.height] : null, tris: mesh ? mesh.geometry.index.count / 3 : 0 };
+  f.draw(); for (let i = 0; i < 20; i++) { f.B.nudge(-2, 0); f.step(1); f.draw(); } out.roll = body.rotation.z; f.B.nudge(120, 0); f.step(2);
+  return out;
+});
+check('the ship is the standard Feuervogel, from its sprite', sh.tex && sh.tex[0] === sh.sprite[0] && sh.tex[1] === sh.sprite[1] && sh.tris > 1000, sh);
+check('the ship banks in a turn', Math.abs(sh.roll) > 0.2, sh);
+
+/* the Nova */
+const nv = await page.evaluate(() => { const f = window.__fv3, b0 = f.info.bombs; f.B.bomb(); f.step(2); return { b0, b1: f.info.bombs }; });
+check('the Nova uses a bomb', nv.b1 === nv.b0 - 1, nv);
+
+/* a death costs a life (god mode off) */
+const hit = await page.evaluate(() => {
+  const f = window.__fv3; f.opt.god = false; f.step(1);
+  const fr = document.querySelector('iframe'), l0 = f.info.lives;
+  fr.contentWindow.__sf('player.inv = 0; die("test")'); f.step(240);
+  const l1 = f.info.lives; f.opt.god = true; f.step(1); return { l0, l1 };
+});
+check('a death costs a life', hit.l1 === hit.l0 - 1, hit);
+
+/* the frame loop draws */
+await page.evaluate(() => { window.__fv3.opt.paused = false; });
+await page.waitForTimeout(1500);
+const drawn = await page.evaluate(() => ({ fps: document.getElementById('fps').textContent, calls: window.__fv3.renderer.info.render.calls }));
+check('the frame loop draws the scene', /FPS/.test(drawn.fps) && drawn.calls > 5, drawn);
+await page.evaluate(() => { window.__fv3.opt.paused = true; });
+
+/* level 1's boss: the Iron Leviathan, with a 3D hull */
+const boss = await page.evaluate(() => {
+  const f = window.__fv3; let n = 0;
+  while (!f.info.boss && n < 14000) { f.step(100); n += 100; }
+  f.step(60); f.draw();
+  return { at: n, boss: f.info.boss, boss3: !!f.boss3, level: f.info.level };
+});
+check("level 1's boss arrives", boss.boss && boss.level === 1, boss);
+check('the Iron Leviathan gets its 3D hull', boss.boss3, boss);
+
+/* level 3 is the night level */
+await page.evaluate(() => window.__fv3.startLevel(3));
+await ready(3);
+const l3 = await page.evaluate(() => { const f = window.__fv3; f.opt.paused = true; f.step(600); f.keepChunks(8); f.draw(); return { level: f.info.level, night: f.info.night, chunks: f.chunks.size, warn: f.B.warn.slice() }; });
+check('level 3 is a night level', l3.level === 3 && l3.night === true, l3);
+check('level 3 builds its ground', l3.chunks >= 3, l3);
+
+check('no page errors', errors.length === 0, errors.slice(0, 5));
+
+await browser.close();
+console.log(`${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);
