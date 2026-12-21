@@ -1,6 +1,6 @@
 /* The Three.js demo (demos/threejs/): the real game, Enigma Campaign in Vogelfrei, drawn in 3D.
    The page runs the game itself in a hidden frame (demos/threejs/bridge.js) and draws its world with Three.js.
-   This loads the page, steps the game by hand (window.__fv3) and checks: the game starts in Vogelfrei 448,
+   This loads the page, steps the game by hand (window.__fv3) and checks: the game starts in Vogelfrei 448, level 1 starts on the carrier in 3D (the Feuervogel on its deck, the guns on their sponsons),
    its ground and its enemies are drawn, the ship is the standard Feuervogel and banks in a turn, the camera follows the ship across the wide world, shots score,
    the Nova uses a bomb, a death costs a life, level 1's boss (the Iron Leviathan) gets its 3D hull, which turns with its deck art in its "Hard to port",
    level 3 is a night level, the frame loop draws, and neither page nor bridge reports errors.
@@ -30,6 +30,24 @@ const l1 = await page.evaluate(() => { const f = window.__fv3, i = f.info; retur
 check('the game runs level 1 in Vogelfrei 448', l1.W === 448 && l1.state === 'play' && l1.level === 1, l1);
 check('level 1 is a day level', l1.night === false, l1);
 check('the level has its ground plan', l1.plan, l1);
+
+/* level 1's start: the carrier (the Graf Zeppelin) in 3D, the Feuervogel on its deck, its guns on their sponsons; gone once it has fallen behind */
+const cv = await page.evaluate(() => {
+  const f = window.__fv3; f.step(20); f.draw();
+  const C = f.B.carrier(), m = f.carrier3, out = { C: !!C, model: !!m, vis: !!(m && m.grp.visible), scale: m ? m.grp.scale.x : 0, s: C ? C.s : 0, meshes: 0, alt: f.info.p.alt, shipY: f.ship.position.y };
+  if (m) m.grp.traverse(o => { if (o.isMesh) out.meshes++; });
+  const sc = document.createElement('canvas'); sc.width = sc.height = 1024;
+  const guns = f.B.drawAtlas(sc.getContext('2d')).filter(e => e.onCv === 'gun').map(e => f.cards.get(e.id)).filter(Boolean);
+  out.guns = guns.length; out.gunY = guns.map(c => +(c.grp.position.y - (c.layers.length - 1) * c.gap).toFixed(2));
+  let n = 0; while (f.B.carrier() && n < 4000) { f.step(50); n += 50; } f.draw();
+  out.goneAt = n; out.hidden = !!(m && !m.grp.visible);
+  return out;
+});
+check('level 1 starts on the carrier, built in 3D', cv.C && cv.model && cv.vis && cv.meshes > 10, cv);
+check("the carrier's model follows the game's scale", Math.abs(cv.scale - cv.s) < 1e-6 && cv.s > 1, cv);
+check('the Feuervogel stands on its deck', cv.alt === 0 && cv.shipY > 18 && cv.shipY < 30, cv);
+check("the carrier's deck guns stand on their sponsons", cv.guns >= 4 && cv.gunY.every(y => Math.abs(y - (12 * cv.s + 0.4)) < 0.01), cv);
+check('the carrier goes once it has fallen behind', cv.goneAt < 4000 && cv.hidden, cv);
 
 /* flying: the ground scrolls, chunks and enemy cards are built, shots score */
 const fly = await page.evaluate(() => {

@@ -55,6 +55,17 @@ B.nudge = (dx, dy) => { if (!player || player.dead) return; player.x = clamp(pla
 /* the game's sound: started from a key or tap on the 3D page, which the game's own page never sees */
 B.sound = on => { muted = !on; if (on) audio(); if (master) master.gain.value = on ? 1 : 0; };
 B.K = () => CityGen.K;
+/* Enigma level 1's carrier (the Graf Zeppelin): its state, and its live deck (the game's own drawCarrier: the painted ship, the parked planes,
+   the crew, the lights, the wrecked guns) drawn into the 3D page's canvas with the carrier's centre at the canvas centre */
+B.carrier = () => { const C = world.carrier; if (!C || C.gone) return null; return { x: C.x, y: C.y, wy: C.y - world.scroll, s: C.s, t: C.t, fly: !!C.fly, over: !!C.over }; };
+B.drawCarrier = (A, cw, ch) => {
+  const C = world.carrier; if (!C || C.gone) return false;
+  const keep = ctx; ctx = A; A.setTransform(1, 0, 0, 1, 0, 0); A.clearRect(0, 0, cw, ch); A.imageSmoothingEnabled = false;
+  A.save(); A.translate(cw / 2 - Math.round(C.x), ch / 2 - Math.round(C.y));
+  try { drawCarrier(); } catch (err) { if (B.warn.length < 20) B.warn.push('carrier: ' + err.message); } finally { A.restore(); ctx = keep; }
+  return true;
+};
+B.CV = { GUNS: CV.GUNS, BOW: CV.BOW };
 /* the standard Feuervogel, level flight (the game builds it at boot; the 3D page lofts its model from these pixels) */
 B.shipSprite = () => { const s = SPR.playerSet[1]; return { c: s.c, w: s.w, h: s.h }; };
 B.houses = p => chunkHouses.get(p) || null;
@@ -65,7 +76,7 @@ B.info = () => {
     level: S ? S.level : 0, tod: (S && S.timeOfDay) || 'day', night: !!(S && S.timeOfDay === 'night') || (world.nightF || 0) > 0.5,
     results: !!(app.results || app.congrats), score: run.score, lives: run.lives, bombs: run.bombs,
     boss: world.enemies.some(e => e.type === 'boss' && !e.dying),
-    p: p ? { x: p.x, y: p.y, dead: !!p.dead, inv: p.inv | 0, out: !!p.out } : null,
+    p: p ? { x: p.x, y: p.y, dead: !!p.dead, inv: p.inv | 0, out: !!p.out, alt: p.alt === undefined ? 1 : p.alt, deck: !!p.deck } : null,
   };
 };
 /* the ground: the game's chunk canvases (CH rows each, chunk p covers world rows -p*CH ... -p*CH + CH - 1; screen y = world y + scroll) */
@@ -99,7 +110,7 @@ B.drawAtlas = A => {
       if (hd) { A.translate(Math.round(e.x), Math.round(e.y)); A.rotate(-hd); A.translate(-Math.round(e.x), -Math.round(e.y)); }
       try { if (boss) drawBoss(e); else drawEnemy(e); } catch (err) { if (B.warn.length < 20) B.warn.push(e.type + ': ' + err.message); }
       A.restore();
-      out.push({ id: e.__fv, type: e.type, x: e.x, y: e.y, wy: e.y - world.scroll, sx, sy, s, boss, ground: !!e.ground, surface: !!e.surface, air: boss ? !!e.air && e.phase !== 'parked' && e.phase !== 'spool' : !e.ground && !e.surface, dying: !!e.dying, hw: e.hw, hh: e.hh, hd });
+      out.push({ id: e.__fv, type: e.type, x: e.x, y: e.y, wy: e.y - world.scroll, sx, sy, s, boss, ground: !!e.ground, surface: !!e.surface, air: boss ? !!e.air && e.phase !== 'parked' && e.phase !== 'spool' : !e.ground && !e.surface, dying: !!e.dying, hw: e.hw, hh: e.hh, hd, onCv: e.type === 'cgun' ? 'gun' : e.type === 'cparked' || e.type === 'cfighter' ? 'deck' : null, cvAir: e.type === 'cfighter' ? e.air || 0 : 0 });
     }
   } finally { ctx = keep; W = keepW; }
   return out;
