@@ -26,7 +26,7 @@ self.addEventListener('fetch', e => {
   if (url.origin !== location.origin) return; // leaderboard and other sites always go to the network
   // The game page: try the network first so updates arrive, fall back to the stored copy offline
   // (only the game's own page: another page of the site, such as the Vogelfrei demo in tools/, goes to the network and is never stored as the game)
-  if (e.request.mode === 'navigate' && !/\/tools\//.test(url.pathname)) {
+  if (e.request.mode === 'navigate' && !/\/(tools|demos)\//.test(url.pathname)) { // (the tools' and demos' pages are not the game: never kept as its offline copy)
     e.respondWith(fetch(e.request).then(r => { const copy = r.clone(); caches.open(VERSION).then(c => c.put('index.html', copy)); return r; }).catch(() => caches.match('index.html')));
     return;
   }
