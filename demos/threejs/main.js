@@ -250,6 +250,8 @@ function resetGround() {
   for (const o of [...playRoot.children]) playRoot.remove(o);
   cards.clear(); boss3 = null; clouds.length = 0; rings.length = 0; fire.clear(); smoke.clear();
   if (ship) playRoot.add(ship);
+  if (carrier3) { carrier3.grp.visible = false; playRoot.add(carrier3.grp); } /* (built once, kept for the next level 1) */
+  cvGuns.clear();
 }
 
 /* ================= heights: from the plan's terrain kinds, or the colours of the older hand-made ground */
@@ -578,6 +580,68 @@ function cvSideTex() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+/* An anti-aircraft mount, in native carrier units, its barrels along +X (yaw: rotation.y = -the game's screen angle; pitch: rotation.z raises them).
+   heavy: the carrier's deck guns (the game's 'cgun', on the round sponsons): a twin open mount behind a curved shield, on a pedestal ring.
+   turret: the island's enclosed 10.5 cm twin turrets. light: a single 2 cm gun on a pedestal with a small shield, in the AA tubs. */
+const AAM = {
+  steel: new THREE.MeshStandardMaterial({ color: 0x8a9098, roughness: 0.55, metalness: 0.4, side: THREE.DoubleSide }),
+  dark: new THREE.MeshStandardMaterial({ color: 0x2e3238, roughness: 0.45, metalness: 0.6 }),
+  ring: new THREE.MeshStandardMaterial({ color: 0x4a4e56, roughness: 0.6, metalness: 0.4 }),
+};
+function aaMount(kind) {
+  const grp = new THREE.Group(), yaw = new THREE.Group(), pitch = new THREE.Group(); grp.add(yaw);
+  const steel = kind === 'heavy' ? AAM.steel.clone() : AAM.steel, dark = kind === 'heavy' ? AAM.dark.clone() : AAM.dark, tips = [];
+  /* (parts are gathered by parent and material and merged into one mesh each at the end: a mount costs three draws, not ten) */
+  const parts = new Map(), put = (g, m, x, y, z, par = yaw) => { const k = par.uuid + m.uuid; if (!parts.has(k)) parts.set(k, { par, m, gs: [] }); const q = g.index ? g.toNonIndexed() : g; q.translate(x, y, z); parts.get(k).gs.push(q); };
+  const barrel = (len, r, z, brake) => { put(new THREE.CylinderGeometry(r, r * 1.15, len, 8).rotateZ(-Math.PI / 2), dark, len / 2, 0, z, pitch);
+    if (brake) put(new THREE.CylinderGeometry(r * 1.6, r * 1.6, 1, 8).rotateZ(-Math.PI / 2), dark, len, 0, z, pitch);
+    const t = new THREE.Object3D(); t.position.set(len + 0.6, 0, z); pitch.add(t); tips.push(t); };
+  if (kind === 'heavy') {
+    put(new THREE.CylinderGeometry(5.2, 5.6, 1.2, 20), AAM.ring, 0, 0.6, 0, grp);
+    put(new THREE.CylinderGeometry(3.6, 4.2, 2.2, 16), steel, 0, 2.3, 0);
+    put(new THREE.CylinderGeometry(4.6, 4.6, 3.4, 16, 1, true, Math.PI / 2 - 0.9, 1.8), steel, 0, 2.9, 0); /* (the shield: an arc round the front, +X) */
+    put(new THREE.BoxGeometry(2.2, 1.6, 3.6), steel, -2.6, 2.6, 0);
+    pitch.position.set(1.2, 3.2, 0); pitch.rotation.z = 0.55; yaw.add(pitch);
+    barrel(9, 0.45, -1.1, true); barrel(9, 0.45, 1.1, true);
+  } else if (kind === 'turret') {
+    put(new THREE.CylinderGeometry(3.2, 3.4, 0.8, 14), AAM.ring, 0, 0.4, 0, grp);
+    const g = new THREE.BoxGeometry(6.4, 2.6, 5.4); const p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0 && p.getX(i) > 0) p.setX(i, p.getX(i) - 1.4); g.computeVertexNormals(); /* (the house slopes back at its front) */
+    put(g, steel, 0, 2.1, 0);
+    pitch.position.set(2.4, 2.2, 0); pitch.rotation.z = 0.42; yaw.add(pitch);
+    barrel(8, 0.42, -1.1, false); barrel(8, 0.42, 1.1, false);
+  } else {
+    put(new THREE.CylinderGeometry(0.9, 1.3, 1.8, 8), AAM.ring, 0, 0.9, 0, grp);
+    put(new THREE.BoxGeometry(0.4, 2, 2.8), steel, 1.1, 2.4, 0);
+    pitch.position.set(0, 2.2, 0); pitch.rotation.z = 0.6; yaw.add(pitch);
+    put(new THREE.BoxGeometry(2.4, 1, 1), dark, 0.2, 0, 0, pitch);
+    barrel(5, 0.22, 0, false);
+  }
+  for (const { par, m, gs } of parts.values()) {
+    const n = gs.reduce((a, g) => a + g.attributes.position.count, 0), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3); let o = 0;
+    for (const g of gs) { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); o += g.attributes.position.count; g.dispose(); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    const mesh = new THREE.Mesh(geo, m); mesh.castShadow = kind !== 'light'; mesh.receiveShadow = true; par.add(mesh);
+  }
+  return { grp, yaw, pitch, tips, mats: kind === 'heavy' ? [steel, dark] : null, kind };
+}
+/* the game's deck guns, one 3D mount each: on the sponson, turned to the game's aim (e.ga), white when hit, a muzzle flash when it fires */
+const cvGuns = new Map();
+function cvGunFrame(e, C) {
+  let g = cvGuns.get(e.id);
+  if (!g) { g = aaMount('heavy'); playRoot.add(g.grp); cvGuns.set(e.id, g); g.cd = e.cd; }
+  g.grp.position.set(X3(e.x), (CV_DT - 2) * C.s, e.wy); g.grp.scale.setScalar(C.s);
+  g.yaw.rotation.y = -e.ga;
+  const hot = e.hit > 0 ? 0.9 : 0; for (const m of g.mats) { m.emissive.setScalar(hot); }
+  if (e.cd > g.cd + 5) { /* (its cooldown has just been reset: it fired) */
+    const v = new THREE.Vector3();
+    for (const t of g.tips) { t.getWorldPosition(v); for (let i = 0; i < 6; i++) fire.add({ x: v.x, y: v.y, z: v.z, vx: Math.cos(e.ga) * rnd(0.4, 1.4) + rnd(-0.3, 0.3), vy: rnd(0.1, 0.7), vz: Math.sin(e.ga) * rnd(0.4, 1.4) + rnd(-0.3, 0.3), life: rnd(6, 12), s0: 3, s1: 1, c: sparkCol, drag: 0.85 });
+      smoke.add({ x: v.x, y: v.y, z: v.z, vx: Math.cos(e.ga) * 0.3, vy: 0.2, vz: Math.sin(e.ga) * 0.3, life: rnd(30, 50), s0: 3, s1: 10, c: smokeCol(lvNight), drag: 0.96 }); }
+    flash(v.x + W / 2, v.z, v.y - 6, 1800, 8);
+  }
+  g.cd = e.cd;
+}
+function cvGunsSweep(seen) { for (const [id, g] of cvGuns) if (!seen.has(id)) { playRoot.remove(g.grp); cvGuns.delete(id); } }
+
 function carrierModel() {
   const tops = { p: [], uv: [] }, sides = { p: [], c: [] }, hullS = { p: [], uv: [] };
   const TUV = (u, v) => [(CV_CW / 2 + u) / CV_CW, 1 - (CV_CH / 2 + v) / CV_CH];
@@ -616,8 +680,7 @@ function carrierModel() {
   /* the island, to starboard: platforms fore and aft with the twin 10.5 cm mounts, the long block, the bridge with its wings */
   const I = CV_DT;
   box(40, -92, 54, -66, I, I + 5); box(40, 34, 54, 56, I, I + 5);
-  for (const v of [-86, -74]) box(42, v - 4, 51, v + 4, I + 5, I + 8);
-  for (const v of [40, 50]) box(42, v - 4, 51, v + 4, I + 5, I + 8);
+  for (const v of [-86, -74, 40, 50]) box(43, v - 3.5, 50, v + 3.5, I + 5, I + 6, COL.dark); /* (the twin mounts' barbettes: their turrets are aaMount's, below) */
   box(40, -62, 56, 32, I, I + 10, COL.grey, [I + 6.5, I + 7.5]);
   box(41, -58, 55, -40, I + 10, I + 16, COL.grey, [I + 13.5, I + 15]);
   box(38, -54, 41, -50, I + 13, I + 14.5); box(55, -54, 58, -50, I + 13, I + 14.5);
@@ -638,13 +701,14 @@ function carrierModel() {
   add(new THREE.CylinderGeometry(0.55, 0.8, 26, 8), steel, 48, I + 31, -41);
   add(new THREE.BoxGeometry(20, 0.5, 0.6), steel, 48, I + 38, -41);
   add(new THREE.CylinderGeometry(2.2, 2, 1.6, 10), steel, 48, I + 32, -41);
-  /* the twin mounts' barrels, fore pointing forward, aft pointing aft; the AA guns' barrels on the tubs */
-  const brl = new THREE.CylinderGeometry(0.45, 0.45, 8, 6).rotateX(Math.PI / 2), dk = new THREE.MeshStandardMaterial({ color: 0x3a3e44, roughness: 0.5, metalness: 0.5 });
-  for (const v of [-86, -74]) for (const u of [44.5, 48.5]) add(brl, dk, u, I + 7, v - 7);
-  for (const v of [40, 50]) for (const u of [44.5, 48.5]) add(brl, dk, u, I + 7, v + 7);
+  /* the guns that turn: the island's four 10.5 cm twin turrets (fore ones facing the bow, aft ones the stern) and a light 2 cm gun in every
+     AA tub along both deck edges; all of them track the Feuervogel (carrierFrame) */
+  const mounts = [];
+  for (const v of [-86, -74, 40, 50]) { const m = aaMount('turret'); m.grp.position.set(46.5, I + 6, v); m.yaw.rotation.y = v < 0 ? Math.PI / 2 : -Math.PI / 2; grp.add(m.grp); mounts.push(Object.assign(m, { u: 46.5, v, turn: 0.035 })); }
+  for (const v of [-100, -20, 44, 90, 140]) if (cvDeckW(v) >= 42) for (const sg of [-1, 1]) { const m = aaMount('light'); m.grp.position.set(CVM + sg * 47, CV_DT - 1, v); m.yaw.rotation.y = sg < 0 ? Math.PI : 0; grp.add(m.grp); mounts.push(Object.assign(m, { u: CVM + sg * 47, v, turn: 0.09 })); }
   grp.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   playRoot.add(grp);
-  return { grp, vis: false };
+  return { grp, vis: false, mounts };
 }
 let carrier3 = null;
 function carrierFrame() {
@@ -655,6 +719,11 @@ function carrierFrame() {
   cvTex.repeat.set(C.s, C.s); cvTex.offset.set((1 - C.s) * 0.5, (1 - C.s) * 0.5);
   carrier3.grp.visible = true; carrier3.grp.position.set(X3(C.x), 0, C.wy); carrier3.grp.scale.setScalar(C.s);
   carrier3.C = C;
+  const p = info.p;
+  if (p) for (const m of carrier3.mounts) { /* (each turns toward the Feuervogel at its own pace) */
+    const want = Math.atan2((p.y - C.y) / C.s - m.v, (p.x - C.x) / C.s - m.u), cur = -m.yaw.rotation.y;
+    let d = want - cur; d = Math.atan2(Math.sin(d), Math.cos(d)); m.yaw.rotation.y = -(cur + clamp(d, -m.turn, m.turn));
+  }
   return C;
 }
 
@@ -825,6 +894,7 @@ function draw() {
         continue;
       }
     }
+    if (e.onCv === 'gun' && CV) { cvGunFrame(e, CV); continue; }
     let c = cards.get(e.id);
     if (c && (c.sx !== e.sx || c.sy !== e.sy || c.s !== e.s)) { playRoot.remove(c.grp); c = null; }
     if (!c) { c = cardFor(e); cards.set(e.id, c); }
@@ -834,6 +904,7 @@ function draw() {
     c.grp.rotation.y = -e.hd;
   }
   for (const [id, c] of cards) if (!seen.has(id)) { playRoot.remove(c.grp); cards.delete(id); }
+  cvGunsSweep(seen);
   if (boss3 && !bossE) { boss3.sink = Math.max(boss3.sink, 0.01); boss3.grp.position.y -= 0.05; if (boss3.grp.position.y < -14) { playRoot.remove(boss3.grp); boss3 = null; } }
   /* the ship */
   const p = info.p;
@@ -912,4 +983,4 @@ requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, get boss3() { return boss3; }, get ship() { return ship; }, get carrier3() { return carrier3; }, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw };
+window.__fv3 = { opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, get boss3() { return boss3; }, get ship() { return ship; }, get carrier3() { return carrier3; }, cvGuns, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw };
