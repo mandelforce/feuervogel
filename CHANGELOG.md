@@ -1,6 +1,17 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Three.js demo, the road vehicles in 3D (owner: "Road vehicles"). The truck, the fuel truck, the armoured car, the staff car and the motorcycle with its sidecar are 3D models instead of cards, each lofted from its own nose-south art (the Enigma Run's).
+  - **Shape:** each is cut along its length into what it is.
+    - The truck: its load bed under an arched canvas, then the cab and the bonnet.
+    - The fuel truck: its rounded tank behind the same cab.
+    - The armoured car: a sloped hull with a raised turret and its gun forward.
+    - The staff car: an open body, the seats low and the windscreen up.
+    - The motorcycle is lofted whole, its rider and sidecar standing up.
+  - **Wheels:** the art's wheels (the dark bulges past the body's sides) are cut out of it and made round wheels on a dark chassis, the body riding above them.
+  - **Motion:** each follows the game's heading and the ground's slope, bounces a little when moving, and goes white when hit.
+  - **The showroom** has a ROAD VEHICLES group (43 models in all).
+  - **Tests:** `tests/threejs-demo.mjs` (now 58 checks) spawns one of each. It checks that each is a 3D model standing up (the four with wheels on round ones), turns to the game's heading, and goes from the scene with the game's.
 - Three.js demo, the ground defences in 3D (owner: "Do ground defenses next"). Every defence the Enigma campaign has is a 3D model instead of stacked cards, built from the game's live art (the Enigma Run's own where it has it): the flak guns (1, 2 and 4 barrels, and the Enigma Run's twin flak), the bunker, the AA fort, the armoured cupola, the missile site, the artillery piece, the pop-up turret, the searchlight and the radar.
   - **The bases:** each base is its art lofted by what each pixel shows. Sandbags stand up, crates and kit half as high, and the pit's floor and the dark gun rings stay low. Concrete stands as a block; the AA fort is the 14 px tower the game extrudes it as, with its command hub raised and its corner pits sunk; its four guns sit in domed turrets like the cupola's (revised, owner: "The AA tower turrets should get a rounded turret hull"). Its sides are painted as concrete (owner: "Give me options for the side painting of the fort. Make it more like concrete"): weathered concrete in the deck's grey warmed toward a concrete's, with stains from the parapet, a damp plinth, two observation slits and the hazard stripe kept as a band along the top (chosen from four styles, owner: "Keep the weathered bunker style with the slits").
   - **The guns:** the mount is lofted from the game's gun art, the barrels cut out and made round. The barrels below the mount (every row from the muzzle up with no light pixel in it) are cut out of the art, so they don't also lie flat in the lofted mount (revised, owner: "Here the turrets are down and now exist twice"); drawn as one dark block, they are told apart by their tips on the muzzle row (the flak's two and four, the twin flak's two). The AA guns are raised to the sky, the cannon near level. Each turns to the game's aim (the AA fort's four each to its own), recoils with `e.rc`, and leaves a stub when shot off.

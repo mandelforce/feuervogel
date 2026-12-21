@@ -263,7 +263,7 @@ function resetGround() {
   cards.clear(); boss3 = null; clouds.length = 0; rings.length = 0; fire.clear(); smoke.clear();
   if (ship) playRoot.add(ship);
   if (carrier3) { carrier3.grp.visible = false; playRoot.add(carrier3.grp); } /* (built once, kept for the next level 1) */
-  cvGuns.clear(); planes.clear(); tanks.clear(); trains.clear(); boats.clear(); defs.clear(); wrecks.length = 0;
+  cvGuns.clear(); planes.clear(); tanks.clear(); trains.clear(); boats.clear(); defs.clear(); rvs.clear(); wrecks.length = 0;
 }
 
 /* ================= heights: from the plan's terrain kinds, or the colours of the older hand-made ground */
@@ -1367,6 +1367,96 @@ function defFrame(e) {
 }
 function defsSweep(seen) { for (const [id, o] of defs) if (!seen.has(id)) { playRoot.remove(o.grp); defs.delete(id); } }
 
+/* ================= the road vehicles: the truck, the armoured car, the motorcycle and sidecar, the staff car and the fuel truck, lofted
+   from their own nose-south art (the game's sprites, the Enigma Run's own) at their real proportions, in 3D
+   Each is cut along its length into what it is: the truck's canvas-covered load bed (an arched tarp), its cab and bonnet; the fuel
+   truck's tank; the armoured car's sloped hull, its turret and gun; the staff car's open body, its seats low, its windscreen up. The art's
+   wheels (the dark bulges past the body's sides) are cut out of it and made round wheels on axles under a dark chassis, the body riding
+   above them; the motorcycle is lofted whole, rider and sidecar standing up. They follow e.hd and the ground's slope, bounce a little when
+   moving, and go white when hit. Sizes in the art's own pixels, as everything else. */
+const rvKit = new Map(), rvs = new Map();
+const tyreMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1c, roughness: 0.92 }), hubMat = new THREE.MeshStandardMaterial({ color: 0x5a5c58, roughness: 0.6, metalness: 0.4 });
+/* per type: the parts along its length (t from the back, 0, to the nose, 1: [t0, t1, height, arch]), the wheels' share of the length */
+const RV = {
+  truck: { secs: [[0, 0.6, 9.4, 0.22], [0.6, 0.79, 7.6, 0.08], [0.79, 0.83, 6.2, 0], [0.83, 1, 4.6, 0.12]], clear: 2.2 },
+  ftruck: { secs: [[0, 0.61, 8.2, 0.4], [0.61, 0.79, 7.6, 0.08], [0.79, 0.83, 6.2, 0], [0.83, 1, 4.6, 0.12]], clear: 2.2 },
+  acar: { secs: [[0, 0.1, 4.6, 0.1], [0.1, 0.78, 5.6, 0.1], [0.78, 1, 5.6, 0.1]], glacis: [0.78, 3.4], tur: [0.12, 0.42, 8.8], gun: [0.42, 0.92], clear: 1.8 },
+  staff: { secs: [[0, 1, 4.2, 0]], open: true, smooth: true, clear: 1.6 },
+  moto: { whole: true, smooth: true, clear: 0 },
+};
+function rvKitFor(key) {
+  if (rvKit.has(key)) return rvKit.get(key);
+  const R = RV[key], s = B.rvSprite(key); if (!R || !s) { rvKit.set(key, null); return null; }
+  const P = artPx(s); let top = P.h, bot = -1;
+  const rows = []; for (let j = 0; j < P.h; j++) { let l = -1, r = -1; for (let i = 0; i < P.w; i++) if (pxOn(P, i, j)) { if (l < 0) l = i; r = i; } rows.push({ l, r, n: l < 0 ? 0 : r - l + 1 }); if (l >= 0) { top = Math.min(top, j); bot = Math.max(bot, j); } }
+  const L = bot - top + 1, cz = P.h / 2, cx = P.w / 2, tOf = j => (j + 0.5 - top) / L, K = { key, R, L, hit: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.8 }) };
+  const mk = tex => new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8, metalness: 0.1, envMapIntensity: 0.4 });
+  /* the body's own width: the narrowest of the full rows; rows wider than it carry the wheels, cut out of the art */
+  const full = rows.filter(q => q.n > 0).map(q => q.n).sort((a, b) => a - b), bw = full[Math.floor(full.length * 0.3)] || P.w;
+  const wheels = [];
+  if (!R.whole) {
+    let runs = [], cur = null;
+    for (let j = top; j <= bot; j++) { const wide = rows[j].n > bw + 1; if (wide && !cur) cur = { a: j, b: j, l: rows[j].l, r: rows[j].r }; else if (wide) { cur.b = j; cur.l = Math.min(cur.l, rows[j].l); cur.r = Math.max(cur.r, rows[j].r); } else if (cur) { runs.push(cur); cur = null; } }
+    if (cur) runs.push(cur);
+    runs = runs.filter(q => q.b - q.a >= 1);
+    const mid = rows.slice(top, bot + 1).filter(q => q.n === bw)[0] || rows[top + (L >> 1)], bl = mid.l, br = mid.r;
+    for (const q of runs) { /* (the bulges past the body's sides go; the wheel is set where they were) */
+      for (let j = q.a; j <= q.b; j++) { P.x.clearRect(0, j, bl, 1); P.x.clearRect(br + 1, j, P.w - br - 1, 1); }
+      wheels.push({ z: (q.a + q.b + 1) / 2 - cz, r: Math.min((q.b - q.a + 1) / 2 + 0.3, L * 0.1), xl: bl - cx, xr: br + 1 - cx });
+    }
+    if (!wheels.length) for (const t of [0.2, 0.8]) wheels.push({ z: top + t * L - cz, r: L * 0.08, xl: bl - cx, xr: br + 1 - cx });
+    K.bl = bl - cx; K.br = br + 1 - cx;
+  }
+  const W2 = (K.br - K.bl) / 2 || P.w / 4, xm = ((K.br || 0) + (K.bl || 0)) / 2;
+  let height;
+  if (R.whole) { /* the motorcycle: its wheels and frame low, the rider and the sidecar's body up */
+    height = (i, j, e) => { const l = pxLum(P, i, j); return l < 40 ? 2.6 : l > 120 ? 5.4 : 3.8; };
+  } else height = (i, j, e) => {
+    const t = tOf(j), sec = R.secs.find(q => t >= q[0] && t < q[1]) || R.secs[R.secs.length - 1], u = clamp((i + 0.5 - cx - xm) / W2, -1, 1);
+    let h = sec[2] * (1 - sec[3] * u * u); if (R.glacis && t > R.glacis[0]) h = lerp(h, R.glacis[1], (t - R.glacis[0]) / (1 - R.glacis[0])); if (e <= 1) h *= 0.92;
+    if (R.open) { const l = pxLum(P, i, j), [r0, g0, b0] = defAt(P, i, j); if (b0 > r0 + 40 && b0 > 150) h = 6.2; else if (e > 1) h = 2.6; }
+    if (R.tur && t >= R.tur[0] && t < R.tur[1] && Math.abs(u) < 0.66) h = R.tur[2] * (Math.abs(u) > 0.5 || t < R.tur[0] + 0.04 || t > R.tur[1] - 0.04 ? 0.88 : 1);
+    return h;
+  };
+  if (R.smooth) { /* (the open car's seats and the motorcycle's rider: their heights eased into their neighbours', no spikes) */
+    const h0 = new Float32Array(P.w * P.h), h1 = new Float32Array(P.w * P.h), E = (i, j) => { let d = 4; for (let k = 1; k <= 4; k++) if (!pxOn(P, i - k, j) || !pxOn(P, i + k, j) || !pxOn(P, i, j - k) || !pxOn(P, i, j + k)) { d = k - 1; break; } return d; };
+    for (let j = 0; j < P.h; j++) for (let i = 0; i < P.w; i++) if (pxOn(P, i, j)) h0[j * P.w + i] = height(i, j, E(i, j));
+    for (let j = 0; j < P.h; j++) for (let i = 0; i < P.w; i++) { if (!pxOn(P, i, j)) continue; let a = 0, n = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) if (pxOn(P, i + di, j + dj)) { a += h0[(j + dj) * P.w + i + di] * (di || dj ? 1 : 2); n += di || dj ? 1 : 2; } h1[j * P.w + i] = a / n; }
+    const hs = h1; height = (i, j) => hs[j * P.w + i];
+  }
+  const body = loftSprite(P.c, P.w, P.h, height, { under: 0, sharp: true, rimIn: 2 });
+  K.body = body.geo; K.bodyMat = mk(body.tex);
+  const parts = [], hubs = [];
+  for (const w of wheels) for (const x of [w.xl + 0.6, w.xr - 0.6]) { parts.push(new THREE.CylinderGeometry(w.r, w.r, 1.6, 14).rotateZ(Math.PI / 2).translate(x, w.r, w.z)); hubs.push(new THREE.CylinderGeometry(w.r * 0.45, w.r * 0.45, 1.75, 10).rotateZ(Math.PI / 2).translate(x, w.r, w.z)); }
+  K.tyres = parts.length ? mergeGeo(parts) : null; K.hubs = hubs.length ? mergeGeo(hubs) : null;
+  K.lift = R.clear; /* (the body rides above its wheels; under it a dark chassis) */
+  if (!R.whole) K.chassis = new THREE.BoxGeometry(K.br - K.bl - 2.4, R.clear + 0.4, L * 0.86).translate(xm, (R.clear + 0.4) / 2, top + L / 2 - cz);
+  if (R.gun) { const z0 = top + R.gun[0] * L - cz, z1 = top + R.gun[1] * L - cz, len = z1 - z0; K.gun = new THREE.CylinderGeometry(0.55, 0.6, len, 8).rotateX(Math.PI / 2).translate(xm, R.clear + R.tur[2] * 0.82, z0 + len / 2); }
+  rvKit.set(key, K); return K;
+}
+function rvBuild(K) {
+  const grp = new THREE.Group(), tilt = new THREE.Group(), bodyG = new THREE.Group(), parts = [], add = (par, g, m, y = 0) => { const q = new THREE.Mesh(g, m); q.position.y = y; q.castShadow = q.receiveShadow = true; par.add(q); parts.push([q, m]); return q; };
+  grp.add(tilt); tilt.add(bodyG); bodyG.position.y = K.lift;
+  add(bodyG, K.body, K.bodyMat);
+  if (K.tyres) add(tilt, K.tyres, tyreMat); if (K.hubs) add(tilt, K.hubs, hubMat); if (K.chassis) add(tilt, K.chassis, tyreMat);
+  if (K.gun) add(tilt, K.gun, gunMat);
+  return { grp, tilt, bodyG, parts };
+}
+function rvHot(o, K, hot) { for (const [q, m] of o.parts) q.material = hot ? K.hit : m; }
+function rvFrame(e) {
+  const K = rvKitFor(e.rv); if (!K) return false;
+  let o = rvs.get(e.id);
+  if (!o || o.key !== e.rv) { if (o) playRoot.remove(o.grp); o = Object.assign(rvBuild(K), { key: e.rv }); playRoot.add(o.grp); rvs.set(e.id, o); }
+  const c = Math.cos(e.hdT), sn = Math.sin(e.hdT), hl = K.L * 0.4, g = (dx, dy) => Math.max(hAt(e.x + dx, e.wy + dy), 0.3);
+  const hf = g(c * hl, sn * hl), hb = g(-c * hl, -sn * hl), hr = g(-sn * 5, c * 5), hL = g(sn * 5, -c * 5);
+  o.grp.position.set(X3(e.x), (hf + hb + hr + hL) / 4 - 0.1, e.wy); o.grp.rotation.y = Math.PI / 2 - e.hdT;
+  o.tilt.rotation.set(-Math.atan2(hf - hb, hl * 2) * 0.8, 0, Math.atan2(hr - hL, 10) * 0.8, 'XYZ');
+  const ph = (info.gf + e.id * 7) * 0.45; o.bodyG.position.y = K.lift + (e.moving ? Math.sin(ph) * 0.12 : 0); o.bodyG.rotation.z = e.moving ? Math.sin(ph * 0.7) * 0.015 : 0;
+  rvHot(o, K, e.hit > 0);
+  return true;
+}
+function rvsSweep(seen) { for (const [id, o] of rvs) if (!seen.has(id)) { playRoot.remove(o.grp); rvs.delete(id); } }
+
 /* ================= the ship, effects */
 let ship = null, shipBank = 0, lastPX = null;
 const rings = [], clouds = [];
@@ -1534,6 +1624,7 @@ function draw() {
     if (e.onCv && CV) alt = e.onCv === 'gun' ? (CV_DT - 2) * CV.s + 0.4 : lerp(CV_DT * CV.s + 0.4, FLY, Math.min(1, e.cvAir / 30)); /* (on the carrier: the guns on their sponsons, the planes on the deck until they climb away) */
     if (e.car && trainFrame(e)) { const c0 = cards.get(e.id); if (c0) { playRoot.remove(c0.grp); cards.delete(e.id); } continue; }
     if (e.def && defFrame(e)) { const c0 = cards.get(e.id); if (c0) { playRoot.remove(c0.grp); cards.delete(e.id); } continue; }
+    if (e.rv && rvFrame(e)) { const c0 = cards.get(e.id); if (c0) { playRoot.remove(c0.grp); cards.delete(e.id); } continue; }
     if (e.boat && boatFrame(e)) { const c0 = cards.get(e.id); if (c0) { playRoot.remove(c0.grp); cards.delete(e.id); } continue; }
     if (e.tank && tankFrame(e)) { const c0 = cards.get(e.id); if (c0) { playRoot.remove(c0.grp); cards.delete(e.id); } continue; }
     if (e.plane && planeFrame(e, e.air || e.onCv ? alt : alt + 0.6)) { const c0 = cards.get(e.id); if (c0) { playRoot.remove(c0.grp); cards.delete(e.id); } continue; }
@@ -1545,7 +1636,7 @@ function draw() {
   }
   for (const [id, c] of cards) if (!seen.has(id)) { playRoot.remove(c.grp); cards.delete(id); }
   cvGunsSweep(seen);
-  planesSweep(seen); tanksSweep(seen); trainsSweep(seen); boatsSweep(seen); defsSweep(seen); wrecksFrame();
+  planesSweep(seen); tanksSweep(seen); trainsSweep(seen); boatsSweep(seen); defsSweep(seen); rvsSweep(seen); wrecksFrame();
   if (boss3 && !bossE) { boss3.sink = Math.max(boss3.sink, 0.01); boss3.grp.position.y -= 0.05; if (boss3.grp.position.y < -14) { playRoot.remove(boss3.grp); boss3 = null; } }
   /* the ship */
   const p = info.p;
@@ -1621,9 +1712,9 @@ function loop(now) {
   keepChunks(2); hud(); draw();
 }
 if (SHOWROOM) import('./showroom.js').then(m => m.default({ THREE, scene, camera, renderer, composer, bloom, stage, sun, hemi, get B() { return B; }, get water() { return water; }, loadEl, loadText, resize,
-  loftSprite, playerModel, planeKitFor, tankKitFor, tankBuild, tankHot, trainKitFor, trainBuild, boatKitFor, boatBuild, boatHot, defKitFor, defBuild, defHot, lensMat, lensOff, carrierModel, aaMount, leviathan, setLook, M, atlas, actx, atlasTex, cvx, cvTex, CV_CW, CV_CH, CV_DT, playRoot, fire, smoke }));
+  loftSprite, playerModel, planeKitFor, tankKitFor, tankBuild, tankHot, trainKitFor, trainBuild, boatKitFor, boatBuild, boatHot, defKitFor, defBuild, defHot, rvKitFor, rvBuild, rvHot, lensMat, lensOff, carrierModel, aaMount, leviathan, setLook, M, atlas, actx, atlasTex, cvx, cvTex, CV_CW, CV_CH, CV_DT, playRoot, fire, smoke }));
 else requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, get boss3() { return boss3; }, get ship() { return ship; }, get carrier3() { return carrier3; }, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, defs, defKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw };
+window.__fv3 = { opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, get boss3() { return boss3; }, get ship() { return ship; }, get carrier3() { return carrier3; }, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw };
