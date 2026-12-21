@@ -75,6 +75,11 @@ export default function showroom(api) {
     const o = api.boatBuild(K);
     return { obj: o.grp, anim: t => { o.guns.forEach((g, i) => { g.t.rotation.y = Math.sin(t * 0.6 + i * 1.7) * 1.1; }); o.body.rotation.z = Math.sin(t * 1.1) * 0.025; o.grp.position.y = Math.sin(t * 1.4) * 0.12; } };
   };
+  const rv = key => () => {
+    const K = api.rvKitFor(key); if (!K) return null;
+    const o = api.rvBuild(K);
+    return { obj: o.grp, base: 0, anim: t => { o.bodyG.position.y = K.lift + Math.sin(t * 6) * 0.1; } };
+  };
   const def = key => () => {
     const K = api.defKitFor(key); if (!K) return null;
     const o = api.defBuild(K);
@@ -95,6 +100,11 @@ export default function showroom(api) {
     { key: 'heavy', group: 'PLANES', name: 'HEAVY FIGHTER', note: 'The twin-engined heavy fighter: engine nacelles raised on the wings, a propeller on each.', make: plane('heavy') },
     { key: 'bomber', group: 'PLANES', name: 'BOMBER', note: 'The four-engined bomber, a nacelle and a propeller for each engine. In the demo it banks with the game\'s own bank.', make: plane('bomber') },
     { key: 'sower', group: 'PLANES', name: 'SOWER', note: 'The Sower, lofted from its own art. In the demo it banks with the game\'s own bank.', make: plane('sower') },
+    { key: 'truck', group: 'ROAD VEHICLES', name: 'TRUCK', note: 'The Blitz: its load bed under an arched canvas, the cab and the bonnet, lofted from the Enigma Run\'s art; the art\'s wheels made round, the body riding above them on a dark chassis.', make: rv('truck') },
+    { key: 'ftruck', group: 'ROAD VEHICLES', name: 'FUEL TRUCK', note: 'The tanker: a rounded fuel tank behind the same cab.', make: rv('ftruck') },
+    { key: 'acar', group: 'ROAD VEHICLES', name: 'ARMOURED CAR', note: 'The armoured car: a sloped hull, its turret raised, the gun forward.', make: rv('acar') },
+    { key: 'staff', group: 'ROAD VEHICLES', name: 'STAFF CAR', note: 'The Kuebel: an open body, its seats low and its windscreen up.', make: rv('staff') },
+    { key: 'moto', group: 'ROAD VEHICLES', name: 'MOTORCYCLE AND SIDECAR', note: 'The Gespann: the motorcycle lofted whole, the rider and the sidecar standing up.', make: rv('moto') },
     { key: 'tank', group: 'TANKS', name: 'TANK', note: 'The light tank: a bevelled hull (its tracks swap frames as the game\'s do) and a domed turret that turns on its own.', make: tank('tank') },
     { key: 'htank', group: 'TANKS', name: 'HEAVY TANK', note: 'The heavy tank, hull and turret each lofted from its own art.', make: tank('htank') },
     { key: 'drillG', group: 'TANKS', name: 'DRILLING', note: 'The Enigma Run\'s Drilling, its three barrels the art\'s own.', make: tank('drillG') },

@@ -196,6 +196,26 @@ const gd = await page.evaluate(() => {
 check('the ground defences are 3D models, not cards (every kind)', gd.defs >= 11 && gd.models === gd.defs && gd.asCards === 0 && ['aatower', 'arty', 'bunker', 'flak', 'fortgun', 'popup', 'radar', 'sam', 'search'].every(k => gd.keys.includes(k)), gd);
 check("every defence's gun turns to the game's aim (the AA fort's four each its own), the radar and the searchlight too", gd.guns >= 12 && gd.gunErr < 0.01 && gd.antErr < 0.01 && gd.lampErr < 0.01 && gd.lampUp > 0, gd);
 check('the pop-up turret is risen when up, hidden in its hatch when down; defences the game drops go from the scene', gd.popY > -2 && gd.downVis === false && gd.left === 0, gd);
+
+/* the road vehicles: each a 3D model lofted from its own art, its wheels round, turned to the game's heading, gone with the game's */
+const rvt = await page.evaluate(() => {
+  const f = window.__fv3, sf = document.querySelector('iframe').contentWindow.__sf;
+  const ids = sf(`(() => { const c = vfCam(), wy = y => y - Math.floor(world.scroll), Z = { hp: 999, v: 0, __still: true };
+    for (const T of [ENT.truck, ENT.ftruck]) if (!T.__still) { const u = T.update; T.update = function (e) { if (e.__still) return groundPos(e); return u.call(this, e); }; T.__still = true; } /* (parked where they are put: off a route, the game's drive along it does not apply) */
+    const L = [['truck', 0.3], ['ftruck', 1.2], ['acar', 2.0], ['staff', 2.9], ['moto', 4.0]].map(([t, hd], k) => G(t, c + 40 + k * 40, wy(90), Object.assign({ hd }, Z)));
+    for (const e of L) world.enemies.push(e); return L; })()`);
+  f.step(1); f.draw();
+  const sc = document.createElement('canvas'); sc.width = sc.height = 1024;
+  const ents = f.B.drawAtlas(sc.getContext('2d')).filter(e => e.rv), out = { n: ents.length, keys: ents.map(e => e.rv).sort(), models: 0, asCards: 0, hdErr: 0, wheeled: 0, tall: 0 };
+  const dif = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+  for (const e of ents) { if (f.cards.has(e.id)) out.asCards++; const o = f.rvs.get(e.id); if (!o) continue; out.models++;
+    o.grp.updateMatrixWorld(true); const V = o.grp.position.constructor, p0 = o.grp.localToWorld(new V(0, 0, 0)), v = o.grp.localToWorld(new V(0, 0, 10)).sub(p0); out.hdErr = Math.max(out.hdErr, dif(Math.atan2(v.z, v.x), e.hdT));
+    const K = f.rvKitFor(e.rv); if (K.tyres) out.wheeled++; K.body.computeBoundingBox(); if (K.body.boundingBox.max.y + K.lift > 4) out.tall++; }
+  const mine = ids.map(e => e.__fv); for (const e of ids) e.dead = true; f.step(1); f.draw(); out.left = mine.filter(id => f.rvs.has(id)).length;
+  return out;
+});
+check('the road vehicles are 3D models, not cards (truck, fuel truck, armoured car, staff car, motorcycle)', rvt.n === 5 && rvt.models === 5 && rvt.asCards === 0 && rvt.tall === 5 && rvt.wheeled === 4, rvt);
+check("each road vehicle turns to the game's heading; the ones the game drops go from the scene", rvt.hdErr < 0.01 && rvt.left === 0, rvt);
 check('the bridge reports no drawing errors', fly.warn.length === 0, fly);
 
 /* the camera: the ship at the world's far left shows its far left, at the far right its far right */
@@ -291,7 +311,7 @@ const room = await page.evaluate(async () => {
   R.show(0); await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
   return { items: out, calls: R.renderer.info.render.calls, loading: document.getElementById('loading').style.display, warn: window.__fv3.B.warn.slice() };
 });
-const roomKeys = ['feuervogel', 'fighter', 'fighterL', 'pfeil', 'pfeilL', 'heavy', 'bomber', 'sower', 'tank', 'htank', 'drillG', 'drillS', 'buechseD', 'buechseN', 'loco', 'locoD', 'boxcar', 'ammocar', 'flatcar', 'tankcar', 'pt', 'destroyer', 'sub', 'flak1', 'flak2', 'flak4', 'flakZ', 'bunker', 'aatower', 'fortgun', 'sam', 'arty', 'popup', 'search', 'radar', 'flak', 'carrier', 'leviathan'];
+const roomKeys = ['feuervogel', 'fighter', 'fighterL', 'pfeil', 'pfeilL', 'heavy', 'bomber', 'sower', 'tank', 'htank', 'drillG', 'drillS', 'buechseD', 'buechseN', 'loco', 'locoD', 'boxcar', 'ammocar', 'flatcar', 'tankcar', 'truck', 'ftruck', 'acar', 'staff', 'moto', 'pt', 'destroyer', 'sub', 'flak1', 'flak2', 'flak4', 'flakZ', 'bunker', 'aatower', 'fortgun', 'sam', 'arty', 'popup', 'search', 'radar', 'flak', 'carrier', 'leviathan'];
 const tkp = await page.evaluate(() => ['tank', 'htank', 'drillG', 'buechseD'].map(k => { const K = window.__fv3.tankKitFor(k); return { k, len: K.len, deck: +K.deck.toFixed(2), guns: K.guns.length, r: K.guns.map(g => +g.r.toFixed(2)) }; }));
 check('the tanks stand at real proportions (deck at 0.3 of the hull length)', tkp.every(q => q.deck >= q.len * 0.28), tkp);
 check('their guns are barrels of their own (the Drilling has three, none thicker than the art)', tkp.find(q => q.k === 'drillG').guns === 3 && tkp.every(q => q.guns >= 1 && Math.max(...q.r) < 2), tkp);
