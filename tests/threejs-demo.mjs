@@ -432,13 +432,15 @@ const roomKeys = ['feuervogel', 'fighter', 'fighterL', 'pfeil', 'pfeilL', 'heavy
 /* the models built by hand (models.js): as large as the sprites they replace (so what is hit is what is seen), nose and gun forward, sound geometry */
 const hm = await page.evaluate(() => {
   const f = window.__fv3, B = f.B, out = {}, art = s => { const d = s.c.getContext('2d').getImageData(0, 0, s.w, s.h).data; let l = s.w, r = -1, t = s.h, b = -1; for (let j = 0; j < s.h; j++) for (let i = 0; i < s.w; i++) if (d[(j * s.w + i) * 4 + 3] >= 128) { l = Math.min(l, i); r = Math.max(r, i); t = Math.min(t, j); b = Math.max(b, j); } return [r - l + 1, b - t + 1]; };
-  const T = B.tankSprites('tank'), L = { fighter: [f.planeKitFor('fighter'), B.planeSprite('fighter')], fighterL: [f.planeKitFor('fighterL'), B.planeSprite('fighterL')], tank: [f.tankKitFor('tank'), T.h0], truck: [f.rvKitFor('truck'), B.rvSprite('truck')], pt: [f.boatKitFor('pt'), B.boatSprites('pt').hull], destroyer: [f.boatKitFor('destroyer'), B.boatSprites('destroyer').hull] };
-  for (const k in L) { const [K, s] = L[k], a = art(s), gs = [K.geo, K.hull, k === 'tank' ? K.wheels : null, K.body, K.tyres, K.sup, K.fit, K.tur, K.gun].filter(g => g && g.attributes), lo = [9e9, 9e9], hi = [-9e9, -9e9]; let bad = 0, tris = 0;
+  const T = B.tankSprites('tank'), L = { fighter: [f.planeKitFor('fighter'), B.planeSprite('fighter')], tank: [f.tankKitFor('tank'), T.h0], truck: [f.rvKitFor('truck'), B.rvSprite('truck')], pt: [f.boatKitFor('pt'), B.boatSprites('pt').hull], destroyer: [f.boatKitFor('destroyer'), B.boatSprites('destroyer').hull] };
+  for (const k of ['fighterL', 'pfeil', 'pfeilL', 'heavy', 'bomber', 'sower']) L[k] = [f.planeKitFor(k), B.planeSprite(k)];
+  for (const k of ['htank', 'drillG', 'drillS', 'buechseD', 'buechseN']) L[k] = [f.tankKitFor(k), B.tankSprites(k).h0];
+  for (const k in L) { const [K, s] = L[k], a = art(s), gs = [K.geo, K.hull, K.hullMat && K.hullMat.length ? K.wheels : null, K.body, K.tyres, K.sup, K.fit, K.tur, K.gun].filter(g => g && g.attributes), lo = [9e9, 9e9], hi = [-9e9, -9e9]; let bad = 0, tris = 0;
     for (const g of gs) { tris += g.attributes.position.count / 3; for (const n of ['position', 'normal']) for (const v of g.attributes[n].array) if (!isFinite(v)) bad++; if (g === K.tur || g === K.gun) continue; g.computeBoundingBox(); const q = g.boundingBox; lo[0] = Math.min(lo[0], q.min.x); hi[0] = Math.max(hi[0], q.max.x); lo[1] = Math.min(lo[1], q.min.z); hi[1] = Math.max(hi[1], q.max.z); }
     out[k] = { w: +(hi[0] - lo[0]).toFixed(1), l: +(hi[1] - lo[1]).toFixed(1), art: a, bad, tris }; }
   return out;
 });
-check('the models built by hand are as large as the art they replace, and sound', Object.values(hm).every(o => o.bad === 0 && o.tris > 500 && Math.abs(o.w - o.art[0]) <= 2.6 && Math.abs(o.l - o.art[1]) <= 3.5), hm);
+check('the models built by hand (every plane and tank, the truck, the boats) are as large as the art they replace, and sound', Object.keys(hm).length === 16 && Object.values(hm).every(o => o.bad === 0 && o.tris > 500 && Math.abs(o.w - o.art[0]) <= 2.6 && Math.abs(o.l - o.art[1]) <= 3.5), hm);
 
 const tkp = await page.evaluate(() => ['tank', 'htank', 'drillG', 'buechseD'].map(k => { const K = window.__fv3.tankKitFor(k); return { k, len: K.len, deck: +K.deck.toFixed(2), guns: K.guns.length, r: K.guns.map(g => +g.r.toFixed(2)) }; }));
 check('the tanks stand at real proportions (deck at 0.3 of the hull length)', tkp.every(q => q.deck >= q.len * 0.28), tkp);

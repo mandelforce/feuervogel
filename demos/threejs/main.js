@@ -12,8 +12,8 @@
      shots, bullets   the game's own drawing (an overlay at the flying height), glowing
      the carrier      Enigma level 1's start, the Graf Zeppelin lofted in 3D from the game's outlines, its live deck on top
      the ship         the standard Feuervogel, lofted in 3D from the game's own sprite; explosions, smoke, flashes, the Nova from the game's own events
-     by hand          the fighter, the tank, the truck, the PT boat, the destroyer: models of their own (models.js), in the sprites' size and colours; the others are
-                      lofted from their sprites until they are rebuilt
+     by hand          the planes, the tanks, the truck, the PT boat, the destroyer: models of their own (models.js, with the style they share), in the sprites' size
+                      and colours; the others are lofted from their sprites until they are rebuilt
      ships            boats lofted in 3D; the submarine's own model and its dive, and every ship going down (sea3d.js); the clouds at the top edge (haze.js)
    The showroom (?showroom, showroom.js): every 3D model so far on a turntable, from these same builders, the game started but not played.
    Coordinates: x across the 448 px world, wy = screen y - scroll (the ground's own rows, down the screen positive). In 3D: X = x - 224, Z = wy. */
@@ -24,7 +24,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { makeSea, seaField, SHIPS, RINGS, SEA_LAYER } from './water.js';
 import { subKit, subPose, under, underTime, createWrecks, wreckMats } from './sea3d.js';
-import { fighterKit, tankKit as tankModel, truckKit, shipKit } from './models.js';
+import { fighterKit, pfeilKit, heavyKit, bomberKit, sowerKit, tankKit as tankModel, heavyTankKit, drillingKit, buechseKit, truckKit, shipKit } from './models.js';
 import { createHaze } from './haze.js';
 import { createLand, landGeos } from './land.js';
 import { createHud } from './hud.js';
@@ -849,29 +849,16 @@ function carrierFrame() {
   return C;
 }
 
-/* ================= the planes: every plane type lofted from its own nose-south art (the game's sprite), then flown in 3D
+/* ================= the planes: every plane type a model of its own (models.js), nose at +z as the game's nose-south art, flown in 3D
    Turned to the game's heading in one smooth turn (the game steps its art in 16, 32 or 64 headings), rolled into its turns (or by the
    game's own bank, for the bombers and the Sower), its propellers turning where the game draws them; white when hit; a fighter shot down
    spirals down trailing smoke. One mesh a plane and one for its propellers: fewer draws than the stacked cards they replace. */
 const planeKit = new KitMap('plane'), planes = new Map();
 const propMat = new THREE.MeshBasicMaterial({ color: 0xdcdcd2, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false });
-function planeKitFor(key) {
-  if (planeKit.has(key)) return planeKit.get(key);
-  if (key === 'fighter' || key === 'fighterL') { const K = fighterKit(key === 'fighterL'); planeKit.set(key, K); return K; } /* (built by hand: models.js) */
-  const sp = B.planeSprite(key); if (!sp) { planeKit.set(key, null); return null; }
-  const props = B.planeProps(key), cy = sp.h / 2 - 0.5;
-  const { geo, tex, S: PS } = loftSprite(sp.c, sp.w, sp.h, (i, j, e, S) => {
-    const span = S.r - S.l + 1, fw = Math.max(2, span * 0.1), fh = Math.max(1.5, span * 0.085), t = clamp((j - S.top) / Math.max(1, S.bot - S.top), 0, 1);
-    let hgt = 0.25 + e * 0.16 + Math.sqrt(Math.max(0, 1 - ((i - S.cx) / fw) ** 2)) * fh * Math.sqrt(Math.sin(Math.PI * (0.08 + 0.84 * t)));
-    for (const [ox, oy] of props) if (ox) { const k = 1 - ((i - S.cx - ox) / 2.2) ** 2; if (k > 0 && j > cy + oy - 9 && j <= cy + oy) hgt += Math.sqrt(k) * 1.3; } /* (the engine nacelles) */
-    return hgt;
-  });
-  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, metalness: 0.1, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0, envMapIntensity: 0.45 });
-  const matHit = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45, metalness: 0.2, emissive: 0xffffff, emissiveIntensity: 0.9 });
-  let pg = null;
-  if (props.length) { const pos = []; for (const [ox, oy, r] of props) { const c = new THREE.CircleGeometry(r, 14).toNonIndexed(); c.translate(ox, 0.3, oy + 0.5); pos.push(...c.attributes.position.array); c.dispose(); }
-    pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); }
-  const K = { geo, mat, matHit, pg, tip: (PS.r - PS.l + 1) / 2 * 0.78 }; planeKit.set(key, K); return K; /* (tip: a wingtip's distance from the spine) */
+const PLANES = { fighter: () => fighterKit(false), fighterL: () => fighterKit(true), pfeil: () => pfeilKit(false), pfeilL: () => pfeilKit(true), heavy: heavyKit, bomber: bomberKit, sower: sowerKit };
+function planeKitFor(key) { /* (built by hand: models.js) { geo, mat, matHit, pg (the propellers' discs), tip (a wingtip's distance from the spine) } */
+  if (!planeKit.has(key)) planeKit.set(key, PLANES[key] ? PLANES[key]() : null);
+  return planeKit.get(key);
 }
 const vapCol = f => [0.9, 0.94, 1, 0.42 * (1 - f)];
 function planeFrame(e, alt) {
@@ -954,14 +941,9 @@ function planesSweep(seen) { for (const [id, o] of planes) if (!seen.has(id)) {
   if (o.lastCt >= 70 && !B.water(o.ex, o.ewy)) wreckAt(o.ex, o.ewy); /* gone after burning down to the ground: it hit, and its wreck burns there */
   playRoot.remove(o.grp); planes.delete(id); } }
 
-/* ================= the tanks: lofted from their own nose-south art (the game's sprites), at a tank's real proportions, in 3D
-   Built to a heavy tank's proportions (the Tiger I's: tracks a sixth of the hull's length high, the superstructure's deck at about 0.3 of
-   it, the turret another 0.15). The hull's art (its camouflage, hatches, grilles) covers its top: the dark columns down each side are the
-   tracks, a low run with rounded ends and road wheels along the outside; between them the superstructure stands up to the deck, its front
-   a sloped glacis. The turret is a box with sloped sides, the art on its roof; its gun is cut out of the art and made a round barrel (the
-   Drilling's three, each one) with a mantlet and a muzzle brake; a cupola on the roof. The hull follows e.hd, pitches and rolls with the
-   ground and swaps its two track frames as the game does; the turret turns on its own (e.ta). White when hit; a turret shot off leaves a
-   stub. Sizes in the art's own pixels, as everything else. */
+/* ================= the tanks: models of their own (models.js: tracks, hull and wheels, turret and guns), in 3D
+   The hull follows e.hd, pitches and rolls with the ground and swaps its two track frames as the game does; the turret turns on its own
+   (e.ta). White when hit; a turret shot off leaves a stub. Sizes in the game's art pixels, as everything else. */
 const tankKit = new KitMap('tank'), tanks = new Map();
 const stubGeo = new THREE.CylinderGeometry(2.2, 2.6, 1.2, 10), stubMat = new THREE.MeshStandardMaterial({ color: 0x1c1a18, roughness: 0.9 });
 const gunMat = new THREE.MeshStandardMaterial({ color: 0x3a3a3c, roughness: 0.55, metalness: 0.45 });
@@ -1006,64 +988,16 @@ function splitGun(s, minLen = 3) {
   let l = P.w, r = -1; for (let j = top; j <= bot; j++) if (rows[j].n) { l = Math.min(l, rows[j].l); r = Math.max(r, rows[j].r); }
   return { c: P.c, body: { top: top - P.h / 2, bot: bot + 1 - P.h / 2, l: l - P.w / 2, r: r + 1 - P.w / 2 }, guns };
 }
-function tankKitFor(key) {
-  if (tankKit.has(key)) return tankKit.get(key);
-  if (key === 'tank') { const K = tankModel(); tankKit.set(key, K); return K; } /* (built by hand: models.js) */
-  const T = B.tankSprites(key); if (!T || !T.h0 || !T.t) { tankKit.set(key, null); return null; }
-  /* the hull: its length sets every height; the tracks are the dark columns at its sides */
-  const P = artPx(T.h0); let top = P.h, bot = -1, l = P.w, r = -1;
-  for (let j = 0; j < P.h; j++) for (let i = 0; i < P.w; i++) if (pxOn(P, i, j)) { top = Math.min(top, j); bot = Math.max(bot, j); l = Math.min(l, i); r = Math.max(r, i); }
-  const L = bot - top + 1, Wd = r - l + 1, dark = i => { let n = 0, k = 0; for (let j = top; j <= bot; j++) if (pxOn(P, i, j)) { n++; if (pxLum(P, i, j) < 70) k++; } return n ? k / n : 0; };
-  let tw = 0; while (tw < Wd * 0.3 && (dark(l + tw) > 0.45 || dark(r - tw) > 0.45)) tw++;
-  tw = clamp(tw || Math.round(Wd * 0.18), 2, Math.round(Wd * 0.3));
-  const HT = L * 0.17, HD = L * 0.3, rEnd = HT * 0.9, glacis = L * 0.24, front = bot + 1, back = top;
-  const hullH = (i, j) => {
-    const inTrack = i < l + tw || i > r - tw, zf = front - (j + 0.5), zb = (j + 0.5) - back;
-    if (inTrack) { const d = Math.min(zf, zb); return d >= rEnd ? HT : HT * (0.35 + 0.65 * Math.sqrt(Math.max(0, 1 - ((rEnd - d) / rEnd) ** 2))); }
-    let h = HD; if (zf < glacis) h = lerp(HT * 1.05, HD, zf / glacis); if (zb < L * 0.06) h = Math.min(h, lerp(HD * 0.86, HD, zb / (L * 0.06)));
-    return h;
-  };
-  const opts = { under: 0, sharp: true, rimIn: 2 };
-  const hullGeo = loftSprite(T.h0.c, T.h0.w, T.h0.h, (i, j) => hullH(i, j), opts), hull1 = loftSprite(T.h1.c, T.h1.w, T.h1.h, () => 1, opts);
-  hull1.geo.dispose();
-  /* road wheels down each side (and a drive sprocket at the front, an idler at the back), on the outside of the tracks */
-  const wr = HT * 0.36, wheels = [], cx = P.w / 2, cz = P.h / 2, zA = back + rEnd * 0.9 - cz, zB = front - rEnd * 0.9 - cz, nW = Math.max(3, Math.round((zB - zA) / (wr * 2.15)) + 1);
-  for (const sx of [l - 0.25 - cx, r + 1.25 - cx]) {
-    for (let k = 0; k < nW; k++) { const z = lerp(zA, zB, k / (nW - 1)); wheels.push(new THREE.CylinderGeometry(wr, wr, 0.7, 12).rotateZ(Math.PI / 2).translate(sx, wr + 0.15, z), new THREE.CylinderGeometry(wr * 0.4, wr * 0.4, 0.9, 8).rotateZ(Math.PI / 2).translate(sx + Math.sign(sx) * 0.12, wr + 0.15, z)); }
-    wheels.push(new THREE.CylinderGeometry(wr * 0.8, wr * 0.8, 0.8, 10).rotateZ(Math.PI / 2).translate(sx, HT * 0.62, front - cz - rEnd * 0.55));
-    wheels.push(new THREE.CylinderGeometry(wr * 0.75, wr * 0.75, 0.8, 10).rotateZ(Math.PI / 2).translate(sx, HT * 0.62, back - cz + rEnd * 0.55));
-  }
-  /* the turret: a box with sloped sides, the art on its roof, the guns as barrels */
-  const TH = L * 0.15, tS = splitGun(T.t);
-  const tur = loftSprite(tS.c, T.t.w, T.t.h, (i, j, e) => TH * (e <= 1 ? 0.84 : 1), opts);
-  const B2 = tS.body, gy = TH * 0.5, gunParts = [];
-  let guns = tS.guns;
-  let bTur = null;
-  if (T.b) { const bS = splitGun(T.b, 10); bTur = loftSprite(bS.c, T.b.w, T.b.h, (i, j, e) => TH * 0.5 * (e <= 1 ? 0.8 : 1), opts); guns = guns.concat(bS.guns.map(g => Object.assign(g, { r: Math.max(g.r, 0.9) }))); }
-  if (!guns.length) guns = [{ x: 0, z0: B2.bot, z1: B2.bot + L * 0.35, r: 0.8 }];
-  for (const g of guns) {
-    const len = g.z1 - g.z0 + 1.5;
-    gunParts.push(new THREE.CylinderGeometry(g.r, g.r * 1.2, len, 10).rotateX(Math.PI / 2).translate(g.x, gy, g.z0 - 1.5 + len / 2));
-    if (len > 6) gunParts.push(new THREE.CylinderGeometry(g.r * 1.55, g.r * 1.55, Math.max(1.2, len * 0.09), 10).rotateX(Math.PI / 2).translate(g.x, gy, g.z1 - 0.2));
-  }
-  const gx0 = Math.min(...guns.map(g => g.x - g.r)), gx1 = Math.max(...guns.map(g => g.x + g.r));
-  gunParts.push(new THREE.BoxGeometry(gx1 - gx0 + 2.4, TH * 0.72, 2).translate((gx0 + gx1) / 2, gy, B2.bot + 0.2)); /* (the mantlet) */
-  const cupR = Math.max(1.2, (B2.r - B2.l) * 0.15), cupola = new THREE.CylinderGeometry(cupR, cupR * 1.1, TH * 0.32, 14).translate(B2.l + (B2.r - B2.l) * 0.27, TH + TH * 0.16 - 0.1, B2.top + (B2.bot - B2.top) * 0.3);
-  /* the parts' colours: the art's own mean hull colour for the cupola and the mantlet */
-  const mk = tex => new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75, metalness: 0.15, envMapIntensity: 0.4 });
-  let mr = 0, mg = 0, mb = 0, mn = 0; const TP = artPx({ c: tS.c, w: T.t.w, h: T.t.h }); for (let j = 0; j < TP.h; j++) for (let i = 0; i < TP.w; i++) if (pxOn(TP, i, j)) { const o = (j * TP.w + i) * 4; mr += TP.d[o]; mg += TP.d[o + 1]; mb += TP.d[o + 2]; mn++; }
-  const body = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(mr / mn / 255, mg / mn / 255, mb / mn / 255, THREE.SRGBColorSpace), roughness: 0.75, metalness: 0.15 });
-  const K = { hull: hullGeo.geo, hullMat: [mk(hullGeo.tex), mk(hull1.tex)], tur: tur.geo, turMat: mk(tur.tex), wheels: mergeGeo(wheels), gun: mergeGeo(gunParts), cupola, body,
-    hit: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.8 }), deck: HD, under: 0, len: L, guns };
-  if (bTur) { K.bg = bTur.geo; K.bMat = mk(bTur.tex); }
-  tankKit.set(key, K); return K;
+const TANKS = { tank: tankModel, htank: heavyTankKit, drillG: () => drillingKit(false), drillS: () => drillingKit(true), buechseD: () => buechseKit(false), buechseN: () => buechseKit(true) };
+function tankKitFor(key) { /* (built by hand: models.js) */
+  if (!tankKit.has(key)) tankKit.set(key, TANKS[key] ? TANKS[key]() : null);
+  return tankKit.get(key);
 }
 /* one tank, built from its kit: { grp, hull, turret, stub, parts: [[mesh, its own material]] } (the hull's first mesh, for its track frames) */
 function tankBuild(K) {
   const grp = new THREE.Group(), turret = new THREE.Group(), parts = [], add = (par, g, m, y = 0) => { const q = new THREE.Mesh(g, m); q.position.y = y; q.castShadow = q.receiveShadow = true; par.add(q); parts.push([q, m]); return q; };
-  const hull = add(grp, K.hull, K.hullMat[0]); add(grp, K.wheels, K.wheelMat || wheelMat);
-  add(turret, K.tur, K.turMat); if (K.gun) add(turret, K.gun, gunMat); if (K.cupola) add(turret, K.cupola, K.body);
-  if (K.bg) add(turret, K.bg, K.bMat, K.deck * 0.5 - 0.6);
+  const hull = add(grp, K.hull, K.hullMat[0]); add(grp, K.wheels, K.wheelMat);
+  add(turret, K.tur, K.turMat);
   turret.position.y = K.deck - 0.05; grp.add(turret);
   const stub = new THREE.Mesh(stubGeo, stubMat); stub.position.y = K.deck + 0.4; stub.visible = false; grp.add(stub);
   return { grp, hull, turret, stub, parts };
