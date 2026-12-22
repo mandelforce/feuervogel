@@ -161,15 +161,15 @@ const bt = await page.evaluate(() => {
   out.subUp = y(ids[2]); out.subUnder = y(ids[3]);
   const d = ids[1]; sf('(() => { const d = world.enemies.find(e => e.type === "destroyer" && e.hp === 999); d.hp = 0; killE(d); })()'); f.step(1); f.draw();
   const od = f.boats.get(d.__fv); out.sinking = !!(od && od.sink);
-  f.step(150); f.draw(); out.sunkY = y(d);
-  f.step(200); f.draw(); out.sunkGone = !f.boats.has(d.__fv);
+  f.step(200); f.draw(); out.sunkY = od && od.sink.parts ? Math.max(...od.sink.parts.map(h => h.position.y)) : y(d);
+  f.step(150); f.draw(); out.sunkGone = !f.boats.has(d.__fv);
   const mine = ids.map(e => e.__fv); for (const e of ids) e.dead = true; f.step(1); f.draw(); out.left = mine.filter(id => f.boats.has(id)).length;
   return out;
 });
 check('the boats are 3D models, not cards (the PT boat, the destroyer, the submarine)', bt.boats >= 4 && bt.models === bt.boats && bt.asCards === 0 && ['destroyer', 'pt', 'sub'].every(k => bt.keys.includes(k)), bt);
-check('each boat lies as the game draws it, every gun turned to its aim', bt.hullErr < 0.01 && bt.guns >= 5 && bt.gunErr < 0.01, bt);
+check('each boat lies as the game draws it, every gun turned to its aim', bt.hullErr < 0.01 && bt.guns >= 5 && bt.gunErr < 0.02, bt) /* (0.02: a hull that heels in its turn tilts its guns with it) */;
 check('a submarine under the water when it dives, on it when surfaced', bt.subUnder < -5 && Math.abs(bt.subUp) < 0.5, bt);
-check('a boat sunk goes down, then from the scene; the others go when the game drops them', bt.sinking && bt.sunkY < -8 && bt.sunkGone && bt.left === 0, bt);
+check('a boat sunk goes down, then from the scene; the others go when the game drops them', bt.sinking && bt.sunkY < -3 && bt.sunkGone && bt.left === 0, bt);
 
 /* the ground defences: every kind a 3D model from its own art, every gun turned to the game's aim (the AA fort's four each to its own),
    the radar's antenna and the searchlight's lamp turned as the game turns them, the pop-up turret risen when up and hidden when down */

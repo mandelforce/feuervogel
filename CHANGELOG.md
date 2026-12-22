@@ -1,6 +1,14 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D (the Three.js demo): diving planes, ships from every side, a real submarine, ships that sink, clouds, and no vehicle runs through another (owner: "we need more interesting enemy plane attacks, planes diving down from higher up to bank on the 3D nature"; `demos/threejs/bridge.js`, DIVE, SAIL and TRAFFIC; `sea3d.js`, `haze.js`). The 2D game is not touched.
+  - **Diving planes**, every level: two to four come in high above the ship, out of reach, roll over and dive to its height (peeling off one by one, from the side, or from behind with half a loop), fire one burst and climb away banking. One attack every 10 to 16 seconds, none once a boss is there. Ordinary fighters come down out of the sky as they enter.
+  - **Ships** on level 1 come from the left, the right, the top and from behind and sail across: in line, in a wedge, a destroyer with two boats beside it, a pair giving chase. Many of the single ones cross at a slant.
+  - **The submarine** has its own hull with tower, deck gun, planes and periscope; it dives bow first through foam, is seen as a pale shape under the water and comes up bow first.
+  - **Sinking ships** burn, list and go down by one end, the destroyer in two halves, with foam, wreckage and burning oil; before, a black silhouette.
+  - **The haze** at the top edge is half as high and made of drifting clouds.
+  - **Traffic**, every level (owner: "Make sure that all vehicles have collision detection and can't clip or run into another vehicle. If they accidentally hit another vehicle, they crash"): vehicles brake behind each other and wait for trains, ships give way to bigger ones, planes whose ways cross pass over or under each other. Those that touch all the same crash: the smaller is lost and the bigger hurt, two alike are both lost, no points for it. A vehicle the game would put on top of a waiting one waits outside the picture or is left out.
+  - **Tests:** `tests/threejs-attacks.mjs` (new); the demo test follows the new sinking.
 - Feuervogel 3D (the Three.js demo), level 1: tanks hunt the ship (owner: "Tanks should not just drive in convoys but try to get players from the side or even behind sometimes"; `demos/threejs/bridge.js`, HUNT). The 2D game is not touched.
   - Now and then a tank leaves its convoy, or one drives in from the side or comes up from behind, takes a place beside or behind the ship, keeps up with it across the fields, fires up to three shells and falls back. They steer round water, buildings and other vehicles, and flatten a lane through the trees so they stay in sight.
   - Fair play: two at a time, the next one 10 to 15 seconds after the last; a blinking red arrow at the edge and a horn before one comes in; the muzzle glows for 0.7 s before each shell; slower shells from behind; none from very close; none once the boss is there.

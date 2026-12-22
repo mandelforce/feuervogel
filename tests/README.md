@@ -559,6 +559,12 @@ node tests/threejs-demo.mjs            # STARFALL_URL for another server or port
 node tests/threejs-hunt.mjs            # STARFALL_URL for another server or port
 ```
 
+`threejs-attacks.mjs` (25 checks, about 20 seconds) checks that demo's own attacks, its sea and its traffic on level 1: planes that dive from high above (out of reach up there, one burst at the ship's height, then away), ships that come from the sides, the top and behind in formation and stay on the water, the submarine's dive and surfacing, ships going down, the cloud at the top edge; that no vehicle is ever inside another over the first 2,600 rows, and that those that touch crash. `--verbose` lists every check.
+
+```
+node tests/threejs-attacks.mjs         # STARFALL_URL for another server or port
+```
+
 `threejs-ui.mjs` (27 checks, about a minute; one is the lag recorder) checks that demo's in-game UI on a PC and on a phone: the HUD and its numbers, the medal chain, the messages, the boss bar, the pause menu by keyboard and touch, GET READY, the continue countdown, the results and the way to the next level, game over, the Nova button and Freeze for screenshot. `--shots=<folder>` saves a picture of each screen.
 
 ```

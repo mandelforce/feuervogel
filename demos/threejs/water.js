@@ -125,7 +125,7 @@ export function makeSea(night, field) {
   const geo = new THREE.PlaneGeometry(2400, 2400).rotateX(-Math.PI / 2), mat = northernSea(night, field), rt = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: false });
   const show = new THREE.ShaderMaterial({ uniforms: { uPic: { value: rt.texture }, uSize: { value: new THREE.Vector2(1, 1) } }, vertexShader: 'void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: 'uniform sampler2D uPic; uniform vec2 uSize; void main(){ vec4 c = texture2D(uPic, gl_FragCoord.xy/uSize); if (c.a < .5) discard; gl_FragColor = vec4(c.rgb/c.a, 1.); }' });
-  const mesh = new THREE.Mesh(geo, show), src = new THREE.Mesh(geo, mat); src.receiveShadow = true; src.layers.set(SEA_LAYER); mesh.add(src); mesh.renderOrder = 1; const black = new THREE.Color(0), keep = new THREE.Color();
+  const mesh = new THREE.Mesh(geo, show), src = new THREE.Mesh(geo, mat); src.receiveShadow = true; src.layers.set(SEA_LAYER); mesh.add(src); mesh.renderOrder = -2; /* (first of all: what lies under it is drawn onto it next, sea3d.js) */ const black = new THREE.Color(0), keep = new THREE.Color();
   return { mesh, mat, rt,
     /* w, h: the drawing buffer's size; scale: the picture's size against it. The shadows are those of the frame before: they are drawn with the scene, after this */
     pass(renderer, scene, camera, w, h, scale) {
