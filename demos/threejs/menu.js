@@ -31,10 +31,11 @@ export function createMenu(stage, { pages, onOpen, onClose, onNova }) {
       b.onclick = () => { const was = page, to = r.act(); if (typeof to === 'string') { from = r.id; page = to; render(); } else if (page && page === was) render(r.id); };
       list.append(b);
     }
+    if (P.shown) P.shown();
     const all = [...list.querySelectorAll('button')]; (all.find(b => b.dataset.id === focus) || all.find(b => b.classList.contains('primary')) || all[0]).focus({ preventScroll: true });
   }
   function back() { if (page !== 'main') { page = 'main'; render(from); } else close(); }
-  function open() { if (page) return; page = 'main'; root.classList.add('open'); render(); onOpen(); }
+  function open(at) { if (page) return; page = typeof at === 'string' ? at : 'main'; from = page; root.classList.add('open'); render(); onOpen(); }
   /* quiet: closed without going back to the flight (a level is being started) */
   function close(quiet) { if (!page) return; page = null; root.classList.remove('open'); if (document.activeElement) document.activeElement.blur(); if (quiet !== true) onClose(); }
   function move(d) { const all = [...list.querySelectorAll('button')], i = all.indexOf(document.activeElement); all[(i + d + all.length) % all.length].focus(); }

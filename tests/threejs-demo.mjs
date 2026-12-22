@@ -242,17 +242,40 @@ check('the ship banks in a turn', Math.abs(sh.roll) > 0.2, sh);
 
 /* level 1's sea (water.js): on, knowing the shore, calm before the boss, a ring where something falls in; the menu's painted sea and back; a night version */
 const sea = await page.evaluate(() => {
-  const f = window.__fv3, out = { north: !!f.water.material.uniforms, wind: f.sea.wind }, W = 225, d = f.shoreField.image.data, R = f.shoreField.image.height; let wet = 0, dry = 0, bad = 0;
+  const f = window.__fv3, out = { north: !!f.sea.on, wind: f.sea.wind }, W = 225, d = f.shoreField.image.data, R = f.shoreField.image.height; let wet = 0, dry = 0, bad = 0;
   for (const [p, c] of f.chunks) { const r0 = ((-p * 32) % R + R) % R; for (let j = 2; j < 30; j += 3) for (let i = 2; i < W - 2; i += 3) { const v = d[(r0 + j) * W + i]; if (v > 8) { wet++; if (c.h[j * W + i] > 0.5) bad++; } else if (!v) dry++; } }
   Object.assign(out, { wet, dry, bad });
-  const n0 = f.sea.rings.length ? f.sea.rings[0].gf : -1; document.querySelector('iframe').contentWindow.__sf('splash(100, 100, 8)'); f.step(1); f.draw(); out.ring = f.sea.rings[0].gf > n0 && f.water.material.uniforms.uRip.value[0].z >= 0;
-  f.opt.water = 'painted'; f.makeWater(false); f.draw(); out.painted = !f.water.material.uniforms; f.opt.water = 'north'; f.makeWater(true); f.draw(); out.night = f.water.material.uniforms.uNight.value; f.makeWater(false); f.draw(); out.back = !!f.water.material.uniforms;
+  const n0 = f.sea.rings.length ? f.sea.rings[0].gf : -1; document.querySelector('iframe').contentWindow.__sf('splash(100, 100, 8)'); f.step(1); f.draw(); out.ring = f.sea.rings[0].gf > n0 && f.sea.on.mat.uniforms.uRip.value[0].z >= 0;
+  f.opt.water = 'painted'; f.makeWater(false); f.draw(); out.painted = !f.sea.on; f.opt.water = 'north'; f.makeWater(true); f.draw(); out.night = f.sea.on.mat.uniforms.uNight.value; f.makeWater(false); f.draw(); out.back = !!f.sea.on;
   return out;
 });
 check('level 1 has the northern sea, a light breeze over it', sea.north && sea.wind === 0, sea);
 check('the sea knows the shore: land, water, and no water distance on high ground', sea.wet > 100 && sea.dry > 100 && sea.bad <= (sea.wet + sea.dry) * 0.005, sea);
 check('a splash makes a ring on it', sea.ring, sea);
 check('the painted sea can be chosen, and the northern one again, also at night', sea.painted && sea.night === 1 && sea.back, sea);
+
+/* the quality: AUTO steps down while the frames come too slowly, stops where they come in time, and takes its steps back when they all gain nothing at 30 a second (a phone's low power mode) */
+const ql = await page.evaluate(() => {
+  const f = window.__fv3, c = f.renderer.domElement, run = (ms, n) => { for (let i = 0; i < n; i++) f.autoQuality(ms / 1000); return f.quality; }, out = { w0: c.width };
+  f.opt.quality = 'auto'; f.setQuality(0); out.fast = run(16.7, 300); out.slow = run(60, 70); run(60, 400); out.floor = f.quality; f.draw(); out.lowW = f.sea.on.rt.width;
+  f.setQuality(0); f.sea.on && f.draw(); run(33.3, 80); out.lpm1 = f.quality; run(33.3, 500); out.lpm = f.quality; f.opt.quality = 'high'; out.fixed = run(60, 300); f.setQuality(0); f.draw(); out.seaW = f.sea.on.rt.width; out.w = c.width;
+  const beds = [...f.chunks.values()].map(q => [q.ter.geometry.drawRange.count, q.ter.geometry.index.count]); out.skipped = beds.reduce((s, b) => s + 1 - Math.min(1, b[0] / b[1]), 0); return out;
+});
+check('the quality steps down for a slow device only, and not for the low power mode', ql.fast === 0 && ql.slow === 1 && ql.floor === 3 && ql.lpm1 === 1 && ql.lpm === 0 && ql.fixed === 0 && ql.w === ql.w0 && ql.lowW < ql.seaW, ql);
+check('the sea bed under the sea is not drawn', ql.skipped > 0.5, ql);
+
+/* smooth play: the game's steps on a clock of whole milliseconds (Safari's), and nothing built in play that the loading screen can build */
+const sm = await page.evaluate(() => {
+  const f = window.__fv3, run = (hz, n) => { const o = {}; let last = 0, all = 0; for (let i = 1; i <= n; i++) { const t = Math.round(i * 1000 / hz + (i % 3) * 0.3), k = f.stepsFor((t - last) / 1000); last = t; if (i > 9) { o[k] = (o[k] || 0) + 1; all += k; } } return { o, rate: all / (n - 9) * hz }; };
+  const out = { hz60: run(60, 1200), hz120: run(120, 2400), hz30: run(30, 600) };
+  f.rec.start(); let now = 0; for (let i = 0; i < 160; i++) { f.rec.begin(now += i === 90 ? 80 : 16); f.step(2); f.rec.mark('game'); f.groundWork(); f.rec.mark('ground'); if (i % 8 === 0) f.draw(); f.rec.end(); }
+  out.models = f.rec.frames.flatMap(q => q.notes).filter(s => /^model/.test(s)); out.text = f.rec.stop(); out.kit = f.kits('plane', 'pfeil') && f.kits('plane', 'pfeilL') && f.kits('def', 'flak');
+  const sc = f.info.scroll; out.holes = 0; for (let y = 0; y < f.view.H; y += 32) if (!f.chunks.has(-Math.floor((y - sc) / 64))) out.holes++;
+  return out;
+});
+check('one step of the game a frame at 60 a second, on a clock of whole milliseconds; as many a second at 120 and 30', Object.keys(sm.hz60.o).join() === '1' && ['hz120', 'hz30'].every(k => Math.abs(sm[k].rate - 60) < 0.7), sm);
+check('no model is built in play, and the ground is there in time', sm.models.length === 0 && sm.kit && sm.holes === 0, sm);
+check('the lag recorder reports the frames and the late one', /160 frames|159 frames/.test(sm.text) && /late frames: 1 /.test(sm.text) && /worst frames/.test(sm.text), sm);
 
 /* the Nova */
 const nv = await page.evaluate(() => { const f = window.__fv3, b0 = f.info.bombs; f.B.bomb(); f.step(2); return { b0, b1: f.info.bombs }; });
@@ -283,7 +306,7 @@ const boss = await page.evaluate(() => {
 });
 check("level 1's boss arrives", boss.boss && boss.level === 1, boss);
 check('the Iron Leviathan gets its 3D hull', boss.boss3, boss);
-const wind = await page.evaluate(() => { const f = window.__fv3, w0 = f.sea.wind; f.step(300); f.draw(); const w1 = f.sea.wind; f.step(320); f.draw(); return { w0, w1, w2: f.sea.wind, u: f.water.material.uniforms.uWind.value }; });
+const wind = await page.evaluate(() => { const f = window.__fv3, w0 = f.sea.wind; f.step(300); f.draw(); const w1 = f.sea.wind; f.step(320); f.draw(); return { w0, w1, w2: f.sea.wind, u: f.sea.on.mat.uniforms.uWind.value }; });
 check('the wind rises for the Iron Leviathan', wind.w0 < 0.2 && wind.w1 > 0.4 && wind.w1 < 0.7 && wind.w2 === 1 && wind.u === 1, wind);
 
 /* its "Hard to port" turn: the 3D hull turns with the game's heading, and its deck art stays straight in the atlas (it lies on the hull, not across it) */
