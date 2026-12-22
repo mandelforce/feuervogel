@@ -368,5 +368,6 @@ function hook() {
 }
 window.__lightDebug = () => ({ hot: hot.length, waves: waves.length, embers: embers.length, casters: casters.length, cuts: cuts.length, muzz: muzz.length, nova: !!novaAt, gens: genAt.size }); /* (read by the demo's own checks) */
 sandboxStore(); if (window.SF) SF.setMode('immortal');
+if (typeof settings !== 'undefined' && 'light' in settings) settings.light = false; /* the game's own light pass (LIGHT, Settings > Lighting) off: the demo draws its own, with its presets and the compare line */
 hook();
 })();
