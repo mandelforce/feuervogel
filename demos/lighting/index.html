@@ -56,7 +56,7 @@ body.fs-lock{overflow:hidden}
       <div class="seg" id="scenes"></div>
       <p class="sub">Or any level</p>
       <div class="seg" id="levels"></div>
-      <div class="seg" style="margin-top:6px"><button id="loop2" aria-pressed="false">Loop 2</button><button id="boss" aria-pressed="false">Start at the boss</button></div>
+      <div class="seg" style="margin-top:6px"><button id="loop2" aria-pressed="false">Loop 2</button><button id="boss" aria-pressed="false">Start at the boss</button><button id="vf" aria-pressed="false">Vogelfrei (wide world)</button></div>
       <p class="note" id="sceneNote"></p>
     </section>
     <section>
@@ -122,14 +122,14 @@ body.fs-lock{overflow:hidden}
   const QUALITY = [[0, 'Low'], [1, 'Medium'], [2, 'High']];
   const KEY = 'feuervogel-lightdemo3'; /* (3: darkness now starts at 0; older saves carried the old darker defaults) */
   const opts = { auto: true, split: 0.5, quality: 1, retro: 0 };
-  let scene = 'night', preset = 'punchy', bossStart = false;
+  let scene = 'night', preset = 'punchy', bossStart = false, vfOn = false;
   /* any level: 'lv:<level>:<loop>' */
   const isLv = k => /^lv:[1-6]:[01]$/.test(k);
   const lvOf = () => isLv(scene) ? scene.split(':').map(Number).slice(1) : null;
   function applyPreset(k) { const P = PRESETS[k]; preset = k; Object.assign(opts, P.o); opts.dark = P.fixed ?? 0; }
   applyPreset('punchy');
-  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) { if (SCENES.some(x => x[0] === s.scene) || isLv(s.scene)) scene = s.scene; bossStart = !!s.boss; if (PRESETS[s.preset]) applyPreset(s.preset); else preset = 'custom'; Object.assign(opts, s.opts || {}); } } catch (e) {}
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ opts, scene, preset, boss: bossStart })); } catch (e) {} };
+  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) { if (SCENES.some(x => x[0] === s.scene) || isLv(s.scene)) scene = s.scene; bossStart = !!s.boss; vfOn = !!s.vf; if (PRESETS[s.preset]) applyPreset(s.preset); else preset = 'custom'; Object.assign(opts, s.opts || {}); } } catch (e) {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ opts, scene, preset, boss: bossStart, vf: vfOn })); } catch (e) {} };
   const send = m => { try { frame.contentWindow.postMessage(Object.assign({ lightDemo: true }, m), '*'); } catch (e) {} };
   const push = () => { send({ opts }); save(); };
   const $ = id => document.getElementById(id);
@@ -154,7 +154,7 @@ body.fs-lock{overflow:hidden}
     const swap = (a, b) => { if (!g.includes(a)) console.warn('lighting demo: not found in the game:', a); g = g.replace(a, () => b); };
     swap('const LB_TEST = location.protocol', 'const LB_TEST = true || location.protocol');
     swap("const BOSS_TRY = new URLSearchParams(location.search).get('boss');", 'const BOSS_TRY = window.__lightBoss ?? null;');
-    const head = `<base href="${base}"><script>window.__lightScene = ${JSON.stringify(scene)}; window.__lightBoss = ${scene === 'hammer' || (isLv(scene) && bossStart) ? '""' : 'null'};<\/script>`;
+    const head = `<base href="${base}"><script>window.__lightScene = ${JSON.stringify(scene)}; window.__lightBoss = ${scene === 'hammer' || (isLv(scene) && bossStart) ? '""' : 'null'}; window.__lightVF = ${vfOn};<\/script>`;
     const tail = `<script>(function go() { if (!window.__sf) { setTimeout(go, 100); return; } window.__sf(${script(harness)}); window.__sf(${script(light)}); })();<\/script>`;
     g = g.replace('<head>', () => '<head>' + head); g = g.replace(/<\/body>(?![\s\S]*<\/body>)/, () => tail + '</body>');
     frame.srcdoc = g;
@@ -171,8 +171,9 @@ body.fs-lock{overflow:hidden}
   const pickScene = k => { scene = k; if (PRESETS[preset]) applyPreset(preset); $('sceneNote').textContent = ''; save(); load(); };
   btns($('scenes'), SCENES, k => k === scene, pickScene);
   btns($('levels'), [1, 2, 3, 4, 5, 6].map(n => [n, 'Level ' + n]), k => !!lvOf() && lvOf()[0] === +k, k => pickScene(`lv:${k}:${$('loop2').getAttribute('aria-pressed') === 'true' ? 1 : 0}`));
-  syncs.push(() => { const L = lvOf(); if (L) $('loop2').setAttribute('aria-pressed', String(!!L[1])); $('boss').setAttribute('aria-pressed', String(bossStart)); });
+  syncs.push(() => { const L = lvOf(); if (L) $('loop2').setAttribute('aria-pressed', String(!!L[1])); $('boss').setAttribute('aria-pressed', String(bossStart)); $('vf').setAttribute('aria-pressed', String(vfOn)); });
   $('loop2').addEventListener('click', () => { const L = lvOf(), on = $('loop2').getAttribute('aria-pressed') !== 'true'; $('loop2').setAttribute('aria-pressed', String(on)); if (L) pickScene(`lv:${L[0]}:${on ? 1 : 0}`); syncAll(); });
+  $('vf').addEventListener('click', () => { vfOn = !vfOn; syncAll(); save(); load(); }); /* Vogelfrei: the game's wide-world demo, the level twice as wide as the screen */
   $('boss').addEventListener('click', () => { bossStart = !bossStart; syncAll(); save(); if (isLv(scene)) load(); });
   $('groups').innerHTML = GROUPS.map((g, i) => `<section><h2>${g[0]}</h2><div class="seg" id="grp${i}"></div></section>`).join('');
   GROUPS.forEach((g, i) => btns($('grp' + i), g[1], k => !!opts[k], k => { opts[k] = !opts[k]; if (!opts.on) opts.on = true; custom(); push(); }));
