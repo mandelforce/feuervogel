@@ -168,7 +168,7 @@ B.info = () => {
   const S = run.sortie, p = player;
   return {
     gf, state: app.state, W, H, scroll: world.scroll, cam: VF.on ? vfCam() : 0,
-    level: S ? S.level : 0, tod: (S && S.timeOfDay) || 'day', night: !!(S && S.timeOfDay === 'night') || (world.nightF || 0) > 0.5,
+    level: S ? S.level : 0, tod: (S && S.timeOfDay) || 'day', night: S ? S.timeOfDay === 'night' : (world.nightF || 0) > 0.5, /* (a level's own time of day: nightF still holds the dark of the level before) */
     results: !!(app.results || app.congrats), score: run.score, lives: run.lives, bombs: run.bombs,
     boss: world.enemies.some(e => e.type === 'boss' && !e.dying),
     p: p ? { x: p.x, y: p.y, dead: !!p.dead, inv: p.inv | 0, out: !!p.out, alt: p.alt === undefined ? 1 : p.alt, deck: !!p.deck } : null,
@@ -180,6 +180,8 @@ B.chunk = p => world.chunks.get(p) || null;
 B.chunkInfo = p => world.chunkInfo.get(p) || null;
 /* the older ground's lines at a row: the road's middle and half width, the rails (a level plan has its own, in its terrain kinds) */
 B.lines = wy => ({ road: roadX(wy), half: roadHalf(wy), rails: info(-Math.floor(wy / CH)).rails });
+/* the older farmland's field at a place: its number, or null where no field is */
+B.field = (x, wy) => { x = Math.floor(x); wy = Math.floor(wy); if (themeAtWy(wy) !== 0) return null; const P = parcel(x, wy); return P.meadow || nearRiver(x, wy) || terrainType(x, wy) !== 'field' ? null : P.key; };
 B.genP = () => world.genP;
 B.plan = () => { const S = run.sortie; return S && S.plan ? { plan: S.plan, planY0: S.planY0 } : null; };
 

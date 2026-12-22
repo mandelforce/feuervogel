@@ -20,6 +20,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { makeSea, seaField, SHIPS, RINGS, SEA_LAYER } from './water.js';
+import { createLand, landGeos } from './land.js';
 import { createHud } from './hud.js';
 import { createMenu, gameStyle } from './menu.js';
 import { createRecorder } from './record.js';
@@ -123,11 +124,12 @@ const cloudTex = (() => {
 const M = {
   flame: new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 2.2, 0.8), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }),
   wall: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 }),
-  tree: new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, flatShading: true }),
+  tree: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, flatShading: true }),
   hull: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.35, flatShading: true, side: THREE.DoubleSide }),
   ring: new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.4, 1.6), transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
 };
 const G = { blob: new THREE.IcosahedronGeometry(1, 0), cone: new THREE.ConeGeometry(1, 2.6, 6).translate(0, 0.9, 0), ring: new THREE.RingGeometry(0.85, 1, 48) };
+for (const g of [G.blob, G.cone]) g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); /* (land.js's trees have parts of their own colour; these are plain) */
 /* A sprite lofted into a closed 3D mesh (1 unit = 1 pixel, centred, the sprite's down = +Z): each pixel keeps its colour; the height
    comes from height(i, j, e, S), e being the pixel's distance to the outline (up to 4) and S { w, h, cx, top, on }; corners take the mean
    of the pixels round them, so the edges thin to the outline; the underside mirrors the top at 0.55; a rim closes the sides.
@@ -342,7 +344,7 @@ function chunkHeights(p) {
   const out = new Float32Array(GW * 33), wy0 = -p * CH;
   for (let j = 0; j <= 32; j++) for (let i = 0; i < GW; i++) {
     const q = (32 + j) * GW + i, s = buf[q], wy = wy0 + j * 2, landF = clamp((s + 1) / 3, 0, 1);
-    out[j * GW + i] = s + landF * ((vnoise(i / 22, wy / 44) - 0.5) * 4 + (vnoise(i / 7, wy / 14) - 0.5)) + cb[q] * 3.2;
+    out[j * GW + i] = s + landF * ((vnoise(i / 22, wy / 44) - 0.5) * 4 + (vnoise(i / 7, wy / 14) - 0.5)) + cb[q] * 3.2 + (curLevel === 1 ? land.hill(i * 2, wy, clamp((s - 0.6) / 1.5, 0, 1)) : 0);
     if (curLevel === 1 && out[j * GW + i] < 1 && (j < 32 ? Bc : C).land[(j % 32) * GW + i]) out[j * GW + i] = 1; /* (what is painted as shore or pier stands out of the opaque sea) */
   }
   return out;
@@ -436,40 +438,14 @@ function chunkBuildings(p, px) {
   }
   return out;
 }
-/* level 1's roads and rails stay open: how far (x, wy) is from the edge of the nearest one, up to LANE_LOOK px. The older ground gives their lines, the level plan its terrain kinds */
-const LANE_LOOK = 16, TANK_ROOM = 9; /* (TANK_ROOM: from a road's edge to the nearest tall crown: a tank's overhang, and the crown's lean in the tilted view) */
-function planAt(PL, x, wy) { const y = PL.planY0 - Math.round(wy); return y < 0 || y >= PL.plan.L || x < 0 || x >= PL.plan.W ? -1 : PL.plan.K[y * PL.plan.W + Math.round(x)]; }
-function laneDist(PL, x, wy) {
-  if (!PL) { const l = B.lines(wy); let d = Math.abs(x - l.road) - l.half; for (const rx of l.rails) d = Math.min(d, Math.abs(x - rx) - 6); return d; }
-  const lane = k => k >= 0 && (k === KK.ROAD || k === KK.STREET || k === KK.RUNWAY || k === KK.APRON || k === KK.RAIL || k === KK.BRIDGE);
-  if (lane(planAt(PL, x, wy))) return 0;
-  for (let d = 2; d <= LANE_LOOK; d += 2) for (let a = 0; a < 8; a++) if (lane(planAt(PL, x + Math.cos(a * TAU / 8) * d, wy + Math.sin(a * TAU / 8) * d))) return d;
-  return LANE_LOOK;
-}
-/* level 1's trees: the ones the game has, no others (its meadows are open grass); in the plan's wood, crowns close together. By a road or the
-   railway a tree is a low bush, which hides no tank, and on it there is none */
-function levelOneTrees(p, c) {
-  const wy0 = -p * CH, ci = B.chunkInfo(p), PL = ci && ci.plan ? B.plan() : null, list = [], out = [];
-  if (PL) {
-    for (const t of PL.plan.trees || []) { const y = PL.planY0 - t.y; if (y >= wy0 && y < wy0 + CH) list.push({ x: t.x, y, r: Math.max(1.8, t.r) }); }
-    for (let ly = 3; ly < CH; ly += 6) for (let x = 3; x < W - 3; x += 6) {
-      const jx = x + hash(x, wy0 + ly) * 4 - 2, jy = clamp(ly + hash(wy0 + ly, x) * 4 - 2, 0, CH - 1);
-      if (planAt(PL, jx, wy0 + jy) === KK.WOOD) list.push({ x: jx, y: wy0 + jy, r: 3.2 + hash(x + 5, wy0 + ly) * 1.6 });
-    }
-  } else for (const t of c.trees || []) if (t.y >= wy0 && t.y < wy0 + CH && !t.ghost) list.push({ x: t.x, y: t.y, r: Math.max(1.8, t.s.w / 2.4) });
-  for (const t of list) {
-    const d = laneDist(PL, t.x, t.y); if (d < 2) continue;
-    const bush = d - t.r * 1.15 < TANK_ROOM;
-    out.push({ x: t.x, y: t.y, r: bush ? Math.min(2.2, d * 0.6) : t.r, k: 'blob', bush });
-  }
-  return out;
-}
-/* trees: the chunk's own list of the trees it painted, and more where it shows wood with no tree listed (level 1: levelOneTrees) */
+/* level 1's countryside (land.js): trees, hedges, deco, hills, and what the fight leaves on the ground */
+const land = createLand({ W, CH, hash, vnoise, clamp, rnd, hAt, smoke, wall: M.wall, tree: M.tree, chunks, root: () => playRoot, B: () => B, K: () => KK, gf: () => info ? info.gf : 0 });
+/* trees: the chunk's own list of the trees it painted, and more where it shows wood with no tree listed (level 1's: land.js) */
 function treesMesh(p, px, c) {
-  const wy0 = -p * CH, one = curLevel === 1, list = one ? levelOneTrees(p, c) : [], occ = new Set(), key = (x, y) => (x >> 3) + ',' + (y >> 3);
-  if (!one) for (const t of (c.trees || [])) { if (t.y < wy0 || t.y >= wy0 + CH || t.ghost) continue; const r = Math.max(1.8, (t.r || (t.s && t.s.w ? t.s.w / 2.4 : 3))); list.push({ x: t.x, y: t.y, r, k: 'blob' }); occ.add(key(t.x | 0, t.y | 0)); }
+  const wy0 = -p * CH, list = [], occ = new Set(), key = (x, y) => (x >> 3) + ',' + (y >> 3);
+  for (const t of (c.trees || [])) { if (t.y < wy0 || t.y >= wy0 + CH || t.ghost) continue; const r = Math.max(1.8, (t.r || (t.s && t.s.w ? t.s.w / 2.4 : 3))); list.push({ x: t.x, y: t.y, r, k: 'blob' }); occ.add(key(t.x | 0, t.y | 0)); }
   const R = raw.get(p);
-  if (R && !one) for (let ly = 2; ly < CH; ly += 5) for (let x = 2; x < W - 2; x += 5) {
+  if (R) for (let ly = 2; ly < CH; ly += 5) for (let x = 2; x < W - 2; x += 5) {
     const jx = x + ((x * 7 + ly * 13) % 5) - 2, jy = clamp(ly + ((x * 11 + ly * 3) % 5) - 2, 0, CH - 1), q = (jy >> 1) * GW + (jx >> 1);
     if (R.can[q] < 0.6 || occ.has(key(jx, wy0 + jy)) || ((jx * 92821 + (wy0 + jy) * 68917) >>> 0) % 7 > 4) continue;
     list.push({ x: jx, y: wy0 + jy, r: 2.6 + ((jx * 31 + jy * 17) % 7) * 0.25, k: 'cone' });
@@ -482,7 +458,7 @@ function treesMesh(p, px, c) {
     const cone = kind === 'cone' && conifer, mesh = new THREE.InstancedMesh(cone ? G.cone : G.blob, M.tree, L.length);
     L.forEach((t, i) => {
       const h = hAt(t.x, t.y), r = t.r * 1.15;
-      pp.set(X3(t.x), h + (cone ? 0 : r * (t.bush ? 0.3 : 0.75)), t.y); e.set(0, (t.x * 1.7 + t.y) % TAU, 0); q.setFromEuler(e); s.set(r, cone ? r * 1.25 : r * (t.bush ? 0.6 : 0.9), r);
+      pp.set(X3(t.x), h + (cone ? 0 : r * 0.75), t.y); e.set(0, (t.x * 1.7 + t.y) % TAU, 0); q.setFromEuler(e); s.set(r, cone ? r * 1.25 : r * 0.9, r);
       m4.compose(pp, q, s); mesh.setMatrixAt(i, m4);
       const o = (clamp(Math.floor(t.y - wy0), 0, CH - 1) * W + clamp(t.x | 0, 0, W - 1)) * 4, lift = lvNight ? 1 : 1.12;
       col.setRGB(px[o] / 255 * lift, px[o + 1] / 255 * lift, px[o + 2] / 255 * lift, THREE.SRGBColorSpace); mesh.setColorAt(i, col);
@@ -498,7 +474,7 @@ function* chunkSteps(p) {
   const rv = c._rv | 0; if (!raw.has(p)) raw.set(p, rawHeights(p, px));
   yield;
   const above = B.chunk(p + 1); if (above && !raw.has(p + 1)) raw.set(p + 1, rawHeights(p + 1, copyChunk(above).getContext('2d').getImageData(0, 0, W, CH).data));
-  if (curLevel === 1) { const a = raw.get(p + 1), b = raw.get(p - 1); shoreField.setChunk(p, a && a.land, raw.get(p).land, b && b.land); }
+  if (curLevel === 1) { const a = raw.get(p + 1), b = raw.get(p - 1); const ci = B.chunkInfo(p); shoreField.setChunk(p, a && a.land, raw.get(p).land, b && b.land, !(ci && ci.plan)); }
   yield;
   const h = chunkHeights(p), tex = chunkTex(cv);
   yield;
@@ -507,6 +483,7 @@ function* chunkSteps(p) {
   const grp = new THREE.Group(), ter = new THREE.Mesh(terrainGeo(p, h), mat); ter.receiveShadow = true; grp.add(ter);
   const rec = { grp, ter, tex, cv, rv, h, mat, extra: [] }; seaBed(rec);
   yield;
+  if (curLevel === 1) chunks.set(p, rec); /* (its heights known from here on: its buildings and plants stand on them) */
   const bl = chunkBuildings(p, px);
   if (bl.length) {
     /* the roofs: this chunk and the ones above and below, stacked, so a roof that crosses a chunk line keeps its paint */
@@ -520,7 +497,8 @@ function* chunkSteps(p) {
     }
   }
   yield;
-  const tr = treesMesh(p, px, c); if (tr) { grp.add(tr); rec.trees = tr; }
+  if (curLevel === 1) { const w = land.build(p, px, c, rec); while (!w.next().done) yield; }
+  else { const tr = treesMesh(p, px, c); if (tr) { grp.add(tr); rec.trees = tr; } }
   chunks.set(p, rec); groundRoot.add(grp);
   return true;
 }
@@ -541,7 +519,7 @@ function groundSpan() { const sc = info.scroll; return [-Math.floor((view.H - sc
 function dropChunk(p) {
   const c = chunks.get(p); if (!c) return;
   groundRoot.remove(c.grp);
-  c.grp.traverse(o => { if (o.geometry && o.geometry !== G.blob && o.geometry !== G.cone) o.geometry.dispose(); });
+  c.grp.traverse(o => { if (o.geometry && o.geometry !== G.blob && o.geometry !== G.cone && !landGeos.has(o.geometry)) o.geometry.dispose(); });
   c.mat.dispose(); c.tex.dispose(); for (const x of c.extra) x.dispose(); chunks.delete(p); raw.delete(p + 2);
 }
 /* keep the chunks round the view built; a chunk the game paints again (a crater, a burnt house) is copied again */
@@ -556,22 +534,25 @@ function keepChunks(budget) {
 }
 /* the game's ground damage: buildings in the blast fall, trees there burn away */
 function groundDamage(x, wy, r) {
+  const l1 = curLevel === 1; let fell = false;
   for (const [p, rec] of chunks) {
     if (Math.abs(-p * CH + CH / 2 - wy) > CH + r) continue;
     if (rec.bld) {
       const L = rec.bld.userData.list, keep = L.filter(b => Math.hypot(b.x0 + b.w / 2 - x, b.wy0 + b.h / 2 - wy) > r + 8);
       if (keep.length !== L.length) {
         for (const b of L) if (!keep.includes(b)) explodeAt(b.x0 + b.w / 2, b.wy0 + b.h / 2, hAt(b.x0, b.wy0) + 4, 10, true);
+        fell = true; if (l1) land.ruin(rec, L.filter(b => !keep.includes(b)));
         const g = buildingsGeo(keep, -(p + 1) * CH, CH * 3); rec.bld.geometry.dispose();
         if (g) { rec.bld.geometry = g; rec.bld.userData.list = keep; } else { rec.grp.remove(rec.bld); rec.bld = null; }
       }
     }
-    if (rec.trees) for (const m of rec.trees.children) {
+    if (rec.trees && !l1) for (const m of rec.trees.children) {
       const L = m.userData.trees, z = new THREE.Matrix4().makeScale(0, 0, 0); let ch = false;
       L.forEach((t, i) => { if (!t.gone && Math.hypot(t.x - x, t.y - wy) < r + 5) { t.gone = true; ch = true; m.setMatrixAt(i, z); } });
       if (ch) m.instanceMatrix.needsUpdate = true;
     }
   }
+  if (l1) land.burn(x, wy, r, fell);
 }
 
 /* ================= the camera rig: a tilted view of the game's screen; its bottom edge shows the screen's 224 px, its bottom row is the screen's */
@@ -1080,6 +1061,7 @@ function tankFrame(e) {
   o.grp.position.set(X3(e.x), (hf + hb + hr + hl) / 4 + K.under, e.wy); o.grp.rotation.y = Math.PI / 2 - e.hdT;
   o.tilt.rotation.set(-Math.atan2(hf - hb, 18) * 0.8, 0, Math.atan2(hr - hl, 14) * 0.8, 'XYZ');
   o.turret.rotation.y = e.hdT - e.ta; o.turret.visible = !e.turDead; o.stub.visible = e.turDead;
+  if (curLevel === 1) { land.roll(e, true); land.dust(o, e, 9); }
   tankHot(o, K, e.hit > 0, e.moving ? (info.gf >> 3) & 1 : 0);
   return true;
 }
@@ -1576,6 +1558,7 @@ function rvFrame(e) {
   o.grp.position.set(X3(e.x), (hf + hb + hr + hL) / 4 - 0.1, e.wy); o.grp.rotation.y = Math.PI / 2 - e.hdT;
   o.tilt.rotation.set(-Math.atan2(hf - hb, hl * 2) * 0.8, 0, Math.atan2(hr - hL, 10) * 0.8, 'XYZ');
   const ph = (info.gf + e.id * 7) * 0.45; o.bodyG.position.y = K.lift + (e.moving ? Math.sin(ph) * 0.12 : 0); o.bodyG.rotation.z = e.moving ? Math.sin(ph * 0.7) * 0.015 : 0;
+  if (curLevel === 1) { land.roll(e, false); land.dust(o, e, K.L * 0.5); }
   rvHot(o, K, e.hit > 0);
   return true;
 }
@@ -1651,7 +1634,7 @@ function onLevel() {
   info = B.info(); curLevel = info.level; lastScroll = info.scroll; opt.level = curLevel || opt.level;
   if (!KH) { KK = B.K(); KH = kindHeights(KK); }
   sea.wind = 0; sea.rings.length = 0; auto.t = auto.n = 0; auto.wait = 2.5; /* (a level's first moments are slow on any device: they do not count) */
-  setLook(info.night); view.H = info.H; solveRig(); resetGround();
+  setLook(info.night); view.H = info.H; solveRig(); resetGround(); if (curLevel === 1) land.reset();
   rs = 1989 + curLevel * 77;
 }
 function readEvents() {
@@ -1729,6 +1712,7 @@ function step() {
   const dz = -(info.scroll - lastScroll); lastScroll = info.scroll;
   readEvents();
   sea.wind = clamp(sea.wind + (boss3 && !boss3.sink && !boss3.e.dying ? 1 : -1) / 600, 0, 1); /* (the breeze freshens over 10 s when the Iron Leviathan comes, not for the Shadow Wing, and falls again once it is beaten) */
+  if (curLevel === 1) land.step(info.scroll, view.H);
   fire.step(dz); smoke.step(dz);
   for (const f of flashes) if (f.t < f.life) f.t++;
   for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i]; r.t++; const s = 8 + r.t * 5; r.m.scale.set(s, s, 1); r.m.material.opacity = Math.max(0, 1 - r.t / 34); r.m.position.z += dz; if (r.t > 34) { playRoot.remove(r.m); r.m.material.dispose(); rings.splice(i, 1); } }
@@ -1969,4 +1953,4 @@ else requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { groundWork, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, get boss3() { return boss3; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
+window.__fv3 = { groundWork, land, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, get boss3() { return boss3; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
