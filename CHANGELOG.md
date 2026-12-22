@@ -1,6 +1,9 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D (the Three.js demo): the first models built by hand instead of raised from the pixel art (owner: "we need to remodel everything to match this more detailed quality"; `demos/threejs/models.js`). A trial set: the fighter and its leader, the tank, the truck, the PT boat, the destroyer; the rest follows. The 2D game is not touched.
+  - They keep their size, colours, aim and a dark outline. The tank has running tracks, wheels, hatches and tools; the truck a canvas over hoops; the fighter a canopy, camouflage and a spinner; the boats real hulls, planked decks, railings and turrets with muzzles.
+  - **Tests:** `threejs-demo.mjs` checks that each is as large as the art it replaces.
 - Feuervogel 3D (the Three.js demo): diving planes, ships from every side, a real submarine, ships that sink, clouds, and no vehicle runs through another (owner: "we need more interesting enemy plane attacks, planes diving down from higher up to bank on the 3D nature"; `demos/threejs/bridge.js`, DIVE, SAIL and TRAFFIC; `sea3d.js`, `haze.js`). The 2D game is not touched.
   - **Diving planes**, every level: two to four come in high above the ship, out of reach, roll over and dive to its height (peeling off one by one, from the side, or from behind with half a loop), fire one burst and climb away banking. One attack every 10 to 16 seconds, none once a boss is there. Ordinary fighters come down out of the sky as they enter.
   - **Ships** on level 1 come from the left, the right, the top and from behind and sail across: in line, in a wedge, a destroyer with two boats beside it, a pair giving chase. Many of the single ones cross at a slant.

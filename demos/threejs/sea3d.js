@@ -6,17 +6,10 @@
    subPose(e, o)     where the submarine is in its dive: { y, pitch, D: frames into the dive, R: frames into the rise }
    createWrecks(c)   sinking: add(o, K, p) starts one, step(o, K, gf) moves it, debris(gf) the flotsam; a destroyer breaks in two */
 import * as THREE from 'three';
+import { merge, lin } from './models.js';
 
 const { PI, sin, cos, min, max, abs, sqrt } = Math;
 const clamp = (v, a, b) => max(a, min(b, v)), smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
-
-/* ---------- a mesh from coloured parts */
-function merge(list) {
-  const pos = [], nor = [], col = [];
-  for (let [g, c] of list) { g = g.index ? g.toNonIndexed() : g; if (!g.attributes.normal) g.computeVertexNormals(); const n = g.attributes.position.count; pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); if (g.attributes.color) col.push(...g.attributes.color.array); else for (let i = 0; i < n; i++) col.push(...c); g.dispose(); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return g;
-}
-const lin = h => new THREE.Color(h).toArray();
 
 /* ---------- the submarine */
 export function subKit() {

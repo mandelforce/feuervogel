@@ -12,6 +12,8 @@
      shots, bullets   the game's own drawing (an overlay at the flying height), glowing
      the carrier      Enigma level 1's start, the Graf Zeppelin lofted in 3D from the game's outlines, its live deck on top
      the ship         the standard Feuervogel, lofted in 3D from the game's own sprite; explosions, smoke, flashes, the Nova from the game's own events
+     by hand          the fighter, the tank, the truck, the PT boat, the destroyer: models of their own (models.js), in the sprites' size and colours; the others are
+                      lofted from their sprites until they are rebuilt
      ships            boats lofted in 3D; the submarine's own model and its dive, and every ship going down (sea3d.js); the clouds at the top edge (haze.js)
    The showroom (?showroom, showroom.js): every 3D model so far on a turntable, from these same builders, the game started but not played.
    Coordinates: x across the 448 px world, wy = screen y - scroll (the ground's own rows, down the screen positive). In 3D: X = x - 224, Z = wy. */
@@ -22,6 +24,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { makeSea, seaField, SHIPS, RINGS, SEA_LAYER } from './water.js';
 import { subKit, subPose, under, underTime, createWrecks, wreckMats } from './sea3d.js';
+import { fighterKit, tankKit as tankModel, truckKit, shipKit } from './models.js';
 import { createHaze } from './haze.js';
 import { createLand, landGeos } from './land.js';
 import { createHud } from './hud.js';
@@ -854,6 +857,7 @@ const planeKit = new KitMap('plane'), planes = new Map();
 const propMat = new THREE.MeshBasicMaterial({ color: 0xdcdcd2, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false });
 function planeKitFor(key) {
   if (planeKit.has(key)) return planeKit.get(key);
+  if (key === 'fighter' || key === 'fighterL') { const K = fighterKit(key === 'fighterL'); planeKit.set(key, K); return K; } /* (built by hand: models.js) */
   const sp = B.planeSprite(key); if (!sp) { planeKit.set(key, null); return null; }
   const props = B.planeProps(key), cy = sp.h / 2 - 0.5;
   const { geo, tex, S: PS } = loftSprite(sp.c, sp.w, sp.h, (i, j, e, S) => {
@@ -1004,6 +1008,7 @@ function splitGun(s, minLen = 3) {
 }
 function tankKitFor(key) {
   if (tankKit.has(key)) return tankKit.get(key);
+  if (key === 'tank') { const K = tankModel(); tankKit.set(key, K); return K; } /* (built by hand: models.js) */
   const T = B.tankSprites(key); if (!T || !T.h0 || !T.t) { tankKit.set(key, null); return null; }
   /* the hull: its length sets every height; the tracks are the dark columns at its sides */
   const P = artPx(T.h0); let top = P.h, bot = -1, l = P.w, r = -1;
@@ -1056,8 +1061,8 @@ function tankKitFor(key) {
 /* one tank, built from its kit: { grp, hull, turret, stub, parts: [[mesh, its own material]] } (the hull's first mesh, for its track frames) */
 function tankBuild(K) {
   const grp = new THREE.Group(), turret = new THREE.Group(), parts = [], add = (par, g, m, y = 0) => { const q = new THREE.Mesh(g, m); q.position.y = y; q.castShadow = q.receiveShadow = true; par.add(q); parts.push([q, m]); return q; };
-  const hull = add(grp, K.hull, K.hullMat[0]); add(grp, K.wheels, wheelMat);
-  add(turret, K.tur, K.turMat); add(turret, K.gun, gunMat); add(turret, K.cupola, K.body);
+  const hull = add(grp, K.hull, K.hullMat[0]); add(grp, K.wheels, K.wheelMat || wheelMat);
+  add(turret, K.tur, K.turMat); if (K.gun) add(turret, K.gun, gunMat); if (K.cupola) add(turret, K.cupola, K.body);
   if (K.bg) add(turret, K.bg, K.bMat, K.deck * 0.5 - 0.6);
   turret.position.y = K.deck - 0.05; grp.add(turret);
   const stub = new THREE.Mesh(stubGeo, stubMat); stub.position.y = K.deck + 0.4; stub.visible = false; grp.add(stub);
@@ -1238,7 +1243,7 @@ function boatKitFor(key) {
     mounts: P0.guns.map(([gx, gz, aim]) => ({ x: gx, z: gz, y: deckAt(cz + gz) - 0.05, aim })), dive: P0.dive || 0,
     funnelTop: P0.funnel ? new THREE.Vector3(P0.funnel[0] - cx, supDeck + P0.funnel[4] + 1, P0.funnel[1] - cz) : null,
     hit: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.8 }) };
-  boatKit.set(key, K); return K;
+  shipKit(K); boatKit.set(key, K); return K; /* (the hull, the superstructure and the turrets built by hand: models.js) */
 }
 const capMat = new THREE.MeshStandardMaterial({ color: 0x141416, roughness: 0.9 });
 /* one boat, built from its kit: { grp (turned to the heading), body (rolls and sinks), guns: [{ t, stub, aim }], parts: [[mesh, its own material]] } */
@@ -1518,6 +1523,7 @@ const RV = {
 };
 function rvKitFor(key) {
   if (rvKit.has(key)) return rvKit.get(key);
+  if (key === 'truck') { const K = truckKit(); rvKit.set(key, K); return K; } /* (built by hand: models.js) */
   const R = RV[key], s = B.rvSprite(key); if (!R || !s) { rvKit.set(key, null); return null; }
   const P = artPx(s); let top = P.h, bot = -1;
   const rows = []; for (let j = 0; j < P.h; j++) { let l = -1, r = -1; for (let i = 0; i < P.w; i++) if (pxOn(P, i, j)) { if (l < 0) l = i; r = i; } rows.push({ l, r, n: l < 0 ? 0 : r - l + 1 }); if (l >= 0) { top = Math.min(top, j); bot = Math.max(bot, j); } }
@@ -1570,7 +1576,7 @@ function rvBuild(K) {
   const grp = new THREE.Group(), tilt = new THREE.Group(), bodyG = new THREE.Group(), parts = [], add = (par, g, m, y = 0) => { const q = new THREE.Mesh(g, m); q.position.y = y; q.castShadow = q.receiveShadow = true; par.add(q); parts.push([q, m]); return q; };
   grp.add(tilt); tilt.add(bodyG); bodyG.position.y = K.lift;
   add(bodyG, K.body, K.bodyMat);
-  if (K.tyres) add(tilt, K.tyres, tyreMat); if (K.hubs) add(tilt, K.hubs, hubMat); if (K.chassis) add(tilt, K.chassis, tyreMat);
+  if (K.tyres) add(tilt, K.tyres, K.tyreMat || tyreMat); if (K.hubs) add(tilt, K.hubs, hubMat); if (K.chassis) add(tilt, K.chassis, tyreMat);
   if (K.gun) add(tilt, K.gun, gunMat);
   return { grp, tilt, bodyG, parts };
 }
@@ -1977,4 +1983,4 @@ else requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { groundWork, land, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
+window.__fv3 = { groundWork, land, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
