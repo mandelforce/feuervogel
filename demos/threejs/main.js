@@ -12,7 +12,7 @@
      shots, bullets   the game's own drawing (an overlay at the flying height), glowing
      the carrier      Enigma level 1's start, the Graf Zeppelin; explosions, smoke, flashes, the Nova from the game's own events
      the models       in the sprites' size and colours: models.js (the style they share, planes, tanks, truck, boats), models-ground.js (road vehicles,
-                      trains, ground defences, the carrier's guns), models-big.js (the carrier, the Iron Leviathan), models-ship.js (the Feuervogel's versions; the painted ones: models-firehawk.js, models-jaeger.js)
+                      trains, ground defences, the carrier's guns), models-big.js (the carrier), models-leviathan.js (the Iron Leviathan), models-ship.js (the Feuervogel's versions; the painted ones: models-firehawk.js, models-jaeger.js)
      ships            the submarine's own model and its dive, and every ship going down (sea3d.js); the clouds at the top edge (haze.js)
    The showroom (?showroom, showroom.js): every 3D model so far on a turntable, from these same builders, the game started but not played.
    Coordinates: x across the 448 px world, wy = screen y - scroll (the ground's own rows, down the screen positive). In 3D: X = x - 224, Z = wy. */
@@ -25,7 +25,8 @@ import { makeSea, seaField, SHIPS, RINGS, SEA_LAYER } from './water.js';
 import { subKit, subPose, under, underTime, createWrecks, wreckMats } from './sea3d.js';
 import { fighterKit, pfeilKit, heavyKit, bomberKit, sowerKit, tankKit as tankModel, heavyTankKit, drillingKit, buechseKit, truckKit, shipKit } from './models.js';
 import { FORMS, STANDARD } from './models-ship.js';
-import { leviathanKit, bigTurretKit, carrierKit, deckPaint, sailorGeo } from './models-big.js';
+import { carrierKit, deckPaint, sailorGeo } from './models-big.js';
+import { leviathanKit, bigTurretKit } from './models-leviathan.js';
 import { DEF_KEYS, defModel, mountKit, ftruckKit, acarKit, staffKit, motoKit, locoKit, locoDKit, boxcarKit, ammocarKit, flatcarKit } from './models-ground.js';
 import { createHaze } from './haze.js';
 import { createLand, landGeos } from './land.js';
@@ -552,25 +553,29 @@ function cardFor(e) {
   playRoot.add(grp);
   return { grp, layers, gap, sx: e.sx, sy: e.sy, s: e.s };
 }
-/* the Iron Leviathan: a model of its own (models-big.js): the hull and its upperworks, the reactor's dome (the boss's core: dim while the turrets
-   shield it, pulsing once it is open, white when hit, dark when dead), its sailors, and its guns: four triple turrets and the carrier's twin AA
+/* the Iron Leviathan: a model of its own (models-leviathan.js): the hull and its upperworks, the reactor's crystal (the boss's core: dim under its petals of armour
+   while the turrets shield it; they open, and it pulses, once those are gone; white when hit, dark when dead), its sailors, and its guns: four triple turrets and the carrier's twin AA
    mounts, each where the game has it, turned to the game's aim (p.ang), white when hit, a stub when shot off */
 let boss3 = null, bossKit = null;
 function leviathan(e) {
   const K = bossKit || (bossKit = leviathanKit()), grp = new THREE.Group(), solidMesh = (g, m) => { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; grp.add(q); return q; };
-  const hull = [solidMesh(K.hull, K.mat), solidMesh(K.sup, K.mat)], core = new THREE.Mesh(K.core, new THREE.MeshBasicMaterial()); grp.add(core); playRoot.add(grp);
-  const guns = e.bp.map(p => { const main = p.k === 'main', m = aaMount(main ? 'big' : 'heavy'), y = K.at(p.y), stub = new THREE.Mesh(stubGeo, stubMat);
+  const hull = [solidMesh(K.hull, K.mat), solidMesh(K.sup, K.mat)], core = new THREE.Mesh(K.core, new THREE.MeshBasicMaterial({ vertexColors: true })), petals = new THREE.InstancedMesh(K.petal, K.mat, K.petals.length); petals.castShadow = petals.receiveShadow = true; petals.frustumCulled = false; hull.push(petals); grp.add(core, petals); playRoot.add(grp);
+  const guns = e.bp.map(p => { const main = p.k === 'main', m = aaMount(main ? (K.at(p.y) > 15 ? 'bigHigh' : 'big') : 'heavy'), y = K.at(p.y), stub = new THREE.Mesh(stubGeo, stubMat);
     if (!main) m.grp.scale.setScalar(1.15); m.grp.position.set(p.x, y, p.y);
     stub.scale.setScalar(main ? 2.2 : 1.1); stub.position.set(p.x, y + 0.6, p.y); stub.visible = false;
     const meshes = []; m.grp.traverse(o => { if (o.isMesh) meshes.push([o, o.material]); });
     grp.add(m.grp, stub); return { m, stub, meshes }; });
   const crew = crewMesh(24); grp.add(crew);
-  return { id: e.id, grp, sink: 0, hw: 36.6, bow: { y: -115 }, stern: { y: 116 }, e, guns, hull, core, crew, K };
+  return { id: e.id, grp, sink: 0, hw: 36.6, bow: { y: -115 }, stern: { y: 116 }, e, guns, hull, core, crew, K, petals, open: -1 };
 }
 const bossHit = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.8 });
 function leviathanGuns(o, e) {
   const gf = info ? info.gf : 0, c = e.core, k = !c || c.dead ? 0 : c.armored ? 0.35 : 1.5 + 0.7 * Math.sin(gf * 0.18);
-  if (c && c.hit && (gf & 2)) o.core.material.color.setRGB(3, 3, 3); else o.core.material.color.setRGB(0.05 + k * 1.3, 0.03 + k * 0.32, 0.02 + k * 0.06);
+  if (c && c.hit && (gf & 2)) o.core.material.color.setRGB(3, 3, 3); else o.core.material.color.setRGB(0.05 + k * 1.5, 0.02 + k * 0.3, 0.015 + k * 0.05);
+  /* the petals: 0 shut .. 1 open, over a good second; the ship's lines of power glow up with them */
+  const want = !c || c.armored ? 0 : 1, was = o.open; o.open = was < 0 ? want : was + clamp(want - was, -0.014, 0.014);
+  if (o.open !== was) { const k = o.open * o.open * (3 - 2 * o.open), m = new THREE.Matrix4(), t = new THREE.Matrix4(); o.K.petals.forEach(([a, r, y], i) => { m.makeTranslation(0, y, o.K.core0).multiply(t.makeRotationY(a)).multiply(t.makeTranslation(0, 0, r)).multiply(t.makeRotationX(0.52 + k * 1.5)); o.petals.setMatrixAt(i, m); }); o.petals.instanceMatrix.needsUpdate = true; }
+  o.K.mat.emissiveIntensity = c && c.dead ? 0.15 : 0.7 + o.open * (0.7 + 0.3 * Math.sin(gf * 0.18));
   const fl = e.dying && (gf >> 2) & 1; for (const q of o.hull) q.material = fl ? bossHit : o.K.mat; /* (dying: the whole ship flashes, as the game's) */
   crewSet(o.crew, e.dying ? [] : (e.men || []).map(([x, z], i) => [x, o.K.at(0) - 1.2 + (Math.abs(x) < 16.5 && z > -27 && z < 30 ? 5.4 : 0), z, i % 5 ? 0 : 1]), 0.75);
   (e.bp || []).forEach((p, i) => { const g = o.guns[i]; if (!g) return;
@@ -595,12 +600,12 @@ function crewSet(q, list, k) { q.count = Math.min(list.length, q.instanceMatrix.
 /* An anti-aircraft mount, in native carrier units, its barrels along +X (yaw: rotation.y = -the game's screen angle; pitch: rotation.z raises them).
    heavy: the carrier's deck guns (the game's 'cgun', on the round sponsons): a twin open mount behind a curved shield, on a pedestal ring.
    turret: the island's enclosed 10.5 cm twin turrets. light: a single 2 cm gun on a pedestal with a small shield, in the AA tubs.
-   big: the Iron Leviathan's triple turret. */
+   big, bigHigh: the Iron Leviathan's triple turrets, the high ones with longer guns. */
 const mountKits = {};
 function aaMount(kind) {
-  const K = mountKits[kind] || (mountKits[kind] = kind === 'big' ? bigTurretKit() : mountKit(kind)), grp = new THREE.Group(), yaw = new THREE.Group(), pitch = new THREE.Group(), mat = kind === 'heavy' ? K.mat.clone() : K.mat; /* (a heavy one can be hit: it goes white alone) */
+  const K = mountKits[kind] || (mountKits[kind] = kind.startsWith('big') ? bigTurretKit(kind === 'bigHigh') : mountKit(kind)), grp = new THREE.Group(), yaw = new THREE.Group(), pitch = new THREE.Group(), mat = kind === 'heavy' ? K.mat.clone() : K.mat; /* (a heavy one can be hit: it goes white alone) */
   const add = (par, g) => { const q = new THREE.Mesh(g, mat); q.castShadow = kind !== 'light'; q.receiveShadow = true; par.add(q); };
-  grp.add(yaw); add(grp, K.ring); add(yaw, K.yaw); if (K.pitch) add(pitch, K.pitch); pitch.position.set(K.z, K.y, 0); pitch.rotation.z = kind === 'big' ? 0 : kind === 'turret' ? 0.42 : 0.6; yaw.add(pitch);
+  grp.add(yaw); add(grp, K.ring); add(yaw, K.yaw); if (K.pitch) add(pitch, K.pitch); pitch.position.set(K.z, K.y, 0); pitch.rotation.z = kind.startsWith('big') ? 0 : kind === 'turret' ? 0.42 : 0.6; yaw.add(pitch);
   const tips = K.X.map(x => { const t = new THREE.Object3D(); t.position.set(K.len, 0, -x); pitch.add(t); return t; });
   return { grp, yaw, pitch, tips, mats: kind === 'heavy' ? [mat] : null, kind };
 }

@@ -346,16 +346,17 @@ check('the wind rises for the Iron Leviathan', wind.w0 < 0.2 && wind.w1 > 0.4 &&
 const turn = await page.evaluate(() => {
   const f = window.__fv3, sf = document.querySelector('iframe').contentWindow.__sf;
   const glow = open => { sf(`(() => { const c = flagship().parts.find(q => q.k === 'core'); c.armored = ${!open}; c.hit = 0; })()`); /* (hit: a shot that has just landed flashes it white) */ let m = 0; for (let k = 0; k < 40; k++) { f.info.gf += 1; f.draw(); m = Math.max(m, f.boss3.core.material.color.r); } return +m.toFixed(2); };
-  const shut = glow(false), open = glow(true);
+  const petals = f.boss3.open, shut = glow(false), petals0 = f.boss3.open, open = glow(true); for (let k = 0; k < 80; k++) f.draw(); const petals1 = f.boss3.open;
   sf("(() => { const b = flagship(); if (b) { const c = b.parts.find(q => q.k === 'core'); c.hp = Math.min(c.hp, c.maxhp * 0.6); } })()");
   let t = 0;
   for (let i = 0; i < 3000; i++) { const b = sf('flagship()'); if (!b) break; if (b.ram) t = b.ram.t; if (t >= 230) break; b.parts.forEach(q => { if (q.k === 'core') q.hp = Math.max(q.hp, q.maxhp * 0.5); }); f.step(1); }
   f.draw(); const b = sf('flagship()'), hd = b ? b.hd || 0 : 0;
-  return { t, hd, rotY: f.boss3 ? f.boss3.grp.rotation.y : null, shut, open };
+  return { t, hd, rotY: f.boss3 ? f.boss3.grp.rotation.y : null, shut, open, petals, petals0, petals1 };
 });
 check('the Leviathan comes about ("Hard to port")', turn.t >= 230 && Math.abs(turn.hd) > 0.5, turn);
 check('its 3D hull turns with it', turn.rotY !== null && Math.abs(turn.rotY + turn.hd) < 0.01, turn);
 check('its reactor lies open once the turrets are gone, and glows brighter', turn.shut > 0 && turn.open > turn.shut * 2, turn);
+check('its petals of armour are shut over the reactor while the turrets live, and open once they are gone', turn.petals === 0 && turn.petals0 === 0 && turn.petals1 === 1, turn);
 
 /* its guns: the carrier's 3D mounts (four main turrets, four AA guns), each turned to the game's aim through the turn, none left in the
    deck art; its deck raised amidships (the deckhouse, the bridge, the funnel) */
@@ -369,6 +370,24 @@ const lg = await page.evaluate(() => {
   return out;
 });
 check("the Leviathan's guns are the carrier's 3D mounts (4 turrets, 4 AA), each turned to the game's aim", lg && lg.guns === 8 && lg.main === 4 && lg.live > 0 && lg.err < 0.01, lg);
+/* no gun of it can touch anything, whichever way it points: turned all the way round, a gun fills a round space, so wide at each height (env); no other
+   part of the ship and no other gun's space may reach into it (the gun's own ring, tub or barbette below it does not count) */
+const clip = await page.evaluate(() => {
+  const o = window.__fv3.boss3, V = o.grp.position.constructor, H = 0.25, out = { bad: [], tight: 99 }, inv = o.grp.matrixWorld.clone().invert(), a = new V(), b = new V(), c = new V(), q = new V();
+  const each = (mesh, M, f, ink) => { const p = mesh.geometry.attributes.position, C = mesh.geometry.attributes.color; for (let i = 0; i < p.count; i += 3) { if (ink && C.getX(i) + C.getY(i) + C.getZ(i) < 0.03) continue; /* (ink: without the outline's shell, which is only seen from its far side) */ a.fromBufferAttribute(p, i).applyMatrix4(M); b.fromBufferAttribute(p, i + 1).applyMatrix4(M); c.fromBufferAttribute(p, i + 2).applyMatrix4(M); const n = Math.min(60, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / 0.5)) || 1; for (let u = 0; u <= n; u++) for (let v = 0; u + v <= n; v++) f(q.set(0, 0, 0).addScaledVector(a, u / n).addScaledVector(b, v / n).addScaledVector(c, 1 - (u + v) / n)); } };
+  o.grp.updateMatrixWorld(true);
+  const G = o.guns.map((g, i) => { const e = o.e.bp[i], env = new Map(); let low = 99; g.m.yaw.traverse(m => { if (m.isMesh) each(m, inv.clone().multiply(m.matrixWorld), p => { const k = Math.floor(p.y / H), r = Math.hypot(p.x - e.x, p.z - e.y); low = Math.min(low, p.y); if (r > (env.get(k) || 0)) env.set(k, r); }, true); }); return { x: e.x, z: e.y, k: e.k, env, low, reach: Math.max(...env.values()) }; });
+  const hit = (n, d) => { out.tight = Math.min(out.tight, d); if (d < 0.4) out.bad.push(n + ' ' + d.toFixed(2)); };
+  const wall = G.map(() => [99, null]), test = (p, main) => G.forEach((g, i) => { if (main === false && g.k === 'main') return; const d = Math.hypot(p.x - g.x, p.z - g.z); if (d > g.reach || d < (g.k === 'main' ? 10 : 8)) return; const r = g.env.get(Math.floor(p.y / H)); if (r !== undefined && d - r < wall[i][0]) wall[i] = [d - r, [p.x, p.y, p.z].map(v => +v.toFixed(1))]; });
+  for (const m of o.grp.children.slice(0, 2)) each(m, inv.clone().multiply(m.matrixWorld), p => test(p), true);
+  /* the petals: shut while a main turret lives, open only once all four are gone, so open they concern the small guns alone */
+  const im = o.petals, t = im.matrixWorld.clone(), f3 = window.__fv3, sf = document.querySelector('iframe').contentWindow.__sf, arm = v => sf(`flagship().parts.find(q => q.k === 'core').armored = ${v}`), was = arm('flagship().parts.find(q => q.k === "core").armored'); out.petals = [];
+  for (const shut of [true, false]) { arm(shut); o.open = -1; f3.draw(); out.petals.push(o.open); for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, t); each(im, t.clone(), p => test(p, shut), true); } }
+  arm(was); o.open = -1; f3.draw();
+  G.forEach((g, i) => { if (wall[i][1]) hit(g.k + ' at ' + g.x + ',' + g.z + ' against ' + wall[i][1], wall[i][0]); for (let j = i + 1; j < G.length; j++) { const h = G[j], D = Math.hypot(h.x - g.x, h.z - g.z); for (const [k, r] of g.env) if (h.env.has(k)) hit(g.k + ' ' + g.z + ' and ' + h.k + ' ' + h.z + ' at height ' + k * H, D - r - h.env.get(k)); } });
+  out.bad = [...new Set(out.bad)].slice(0, 12); out.tight = +out.tight.toFixed(2); out.reach = G.map(g => +g.reach.toFixed(1)); return out;
+});
+check('its guns can turn all the way round and touch neither each other nor the ship', clip.bad.length === 0 && clip.petals.join() === '0,1', clip);
 check('its deck is raised amidships (deckhouse, bridge, funnel)', lg && lg.top > 20, lg);
 
 /* level 3 is the night level */

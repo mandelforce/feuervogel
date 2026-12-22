@@ -1,49 +1,11 @@
-/* Three.js demo: the two capital ships built by hand (used by main.js; the player's Feuervogel: models-ship.js), in the Feuervogel 3D style, from the parts of
-   models.js (its header describes the style). The carrier's bow lies at -z in the game's own
-   carrier units (u across, v along), the Iron Leviathan's at +z. */
+/* Three.js demo: the carrier built by hand (used by main.js; the Iron Leviathan: models-leviathan.js), in the Feuervogel 3D style, from the parts of
+   models.js (its header describes the style). Its bow lies at -z in the game's own carrier units (u across, v along). */
 import * as THREE from 'three';
-import { lin, merge, INK, DARK, GLASS, WHITE, GUN, STEEL, raw, box, cyl, rod, axle, rim, skin, solid, facet, shell, paint, hitMat, both, face, tube, hatch, N, PLATE, SEAM, hash, shipHull, shipRail, turret, block, windows } from './models.js';
+import { lin, merge, INK, DARK, GLASS, WHITE, raw, box, cyl, rod, rim, paint, both, N, PLATE, SEAM, hash, block, windows } from './models.js';
 
 const { PI, sin, cos, sqrt, abs, max, min, round, floor, hypot } = Math, YEL = lin(0xd8b020), RED = lin(0xa83028);
 const at = (L, x, y, z, ry = 0) => L.map(([g, c]) => [g.rotateY(ry).translate(x, y, z), c]);
 const sphere = (r, x, y, z, c, sy = 1, sz = 1) => [new THREE.SphereGeometry(r, 14, 6, 0, 2 * PI, 0, PI / 2).scale(1, sy, sz).translate(x, y, z), c];
-
-/* ================= the Iron Leviathan: { hull, sup (its upperworks), mat, core (the reactor's dome, its own mesh), guns' heights (at) }, bow at +z */
-const LV = [[-116, 17], [-113, 20], [-102, 30], [-92, 33.4], [-76, 36], [-40, 36.6], [34, 36.2], [54, 33.6], [70, 29.6], [84, 24], [98, 16], [108, 8], [116, 0.3]];
-export function leviathanKit() {
-  const half = z => { let i = 1; while (i < LV.length - 1 && LV[i][0] < z) i++; const [a, b] = [LV[i - 1], LV[i]], t = max(0, min(1, (z - a[0]) / (b[0] - a[0]))); return a[1] + (b[1] - a[1]) * t; }, DK = 9, mat = paint({ roughness: 0.66, metalness: 0.28 });
-  const BLUE = [0x47535f, 0x59656f, 0x37424d].map(lin), dazzle = (z, x) => { const q = (z * 0.55 + abs(x) * 1.5 + (x > 0 ? 34 : 0)) % 78; const w = (q + 78) % 78; return w < 9 ? N.turTop : w > 38 && w < 54 ? BLUE[2] : w > 60 && w < 66 ? N.house : BLUE[(floor(z / 11) + floor(abs(x) / 7)) & 1]; };
-  const H = shipHull(116, 36, DK, 2.6, { n: 116, half, ink: 1.4, plate: 6, cols: 8, tint: dazzle, seam: lin(0x343f4a) }), sup = [], y = z => H.deckY(z);
-  /* the turrets' rings: the outer pair on the deck, the inner on barbettes that fire over them */
-  for (const z of [76, 52, -60, -84]) { const up = z === 52 || z === -60 ? 3.4 : 0.6; sup.push(...rim(cyl(9.4, 9.9, up, 0, y(z) + up / 2, z, N.house, 1, 1, 24), 0.4), cyl(10.2, 10.4, 0.3, 0, y(z) + 0.15, z, N.turLow, 1, 1, 24)); for (let i = 0; i < 12; i++) sup.push(box(0.6, 0.3, 0.6, sin(i * PI / 6) * 11.4, y(z) + 0.15, z + cos(i * PI / 6) * 11.4, N.white)); }
-  /* the deckhouse, its upper storey, the armoured bridge with its lit windows and wings, the range finder; the conning tower's roof */
-  const tier = (w, z0, z1, c, h0, h, top) => at(block(w, z0, z1, c, h0, h, 0.95, 0.8, top), 0, 0, 0);
-  sup.push(...tier(16.4, -27.5, 30, 4, DK - 0.2, 5.4, N.roof), ...tier(12, -14, 21.5, 3, DK + 5, 4.6, N.turTop), ...tier(9.6, 1.5, 19.6, 2.8, DK + 9.4, 5.2, N.roof), ...tier(6.6, 4.5, 16.4, 2.2, DK + 14.4, 3.6, N.turTop),
-    ...windows(5.4, DK + 12, 19.3, 0.15), ...windows(4, DK + 16.4, 16, 0.15), ...windows(8, DK + 7.4, 21.3, 0.1), box(33, 0.7, 4.6, 0, DK + 10, 14, N.roof), ...both(s => [...rim(box(4.6, 2.4, 5.4, s * 15.4, DK + 11.4, 14, N.house), 0.3), box(3.4, 0.9, 0.3, s * 15.4, DK + 11.8, 16.8, N.amber), box(0.3, 0.9, 9, s * 9.35, DK + 12, 10, N.amber), box(0.4, 1, 1.1, s * 16, DK + 3, 22, DARK), ...[-22, -15, -8, -1, 6, 13].map(z => box(0.4, 1, 1.6, s * 16.35, DK + 2.6, z, z % 2 ? N.amber : DARK)), box(0.5, 0.4, 52, s * 15.6, DK + 5.4, 1, N.edge)]),
-    ...rim(cyl(3, 3.4, 2, 0, DK + 19, 9.5, N.tur, 1, 1, 16), 0.3), ...rim(box(15, 1.5, 2, 0, DK + 20.6, 9.5, N.turLow), 0.3), ...both(s => box(1.8, 2, 2.6, s * 7.4, DK + 20.6, 9.8, N.house)), cyl(1.6, 1.8, 0.8, 0, DK + 21.8, 9.5, N.turTop, 1, 1, 12));
-  /* two funnels with sooty tops and a red band, louvres between, the mast over them */
-  for (const [z, h, r] of [[-20, 9, 5.2], [-37, 14, 5.8]]) { const b = z === -20 ? DK + 5.2 : DK; sup.push(box(r * 2 + 3, 2, r * 2.4 + 2, 0, b + 0.9, z, N.steel), ...rim(cyl(1, 1.08, h, 0, b + h / 2 + 1, z, N.house, r, r * 1.2, 20), 0.45), cyl(1.03, 1.03, 1.4, 0, b + h - 1.6, z, N.red, r, r * 1.2, 20), cyl(1.1, 1.04, 2, 0, b + h + 1.4, z, DARK, r, r * 1.2, 20), cyl(0.86, 0.86, 0.15, 0, b + h + 2.45, z, INK, r, r * 1.2, 20), ...both(s => cyl(0.4, 0.4, h, s * (r + 0.7), b + h / 2 + 1, z, N.turLow, 1, 1, 7)), ...[-1, 0, 1].map(i => box(r * 1.7, 0.2, 0.5, 0, b + h + 2.6, z + i * r * 0.5, N.steel))); }
-  sup.push(cyl(0.5, 0.9, 20, 0, DK + 18, -5, N.turLow, 1, 1, 8), box(17, 0.5, 0.5, 0, DK + 24, -5, N.turLow), box(10, 0.5, 0.5, 0, DK + 27, -5, N.turLow), cyl(2, 1.7, 1.6, 0, DK + 20, -5, N.tur, 1, 1, 10), ...both(s => box(0.35, 13, 0.35, s * 3, DK + 15, -7.6, N.turLow, 0, 0.2)), [new THREE.SphereGeometry(0.9, 8, 6).translate(0, DK + 28.6, -5), N.red]);
-  /* the AA guns' tubs, searchlights, boats on their davits, casemates, hatches, stores */
-  for (const s of [1, -1]) {
-    for (const z of [16, -20]) sup.push(...rim(cyl(6.7, 6.9, 1.6, s * 24, DK + 0.7, z, N.steel, 1, 1, 18), 0.35), cyl(5.9, 5.9, 0.12, s * 24, DK + 1.56, z, DARK, 1, 1, 18));
-    for (const z of [-5, 37]) { sup.push(...rim(skin([-6, -4.4, 0, 4.4, 6].map((q, i) => { const w = [0.7, 1.9, 2.3, 1.9, 0.4][i]; return [[w, 2.2], [w * 0.75, 0.5], [-w * 0.75, 0.5], [-w, 2.2]].map(([a, b]) => [s * 27 + a, DK + b, z + q]); }), (i, k) => k === 3 ? N.steel : N.white, 0.3), 0.3), ...[-2.6, 0, 2.6].map(q => box(3.4, 0.25, 0.7, s * 27, DK + 2.35, z + q, N.rust)), ...[-4, 4].map(q => box(0.5, 3.4, 0.5, s * 23.8, DK + 1.6, z + q, N.turLow)), ...[-4, 4].map(q => box(3.4, 0.5, 0.5, s * 25.4, DK + 3.4, z + q, N.turLow))); }
-    sup.push(cyl(1.3, 1.5, 1.8, s * 13.4, DK + 6.4, -21, N.steel, 1, 1, 10), rod(1.5, 1.5, 1.6, s * 13.4, DK + 8.2, -21.6, N.turLow, 12), rod(1.25, 1.25, 0.15, s * 13.4, DK + 8.2, -20, N.amber, 12));
-    for (const [x, z, w, l] of [[22, -92, 8, 6.4], [23, -52, 7.6, 7], [20, 62, 5.4, 5], [15.5, 87, 4, 3.6]]) sup.push(...rim(box(w, 2, l, s * x, y(z) + 0.9, z, N.house), 0.35), box(w * 0.72, 0.3, l * 0.72, s * x, y(z) + 2, z, N.turTop), box(w * 0.72, 0.2, 0.4, s * x, y(z) + 2.2, z, N.turLow));
-    for (const z of [-68, -30, 46]) sup.push(...rim(solid(facet(3.4, -4.4, 4.4, 1.2).map(([a, b]) => [a, b]), 0, facet(2.8, -3.8, 3.8, 1.1), 2.6, N.tur, N.turTop), 0.3).map(([g, c]) => [g.translate(s * (half(z) - 5), y(z), z), c]), ...rim(rod(0.65, 0.55, 6, 0, 0, 1, GUN, 8), 0.2).map(([g, c]) => [g.rotateY(s * 1.1).translate(s * (half(z) - 5), y(z) + 1.6, z), c]));
-    for (let i = 0; i < 9; i++) sup.push(box(0.7, 0.35, 1.5, s * (3.4 + i * 0.16), y(90 + i * 1.8) + 0.2, 90.5 + i * 1.8, i % 2 ? N.steel : DARK)); /* (the anchor chains) */
-    sup.push(cyl(1.4, 1.6, 1, s * 3.4, y(89) + 0.5, 88.6, N.turLow, 1, 1, 10), ...[-104, -72, 60, 80, 96].map(z => cyl(0.7, 0.8, 1, s * (half(z) - 3.4), y(z) + 0.5, z, N.turLow, 1, 1, 8)), ...[0, 1, 2].map(i => cyl(0.9, 0.9, 1.5, s * (18.5 + i * 2.1), y(-104) + 0.7, -103, i === 1 ? N.red : N.rust2, 1, 1, 8)));
-  }
-  sup.push(...shipRail(H, -108, 104, 5), box(26, 0.7, 0.8, 0, y(40) + 0.5, 39.5, N.turLow), box(0.4, 7, 0.4, 0, DK + 3.4, -112, N.turLow), box(4.6, 2.6, 0.2, 2.5, DK + 5.6, -112, RED), box(4.6, 0.7, 0.24, 2.5, DK + 5.6, -112, N.white), box(3.6, 0.3, 4, 0, y(106) + 0.2, 104, N.steel));
-  /* the reactor before the bridge: a ring of clamps; its dome glows (the boss's core) */
-  const cy = DK + 5.4; sup.push(...rim(cyl(5.2, 5.7, 1.2, 0, cy, 25.6, N.turLow, 1, 1, 18), 0.35)); for (let i = 0; i < 8; i++) sup.push(...at([box(1.1, 1.8, 1.4, 0, 0, 4.9, i % 2 ? N.steel : YEL)], 0, cy + 0.6, 25.6, i * PI / 4));
-  const core = new THREE.SphereGeometry(4.1, 18, 9, 0, 2 * PI, 0, PI / 2).scale(1, 0.8, 1).translate(0, cy + 0.5, 25.6);
-  return { hull: merge([H.part]), sup: merge(sup), mat, core, at: z => y(z) + (z === 52 || z === -60 ? 3.3 : abs(z) < 30 ? 1.2 : 0.6), half };
-}
-/* its triple turret, for main.js's aaMount: the destroyer's turret made large, three guns; along +x there */
-export function bigTurretKit() {
-  const g = turret(9.4, 6.4, [[-3.9, 1.35, 15.5], [0, 1.35, 15.5], [3.9, 1.35, 15.5]]).rotateY(PI / 2); return { ring: merge([cyl(8.6, 8.8, 0.8, 0, 0.2, 0, DARK, 1, 1, 22)]), yaw: g, pitch: null, y: 3.3, z: 8, X: [-3.9, 0, 3.9], len: 15.5, mat: paint({ roughness: 0.64, metalness: 0.28 }) };
-}
 
 /* ================= the carrier (the Graf Zeppelin), in the game's carrier units: its deck a painted steel one (deckPaint), everything on it built.
    `C`: { M: the centre line's u, HT: the hull's top, DT: the deck's top, deckW(v), hullW(v): half widths, GUNS: the deck guns' [u, v] } */

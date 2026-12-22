@@ -246,7 +246,7 @@ B.drawOverlay = (A, ox, oy) => {
 };
 /* the showroom (main.js ?showroom): the level's boss, spawned by the game's own spawnBoss and drawn by drawBoss into slot (sx, sy, s) of
    the 3D page's atlas, then taken out of the run again (nothing steps it) */
-const coreOf = e => { const c = e.parts.find(p => p.k === 'core'); return c && { dead: !!c.dead, armored: !!c.armored, hit: c.hit > 0 }; };
+const coreOf = e => { const c = e.parts.find(p => p.k === 'core'); return c && { dead: !!c.dead, armored: c.armored === undefined ? e.parts.some(p => p.k === 'main' && !p.dead) : !!c.armored, hit: c.hit > 0 }; }; /* (armored: the game works it out once the boss has sailed in) */
 B.bossArt = (A, sx, sy, s) => {
   spawnBoss();
   const e = world.enemies[world.enemies.length - 1]; if (!e || e.type !== 'boss') return null;

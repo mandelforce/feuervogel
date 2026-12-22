@@ -143,11 +143,11 @@ export default function showroom(api) {
         const all = [...C.mounts, ...guns], base = all.map(m => m.yaw.rotation.y);
         return { obj: C.grp, anim: t => all.forEach((m, i) => { m.yaw.rotation.y = base[i] + Math.sin(t * 0.4 + i * 0.7) * 0.7; }) };
       } },
-    { key: 'leviathan', group: 'BOSSES', name: 'IRON LEVIATHAN', note: 'Level 1\'s boss, the battleship, built by hand: four triple turrets, four AA guns, a stepped bridge with lit windows, two sooty funnels, dazzle camouflage on a steel deck, and before the bridge the reactor that glows once the turrets are gone. In the demo it turns hard to port.', sea: true,
+    { key: 'leviathan', group: 'BOSSES', name: 'IRON LEVIATHAN', note: 'Level 1\'s boss: a battleship built like a sea monster. A beast\'s head at the bow, a tower of six storeys, four triple turrets, and a reactor under eight petals of armour that open once the turrets are gone.', sea: true,
       make: () => {
         const a = api.B.bossArt(api.actx, 0, 0, 512); if (!a) return null; api.atlasTex.needsUpdate = true;
         const L = api.leviathan(a); if (!L) return null; api.playRoot.remove(L.grp); api.leviathanGuns(L, a);
-        return { obj: L.grp, anim: t => { L.grp.position.y = Math.sin(t * 0.8) * 0.3; L.grp.rotation.z = Math.sin(t * 0.55) * 0.01; (L.guns || []).forEach((g, i) => { g.m.yaw.rotation.y = -Math.PI / 2 + Math.sin(t * 0.4 + i * 0.9) * 0.8 + (a.bp[i].y < 0 ? Math.PI : 0); }); } };
+        return { obj: L.grp, anim: t => { a.core.armored = Math.sin(t * 0.5) < 0; api.leviathanGuns(L, a); L.grp.position.y = Math.sin(t * 0.8) * 0.3; L.grp.rotation.z = Math.sin(t * 0.55) * 0.01; (L.guns || []).forEach((g, i) => { g.m.yaw.rotation.y = -Math.PI / 2 + Math.sin(t * 0.4 + i * 0.9) * 0.8 + (a.bp[i].y < 0 ? Math.PI : 0); }); } };
       } },
   ];
 
