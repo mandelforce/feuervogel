@@ -428,7 +428,7 @@ const room = await page.evaluate(async () => {
   R.show(0); await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
   return { items: out, calls: R.renderer.info.render.calls, loading: document.getElementById('loading').style.display, warn: window.__fv3.B.warn.slice() };
 });
-const roomKeys = ['feuervogel', 'ship-sprite', 'ship-feather', 'ship-panzer', 'ship-jet', 'ship-ember', 'fighter', 'fighterL', 'pfeil', 'pfeilL', 'heavy', 'bomber', 'sower', 'tank', 'htank', 'drillG', 'drillS', 'buechseD', 'buechseN', 'loco', 'locoD', 'boxcar', 'ammocar', 'flatcar', 'tankcar', 'truck', 'ftruck', 'acar', 'staff', 'moto', 'pt', 'destroyer', 'sub', 'flak1', 'flak2', 'flak4', 'flakZ', 'bunker', 'aatower', 'fortgun', 'sam', 'arty', 'popup', 'search', 'radar', 'flak', 'carrier', 'leviathan'];
+const roomKeys = ['feuervogel', 'ship-sprite', 'ship-feather', 'ship-panzer', 'ship-jet', 'ship-ember', 'ship-falcon', 'ship-eagle', 'ship-phoenix', 'ship-swallow', 'ship-hawk', 'ship-shrike', 'ship-jetbird', 'ship-birdjet', 'ship-firehawk', 'fighter', 'fighterL', 'pfeil', 'pfeilL', 'heavy', 'bomber', 'sower', 'tank', 'htank', 'drillG', 'drillS', 'buechseD', 'buechseN', 'loco', 'locoD', 'boxcar', 'ammocar', 'flatcar', 'tankcar', 'truck', 'ftruck', 'acar', 'staff', 'moto', 'pt', 'destroyer', 'sub', 'flak1', 'flak2', 'flak4', 'flakZ', 'bunker', 'aatower', 'fortgun', 'sam', 'arty', 'popup', 'search', 'radar', 'flak', 'carrier', 'leviathan'];
 /* the models built by hand (models.js): as large as the sprites they replace (so what is hit is what is seen), nose and gun forward, sound geometry */
 const hm = await page.evaluate(async () => {
   const f = window.__fv3, B = f.B, out = {}, art = s => { const d = s.c.getContext('2d').getImageData(0, 0, s.w, s.h).data; let l = s.w, r = -1, t = s.h, b = -1; for (let j = 0; j < s.h; j++) for (let i = 0; i < s.w; i++) if (d[(j * s.w + i) * 4 + 3] >= 128) { l = Math.min(l, i); r = Math.max(r, i); t = Math.min(t, j); b = Math.max(b, j); } return [r - l + 1, b - t + 1]; };
@@ -438,14 +438,14 @@ const hm = await page.evaluate(async () => {
   for (const k of ['ftruck', 'acar', 'staff', 'moto']) L[k] = [f.rvKitFor(k), B.rvSprite(k)];
   for (const k of ['loco', 'locoD', 'boxcar', 'ammocar', 'flatcar']) L[k] = [f.trainKitFor(k), B.trainSprite(k)];
   for (const k of ['flak', 'flak2', 'flak4', 'flakZ', 'bunker', 'aatower', 'fortgun', 'arty']) L[k] = [{ geo: f.defKitFor(k).base }, B.defSprites(k).base];
-  const ships = await import(new URL('models-ship.js', location.href).href); for (const k of ['feather', 'panzer', 'jet', 'ember']) L['ship-' + k] = [ships.FORMS[k].make(), B.shipSprite()];
+  const ships = await import(new URL('models-ship.js', location.href).href); for (const k of Object.keys(ships.FORMS)) if (ships.FORMS[k].trial) L['ship-' + k] = [ships.FORMS[k].make(), B.shipSprite()];
   L.feuervogel = [ships.FORMS.blade.make(), B.shipSprite()];
   for (const k in L) { const [K, s] = L[k], a = art(s), gs = [K.geo, K.hull, K.hullMat && K.hullMat.length ? K.wheels : null, K.body, K.tyres, K.sup, K.fit, K.tur, K.gun].filter(g => g && g.attributes), lo = [9e9, 9e9], hi = [-9e9, -9e9]; let bad = 0, tris = 0;
     for (const g of gs) { tris += g.attributes.position.count / 3; for (const n of ['position', 'normal']) for (const v of g.attributes[n].array) if (!isFinite(v)) bad++; if (g === K.tur || g === K.gun) continue; g.computeBoundingBox(); const q = g.boundingBox; lo[0] = Math.min(lo[0], q.min.x); hi[0] = Math.max(hi[0], q.max.x); lo[1] = Math.min(lo[1], q.min.z); hi[1] = Math.max(hi[1], q.max.z); }
     out[k] = { w: +(hi[0] - lo[0]).toFixed(1), l: +(hi[1] - lo[1]).toFixed(1), art: a, bad, tris }; }
   return out;
 });
-check('the models built by hand (the Feuervogel, every plane, tank, road vehicle and train, the boats, the defences) are as large as the art they replace, and sound', Object.keys(hm).length === 38 && Object.values(hm).every(o => o.bad === 0 && o.tris > 500 && Math.abs(o.w - o.art[0]) <= 2.6 && Math.abs(o.l - o.art[1]) <= 3.5), hm);
+check('the models built by hand (the Feuervogel, every plane, tank, road vehicle and train, the boats, the defences) are as large as the art they replace, and sound', Object.keys(hm).length === 47 && Object.values(hm).every(o => o.bad === 0 && o.tris > 500 && Math.abs(o.w - o.art[0]) <= 2.6 && Math.abs(o.l - o.art[1]) <= 3.5), hm);
 
 const tkp = await page.evaluate(() => ['tank', 'htank', 'drillG', 'buechseD'].map(k => { const K = window.__fv3.tankKitFor(k); return { k, len: K.len, deck: +K.deck.toFixed(2), guns: K.guns.length, r: K.guns.map(g => +g.r.toFixed(2)) }; }));
 check('the tanks stand at real proportions (deck at 0.3 of the hull length)', tkp.every(q => q.deck >= q.len * 0.28), tkp);

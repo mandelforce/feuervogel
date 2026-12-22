@@ -1,7 +1,7 @@
 /* Three.js demo: the player's Feuervogel (used by main.js), in several versions, nose at -z as the game draws it, each about as large as the sprite.
      FORMS[key]: { name, note, make(sprite) } -> a kit { geo, mat, eyes, eyeMat, glow, glowMat, flames: [[x, y, z, size]...] } (eyes and glow: parts that shine)
    'blade' is the standard one; 'sprite' the one before it, raised from the game's own pixel art, kept on purpose (owner: "an interesting in-between step
-   that we might need"); 'feather', 'panzer', 'jet' and 'ember' are trial versions. Fly any of them with ?ship=<key>; all stand in the showroom. */
+   that we might need"); 'feather', 'panzer', 'jet', 'ember' and the second round (MIX) are trial versions. Fly any of them with ?ship=<key>; all stand in the showroom. */
 import * as THREE from 'three';
 import { lin, merge, INK, DARK, GUN, STEEL, WHITE, GLASS, GLINT, box, rod, rim, skin, paint, both, face, tube, foil, foilTop, fin, canopy } from './models.js';
 
@@ -94,6 +94,66 @@ function emberKit() {
   }
   return done(parts, both(s => box(0.6, 0.6, 1.8, s * 2.15, 1.1, 13.2, WHITE, s * -0.25)), { mat: { roughness: 0.4, metalness: 0.35 }, glow, glowCol: new THREE.Color(0.35, 1.7, 1.25), flames: [[-2.7, -0.7, 11.8, 0.9], [2.7, -0.7, 11.8, 0.9]] });
 }
+/* ---------- a second round (owner: "iterations of feather and jet - as well as mixes of those"): put together from one set of parts by `o`:
+     body   rings of a round body (tube); wing, wingCol: its sections (foil), 'bird' (green, violet inside) or 'jet' (bright front edge, violet behind)
+     long, short: rows of feathers along the wing, { n, x: [from, to], len: t => length, lean: [root, tip], w, lift, violet }; long ones trail behind its back edge, short ones lie on it
+     head   'bird' (beak, crest: o.crest) or 'jet' (needle nose); canopy [z, size]; canard: sections; intake [x, z]; fin [x, height, lean]; tail 'fork' | 'fan' | 'stream' | 'stub'
+     pods   [[x, z0, z1, r, how high]...]; engines [x, y, z, r]; spine 'feathers' | 'line'; glow: seams that shine */
+const across = (WS, x, q) => { let i = 1; while (i < WS.length - 1 && WS[i][0] < x) i++; const a = WS[i - 1], b = WS[i]; return a[q] + (b[q] - a[q]) * (x - a[0]) / (b[0] - a[0]); };
+function mixKit(o) {
+  const parts = [...rim(body(o.body, V, 12), 0.37)], glow = [], WS = o.wing, top = z => { let i = 1; const R = o.body; while (i < R.length - 1 && R[i][0] < z) i++; const a = R[i - 1], b = R[i], t = (z - a[0]) / (b[0] - a[0]); return a[2] + (b[2] - a[2]) * t + (a[3] || 0) + ((b[3] || 0) - (a[3] || 0)) * t; };
+  if (o.spine === 'feathers') for (let i = 0; i < 8; i++) { const z = 6.4 - i * 1.9; parts.push(...rim(feather(0, top(z - 1) + 0.12, z, z - 3.1, 1.2, 0, G[1], G[3]), 0.16)); }
+  else parts.push(box(1, 0.4, o.line[1] - o.line[0], 0, top((o.line[0] + o.line[1]) / 2) + 0.05, (o.line[0] + o.line[1]) / 2, G[1]), box(0.4, 0.46, o.line[1] - o.line[0], 0, top((o.line[0] + o.line[1]) / 2) + 0.08, (o.line[0] + o.line[1]) / 2, G[3]));
+  parts.push(o.head === 'bird' ? rod(0.75, 0.15, 2.7, 0, -0.1, 15.5, DARK, 8) : rod(0.62, 0.1, 3.4, 0, 0, 15, DARK, 8));
+  if (o.crest) for (const [x, l, y] of [[0, 5.4, 2.5], [1.1, 4.4, 2.1], [-1.1, 4.4, 2.1]]) parts.push(...rim(feather(x, y, 13.4, 13.4 - l, 0.7, x * 0.9, G[1], G[3]), 0.18));
+  if (o.canopy) { const [z, k] = o.canopy, C = canopy(top(z) - 0.55, z, 1.45 * k, 1.55 * k, 3.5 * k, [-0.35, 0.3]); parts.push(...rim(C[0], 0.2), ...C.slice(1)); }
+  const E = o.engines;
+  if (o.glow) for (const z of [4, 1, -2, -5]) glow.push(...both(s => box(0.3, 0.3, 2.2, s * 1.55, top(z) - 0.12, z, WHITE, s * 0.7))); /* (seams over its back) */
+  for (const s of [1, -1]) {
+    parts.push(...rim(foil(WS, s, (i, k) => k > 3 ? G[4] : k === 0 ? G[3] : o.wingCol === 'jet' ? (i === 0 ? V[k === 1 ? 1 : 0] : k === 1 ? G[1] : k === 2 ? G[0] : V[0]) : k === 1 ? G[1] : i < 2 ? V[k === 2 ? 1 : 0] : G[0]), 0.38));
+    if (o.canard) parts.push(...rim(foil(o.canard, s, (i, k) => k > 3 ? G[4] : k < 2 ? G[1] : G[0]), 0.26));
+    if (o.canardF) for (let i = 0; i < 4; i++) parts.push(...rim(feather(s * (2 + i * 1.15), 0.9, 11.4 - i * 0.5, 7 - i * 0.2, 0.9, s * 1, G[i % 2], G[i % 2 ? 3 : 1]), 0.2)); /* (canards of feathers) */
+    for (const [R, over] of [[o.long, 0], [o.short, 1]]) if (R) for (let i = 0; i < R.n; i++) { const t = i / (R.n - 1), x = R.x[0] + (R.x[1] - R.x[0]) * t, b = across(WS, x, 2), c = across(WS, x, 1) - b, l = R.len(t), z0 = over ? b + c * 0.62 : b + Math.min(2.4, c * 0.4), C = over || R.violet ? V : G;
+      parts.push(...rim(feather(s * x, over ? foilTop(WS, x) - 0.05 : across(WS, x, 4) + 0.02 - (i % 2) * 0.12 + (R.lift || 0) * t, z0, z0 - l, R.w, s * (R.lean[0] + (R.lean[1] - R.lean[0]) * t), i % 2 ? C[0] : C[1], i % 2 ? C[1] : C[3], over ? V[2] : G[4]), over ? 0.18 : 0.24));
+      if (o.glow && !over && i % 2 === 0) glow.push(box(0.3, 0.24, l * 0.5, s * (x + (R.lean[0] + (R.lean[1] - R.lean[0]) * t) * 0.55), across(WS, x, 4) + 0.4 + (R.lift || 0) * t, z0 - l * 0.6, WHITE, s * -0.12, 0.05)); }
+    for (const [x, z0, z1, r, up] of o.pods) parts.push(...pod(s * x, foilTop(WS, Math.min(x, WS[WS.length - 1][0])) + up, z0, z1, r));
+    if (o.intake) { const [x, z] = o.intake, l = z - E[2]; parts.push(...rim(skin([[z, 1.45, 1.4], [z - 2.6, 1.55, 1.65], [E[2] + l * 0.3, 1.5, 1.55], [E[2] + 2, 1.25, 1.3]].map(([q, w, h]) => [[1, -0.8], [1, 0.5], [0.5, 1], [-0.6, 1], [-1, 0.4], [-1, -0.8]].map(([a, b]) => [s * x + a * w, b * h, q])), (i, k) => k === 2 ? V[3] : i === 1 ? V[0] : V[1], 0.3), 0.3), box(2.2, 2, 0.2, s * x, 0.1, z + 0.05, DARK)); }
+    if (o.fin) { const [x, h, z, lean] = o.fin; parts.push(...rim(skin([-0.28, 0.28].map(q => [[z, 0.9], [z - 4, h], [z - 7, h + 0.4], [z - 6.2, 0.9]].map(([w, y]) => [s * (x + (y - 0.9) * lean) + q, y, w])), (i, k) => k === 0 ? V[3] : G[1], 0.4), 0.26)); }
+    if (o.tail === 'fork') parts.push(...prong(s, [[1, -10, 1.1, 1.1], [2.6, -13, 1, 0.9], [4.6, -15.8, 0.7, 0.6], [6.2, -18, 0.12, 0.12]], V), ...rim(feather(s * 0.9, 0.2, -11, -17, 0.9, s * 0.8, V[0], V[3], V[2]), 0.2));
+    else if (o.tail === 'stub') parts.push(...prong(s, [[1.2, -11.4, 0.9, 0.8], [2, -14.2, 0.7, 0.6], [2.6, -17.2, 0.1, 0.1]], V));
+    else if (o.tail === 'fan') [[0.8, 0.3, -17.8], [1.5, 2.1, -17.6], [2.2, 4.1, -16.8], [2.8, 6, -15.4]].forEach(([x, l, z1], i) => parts.push(...rim(feather(s * x, 0.7 - i * 0.18, -9.4, z1, 1.15, s * l, i % 2 ? G[0] : V[1], i % 2 ? G[1] : V[3], V[2]), 0.22)));
+    else if (o.tail === 'stream') { parts.push(...prong(s, [[1.2, -9.4, 1, 1], [3.4, -12.4, 0.8, 0.8], [4.2, -15, 0.55, 0.5], [3, -18.2, 0.1, 0.1]], V), ...rim(feather(s * 0.7, 0.4, -10.4, -18, 0.8, 0, G[0], G[3], V[2]), 0.2)); if (o.glow) glow.push(box(0.3, 0.3, 3, s * 2.4, 1.05, -11, WHITE, s * 2.5)); }
+    parts.push(...nozzle(s * E[0], E[1], E[2], E[3]));
+    if (o.glow) for (let i = 0; i + 1 < WS.length; i++) { const a = WS[i], c = WS[i + 1], dx = c[0] - a[0], dz = c[1] - a[1], dy = c[4] - a[4], g = new THREE.BoxGeometry(0.5, 0.5, Math.hypot(dx, dz, dy) + 0.1); g.lookAt(new THREE.Vector3(s * dx, dy, dz)).translate(s * (a[0] + c[0]) / 2, (a[4] + c[4]) / 2 + 0.12, (a[1] + c[1]) / 2 + 0.1); glow.push([g, WHITE]); }
+  }
+  const ey = o.head === 'bird' ? [1.75, 1.1, 14, 1.1] : [1.4, 0.65, 13, 1.7];
+  return done(parts, both(s => box(0.55, 0.55, ey[3], s * ey[0], ey[1], ey[2], WHITE)), { mat: { roughness: 0.45, metalness: 0.22 }, glow: glow.length ? glow : null, glowCol: new THREE.Color(2.3, 0.75, 0.14), flames: [[-E[0], E[1], -E[2], E[3] * 0.85], [E[0], E[1], -E[2], E[3] * 0.85]] });
+}
+const BIRD = [[-13, 1, 0.9], [-10, 2, 1.7], [-5, 3, 2.3], [0, 3.5, 2.6], [4, 3.3, 2.5], [7.5, 2.4, 2], [10.5, 1.7, 1.6, 0.3], [12.6, 1.9, 1.7, 0.4], [14.4, 1.8, 1.5, 0.3], [16, 0.9, 0.8, 0], [18, 0.2, 0.25, -0.3]];
+const STOUT = [[-13, 1.2, 1], [-10, 2.4, 1.9], [-5, 3.7, 2.6], [0, 4.1, 2.9], [4, 3.9, 2.8], [7.5, 3, 2.3, 0.1], [10.5, 2.3, 1.9, 0.3], [12.8, 2.3, 1.9, 0.4], [14.6, 2, 1.6, 0.2], [16.2, 1, 0.9, -0.1], [18, 0.2, 0.25, -0.5]];
+const NEEDLE = [[-12.4, 2.4, 1.5], [-8, 3, 2], [-2, 3.1, 2.3], [4, 2.7, 2.3], [9, 2.1, 1.8], [13, 1.4, 1.25], [16.4, 0.7, 0.6], [18.4, 0.12, 0.12]];
+const FALCON = [[-13, 1.4, 1.1], [-9, 2.6, 1.9], [-3, 3.2, 2.4], [3, 3, 2.4], [7.5, 2.4, 2], [10.6, 1.9, 1.7, 0.2], [12.8, 1.9, 1.6, 0.3], [14.6, 1.6, 1.3, 0.2], [16.2, 0.8, 0.7, 0], [18.2, 0.15, 0.2, -0.2]];
+/* the wings: the falcon's crooked one, the eagle's broad one, the bow of the first 'feather'; a swallow's swept one, a delta, one swept forward */
+const W = {
+  falcon: [[2.2, 7.4, -1.5, 1.4, 0.2], [5.4, 9.4, -0.4, 1.3, 0.9], [8, 9.2, 0.6, 1.1, 1.3], [11.6, 4.6, -2, 0.85, 1.1], [14.8, -2.2, -6.2, 0.55, 0.6], [16.8, -7.6, -9.6, 0.25, 0.2]],
+  eagle: [[2.6, 8.4, -2, 1.7, 0.2], [6, 9.4, -0.6, 1.5, 0.7], [10, 9, 0.6, 1.25, 1.1], [13.6, 7, 1, 0.95, 1.2], [15.4, 4.4, 0.8, 0.6, 1.1]],
+  bow: [[2.2, 7.6, -2.5, 1.5, 0.2], [5.5, 9, -1.5, 1.35, 0.7], [9, 8.2, -0.8, 1.1, 1.1], [12.4, 5.6, -1.4, 0.85, 1.1], [15.2, 1.6, -3.4, 0.6, 0.8], [17, -2.6, -5.4, 0.3, 0.4]],
+  swept: [[2.6, 6.6, -5.8, 1.5, 0], [6.4, 3.4, -5.6, 1.2, 0.15], [11, -0.4, -6, 0.9, 0.35], [15, -4, -7.4, 0.6, 0.5], [17.4, -7, -9.4, 0.3, 0.5]],
+  delta: [[2.4, 9.4, -9.4, 1.5, 0], [6, 4.4, -9.6, 1.2, 0.1], [11, -2, -10, 0.85, 0.2], [15.4, -7.4, -10.8, 0.5, 0.25], [17.2, -9.6, -11.6, 0.25, 0.25]],
+  forward: [[2.6, 1.6, -9, 1.5, 0], [6.6, 1.4, -6.6, 1.2, 0.2], [11, 2.4, -3.2, 0.9, 0.5], [15, 4, 0, 0.6, 0.8], [17.2, 5.4, 2.4, 0.3, 0.9]],
+};
+const CAN = [[1.6, 12.2, 8.4, 0.6, 0.6], [4, 10.4, 7.8, 0.45, 0.8], [6, 8.4, 7, 0.22, 0.9]], sin = Math.sin;
+const MIX = {
+  falcon: { body: FALCON, head: 'bird', spine: 'feathers', wing: W.falcon, long: { n: 10, x: [3.4, 16.2], len: t => 7.4 + 2.6 * sin(t * 2.4), lean: [0.2, 1], w: 0.95 }, short: { n: 8, x: [3.4, 14.2], len: t => 5.4 - t * 1.6, lean: [0.4, 0.8], w: 0.95 }, pods: [[9.4, 2, 7.6, 0.75, 0.75]], engines: [2.4, -0.8, -12.4, 0.95], tail: 'fork' },
+  eagle: { body: STOUT, head: 'bird', crest: true, spine: 'feathers', wing: W.eagle, long: { n: 8, x: [3.8, 14.2], len: t => 8.6 + 2.4 * sin(t * 2.4), lean: [-0.4, 3], w: 1.05, lift: 0.5 }, short: { n: 7, x: [3.8, 13.8], len: t => 6.2 - t, lean: [0.3, 0.9], w: 1.15 }, pods: [[9, 2.6, 9.4, 0.95, 0.85]], engines: [2.9, -1, -12, 1.05], tail: 'fan' },
+  phoenix: { body: BIRD, head: 'bird', crest: true, spine: 'feathers', glow: true, wing: W.bow, long: { n: 9, x: [3.6, 16.2], len: t => 7.4 + 4.4 * sin(t * 2.8), lean: [0.3, 1.2], w: 1.05, lift: 0.3 }, short: { n: 7, x: [3.4, 14], len: t => 6 - t * 1.6, lean: [0.5, 0.5], w: 1.05 }, pods: [[9.8, 1.8, 7.4, 0.75, 0.85]], engines: [2.4, -0.9, -12, 0.95], tail: 'stream' },
+  swallow: { body: NEEDLE, head: 'jet', line: [-11, 1.6], spine: 'line', canopy: [6.8, 1], wing: W.delta, wingCol: 'jet', canard: [[1.6, 11.8, 8.6, 0.5, 0.5], [3.6, 10, 8, 0.35, 0.6], [5, 8.4, 7.4, 0.2, 0.7]], long: null, intake: [3.2, 4.6], pods: [[8.4, -5.4, 1.6, 0.75, 0.6]], engines: [3, 0, -14.4, 1.3], fin: [3.6, 5.2, -6.4, 0.55], tail: 'stub' },
+  hawk: { body: FALCON, head: 'bird', line: [-11, 1.4], spine: 'line', canopy: [6.6, 1.05], wing: W.swept, wingCol: 'jet', canard: CAN, long: { n: 5, x: [5, 15.6], len: t => 6.6 - t * 0.8, lean: [0.5, 0.9], w: 1.45 }, intake: [3.7, 4], pods: [[8, -3.6, 3.6, 0.8, 0.7], [11.4, -5, 1.4, 0.7, 0.6]], engines: [3.4, 0, -14, 1.4], fin: [4.8, 4.6, -6, 0.2], tail: 'fork' },
+  shrike: { body: NEEDLE, head: 'jet', line: [-11, 1.6], spine: 'line', canopy: [6.8, 1], wing: W.forward, wingCol: 'jet', canard: CAN, long: { n: 5, x: [4.8, 14.4], len: t => 6 - t * 2, lean: [0.2, -0.4], w: 1.4 }, intake: [3.4, 5], pods: [[9, -2.4, 4.8, 0.8, 0.7], [17, 0.4, 7, 0.5, 0]], engines: [3.2, 0, -14, 1.3], fin: [4.4, 5.4, -6.4, 0.45], tail: 'stub' },
+  jetbird: { body: NEEDLE, head: 'jet', line: [-11, 1.6], spine: 'line', canopy: [6.8, 1], wing: W.swept, wingCol: 'jet', canard: CAN, long: { n: 9, x: [4.8, 16.4], len: t => 6.8 + 1.4 * sin(t * 2.6), lean: [0.3, 1.1], w: 1 }, short: { n: 7, x: [5.6, 14.4], len: t => 5.6 - t * 2, lean: [0.4, 0.8], w: 0.95 }, intake: [3.4, 5], pods: [[9.2, -1.8, 5, 0.75, 0.9]], engines: [3.2, 0, -14, 1.3], fin: [4.6, 4.8, -6.2, 0.3], tail: 'stub' },
+  birdjet: { body: BIRD, head: 'bird', spine: 'feathers', wing: W.falcon, wingCol: 'jet', canardF: true, long: { n: 6, x: [4.4, 15.8], len: t => 8 - t * 1.4, lean: [0.3, 0.8], w: 1.4 }, intake: [3.4, 3.4], pods: [[9.4, 1.6, 7.8, 0.8, 0.75]], engines: [3.2, 0, -13.4, 1.3], fin: [4.4, 4.2, -5.6, 0.4], tail: 'fork' },
+  firehawk: { body: FALCON, head: 'bird', line: [-11, 2.4], spine: 'line', canopy: [7, 0.95], glow: true, wing: W.falcon, wingCol: 'jet', canard: CAN, long: { n: 9, x: [3.8, 16.2], len: t => 7 + 2.6 * sin(t * 2.4), lean: [0.3, 1], w: 1.05 }, short: { n: 6, x: [4.6, 13.4], len: t => 5.4 - t * 1.4, lean: [0.4, 0.7], w: 1.05 }, intake: [3.3, 3.6], pods: [[9.4, 1.6, 7.8, 0.75, 0.75]], engines: [3.1, 0, -13.4, 1.25], tail: 'fan' },
+};
 /* A sprite lofted into a closed 3D mesh (1 unit = 1 pixel, centred, the sprite's down = +Z): each pixel keeps its colour; the height
    comes from height(i, j, e, S), e being the pixel's distance to the outline (up to 4) and S { w, h, cx, top, on }; corners take the mean
    of the pixels round them, so the edges thin to the outline; the underside mirrors the top at 0.55; a rim closes the sides.
@@ -158,8 +218,17 @@ function spriteKit(sp) {
 export const FORMS = {
   blade: { name: 'FEUERVOGEL', make: bladeKit, note: "The standard Feuervogel, built by hand in the sprite's size and colours: a plated violet body with a teal spine, a long head with red eyes, wings that end in blades, the two white guns, a forked tail with the engines between." },
   sprite: { name: 'FEUERVOGEL (PIXEL ART)', make: spriteKit, note: "The Feuervogel before it was rebuilt: the game's own 37 x 38 sprite raised into 3D, its wings thickening away from their outline, the hull and the head rising over the spine. Kept as the step between the 2D game and the new model." },
-  feather: { name: 'TRIAL: FEATHER', make: featherKit, note: 'The living bird, nearest to the pixel art: slender, a small head on a long neck, two rows of overlapping feathers.' },
-  panzer: { name: 'TRIAL: PANZER', make: panzerKit, note: 'Stout and armoured, at home among the tanks: bolted plates, short thick wings, two guns a side, two big engines.' },
-  jet: { name: 'TRIAL: JET', make: jetKit, note: "Half bird, half aeroplane: a pilot's canopy, intakes, clean swept wings, two fins." },
-  ember: { name: 'TRIAL: EMBER', make: emberKit, note: 'The dark one: near-black plates, crooked wings with claws, and seams that glow green.' },
+  feather: { name: 'FEATHER', trial: true, make: featherKit, note: 'The living bird, nearest to the pixel art: slender, a small head on a long neck, two rows of overlapping feathers.' },
+  panzer: { name: 'PANZER', trial: true, make: panzerKit, note: 'Stout and armoured, at home among the tanks: bolted plates, short thick wings, two guns a side, two big engines.' },
+  jet: { name: 'JET', trial: true, make: jetKit, note: "Half bird, half aeroplane: a pilot's canopy, intakes, clean swept wings, two fins." },
+  ember: { name: 'EMBER', trial: true, make: emberKit, note: 'The dark one: near-black plates, crooked wings with claws, and seams that glow green.' },
+  falcon: { name: 'FEATHER 1: FALCON', trial: true, make: () => mixKit(MIX.falcon), note: 'Feather, faster: crooked wings swept back like a falcon in a dive, long narrow feathers.' },
+  eagle: { name: 'FEATHER 2: EAGLE', trial: true, make: () => mixKit(MIX.eagle), note: 'Feather, stronger: a full body with a crest, broad wings with spread fingers, a tail fan, bigger guns.' },
+  phoenix: { name: 'FEATHER 3: PHOENIX', trial: true, make: () => mixKit(MIX.phoenix), note: 'Feather, burning: a crest, tail streamers, wing edges, quills and seams that glow like embers.' },
+  swallow: { name: 'JET 1: SWALLOW', trial: true, make: () => mixKit(MIX.swallow), note: 'Jet, purer: a clean delta wing without feathers, slanted fins, small canards.' },
+  hawk: { name: 'JET 2: HAWK', trial: true, make: () => mixKit(MIX.hawk), note: "Jet, more bird: a bird's head before the cockpit, blades behind the wing, a forked tail, four guns." },
+  shrike: { name: 'JET 3: SHRIKE', trial: true, make: () => mixKit(MIX.shrike), note: 'Jet, bolder: wings swept forward, guns at their tips.' },
+  jetbird: { name: 'MIX 1: JET BODY, FEATHER WINGS', trial: true, make: () => mixKit(MIX.jetbird), note: 'The jet with its cockpit, intakes and fins, on wings of two rows of feathers.' },
+  birdjet: { name: 'MIX 2: BIRD BODY, JET ENGINES', trial: true, make: () => mixKit(MIX.birdjet), note: 'The feathered bird with intakes, engines and fins, broad blades on crooked wings, canards of feathers.' },
+  firehawk: { name: 'MIX 3: FIREHAWK', trial: true, make: () => mixKit(MIX.firehawk), note: "Both at once: a bird's head and tail fan, a cockpit and intakes, feathered crooked wings with glowing edges." },
 };
