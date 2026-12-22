@@ -22,8 +22,10 @@ function shapeOf(o) {
   const front = curve(o.front), base = curve(o.back), X = o.front[o.front.length - 1][0], [hw, hz, hl, hh] = o.hull;
   const back = x => { let b = base(x); for (const [fx, l, w, lean = 0] of o.fingers) { const d = x - fx, q = abs(d) / w; if (q < 1) { const k = 1 - q; b = min(b, base(x) - l * pow(k, o.sharp || 0.75) - lean * d * k); } } return b; };
   const arch = x => o.arch * sin(clamp(x / X, 0, 1) * PI * 0.86) - (o.droop || 0) * pow(x / X, 3);
-  const top = (x, z) => { const f = front(x), c = clamp((f - z) / max(0.01, f - base(x)), 0, 1.6), th = mix(o.thick, 0.35, pow(x / X, 0.8)), w = c < 1 ? th * (0.35 + 0.95 * sqrt(c) * (1.15 - c)) : th * 0.4 * (1.8 - c), h = hh * sqrt(max(0, 1 - (x / hw) ** 2)) * sqrt(max(0, 1 - ((z - hz) / hl) ** 2)); return arch(x) * (1 - h / (hh + 0.01)) + pow(pow(max(0, w), 2.4) + pow(h, 2.4), 1 / 2.4); };
-  return { front, back, base, top, arch, X };
+  const B = o.body && { w: curve(o.body.w), h: curve(o.body.h), z0: o.body.w[0][0], z1: o.body.w[o.body.w.length - 1][0] }; /* (o.body: a flat back with hard edges, w and h: its half width and height at z) */
+  const hull = (x, z) => { if (!B) return hh * sqrt(max(0, 1 - (x / hw) ** 2)) * sqrt(max(0, 1 - ((z - hz) / hl) ** 2)); if (z < B.z0 || z > B.z1) return 0; const q = abs(x) / B.w(z); return max(0, B.h(z)) * clamp((1 - q) / 0.36, 0, 1) * (1.08 - 0.12 * q); };
+  const top = (x, z) => { const f = front(x), c = clamp((f - z) / max(0.01, f - base(x)), 0, 1.6), th = mix(o.thick, 0.35, pow(x / X, 0.8)), w = c < 1 ? th * (0.35 + 0.95 * sqrt(c) * (1.15 - c)) : th * 0.4 * (1.8 - c), h = hull(x, z); return arch(x) * (1 - h / (hh + 0.01)) + pow(pow(max(0, w), 2.4) + pow(h, 2.4), 1 / 2.4); };
+  return { front, back, base, top, arch, X, bodyW: B && B.w };
 }
 function capeGeo(o, G) {
   const NX = 64, NZ = 11, pos = [], xs = Array.from({ length: NX + 1 }, (_, i) => G.X * i / NX), Zs = c => c * c * 0.35 + c * 0.65;
@@ -34,11 +36,10 @@ function capeGeo(o, G) {
 }
 
 /* ---------- the painting */
-function paintSkin(o, G) {
+function easel(tone) {
   const N = SPAN * SKIN, mk = () => { const c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'); x.setTransform(SKIN, 0, 0, -SKIN, N / 2, N / 2); x.lineCap = x.lineJoin = 'round'; return [c, x]; };
   const [c, x] = mk(), [gc, g] = mk(), path = (P, close = true) => { x.beginPath(); for (const p of P) x.lineTo(p[0], p[1]); if (close) x.closePath(); }, line = (P, col, w) => { path(P, false); x.strokeStyle = col; x.lineWidth = w; x.stroke(); };
   const glowLine = (P, w, col = [255, 120, 30]) => { for (const [k, a] of [[5, 0.12], [2.6, 0.3], [1, 1]]) { g.beginPath(); for (const p of P) g.lineTo(p[0], p[1]); g.strokeStyle = rgb(col, 1, a); g.lineWidth = w * k; g.stroke(); } line(P, '#ffd9a0', w * 0.8); };
-  for (let i = -20; i < 20; i += 0.5) for (let j = -20; j < 20; j += 0.5) { x.fillStyle = rgb(tone(i + 0.25, j + 0.25)); x.fillRect(i, j, 0.55, 0.55); }
   /* one feather from its root (x0, z0) to its tip: a rounded blade, lit on its left, dark where the next one lies on it, a quill, fine barbs, a bright tip if it is a long one */
   const feather = (x0, z0, x1, z1, w, k = 1, tip = 0) => {
     const dx = x1 - x0, dz = z1 - z0, l = hypot(dx, dz), ux = dx / l, uz = dz / l, nx = -uz, nz = ux, at = (t, q) => [x0 + dx * t + nx * q * w, z0 + dz * t + nz * q * w], L = nx < 0 ? 1 : -1; /* (L: its left side on the screen) */
@@ -50,6 +51,19 @@ function paintSkin(o, G) {
     if (tip) { path([at(0.8, 1.2), at(1.02, 1.2), at(1.02, -1.2), at(0.8, -1.2), at(0.88, 0)]); x.fillStyle = rgb(hex(TEAL[tip > 1 ? 5 : 4]), 1, 0.85); x.fill(); } x.restore();
     line([at(0, 0), at(0.93, 0)], 'rgba(10,6,30,0.5)', 0.13); line([at(0.05, L * 0.09), at(0.9, L * 0.06)], rgb(C, 1.7 * k, 0.6), 0.06); line(O.concat([O[0]]), 'rgba(12,7,30,0.82)', 0.15); line(E(L).slice(2), rgb(C, 1.75, 0.65), 0.08);
   };
+  const gem = (P, k) => { const m = P.reduce((a, p) => [a[0] + p[0] / P.length, a[1] + p[1] / P.length], [0, 0]); P.forEach((p, i) => { const q = P[(i + 1) % P.length]; path([p, q, m]); x.fillStyle = rgb(hex(TEAL[[5, 4, 3, 4][i % 4]]), k); x.fill(); }); line([...P, P[0]], 'rgba(8,36,40,0.75)', 0.09); g.fillStyle = 'rgba(60,220,180,0.28)'; g.beginPath(); for (const p of P) g.lineTo(p[0], p[1]); g.fill(); };
+  const done = () => {
+    /* what glows: a little of everything (so that it can be read at night), the crystal, the embers */
+    g.globalCompositeOperation = 'lighter'; g.globalAlpha = shine; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(c, 0, 0);
+    const tex = q => { const t = new THREE.CanvasTexture(q); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+    return { map: tex(c), glow: tex(gc) };
+  };
+  let shine = 0.09;
+  return { c, x, g, path, line, glowLine, feather, gem, done, set shine(v) { shine = v; } };
+}
+function paintSkin(o, G) {
+  const E0 = easel(tone), { x, g, path, line, glowLine, feather, gem } = E0;
+  for (let i = -20; i < 20; i += 0.5) for (let j = -20; j < 20; j += 0.5) { x.fillStyle = rgb(tone(i + 0.25, j + 0.25)); x.fillRect(i, j, 0.55, 0.55); }
   const sides = f => { for (const s of [1, -1]) f(s); };
   /* the wings */
   if (o.skin !== 'panels') sides(s => {
@@ -70,7 +84,6 @@ function paintSkin(o, G) {
     const y = 17.5 - z, l = 0.7 - (y - 10) * 0.014, gr = x.createLinearGradient(-w, 0, w, 0); gr.addColorStop(0, rgb(ramp(VIO, l - 0.12))); gr.addColorStop(0.26, rgb(ramp(VIO, l + 0.16))); gr.addColorStop(0.5, rgb(ramp(VIO, l))); gr.addColorStop(0.56, rgb(ramp(VIO, l - 0.2))); gr.addColorStop(1, rgb(ramp(VIO, l - 0.36))); path(P); x.fillStyle = gr; x.fill();
     const low = P.slice(17); line(low, 'rgba(14,8,36,0.85)', 0.2); line(low.map(p => [p[0], p[1] + 0.24]), 'rgba(232,222,255,0.22)', 0.12); for (let b = 0; b < 9; b++) { const t = -0.86 + b * 0.215; line([[t * w, z - 0.1], [t * w2 * 0.98, z - 1.5]], hash(b, i) < 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(10,5,30,0.13)', 0.09); } }
   /* the crystal: cut stones along the front edge and down the spine */
-  const gem = (P, k) => { const m = P.reduce((a, p) => [a[0] + p[0] / P.length, a[1] + p[1] / P.length], [0, 0]); P.forEach((p, i) => { const q = P[(i + 1) % P.length]; path([p, q, m]); x.fillStyle = rgb(hex(TEAL[[5, 4, 3, 4][i % 4]]), k); x.fill(); }); line([...P, P[0]], 'rgba(8,36,40,0.75)', 0.09); g.fillStyle = 'rgba(60,220,180,0.28)'; g.beginPath(); for (const p of P) g.lineTo(p[0], p[1]); g.fill(); };
   sides(s => { const m = 26, a0 = o.edge0 || 2.4; for (let i = 0; i < m; i++) { const a = a0 + (G.X - a0) * i / m, b = a0 + (G.X - a0) * (i + 1) / m, w = mix(o.edge || 1.5, 0.7, i / m), d = u => { const f = G.front(u), e = (G.front(min(G.X, u + 0.2)) - G.front(max(a0, u - 0.2))) / 0.4, l = hypot(1, e); return [[s * u, f + 0.5], [s * (u + e / l * w), f - w / l]]; }, [p, q] = d(a), [r, t] = d(b); gem([p, r, t, q], (s > 0 ? 0.86 : 1) * (0.92 + hash(i, s) * 0.2)); if (o.ember && i > 3 && i % 2) glowLine([q, t], 0.12 * o.ember); } });
   for (let z = hz + hl * 0.72, i = 0; z > hz - hl * 0.8; z -= 1.5, i++) { const w = 0.62 - i * 0.025, k = 1.05 - i * 0.045; gem([[0, z], [w, z - 0.55], [0, z - 1.6], [-w, z - 0.55]], k); }
   if (o.ember) sides(s => { for (let i = 0; i < 5; i++) { const z = hz + hl * 0.5 - i * 2.4, w = bw(z) * 0.8; glowLine([[s * 1, z - 0.7], [s * w * 0.66, z - 0.35], [s * w, z + 0.2]], 0.13 * o.ember); } });
@@ -86,10 +99,16 @@ function paintSkin(o, G) {
   if (o.legs) for (const L of o.legs) for (let i = 0; i + 1 < L.length; i++) for (let k = 0; k < 3; k++) { const t = k / 3, px = mix(L[i][0], L[i + 1][0], t), z = mix(L[i][1], L[i + 1][1], t), w = mix(L[i][2], L[i + 1][2], t); if (z > -8) continue; const l = 0.66 - (px > 0 ? 0.2 : 0) - i * 0.05, gr = x.createLinearGradient(px - w, 0, px + w, 0); gr.addColorStop(0, rgb(ramp(VIO, l + 0.16))); gr.addColorStop(0.55, rgb(ramp(VIO, l - 0.1))); gr.addColorStop(1, rgb(ramp(VIO, l - 0.34))); path([[px - w * 1.1, z + 0.5], [px, z + 0.9], [px + w * 1.1, z + 0.5], [px + w, z - 1.2], [px + (L[i + 1][0] - L[i][0]) * 0.2, z - 2.2], [px - w, z - 1.2]]); x.fillStyle = gr; x.fill(); x.strokeStyle = 'rgba(14,8,36,0.7)'; x.lineWidth = 0.13; x.stroke(); }
   /* wear, grain */
   for (let i = 0; i < 1500; i++) { x.fillStyle = hash(i, 1) < 0.5 ? 'rgba(255,255,255,0.07)' : 'rgba(6,2,20,0.1)'; x.fillRect(hash(i, 2) * 38 - 19, hash(i, 3) * 38 - 19, 0.08 + hash(i, 4) * 0.16, 0.08 + hash(i, 5) * 0.5); }
-  /* what glows: a little of everything (so that it can be read at night), the crystal, the embers */
-  g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.09; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(c, 0, 0);
-  const tex = q => { const t = new THREE.CanvasTexture(q); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
-  return { map: tex(c), glow: tex(gc) };
+  return E0.done();
+}
+
+/* the parts as one mesh in its painted skin */
+function wear(parts, T) {
+  /* one skin for all: a painted part takes the picture from above, any other a white spot of it */
+  const uv = []; for (let i = 0; i < parts.length; i++) { let [g, c] = parts[i]; if (g.index) { g = g.toNonIndexed(); parts[i] = [g, c]; } const p = g.attributes.position.array; for (let v = 0; v < p.length; v += 3) if (c === PAINT) uv.push(0.5 - p[v] / SPAN, 0.5 + p[v + 2] / SPAN); else uv.push(0.002, 0.002); }
+  const geo = merge(parts); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.rotateY(PI);
+  for (const [t, col] of [[T.map, '#fff'], [T.glow, '#1c1c1c']]) { const q = t.image.getContext('2d'); q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'source-over'; q.globalAlpha = 1; q.fillStyle = col; q.fillRect(0, t.image.height - 14, 14, 14); }
+  return { geo, mat: paint({ map: T.map, emissive: 0xffffff, emissiveMap: T.glow, emissiveIntensity: 1, roughness: 0.52, metalness: 0.12, envMapIntensity: 0.6 }) };
 }
 
 /* ---------- a version: the cape, and what stands on it */
@@ -110,12 +129,9 @@ function painted(o) {
     if (o.fin) { const [x, h, z, lean] = o.fin; parts.push(...rim(skin([-0.28, 0.28].map(q => [[z, 0.6], [z - 3.6, h], [z - 6.4, h + 0.3], [z - 6, 0.6]].map(([w, y]) => [s * (x + (y - 0.6) * lean) + q, y, w])), (i, k) => k === 0 ? lin(0x4ccfae) : lin(0x5438a4), 0.4), 0.24)); }
     parts.push(rod(E[3] * 0.8, E[3], 2.6, s * E[0], E[1], E[2], GUN, 14), rod(E[3] * 0.7, E[3] * 0.7, 0.1, s * E[0], E[1], E[2] - 0.08, lin(0xffb060), 14));
   }
-  /* one skin for all: a painted part takes the picture from above, any other a white spot of it */
-  const uv = []; for (let i = 0; i < parts.length; i++) { let [g, c] = parts[i]; if (g.index) { g = g.toNonIndexed(); parts[i] = [g, c]; } const p = g.attributes.position.array; for (let v = 0; v < p.length; v += 3) if (c === PAINT) uv.push(0.5 - p[v] / SPAN, 0.5 + p[v + 2] / SPAN); else uv.push(0.002, 0.002); }
-  const geo = merge(parts); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.rotateY(PI);
-  const T = paintSkin(o, G); for (const [t, col] of [[T.map, '#fff'], [T.glow, '#1c1c1c']]) { const q = t.image.getContext('2d'); q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'source-over'; q.globalAlpha = 1; q.fillStyle = col; q.fillRect(0, t.image.height - 14, 14, 14); }
+  const { geo, mat } = wear(parts, paintSkin(o, G));
   const [ex, ez, el] = o.eye;
-  return { geo, mat: paint({ map: T.map, emissive: 0xffffff, emissiveMap: T.glow, emissiveIntensity: 1, roughness: 0.52, metalness: 0.12, envMapIntensity: 0.6 }), eyes: merge(both(s => box(0.55, 0.5, el, s * (ex - 0.22), hy + 0.95, ez + 0.2, PAINT))).rotateY(PI), eyeMat: new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 0.11, 0.03) }), flames: [[-E[0], E[1], -E[2], E[3] * 0.9], [E[0], E[1], -E[2], E[3] * 0.9]] };
+  return { geo, mat, eyes: merge(both(s => box(0.55, 0.5, el, s * (ex - 0.22), hy + 0.95, ez + 0.2, PAINT))).rotateY(PI), eyeMat: new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 0.11, 0.03) }), flames: [[-E[0], E[1], -E[2], E[3] * 0.9], [E[0], E[1], -E[2], E[3] * 0.9]] };
 }
 /* the original's tail: two crooked legs, the right one longer */
 const LEGS = [[[-0.8, -4.5, 1.8, 0.5], [-1.7, -8.4, 2.3, 1.5], [-3.3, -11.8, 1.7, 1.1], [-4.9, -14, 1.1, 0.8], [-6.3, -16.4, 0.2, 0.2]], [[0.8, -4.5, 1.8, 0.5], [1.7, -8.4, 2.3, 1.5], [3.1, -11.8, 1.7, 1.1], [4.6, -14.2, 1.3, 0.9], [5.6, -16, 0.9, 0.6], [7, -18, 0.15, 0.15]]];
@@ -129,6 +145,7 @@ const FIRE = {
   jaeger: { front: [[0, 9], [2.4, 7.4], [5, 5.2], [9, 1.8], [13, -2], [17.3, -6.4]], back: [[0, -11.4], [4, -9.4], [9, -8.8], [13, -9.2], [17.3, -10]], fingers: [[7, 2.2, 1.7], [10.4, 2.6, 1.7], [13.8, 2.6, 1.7]], sharp: 1, hull: [3.5, 0, 12.4, 2.7], thick: 1.2, arch: 0.5, droop: -0.6, pods: [[8.6, -3.4, 3.8, 0.85], [17.3, -10, -3.6, 0.55]], head: [8.4, 17, 2], eye: [1.35, 12.9, 1.5], needle: true, canopy: [8.4, 1.15], canard: [[1.8, 12.6, 9.4, 0.5, 0.7], [4, 11, 8.8, 0.4, 0.9], [6.2, 9, 7.8, 0.2, 1]], intake: [3.8, 4.8, 1.55], fin: [5, 5.4, -6.4, 0.4], engines: [3.6, 0.3, -14.4, 1.6], edge: 1.1, edge0: 3.4, skin: 'panels', ember: 0.7 },
   nachtjet: { front: [[0, 14], [1.6, 12.6], [4, 9.4], [8, 5], [12, 0.8], [17.3, -5]], back: [[0, -9], [4, -8.6], [9, -8], [13, -7.6], [17.3, -7]], fingers: [[2.9, 5.4, 2.9], [8.7, 5.4, 2.9], [14.4, 4.4, 2.8]], sharp: 1, hull: [4.4, 1.4, 11, 2.7], thick: 1.3, arch: 0.4, droop: 0.2, bars: [8.4, 1.6, -5.2, 1.7], head: [9, 16.8, 2], eye: [1.35, 12.7, 1.5], needle: true, canopy: [7.8, 1.2], intake: [3.6, 2.6, 1.3], engines: [2.9, 0.2, -12.6, 1.4], edge: 1.2, edge0: 2.6, skin: 'panels', ember: 1 },
 };
+export { PAINT, VIO, TEAL, clamp, mix, hex, rgb, ramp, tone, shapeOf, capeGeo, easel, wear };
 export const FIREHAWKS = Object.fromEntries(Object.entries({
   urvogel: ['FIREHAWK 1: URVOGEL', 'The original Feuervogel, painted large: its cape of a body, ragged feather fingers with bright tips, crystal edge, white and black bars, crooked tail.'],
   glut: ['FIREHAWK 2: GLUT', 'The original outline on fire: more and longer feathers, a crest, embers glowing between the ribs and under the feathers.'],
