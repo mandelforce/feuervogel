@@ -1,6 +1,14 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Three.js demo, the in-game UI (owner: "bring in the UI of the Feuervogel game - first the ingame UI. Keep it as close to the original as possible, modernize where you see it fit"). The demo's plain text line and settings box are gone; it has the game's own HUD, messages, screens and pause menu, fed by the game's state (`FV3B.ui()` in `bridge.js`).
+  - **As in the game:** the score, the medal count with its chain ring and multiplier, the weapon's name and level blocks (and the super bar), the Novas and lives, the boss bar with the boss's name, the points where they were won, the level's name, WARNING on its morse band, STAGE CLEAR, the results, the congratulations, CONTINUE?, GAME OVER, GET READY after a pause, the fade between levels; on a phone the round Nova button with the Novas standing round it. Same places, pixel font, icons and colours.
+  - **Modernized:** drawn at the screen's full resolution over the 3D picture, on whole screen pixels; soft shadows and a light shade at the top and bottom, so it reads on snow and sand; quieter leading zeros; a smooth medal ring and boss bar; short transitions (messages, a life or Nova gained or lost, a weapon's new level). The chain banner, a phone's in the game, shows on every screen.
+  - **The pause menu** (Esc, P, the menu button or a gamepad's Start) looks as the game's does, and takes in the old settings box: level, ground, bloom, shadows, clouds, FPS (now off until asked for), immortal; also Music and Sound, Freeze for screenshot, How to play, Restart level, the showroom. Keyboard, touch and gamepad work it.
+  - **The run waits for the player:** the results, the continue countdown and game over were skipped by themselves; now Enter, a click, a tap or the gamepad goes on. After GAME OVER the same level starts again.
+  - **The Nova** is on the right mouse button and the phone's button, as in the game, no longer on a double tap.
+  - While paused the page stops redrawing, as the game does.
+  - **Tests:** `tests/threejs-ui.mjs` (26 checks) plays through all of it, on a PC and on a phone.
 - Three.js demo, the road vehicles in 3D (owner: "Road vehicles"). The truck, the fuel truck, the armoured car, the staff car and the motorcycle with its sidecar are 3D models instead of cards, each lofted from its own nose-south art (the Enigma Run's).
   - **Shape:** each is cut along its length into what it is.
     - The truck: its load bed under an arched canvas, then the cab and the bonnet.

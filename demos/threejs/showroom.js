@@ -11,7 +11,7 @@ export default function showroom(api) {
   const css = document.createElement('style');
   css.textContent = `
     body.showroom #stage { left: 0; transform: none; width: 100vw; }
-    body.showroom #side, body.showroom #top, body.showroom #bottom, body.showroom #panelBtn, body.showroom #panel, body.showroom #msg { display: none; }
+    body.showroom #side, body.showroom #fps { display: none; }
     #sr { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
     #sr .list { position: absolute; left: 10px; top: 10px; bottom: 10px; width: 210px; overflow-y: auto; pointer-events: auto; background: rgba(12,10,16,.72); border: 1px solid #3a3242; padding: 8px 0; }
     #sr h1 { margin: 0 12px 8px; color: var(--hot); font-size: 14px; font-weight: normal; letter-spacing: .25em; }

@@ -17,6 +17,8 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { createHud } from './hud.js';
+import { createMenu, gameStyle } from './menu.js';
 
 /* ================= constants */
 const W = 448, FLY = 36, XPAD = 176, FOV = 40, TAU = Math.PI * 2;
@@ -35,7 +37,7 @@ const opt = {
   level: clamp(parseInt(qs.get('level') || '1', 10) || 1, 1, 6),
   tex: qs.get('tex') === 'smooth' ? 'smooth' : 'pixel',
   bloom: qs.get('bloom') !== '0', shadows: qs.get('shadows') !== '0', clouds: qs.get('clouds') !== '0',
-  god: qs.get('god') === '1', sound: qs.get('sound') !== '0', paused: false, fast: false,
+  god: qs.get('god') === '1', sound: qs.get('sound') !== '0', paused: false, fast: false, fps: qs.get('fps') === '1',
 };
 
 /* ================= renderer, scene, post */
@@ -233,6 +235,7 @@ async function bootGame() {
   let g, bridge;
   try { [g, bridge] = await Promise.all([get('../../index.html'), get('./bridge.js')]); }
   catch (e) { loadText.textContent = 'CANNOT LOAD THE GAME: ' + e.message; return; }
+  gameStyle(g); /* (its font and its panel frame, for the menu) */
   const swap = (a, b) => { if (!g.includes(a)) console.warn('3D demo: not found in the game:', a); g = g.replace(a, () => b); };
   swap('const LB_TEST = location.protocol', 'const LB_TEST = true || location.protocol'); /* (a test build: the hook, and nothing goes to the leaderboard) */
   const base = new URL('../../', location.href).href;
@@ -244,6 +247,7 @@ async function bootGame() {
   B = frame.contentWindow.FV3B;
   if (B.warn.length) console.warn('3D demo bridge:', B.warn);
   if (SHOWROOM) return;
+  hud.setArt(B.uiArt());
   startLevel(opt.level);
 }
 
@@ -1489,7 +1493,7 @@ function setLook(night) {
   water.receiveShadow = true; water.renderOrder = 2; scene.add(water);
 }
 function startLevel(n) {
-  opt.level = n; document.getElementById('selLevel').value = String(n);
+  opt.level = n; opt.paused = false; menu.close(true); hud.reset();
   loadEl.style.display = 'flex'; loadText.textContent = 'BUILDING LEVEL ' + n;
   /* a frame for the message first: building a level's ground holds the page for a moment */
   setTimeout(() => requestAnimationFrame(() => setTimeout(() => { B.god = opt.god; B.start(n); onLevel(); loadEl.style.display = 'none'; }, 0)), 30);
@@ -1498,8 +1502,7 @@ function onLevel() {
   info = B.info(); curLevel = info.level; lastScroll = info.scroll; opt.level = curLevel || opt.level;
   if (!KH) { KK = B.K(); KH = kindHeights(KK); }
   setLook(info.night); view.H = info.H; solveRig(); resetGround();
-  rs = 1989 + curLevel * 77; hud(true);
-  toast('LEVEL ' + curLevel, (LEVEL_NAMES[curLevel] || '') + ' · VOGELFREI 448');
+  rs = 1989 + curLevel * 77;
 }
 function readEvents() {
   const ev = B.events; if (!ev.length) return;
@@ -1518,19 +1521,28 @@ function readEvents() {
 const KEYMAP = { ArrowLeft: 'arrowleft', ArrowRight: 'arrowright', ArrowUp: 'arrowup', ArrowDown: 'arrowdown', KeyA: 'arrowleft', KeyD: 'arrowright', KeyW: 'arrowup', KeyS: 'arrowdown' };
 let soundOn = false;
 function wakeSound() { if (soundOn || !opt.sound || !B) return; soundOn = true; try { B.sound(true); } catch (e) { soundOn = false; } }
+/* the pause menu's keys while it is open; Enter, Space or Z where the game waits for one (results, continue, game over); else the flight's */
+const letGo = () => { if (B) for (const k of Object.values(KEYMAP)) B.keys[k] = false; };
 addEventListener('keydown', e => {
-  if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+  if (SHOWROOM || e.ctrlKey || e.metaKey || e.altKey) return;
   wakeSound();
-  if (KEYMAP[e.code] && B) B.keys[KEYMAP[e.code]] = true;
-  if ((e.code === 'KeyX' || e.code === 'Space') && !e.repeat && B) B.bomb();
-  else if (e.code === 'KeyP' || e.code === 'Escape') { opt.paused = !opt.paused; toast(opt.paused ? 'PAUSED' : ''); }
-  else if (e.code === 'KeyF') { opt.fast = !opt.fast; toast(opt.fast ? 'FAST FORWARD' : ''); }
-  else if (e.code === 'KeyL' && B) startLevel(opt.level % 6 + 1);
+  if (menu.page) {
+    if (e.code === 'Escape' || e.code === 'KeyP') menu.back(); else if (e.code === 'ArrowDown' || e.code === 'KeyS') menu.move(1); else if (e.code === 'ArrowUp' || e.code === 'KeyW') menu.move(-1); else return;
+    e.preventDefault(); return;
+  }
+  if (!B || loadEl.style.display !== 'none') return;
   if (/^Arrow|^Space$/.test(e.code)) e.preventDefault();
+  if (KEYMAP[e.code]) B.keys[KEYMAP[e.code]] = true;
+  if (e.repeat) return;
+  if (/^(Enter|NumpadEnter|Space|KeyZ)$/.test(e.code) && B.confirm()) return;
+  if (e.code === 'KeyX' || e.code === 'Space') B.bomb();
+  else if (e.code === 'KeyP' || e.code === 'Escape') menu.open();
+  else if (e.code === 'KeyF') opt.fast = !opt.fast;
+  else if (e.code === 'KeyL') startLevel(opt.level % 6 + 1);
 });
 addEventListener('keyup', e => { if (KEYMAP[e.code] && B) B.keys[KEYMAP[e.code]] = false; });
 let drag = null;
-renderer.domElement.addEventListener('pointerdown', e => { wakeSound(); drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { renderer.domElement.setPointerCapture(e.pointerId); } catch (err) { /* (not every browser) */ } });
+renderer.domElement.addEventListener('pointerdown', e => { wakeSound(); if (B && B.confirm()) return; if (e.button === 2) { if (B) B.bomb(); return; } drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { renderer.domElement.setPointerCapture(e.pointerId); } catch (err) { /* (not every browser) */ } });
 renderer.domElement.addEventListener('pointermove', e => {
   if (!drag || drag.id !== e.pointerId || !B) return;
   const sc = renderer.domElement.getBoundingClientRect().width / 224;
@@ -1538,25 +1550,30 @@ renderer.domElement.addEventListener('pointermove', e => {
 });
 const endDrag = e => { if (drag && drag.id === e.pointerId) drag = null; };
 renderer.domElement.addEventListener('pointerup', endDrag); renderer.domElement.addEventListener('pointercancel', endDrag);
-renderer.domElement.addEventListener('dblclick', () => B && B.bomb());
-document.addEventListener('visibilitychange', () => { if (document.hidden) opt.paused = true; });
-let padBomb = false;
+renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('visibilitychange', () => { if (document.hidden && !SHOWROOM && B && info && !opt.paused) menu.open(); });
+let padWas = {};
 function padInput() {
   if (!B || !navigator.getGamepads) return;
   for (const p of navigator.getGamepads()) if (p) {
     const b = i => p.buttons[i] && p.buttons[i].pressed;
     B.keys.arrowleft = p.axes[0] < -0.3 || b(14); B.keys.arrowright = p.axes[0] > 0.3 || b(15); B.keys.arrowup = p.axes[1] < -0.3 || b(12); B.keys.arrowdown = p.axes[1] > 0.3 || b(13);
-    const bomb = b(0) || b(1); if (bomb && !padBomb) B.bomb(); padBomb = bomb; return;
+    const now = { go: b(0), b: b(1), start: b(9), up: B.keys.arrowup, down: B.keys.arrowdown }, hit = k => now[k] && !padWas[k];
+    if (menu.page) { if (hit('up')) menu.move(-1); if (hit('down')) menu.move(1); if (hit('go')) menu.press(); else if (hit('b') || hit('start')) menu.back(); letGo(); }
+    else if (hit('start')) menu.open(); else if ((hit('go') || hit('b')) && !B.confirm()) B.bomb();
+    padWas = now; return;
   }
 }
 
 /* ================= one step: the game's, then what this page keeps of it */
-let ending = false;
+let ending = false, over = false; /* (over: the run ended in GAME OVER, so the same level starts again; else the last level is done) */
 function step() {
   B.god = opt.god;
-  const st = B.step();
+  const st = B.step(); uiSteps++;
   info = B.info();
-  if (st !== 'play' || info.state !== 'play') { if (info.state === 'title' && !ending) { ending = true; toast('THE END', 'FROM THE TOP'); setTimeout(() => { ending = false; startLevel(1); }, 1500); } return; }
+  if (info.state === 'title') { if (!ending) { ending = true; const n = over ? opt.level : 1; over = false; startLevel(n); } return; }
+  if (st !== 'play' && st !== 'over') return;
+  over = info.state === 'over'; ending = false;
   if (info.level !== curLevel || info.scroll < lastScroll - 50) onLevel();
   const dz = -(info.scroll - lastScroll); lastScroll = info.scroll;
   readEvents();
@@ -1664,43 +1681,59 @@ function draw() {
 /* ================= HUD */
 const haze = document.createElement('div'); haze.style.cssText = 'position:absolute;inset:0;pointer-events:none;'; stage.insertBefore(haze, renderer.domElement.nextSibling);
 let hazeF = -1, hazeN = null;
-const $ = id => document.getElementById(id);
-const msgEl = $('msg');
-let msgT = 0, hudLast = '', bossWas = false;
-function toast(s, sub) { msgEl.innerHTML = s ? s + (sub ? '<small>' + sub + '</small>' : '') : ''; msgEl.style.opacity = s ? 1 : 0; msgT = s ? 150 : 0; }
-function hud(force) {
+const fpsEl = document.getElementById('fps'), hud = createHud(stage, matchMedia('(pointer: coarse)').matches), projV = new THREE.Vector3();
+/* a point of the game's world (screen y, as the game keeps it) in the picture, 0..1 across and down */
+const atScreen = (x, y) => { projV.set(X3(x), FLY, y - info.scroll).project(camera); return [(projV.x + 1) / 2, (1 - projV.y) / 2]; };
+let uiSteps = 0, frozen = false;
+function drawUI() {
   if (!info) return;
-  if (info.boss && !bossWas) toast('WARNING', 'A BOSS APPROACHES'); bossWas = info.boss;
-  const s = info.score + '|' + info.lives + '|' + info.bombs + '|' + curLevel;
-  if (!force && s === hudLast) return; hudLast = s;
-  $('score').textContent = info.score; $('lives').textContent = Math.max(0, info.lives); $('bombs').textContent = info.bombs; $('lvl').textContent = 'LEVEL ' + curLevel + ' · ' + (LEVEL_NAMES[curLevel] || '');
+  const u = B.ui(), waits = !!(u.results || u.congrats || u.cont > 0 || u.state === 'over');
+  hud.draw(u, uiSteps, atScreen, { note: opt.fast && !waits ? 'FAST FORWARD' : '' }); uiSteps = 0;
+  menu.novas(u.bombs, B.uiArt().nova.c); stage.classList.toggle('busy', waits);
 }
-$('panelBtn').onclick = () => $('panel').classList.toggle('open');
-$('btnClose').onclick = () => $('panel').classList.remove('open');
-$('btnRestart').onclick = () => { $('panel').classList.remove('open'); if (B) startLevel(opt.level); };
-$('selLevel').onchange = e => { $('panel').classList.remove('open'); if (B) startLevel(+e.target.value); };
-$('selTex').value = opt.tex;
-$('selTex').onchange = e => { opt.tex = e.target.value; for (const c of chunks.values()) { c.tex.magFilter = opt.tex === 'pixel' ? THREE.NearestFilter : THREE.LinearFilter; c.tex.needsUpdate = true; } };
-for (const [id, k] of [['ckBloom', 'bloom'], ['ckShadow', 'shadows'], ['ckClouds', 'clouds'], ['ckGod', 'god'], ['ckSound', 'sound']]) {
-  $(id).checked = opt[k];
-  $(id).onchange = e => { opt[k] = e.target.checked; if (k === 'sound' && B) { soundOn = opt.sound; try { B.sound(opt.sound); } catch (err) { /* (no sound) */ } } };
+/* Freeze for a screenshot, as in the game: the menu and the buttons go, the game stands still; the next tap or key flies on */
+function freeze() {
+  menu.close(true); frozen = true; stage.classList.add('frozen'); const t0 = performance.now();
+  const off = e => { e.stopPropagation(); e.preventDefault(); if (performance.now() - t0 < 500) return; removeEventListener('pointerdown', off, true); removeEventListener('keydown', off, true); frozen = false; stage.classList.remove('frozen'); opt.paused = false; B.resume(); };
+  addEventListener('pointerdown', off, true); addEventListener('keydown', off, true);
 }
+const flag = (id, label, k, then) => ({ id, label, value: opt[k] ? 'ON' : 'OFF', on: opt[k], act: () => { opt[k] = !opt[k]; if (then) then(); } });
+const setTex = () => { opt.tex = opt.tex === 'pixel' ? 'smooth' : 'pixel'; for (const c of chunks.values()) { c.tex.magFilter = opt.tex === 'pixel' ? THREE.NearestFilter : THREE.LinearFilter; c.tex.needsUpdate = true; } };
+/* Music and Sound; with the sound off altogether (?sound=0) either one turns it on first, as the game's menu does */
+const audioRow = (id, label, k) => { const on = opt.sound && B.audioOn(k); return { id, label, value: on ? 'ON' : 'OFF', on, act: () => { if (!opt.sound) { opt.sound = true; soundOn = false; B.setAudio(k, true); wakeSound(); } else B.setAudio(k, !on); } }; };
+const showFps = () => { fpsEl.hidden = !opt.fps; }; showFps();
+const menu = createMenu(stage, {
+  onOpen() { opt.paused = true; letGo(); drag = null; },
+  onClose() { opt.paused = false; if (B) B.resume(); },
+  onNova() { wakeSound(); if (B && !B.confirm()) B.bomb(); },
+  pages: {
+    main: { title: 'Menu', rows: () => [
+      { id: 'resume', label: 'Resume', primary: true, act: () => menu.close() }, { id: 'freeze', label: 'Freeze for screenshot', act: freeze }, ...(B ? [audioRow('music', 'Music', 'musicOn'), audioRow('sound', 'Sound', 'sfxOn')] : []), null,
+      { id: 'level', label: 'Level', value: String(opt.level), act: () => 'level' }, { id: 'picture', label: 'Picture', act: () => 'picture' }, { id: 'how', label: 'How to play', act: () => 'how' }, null,
+      { id: 'restart', label: 'Restart level', danger: true, act: () => { startLevel(opt.level); } }, { id: 'showroom', label: 'Quit to showroom', danger: true, act: () => { location.search = '?showroom'; } }] },
+    level: { title: 'Level', rows: () => Object.keys(LEVEL_NAMES).map(n => ({ id: 'l' + n, label: n + ' ' + LEVEL_NAMES[n], primary: +n === opt.level, act: () => { startLevel(+n); } })) },
+    picture: { title: 'Picture', rows: () => [{ id: 'ground', label: 'Ground', value: opt.tex.toUpperCase(), act: setTex }, flag('bloom', 'Bloom', 'bloom'), flag('shadows', 'Shadows', 'shadows'), flag('clouds', 'Clouds', 'clouds'), flag('fps', 'FPS', 'fps', showFps), flag('god', 'Immortal', 'god')] },
+    how: { title: 'How to play', rows: () => [], html: '<p><b>Fly</b>: arrows or WASD, or drag. The guns fire on their own.</p><p><b>Nova</b>: X, Space or right click; on a phone the round button. It clears the bullets and hits everything in view.</p><p><b>Medals</b>: catch the next before the ring runs out, and each is worth more.</p><p><b>Menu</b>: Esc or P. <b>Gamepad</b>: stick, A Nova, Start menu.</p><p><b>F</b> fast forward. <b>L</b> next level.</p>' },
+  },
+});
 
 /* ================= sizing, loop */
 function resize() {
   const r = stage.getBoundingClientRect(), w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
   renderer.setSize(w, h, false); composer.setSize(w, h); bloom.resolution.set(w, h);
-  camera.aspect = w / h; camera.updateProjectionMatrix();
+  camera.aspect = w / h; camera.updateProjectionMatrix(); hud.resize();
   if (B && info) { info = B.info(); view.H = info.H; }
-  solveRig();
+  solveRig(); uiDirty = true;
 }
 addEventListener('resize', () => setTimeout(resize, 80));
+let uiDirty = true;
 resize();
-let last = performance.now(), acc = 0, fpsN = 0, fpsT = 0;
+for (const ev of ['pointerdown', 'pointerup', 'keydown', 'click']) addEventListener(ev, () => { still = 0; }, { capture: true, passive: true });
+let still = 0, last = performance.now(), acc = 0, fpsN = 0, fpsT = 0;
 function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
-  fpsN++; fpsT += dt; if (fpsT > 0.5) { $('fps').textContent = Math.round(fpsN / fpsT) + ' FPS · ' + renderer.info.render.calls + ' DRAWS'; fpsN = 0; fpsT = 0; }
+  fpsN++; fpsT += dt; if (fpsT > 0.5) { fpsEl.textContent = Math.round(fpsN / fpsT) + ' FPS · ' + renderer.info.render.calls + ' DRAWS'; fpsN = 0; fpsT = 0; }
   if (!B || !info || loadEl.style.display !== 'none') return;
   padInput();
   if (!opt.paused) {
@@ -1708,8 +1741,10 @@ function loop(now) {
     while (acc >= 1 / 60 && n < 4 * steps) { for (let k = 0; k < steps; k++) step(); acc -= 1 / 60; n++; }
     if (acc > 0.1) acc = 0;
   }
-  if (msgT > 0 && !opt.paused && --msgT === 0) msgEl.style.opacity = 0;
-  keepChunks(2); hud(); draw();
+  /* paused: the world stands still, so after a moment (the ground still being built) the picture is left alone until a key, a tap or a resize (as in the game) */
+  if (!opt.paused || uiDirty) still = 0; else if (++still > 20) return;
+  keepChunks(2); draw();
+  if (uiSteps > 0 || uiDirty) { uiDirty = false; drawUI(); } /* (once per step of the game, whatever the screen's rate) */
 }
 if (SHOWROOM) import('./showroom.js').then(m => m.default({ THREE, scene, camera, renderer, composer, bloom, stage, sun, hemi, get B() { return B; }, get water() { return water; }, loadEl, loadText, resize,
   loftSprite, playerModel, planeKitFor, tankKitFor, tankBuild, tankHot, trainKitFor, trainBuild, boatKitFor, boatBuild, boatHot, defKitFor, defBuild, defHot, rvKitFor, rvBuild, rvHot, lensMat, lensOff, carrierModel, aaMount, leviathan, setLook, M, atlas, actx, atlasTex, cvx, cvTex, CV_CW, CV_CH, CV_DT, playRoot, fire, smoke }));
@@ -1717,4 +1752,4 @@ else requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, get boss3() { return boss3; }, get ship() { return ship; }, get carrier3() { return carrier3; }, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw };
+window.__fv3 = { opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, get boss3() { return boss3; }, get ship() { return ship; }, get carrier3() { return carrier3; }, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
