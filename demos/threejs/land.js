@@ -200,10 +200,11 @@ export function createLand(c) {
   }
   /* a vehicle on the ground runs down what it drives over: a tank fells trees, everything flattens bushes and hedges */
   function roll(e, tank) {
-    const hl = tank ? 9 : 6, hw = tank ? 6 : 3.5, cs = Math.cos(e.hdT), sn = Math.sin(e.hdT), p = -Math.floor(e.wy / CH);
+    const hunt = e.hunt >= 0, hl = hunt ? 15 : tank ? 9 : 6, hw = hunt ? 9 : tank ? 6 : 3.5, /* (a hunting tank clears a lane wide enough to be seen in, through a wood too) */
+      cs = Math.cos(e.hdT), sn = Math.sin(e.hdT), p = -Math.floor(e.wy / CH);
     for (let k = p - 1; k <= p + 1; k++) { const rec = c.chunks.get(k); if (!rec || !rec.trees) continue;
-      for (const m of rec.trees.children) { const L = m.userData.trees; for (let i = 0; i < L.length; i++) { const t = L[i]; if (t.gone || t.down) continue; const dx = t.x - e.x, dy = t.y - e.wy; if (dx > 20 || dx < -20 || dy > 20 || dy < -20) continue;
-        const a = dx * cs + dy * sn, b = -dx * sn + dy * cs, room = t.bush ? 0.6 : 0.75; if (Math.abs(a) > hl + t.r * room || Math.abs(b) > hw + t.r * room || (!t.bush && !tank)) continue;
+      for (const m of rec.trees.children) { const L = m.userData.trees; for (let i = 0; i < L.length; i++) { const t = L[i]; if (t.gone || t.down) continue; const dx = t.x - e.x, dy = t.y - e.wy; if (dx > 30 || dx < -30 || dy > 30 || dy < -30) continue;
+        const a = dx * cs + dy * sn, b = -dx * sn + dy * cs, room = t.bush ? 0.6 : hunt ? 1 : 0.75; if (Math.abs(a) > hl + t.r * room || Math.abs(b) > hw + t.r * room || (!t.bush && !tank)) continue;
         t.down = true; const l = Math.hypot(dx, dy) || 1; t.fx = dx / l; t.fz = dy / l; falling.push({ m, i, t, n: 0 }); } } }
   }
   const dustCol = f => [0.5, 0.41, 0.29, 0.55 * (1 - f) * Math.min(1, f * 5)];

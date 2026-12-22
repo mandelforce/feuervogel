@@ -510,7 +510,7 @@ let job = null; /* the chunk in work: { p, it } */
 /* in play: one part of one chunk a frame, begun a chunk before it comes into view */
 function groundWork() {
   keepChunks(0);
-  if (job && !B.chunk(job.p)) job = null;
+  if (job && !(B.chunk(job.p) && raw.has(job.p))) job = null; /* (the view jumped on while it was being built) */
   if (!job) { const [lo, hi] = groundSpan(); for (let k = lo; k <= hi + 1; k++) if (!chunks.has(k) && B.chunk(k) && B.chunk(k + 1)) { job = { p: k, it: chunkSteps(k) }; break; } }
   if (job && job.it.next().done) job = null;
 }
@@ -1062,6 +1062,8 @@ function tankFrame(e) {
   o.tilt.rotation.set(-Math.atan2(hf - hb, 18) * 0.8, 0, Math.atan2(hr - hl, 14) * 0.8, 'XYZ');
   o.turret.rotation.y = e.hdT - e.ta; o.turret.visible = !e.turDead; o.stub.visible = e.turDead;
   if (curLevel === 1) { land.roll(e, true); land.dust(o, e, 9); }
+  if (e.hunt > 0 && o.huntGf !== info.gf) { o.huntGf = info.gf; /* (a hunting tank about to fire: its muzzle glows, brighter and brighter) */
+    const a = e.ta, k = 1 - e.hunt / 42; fire.add({ x: X3(e.x) + Math.cos(a) * 15, y: o.grp.position.y + K.deck + 4, z: e.wy + Math.sin(a) * 15, vx: 0, vy: 0.02, vz: 0, life: 7, s0: 4 + k * 6, s1: 2, c: () => [1, 0.35 + 0.4 * k, 0.12, 0.35 + 0.5 * k] }); }
   tankHot(o, K, e.hit > 0, e.moving ? (info.gf >> 3) & 1 : 0);
   return true;
 }

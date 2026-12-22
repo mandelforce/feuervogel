@@ -6,6 +6,7 @@
      FV3B.ui()           what the in-game UI shows (hud.js); FV3B.confirm() answers its screens, FV3B.resume() starts GET READY
      FV3B.drawAtlas(A)   every enemy and boss drawn by the game's own drawEnemy / drawBoss into the 3D page's atlas canvas, each in its slot
      FV3B.drawOverlay(A, ox, oy)   the shots, the enemy bullets and the pickups, drawn by the game's own code (cut from renderMain), over a W x H window
+     FV3B.hunt(kind, side)   level 1's hunting tanks ('side', 'rear', 'break': out of a convoy; side -1 or 1); FV3B.hunters() lists them
      FV3B.events         what happened since the last read: explosions (boom), ground damage, the Nova, splashes, a boat sunk (sink)
    The game's own drawing is switched off (render does nothing): the 3D page draws. Saves stay in memory (sandboxStore, as the lighting demo).
    The game's file is not changed. */
@@ -54,7 +55,7 @@ B.start = level => {
 B.step = () => {
   if (app.state !== 'play' && app.state !== 'over') return app.state;
   if (app.paused) { app.paused = false; app.blurPaused = false; }
-  update(); acc = -1e15;
+  update(); huntTick(); acc = -1e15;
   return app.state;
 };
 /* Enter, a click or a tap while the game waits for one: the results, the congratulations, the continue countdown, game over. False: it was not waiting */
@@ -213,7 +214,7 @@ B.drawAtlas = A => {
       try { if (boss) drawBoss(e); else drawEnemy(e); } catch (err) { if (B.warn.length < 20) B.warn.push(e.type + ': ' + err.message); }
       for (const p of hid) p.off = false;
       A.restore();
-      out.push({ id: e.__fv, type: e.type, x: e.x, y: e.y, wy: e.y - world.scroll, sx, sy, s, boss, ground: !!e.ground, surface: !!e.surface, air: boss ? !!e.air && e.phase !== 'parked' && e.phase !== 'spool' : !e.ground && !e.surface, dying: !!e.dying, hw: e.hw, hh: e.hh, hd, onCv: e.type === 'cgun' ? 'gun' : e.type === 'cparked' || e.type === 'cfighter' ? 'deck' : null, cvAir: e.type === 'cfighter' ? e.air || 0 : 0, ga: e.ga || 0, cd: e.cd || 0, hit: e.hit || 0, plane: planeOf(e), h: headOf(e), bank: e.bank || 0, k: e.k || 1, crash: e.crash ? (e.ct || 0) : -1, tank: tankOf(e), car: carOf(e), up: !!e.up, ang: e.ang || 0, hdT: e.hd || 0, ta: e.ta === undefined ? e.hd || 0 : e.ta, moving: !!e.moving, turDead: !!e.turDead, rv: RVS.has(e.type) ? e.type : null, bp: boss && e.kind === 'ship' ? e.parts.filter(p => p.k === 'main' || p.k === 'aa').map(p => ({ k: p.k, x: p.bx === undefined ? p.ox : p.bx, y: p.by === undefined ? p.oy : p.by, a: p.ang || 0, dead: !!p.dead, hit: p.hit > 0, off: !!p.off })) : null, boat: BOATS.has(e.type) ? e.type : null, bh: e.rv && e.hd !== undefined ? e.hd : PI / 2, tb: e.tb || 0, st: e.st || '', stT: e.stT || 0, mother: !!e.mother, def: defOf(e), gas: e.gas ? e.gas.slice() : null, rc: e.rc ? (Array.isArray(e.rc) ? e.rc.slice() : e.rc) : 0, rot: e.rot || 0, ba: e.ba === undefined ? PI / 2 : e.ba, off: !!(e.off && e.off > 60), empty: !!e.empty, rocket: !!e.rocket });
+      out.push({ id: e.__fv, type: e.type, x: e.x, y: e.y, wy: e.y - world.scroll, sx, sy, s, boss, ground: !!e.ground, surface: !!e.surface, air: boss ? !!e.air && e.phase !== 'parked' && e.phase !== 'spool' : !e.ground && !e.surface, dying: !!e.dying, hw: e.hw, hh: e.hh, hd, onCv: e.type === 'cgun' ? 'gun' : e.type === 'cparked' || e.type === 'cfighter' ? 'deck' : null, cvAir: e.type === 'cfighter' ? e.air || 0 : 0, ga: e.ga || 0, cd: e.cd || 0, hit: e.hit || 0, plane: planeOf(e), h: headOf(e), bank: e.bank || 0, k: e.k || 1, crash: e.crash ? (e.ct || 0) : -1, tank: tankOf(e), hunt: e.hunt ? e.hunt.aim : -1, car: carOf(e), up: !!e.up, ang: e.ang || 0, hdT: e.hd || 0, ta: e.ta === undefined ? e.hd || 0 : e.ta, moving: !!e.moving, turDead: !!e.turDead, rv: RVS.has(e.type) ? e.type : null, bp: boss && e.kind === 'ship' ? e.parts.filter(p => p.k === 'main' || p.k === 'aa').map(p => ({ k: p.k, x: p.bx === undefined ? p.ox : p.bx, y: p.by === undefined ? p.oy : p.by, a: p.ang || 0, dead: !!p.dead, hit: p.hit > 0, off: !!p.off })) : null, boat: BOATS.has(e.type) ? e.type : null, bh: e.rv && e.hd !== undefined ? e.hd : PI / 2, tb: e.tb || 0, st: e.st || '', stT: e.stT || 0, mother: !!e.mother, def: defOf(e), gas: e.gas ? e.gas.slice() : null, rc: e.rc ? (Array.isArray(e.rc) ? e.rc.slice() : e.rc) : 0, rot: e.rot || 0, ba: e.ba === undefined ? PI / 2 : e.ba, off: !!(e.off && e.off > 60), empty: !!e.empty, rocket: !!e.rocket });
     }
   } finally { ctx = keep; W = keepW; }
   return out;
@@ -236,7 +237,7 @@ B.drawOverlay = (A, ox, oy) => {
   const keep = ctx, keepW = W; ctx = A; W = VF.on ? VF.W : W;
   try { A.save(); A.setTransform(1, 0, 0, 1, ox, oy); A.imageSmoothingEnabled = false; overlayFn(); if (app.state === 'over') drawFlyby(); /* (game over: the wreck's orb, the squadron) */ }
   catch (err) { if (B.warn.length < 20) B.warn.push('overlay: ' + err.message); }
-  finally { A.restore(); ctx = keep; W = keepW; }
+  try { huntMarks(A); } finally { A.restore(); ctx = keep; W = keepW; }
 };
 /* the showroom (main.js ?showroom): the level's boss, spawned by the game's own spawnBoss and drawn by drawBoss into slot (sx, sy, s) of
    the 3D page's atlas, then taken out of the run again (nothing steps it); and the carrier's deck at its starting scale */
@@ -251,5 +252,97 @@ B.bossArt = (A, sx, sy, s) => {
   finally { ctx = keep; W = keepW; }
   return { id: -1, kind: e.kind, sx, sy, s, hd: 0, x: e.x, y: e.y, bp: e.kind === 'ship' ? e.parts.filter(p => p.k === 'main' || p.k === 'aa').map(p => ({ k: p.k, x: p.ox, y: p.oy, a: p.ang === undefined ? PI / 2 : p.ang, dead: false, hit: false, off: false })) : null };
 };
+/* the hunting tanks (this page only, level 1): a tank leaves its convoy, or one drives in from the side or from behind, takes a place beside or
+   behind the ship, keeps up with it over the fields and fires a few shells, then falls back. Fair play: at most HUNT.max at a time, an arrow at the
+   screen's edge before one comes in, a glow at the muzzle for HUNT.aim frames before each shell (after that the turret hardly turns),
+   slower shells from behind, none from closer than HUNT.near. The timetable's own tanks are placed as ever. */
+const HUNT = { max: 2, v: 0.85, aim: 42, near: 48, far: 200, gap: [600, 900], shots: 3, life: 700 };
+let huntAt = 0, huntN = 0;
+const hunters = () => world.enemies.filter(e => e.hunt && !e.dead);
+function huntFree(x, wy) {
+  const cx = clamp(x, 2, W - 3), t = terrainType(Math.floor(cx), Math.floor(wy));
+  return !WATER.has(t) && t !== 'roof' && !critterHouse(cx, wy, 9) && !inTent(cx, wy, 8) && !inStation(cx, wy, 8);
+}
+const huntClear = (x, wy) => [[0, 0], [-8, 0], [8, 0], [0, -9], [0, 9]].every(([a, b]) => huntFree(x + a, wy + b));
+const huntSeen = e => { const c = vfCam(); return e.x > c + 5 && e.x < c + SW - 5 && e.y > 8 && e.y < H - 10; };
+function huntStep(e) {
+  const h = e.hunt, s = hasT() ? nearShip(e.x, e.y) : null, cam = vfCam(); h.t++;
+  if (!h.leave && (!s || e.turDead || h.shots <= 0 || h.t > HUNT.life || h.stuck > 150 || world.enemies.some(o => o.type === 'boss'))) { h.leave = true; h.aim = 0; }
+  /* where it wants to be on the screen, and the way over the ground there (holding its place takes the scroll's speed) */
+  let vx = 0, vy = 0;
+  if (h.leave) { if (h.kind !== 'rear') vx = h.side * 0.3; }
+  else {
+    let gx = s.x + h.side * (h.kind === 'rear' ? 34 : 78), gy = h.kind === 'rear' ? Math.min(s.y + 95, H - 26) : clamp(s.y - 10, 50, H - 60);
+    if (gx < cam + 16 || gx > cam + SW - 16) { h.side = -h.side; gx = s.x + h.side * (h.kind === 'rear' ? 34 : 78); }
+    vx = (clamp(gx, cam + 16, cam + SW - 16) - e.x) * 0.04; vy = (gy - e.y) * 0.04 - world.scrollV;
+  }
+  const v = Math.min(HUNT.v, Math.hypot(vx, vy)); e.moving = false;
+  if (v > 0.08) {
+    const want = Math.atan2(vy, vx); let a = null;
+    for (const o of [0, 0.4, 0.8, 1.2, 1.7]) { for (const sg of o ? [h.turn, -h.turn] : [1]) { const q = want + o * sg, c = Math.cos(q), n = Math.sin(q); if ([10, 19, 28].every(l => huntFree(e.wx + c * l, e.wy + n * l)) && !blockedMove(e, c * v, n * v)) { a = q; if (o) h.turn = sg; break; } } if (a !== null) break; }
+    if (a !== null) {
+      const d = angDiff(e.hd, a); e.hd += clamp(d, -0.05, 0.05);
+      const k = v * clamp(1.4 - Math.abs(d), 0, 1), mx = Math.cos(e.hd) * k, my = Math.sin(e.hd) * k; /* (it turns on its tracks first, then drives the way it points) */
+      if (k > 0.02 && huntFree(e.wx + Math.cos(e.hd) * 11, e.wy + Math.sin(e.hd) * 11) && (huntFree(e.wx + mx, e.wy + my) || !huntFree(e.wx, e.wy)) && !blockedMove(e, mx, my)) { e.wx += mx; e.wy += my; e.moving = true; h.stuck = 0; }
+      else if (Math.abs(d) < 0.3) h.stuck++;
+    } else h.stuck++;
+  }
+  groundPos(e);
+  if (!s || h.leave || e.turDead) return;
+  const to = aim(e.x, e.y), off = angDiff(e.ta, to), far = Math.hypot(s.x - e.x, s.y - e.y), ok = huntSeen(e) && far > HUNT.near && far < HUNT.far;
+  e.ta += clamp(off, h.aim ? -0.012 : -0.05, h.aim ? 0.012 : 0.05);
+  if (h.aim) {
+    if (!ok) { h.aim = 0; h.cd = 30; return; }
+    if (--h.aim > 0) return;
+    h.cd = Math.round(rnd(95, 140) * fireSlow()); h.shots--;
+    const bx = e.x + Math.cos(e.ta) * 14, by = e.y + Math.sin(e.ta) * 14;
+    eshot(bx, by, e.ta, bspeed() * (h.kind === 'rear' ? 0.85 : 1), 'shell'); flash(bx, by, 3); smokePuff(bx, by); sfx('cannon');
+  } else if (h.cd > 0) h.cd--;
+  else if (ok && Math.abs(off) < 0.12 && volleyOK(1)) h.aim = HUNT.aim;
+}
+{ const real = ENT.tank.update; ENT.tank.update = function (e) { return e.hunt ? huntStep(e) : real.apply(this, arguments); }; }
+const newHunt = (kind, side) => ({ kind, side, turn: 1, t: 0, cd: 40, aim: 0, shots: HUNT.shots, stuck: 0, leave: false });
+/* one more hunter of a kind; false: no place for it now */
+B.hunt = (kind, side) => {
+  if (!player || player.dead) return false;
+  const cam = vfCam(), sc = Math.floor(world.scroll);
+  if (kind === 'break') {
+    const e = world.enemies.filter(e => e.type === 'tank' && e.road && !e.hunt && !e.drill && !e.buechse && !e.toRoad && !e.enc && !e.dead && !e.turDead && e.y > 20 && e.y < H * 0.75 && e.x > cam + 5 && e.x < cam + SW - 5 && huntClear(e.wx, e.wy))
+      .sort((a, b) => Math.abs(a.y - player.y) - Math.abs(b.y - player.y))[0];
+    if (!e) return false;
+    e.road = false; e.hunt = newHunt('break', side); return true;
+  }
+  const spots = kind === 'rear' ? [0, 24, -24, 48, -48, 72, -72].map(d => [clamp(player.x + side * 34 + d, cam + 16, cam + SW - 16), H + 24]) : [0, 24, -24, 48, -48, 72].map(d => [side < 0 ? cam - 34 : cam + SW + 34, clamp(player.y + 20 + d, 40, H - 40)]);
+  for (const [x, y] of spots) {
+    const wy = y - sc; if (!huntClear(x, wy) || !placeOK(x, wy, 16)) continue;
+    const hd = kind === 'rear' ? -PI / 2 : side < 0 ? 0 : PI; if (![14, 28, 42].every(l => huntFree(x + Math.cos(hd) * l, wy + Math.sin(hd) * l))) continue;
+    world.enemies.push(G('tank', x, wy, tankStats({ v: 0, hd, ta: hd, hunt: newHunt(kind, side) }))); sfx('horn');
+    return true;
+  }
+  return false;
+};
+function huntTick() {
+  const S = run.sortie; if (!S || S.level !== 1 || app.state !== 'play' || app.results || app.congrats || app.cont > 0 || app.resumeT > 0 || world.quiet || !player || player.dead || flyLow()) return;
+  if (huntAt > gf + HUNT.gap[1] || huntAt < gf - 60) huntAt = gf + 60; /* (a new run, or a long wait) */
+  if (gf < huntAt) return;
+  huntAt = gf + 40;
+  if (hunters().length >= HUNT.max || world.scrollV < 0.2 || world.enemies.some(e => e.type === 'boss')) return;
+  const kinds = ['break', 'side', 'rear'], side = player.x - vfCam() > SW / 2 ? -1 : 1;
+  for (let i = 0; i < 3; i++) { const k = kinds[(huntN + i) % 3], sd = Math.random() < 0.7 ? side : -side; if (B.hunt(k, sd) || B.hunt(k, -sd)) { huntN = (huntN + i + 1) % 3; huntAt = gf + rnd(HUNT.gap[0], HUNT.gap[1]) | 0; return; } }
+}
+/* the arrow at the screen's edge while a hunter is still outside */
+function huntMarks(A) {
+  if (app.state !== 'play') return;
+  const cam = vfCam();
+  for (const e of hunters()) {
+    if (e.hunt.leave || e.hunt.kind === 'break' || (gf >> 3) % 2) continue;
+    const below = e.y > H - 4, L = e.x < cam + 4, R = e.x > cam + SW - 4; if (!below && !L && !R) continue;
+    A.save(); A.translate(Math.round(clamp(e.x, cam + 12, cam + SW - 12)), Math.round(clamp(e.y, 20, H - 14))); A.rotate(below ? -PI / 2 : L ? 0 : PI);
+    for (const [c, g] of [['#1a0a10', 1], ['#ff5040', 0]]) { A.fillStyle = c; for (let i = -g; i < 6 + g; i++) A.fillRect(i - 3, -(5 - i) - g, 1, Math.max(1, (5 - i) * 2 + 1) + 2 * g); }
+    A.restore();
+  }
+}
+B.hunters = () => hunters().map(e => ({ id: e.rs0, kind: e.hunt.kind, side: e.hunt.side, t: e.hunt.t, aim: e.hunt.aim, shots: e.hunt.shots, leave: e.hunt.leave, stuck: e.hunt.stuck, x: e.x, y: e.y, wy: e.wy, hd: e.hd, moving: !!e.moving }));
+
 B.ready = true;
 })();

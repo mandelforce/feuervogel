@@ -1,6 +1,10 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D (the Three.js demo), level 1: tanks hunt the ship (owner: "Tanks should not just drive in convoys but try to get players from the side or even behind sometimes"; `demos/threejs/bridge.js`, HUNT). The 2D game is not touched.
+  - Now and then a tank leaves its convoy, or one drives in from the side or comes up from behind, takes a place beside or behind the ship, keeps up with it across the fields, fires up to three shells and falls back. They steer round water, buildings and other vehicles, and flatten a lane through the trees so they stay in sight.
+  - Fair play: two at a time, the next one 10 to 15 seconds after the last; a blinking red arrow at the edge and a horn before one comes in; the muzzle glows for 0.7 s before each shell; slower shells from behind; none from very close; none once the boss is there.
+  - **Tests:** `tests/threejs-hunt.mjs` (new).
 - Feuervogel 3D (the Three.js demo), level 1's countryside (owner: "Build all of these"; `demos/threejs/land.js`). Level 1 only; looks only, the game itself is not touched.
   - **Streams** are blue-green water with fine ripples; before, the sea's surf covered them from bank to bank.
   - **Hedgerows** along the fields, below a tank's height.
