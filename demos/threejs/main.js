@@ -19,7 +19,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { northernSea, seaField, SHIPS, RINGS } from './water.js';
+import { makeSea, seaField, SHIPS, RINGS, SEA_LAYER } from './water.js';
 import { createHud } from './hud.js';
 import { createMenu, gameStyle } from './menu.js';
 
@@ -40,6 +40,7 @@ const opt = {
   level: clamp(parseInt(qs.get('level') || '1', 10) || 1, 1, 6),
   tex: qs.get('tex') === 'smooth' ? 'smooth' : 'pixel',
   water: qs.get('water') === 'painted' ? 'painted' : 'north', /* (level 1's sea: water.js, or the painted one under a tinted sheet, as every other level has) */
+  quality: ['high', 'medium', 'low'].includes(qs.get('quality')) ? qs.get('quality') : 'auto',
   bloom: qs.get('bloom') !== '0', shadows: qs.get('shadows') !== '0', clouds: qs.get('clouds') !== '0',
   god: qs.get('god') === '1', sound: qs.get('sound') !== '0', paused: false, fast: false, fps: qs.get('fps') === '1',
 };
@@ -47,7 +48,7 @@ const opt = {
 /* ================= renderer, scene, post */
 const stage = document.getElementById('stage');
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); /* (setQuality below lowers it where the device cannot keep up) */
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.shadowMap.enabled = true;
@@ -72,13 +73,14 @@ sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.6;
 scene.add(hemi, sun, sun.target);
 /* a pool of point lights for blasts (a fixed count: no shader rebuilds) */
 const flashes = [];
-for (let i = 0; i < 6; i++) { const l = new THREE.PointLight(0xffa040, 0, 170, 1.6); scene.add(l); flashes.push({ l, t: 1, life: 1, i0: 0 }); }
+for (let i = 0; i < 4; i++) { const l = new THREE.PointLight(0xffa040, 0, 170, 1.6); scene.add(l); flashes.push({ l, t: 1, life: 1, i0: 0 }); }
 function flash(x, wy, alt, power, life, color) {
   let f = flashes[0]; for (const q of flashes) if (q.t >= q.life) { f = q; break; } else if (q.life - q.t < f.life - f.t) f = q;
   f.l.position.set(X3(x), alt + 6, wy); f.l.color.set(color || 0xffa040); f.t = 0; f.life = life; f.i0 = power;
 }
 const engineLight = new THREE.PointLight(0xff8a30, 0, 90, 1.6);
 scene.add(engineLight);
+for (const l of [hemi, sun, engineLight, ...flashes.map(f => f.l)]) l.layers.enable(SEA_LAYER);
 
 function skyEnv(night) {
   const sky = new THREE.Scene(), g = new THREE.SphereGeometry(100, 32, 16);
@@ -258,7 +260,7 @@ async function bootGame() {
 /* ================= world state */
 const groundRoot = new THREE.Group(), playRoot = new THREE.Group(); scene.add(groundRoot, playRoot);
 const shoreField = seaField(), sea = { wind: 0, rings: [] }; /* (level 1's sea: the wind 0 .. 1, the rings { x, z, gf } of what fell in) */
-const northOn = () => !!water && !!water.material.uniforms;
+const northOn = () => !!sea.on;
 let water = null, lvNight = false, curLevel = 0, info = null, lastScroll = 0;
 const view = { camX: W / 2, H: 400 };
 const rig = { D: 400, b: -150, t: 250 };
@@ -354,7 +356,7 @@ function chunkTex(cv) {
   return t;
 }
 function terrainGeo(p, Hh) {
-  const wy0 = -p * CH, ni = (W + 2 * XPAD) / 2 + 1, nj = 33, pos = new Float32Array(ni * nj * 3), nor = new Float32Array(ni * nj * 3), uv = new Float32Array(ni * nj * 2), idx = [];
+  const wy0 = -p * CH, ni = (W + 2 * XPAD) / 2 + 1, nj = 33, pos = new Float32Array(ni * nj * 3), nor = new Float32Array(ni * nj * 3), uv = new Float32Array(ni * nj * 2), idx = [], bed = [];
   const hh = (i, j) => { let x = i * 2 - XPAD; if (x < 0) x = -x; if (x > W) x = 2 * W - x; return Hh[clamp(j, 0, 32) * GW + clamp(Math.round(x / 2), 0, GW - 1)]; };
   for (let j = 0; j < nj; j++) for (let i = 0; i < ni; i++) {
     const x = i * 2 - XPAD, q = j * ni + i, h = hh(i, j);
@@ -363,11 +365,15 @@ function terrainGeo(p, Hh) {
     nor[q * 3] = -dx / 4 / l; nor[q * 3 + 1] = 1 / l; nor[q * 3 + 2] = -dy / 4 / l;
     uv[q * 2] = x / W; uv[q * 2 + 1] = 1 - (j * 2) / CH;
   }
-  for (let j = 0; j < nj - 1; j++) for (let i = 0; i < ni - 1; i++) { const a = j * ni + i, b = a + 1, c = a + ni, d = c + 1; idx.push(a, c, b, b, c, d); }
+  for (let j = 0; j < nj - 1; j++) for (let i = 0; i < ni - 1; i++) { const a = j * ni + i, b = a + 1, c = a + ni, d = c + 1; let x = i * 2 - XPAD; if (x < 0) x = -x; if (x > W) x = 2 * W - x;
+    const under = curLevel === 1 && Math.max(pos[a * 3 + 1], pos[b * 3 + 1], pos[c * 3 + 1], pos[d * 3 + 1]) < -0.3 && shoreField.at(p, clamp(x >> 1, 0, GW - 1), j) > 8; (under ? bed : idx).push(a, c, b, b, c, d); }
+  const land = idx.length; for (const v of bed) idx.push(v); /* (the open sea's bed last: the opaque sea hides it, so it need not be drawn) */
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  g.setIndex(idx); g.computeBoundingSphere(); return g;
+  g.setIndex(idx); g.computeBoundingSphere(); g.userData.land = land; return g;
 }
+/* leave out the sea bed under the opaque sea */
+function seaBed(rec) { const g = rec.ter.geometry; g.setDrawRange(0, northOn() ? g.userData.land : Infinity); }
 const BH = { house: 5, farmhouse: 5.5, farm: 5, barn: 6.5, church: 9, works: 8, terrace: 7.5, civic: 10, station: 7, cube: 6, store: 6, block: 12, shed: 3, monument: 13 };
 const PLASTER = { house: [0.85, 0.8, 0.7], farmhouse: [0.86, 0.8, 0.68], farm: [0.66, 0.45, 0.3], barn: [0.6, 0.38, 0.24], church: [0.86, 0.83, 0.77], works: [0.55, 0.52, 0.5], station: [0.62, 0.5, 0.42], store: [0.6, 0.57, 0.52], shed: [0.5, 0.42, 0.34], terrace: [0.76, 0.68, 0.58], block: [0.7, 0.66, 0.6], civic: [0.8, 0.76, 0.66], monument: [0.78, 0.75, 0.68], cube: [0.82, 0.8, 0.74] };
 /* buildings: boxes with flat or gable roofs; the roof carries the painted roof (the stacked canvas of this chunk and its neighbours) */
@@ -458,7 +464,7 @@ function buildChunk(p) {
   const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92, metalness: 0 });
   if (lvNight) { mat.emissiveMap = tex; mat.emissive = new THREE.Color(1, 1, 1); mat.emissiveIntensity = 0.75; }
   const grp = new THREE.Group(), ter = new THREE.Mesh(terrainGeo(p, h), mat); ter.receiveShadow = true; grp.add(ter);
-  const rec = { grp, tex, cv, rv: c._rv | 0, h, mat, extra: [] };
+  const rec = { grp, ter, tex, cv, rv: c._rv | 0, h, mat, extra: [] }; seaBed(rec);
   chunks.set(p, rec);
   const bl = chunkBuildings(p, px);
   if (bl.length) {
@@ -776,7 +782,7 @@ function carrierFrame() {
   const C = B.carrier();
   if (!C) { if (carrier3) carrier3.grp.visible = false; return null; }
   if (!carrier3) carrier3 = carrierModel();
-  B.drawCarrier(cvx, CV_CW, CV_CH); cvTex.needsUpdate = true;
+  B.drawCarrier(cvx, CV_CW, CV_CH); if (info.gf % 2 === 0 || !cvTex.version) cvTex.needsUpdate = true;
   cvTex.repeat.set(C.s, C.s); cvTex.offset.set((1 - C.s) * 0.5, (1 - C.s) * 0.5);
   carrier3.grp.visible = true; carrier3.grp.position.set(X3(C.x), 0, C.wy); carrier3.grp.scale.setScalar(C.s);
   carrier3.C = C;
@@ -1536,10 +1542,11 @@ function setLook(night) {
   makeWater(night);
 }
 function makeWater(night) {
-  if (water) { scene.remove(water); water.geometry.dispose(); water.material.dispose(); }
+  if (water) { scene.remove(water); if (sea.on) sea.on.dispose(); else { water.geometry.dispose(); water.material.dispose(); } sea.on = null; }
   if (curLevel === 1 && opt.water === 'north' && !SHOWROOM) {
-    water = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400).rotateX(-Math.PI / 2), northernSea(night, shoreField)); water.receiveShadow = true; scene.add(water); return;
+    sea.on = makeSea(night, shoreField); water = sea.on.mesh; scene.add(water); for (const c of chunks.values()) seaBed(c); return;
   }
+  for (const c of chunks.values()) seaBed(c);
   water = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400).rotateX(-Math.PI / 2),
     new THREE.MeshPhysicalMaterial({ color: night ? 0x0a1830 : 0x1d5a86, transparent: true, opacity: night ? 0.45 : 0.32, roughness: 0.22, metalness: 0, specularIntensity: 0.35, normalMap: waterNormals, normalScale: new THREE.Vector2(0.25, 0.25), envMapIntensity: night ? 0.3 : 0.55, depthWrite: false }));
   water.receiveShadow = true; water.renderOrder = 2; scene.add(water);
@@ -1553,7 +1560,7 @@ function startLevel(n) {
 function onLevel() {
   info = B.info(); curLevel = info.level; lastScroll = info.scroll; opt.level = curLevel || opt.level;
   if (!KH) { KK = B.K(); KH = kindHeights(KK); }
-  sea.wind = 0; sea.rings.length = 0;
+  sea.wind = 0; sea.rings.length = 0; auto.wait = 1;
   setLook(info.night); view.H = info.H; solveRig(); resetGround();
   rs = 1989 + curLevel * 77;
 }
@@ -1664,7 +1671,7 @@ function step() {
 
 /* ================= level 1's sea (water.js): the time, the wind, the rings, and the wakes of the carrier, the boss and the nearest boats */
 function seaFrame() {
-  const u = water.material.uniforms, S = []; u.uT.value = info.gf / 60; u.uWind.value = sea.wind * sea.wind * (3 - 2 * sea.wind);
+  const u = sea.on.mat.uniforms, S = []; u.uT.value = info.gf / 60; u.uWind.value = sea.wind * sea.wind * (3 - 2 * sea.wind);
   if (carrier3 && carrier3.grp.visible && carrier3.C) { const C = carrier3.C; S.push([X3(C.x + CVM * C.s), C.wy, 185 * C.s, cvHullW(0) * C.s, 0, -1]); }
   if (boss3 && boss3.e && !boss3.sink) { const e = boss3.e; S.push([X3(e.x), e.wy, boss3.stern.y, boss3.hw, -Math.sin(e.hd), Math.cos(e.hd)]); } /* (its stem points down the screen: the last row of its outline) */
   const mid = water.position.z;
@@ -1686,7 +1693,7 @@ function draw() {
   const list = B.drawAtlas(actx);
   const CV = carrierFrame(); /* (the carrier first: the guns and planes on its deck stand on its heights) */
   ovx.clearRect(0, 0, W, ov.height); B.drawOverlay(ovx, 0, 0);
-  atlasTex.needsUpdate = true; ovTex.needsUpdate = true;
+  ovTex.needsUpdate = true;
   ovMesh.scale.set(W, 1, ov.height); ovMesh.position.set(0, FLY + 1, -sc + ov.height / 2);
   const seen = new Set();
   let bossE = null;
@@ -1717,6 +1724,7 @@ function draw() {
     c.grp.rotation.y = -e.hd;
   }
   for (const [id, c] of cards) if (!seen.has(id)) { playRoot.remove(c.grp); cards.delete(id); }
+  if (cards.size || boss3) atlasTex.needsUpdate = true; /* (sent to the graphics chip only when something wears it: 4 MB a time) */
   cvGunsSweep(seen);
   planesSweep(seen); tanksSweep(seen); trainsSweep(seen); boatsSweep(seen); defsSweep(seen); rvsSweep(seen); wrecksFrame();
   if (boss3 && !bossE) { boss3.sink = Math.max(boss3.sink, 0.01); boss3.grp.position.y -= 0.05; if (boss3.grp.position.y < -14) { playRoot.remove(boss3.grp); boss3 = null; } }
@@ -1739,8 +1747,9 @@ function draw() {
   /* the haze over the strip beyond the game's top edge, where its enemies appear and its ground is still being made */
   const top = new THREE.Vector3(cx, FLY, -sc).project(camera), f = clamp((1 - top.y) / 2, 0, 0.4);
   if (Math.abs(f - hazeF) > 0.002 || hazeN !== lvNight) { hazeF = f; hazeN = lvNight; const c = lvNight ? '5,7,13' : '168,191,212'; haze.style.background = `linear-gradient(to bottom, rgba(${c},1) 0%, rgba(${c},0.92) ${(f * 55).toFixed(1)}%, rgba(${c},0) ${(f * 100 + 6).toFixed(1)}%)`; }
-  bloom.enabled = opt.bloom;
+  bloom.enabled = opt.bloom && Q.bloom;
   renderer.info.reset();
+  if (sea.on) { const c = renderer.domElement; sea.on.pass(renderer, scene, camera, c.width, c.height, Math.min(1, Q.sea / renderer.getPixelRatio())); }
   composer.render();
 }
 
@@ -1778,10 +1787,36 @@ const menu = createMenu(stage, {
       { id: 'level', label: 'Level', value: String(opt.level), act: () => 'level' }, { id: 'picture', label: 'Picture', act: () => 'picture' }, { id: 'how', label: 'How to play', act: () => 'how' }, null,
       { id: 'restart', label: 'Restart level', danger: true, act: () => { startLevel(opt.level); } }, { id: 'showroom', label: 'Quit to showroom', danger: true, act: () => { location.search = '?showroom'; } }] },
     level: { title: 'Level', rows: () => Object.keys(LEVEL_NAMES).map(n => ({ id: 'l' + n, label: n + ' ' + LEVEL_NAMES[n], primary: +n === opt.level, act: () => { startLevel(+n); } })) },
-    picture: { title: 'Picture', rows: () => [{ id: 'ground', label: 'Ground', value: opt.tex.toUpperCase(), act: setTex }, flag('bloom', 'Bloom', 'bloom'), flag('shadows', 'Shadows', 'shadows'), flag('clouds', 'Clouds', 'clouds'), { id: 'water', label: 'Level 1 sea', value: opt.water === 'north' ? 'NORTHERN' : 'PAINTED', act: () => { opt.water = opt.water === 'north' ? 'painted' : 'north'; makeWater(lvNight); } }, flag('fps', 'FPS', 'fps', showFps), flag('god', 'Immortal', 'god')] },
+    picture: { title: 'Picture', rows: () => [{ id: 'ground', label: 'Ground', value: opt.tex.toUpperCase(), act: setTex }, flag('bloom', 'Bloom', 'bloom'), flag('shadows', 'Shadows', 'shadows'), flag('clouds', 'Clouds', 'clouds'), { id: 'water', label: 'Level 1 sea', value: opt.water === 'north' ? 'NORTHERN' : 'PAINTED', act: () => { opt.water = opt.water === 'north' ? 'painted' : 'north'; makeWater(lvNight); } }, flag('fps', 'FPS', 'fps', showFps), { id: 'quality', label: 'Quality', value: opt.quality.toUpperCase(), act: () => { const L = ['auto', 'high', 'medium', 'low']; opt.quality = L[(L.indexOf(opt.quality) + 1) % 4]; auto.held = false; auto.from = -1; setQuality(['auto', 'high'].includes(opt.quality) ? 0 : opt.quality === 'medium' ? 1 : 3); } }, flag('god', 'Immortal', 'god')] },
     how: { title: 'How to play', rows: () => [], html: '<p><b>Fly</b>: arrows or WASD, or drag. The guns fire on their own.</p><p><b>Nova</b>: X, Space or right click; on a phone the round button. It clears the bullets and hits everything in view.</p><p><b>Medals</b>: catch the next before the ring runs out, and each is worth more.</p><p><b>Menu</b>: Esc or P. <b>Gamepad</b>: stick, A Nova, Start menu.</p><p><b>F</b> fast forward. <b>L</b> next level.</p>' },
   },
 });
+
+/* ================= the quality: how many pixels are drawn, and what is left out, by what the device can keep up with
+   dpr: pixels for each point of the screen, at most; sea: the same for the sea's own picture; aa: samples for smooth edges.
+   On AUTO it starts high and steps down when the frame rate stays under 50 for most of a second. A phone in its low power mode draws 30 frames a second whatever
+   it is given: when all the steps leave it at just that rate, they are taken back and the quality is left alone (one step alone does not tell: a screen
+   shows 60 frames or 30, so a gain can stay unseen until the next) */
+const QUALITY = [{ name: 'HIGH', dpr: 2, sea: 1, aa: 4, bloom: true }, { name: 'MEDIUM', dpr: 1.5, sea: 0.8, aa: 4, bloom: true }, { name: 'MEDIUM-', dpr: 1.25, sea: 0.65, aa: 2, bloom: true }, { name: 'LOW', dpr: 1, sea: 0.5, aa: 0, bloom: false }];
+let quality = 0, Q = QUALITY[0], cpuT = 0;
+const auto = { t: 0, n: 0, wait: 1, from: -1, held: false };
+function setQuality(k) {
+  quality = clamp(k, 0, QUALITY.length - 1); Q = QUALITY[quality]; Object.assign(auto, { t: 0, n: 0, wait: 1 });
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, Q.dpr)); composer.setPixelRatio(renderer.getPixelRatio());
+  for (const t of [composer.renderTarget1, composer.renderTarget2]) if (t.samples !== Q.aa) { t.samples = Q.aa; t.dispose(); }
+  resize();
+}
+function autoQuality(dt) {
+  if (opt.quality !== 'auto' || auto.held || SHOWROOM) return;
+  if (dt >= 0.1) return; /* (a hitch, or the page was away) */
+  if (auto.wait > 0) { auto.wait -= dt; return; }
+  auto.t += dt; if (++auto.n < 45) return;
+  const ms = auto.t / auto.n * 1000, at30 = ms > 31 && ms < 36; auto.t = auto.n = 0;
+  if (ms <= 20 || !at30) auto.from = -1; else if (auto.from < 0) auto.from = quality; /* (from: where it began to draw just 30) */
+  if (ms <= 20) return;
+  if (quality < QUALITY.length - 1) setQuality(quality + 1);
+  else if (auto.from >= 0 && auto.from < quality) { const k = auto.from; auto.from = -1; auto.held = true; setQuality(k); }
+}
 
 /* ================= sizing, loop */
 function resize() {
@@ -1799,9 +1834,9 @@ let still = 0, last = performance.now(), acc = 0, fpsN = 0, fpsT = 0;
 function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
-  fpsN++; fpsT += dt; if (fpsT > 0.5) { fpsEl.textContent = Math.round(fpsN / fpsT) + ' FPS · ' + renderer.info.render.calls + ' DRAWS'; fpsN = 0; fpsT = 0; }
+  fpsN++; fpsT += dt; if (fpsT > 0.5) { const c = renderer.domElement; fpsEl.textContent = Math.round(fpsN / fpsT) + ' FPS · ' + renderer.info.render.calls + ' DRAWS · ' + c.width + 'x' + c.height + ' ' + QUALITY[quality].name + ' · CPU ' + (cpuT / fpsN).toFixed(1) + ' MS'; fpsN = 0; fpsT = 0; cpuT = 0; }
   if (!B || !info || loadEl.style.display !== 'none') return;
-  padInput();
+  const t0 = performance.now(); padInput();
   if (!opt.paused) {
     acc += dt; let n = 0; const steps = opt.fast ? 4 : 1;
     while (acc >= 1 / 60 && n < 4 * steps) { for (let k = 0; k < steps; k++) step(); acc -= 1 / 60; n++; }
@@ -1809,8 +1844,10 @@ function loop(now) {
   }
   /* paused: the world stands still, so after a moment (the ground still being built) the picture is left alone until a key, a tap or a resize (as in the game) */
   if (!opt.paused || uiDirty) still = 0; else if (++still > 20) return;
+  if (!opt.paused) autoQuality(dt);
   keepChunks(2); draw();
   if (uiSteps > 0 || uiDirty) { uiDirty = false; drawUI(); } /* (once per step of the game, whatever the screen's rate) */
+  cpuT += performance.now() - t0;
 }
 if (SHOWROOM) import('./showroom.js').then(m => m.default({ THREE, scene, camera, renderer, composer, bloom, stage, sun, hemi, get B() { return B; }, get water() { return water; }, loadEl, loadText, resize,
   loftSprite, playerModel, planeKitFor, tankKitFor, tankBuild, tankHot, trainKitFor, trainBuild, boatKitFor, boatBuild, boatHot, defKitFor, defBuild, defHot, rvKitFor, rvBuild, rvHot, lensMat, lensOff, carrierModel, aaMount, leviathan, setLook, M, atlas, actx, atlasTex, cvx, cvTex, CV_CW, CV_CH, CV_DT, playRoot, fire, smoke }));
@@ -1818,4 +1855,4 @@ else requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, get boss3() { return boss3; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
+window.__fv3 = { opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, get boss3() { return boss3; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
