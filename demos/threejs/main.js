@@ -1201,8 +1201,8 @@ const boatKit = new KitMap('boat'), boats = new Map();
    them, from the hull's centre, and which aim each follows); the destroyer's funnel ([i, j, rx, ry, height]) and mast ([i, j, height]),
    the submarine's periscope and how deep it dives */
 const BOAT = {
-  pt: { deck: 2.1, sheer: 0.7, under: 0.5, boxes: [[3, 10, 6, 8, 2.2]], guns: [[0, 7, 'ta']], gunH: 1.4, barrels: [-1, 1] },
-  destroyer: { deck: 3.4, sheer: 1.8, under: 0.55, boxes: [[9, 32, 10, 16, 2.8], [10, 40, 8, 6, 5.4]], guns: [[0, 22, 'ta'], [0, -24, 'tb']], gunH: 2.2, barrels: [-1.5, 1.5], funnel: [14, 28, 3, 4, 7], mast: [14, 38, 14] },
+  pt: { deck: 2.1, sheer: 0.7, under: 0.5, boxes: [[3, 10, 6, 8, 2.2]], guns: [[0, 7, 'ta']], gunH: 2.3, barrels: [-1.6, 1.6] },
+  destroyer: { deck: 3.4, sheer: 1.8, under: 0.55, boxes: [[9, 32, 10, 16, 2.8], [10, 40, 8, 6, 5.4]], guns: [[0, 22, 'ta'], [0, -24, 'tb']], gunH: 2.8, barrels: [-2.1, 2.1], funnel: [14, 28, 3, 4, 7], mast: [14, 38, 14] },
   sub: null,
 };
 function boatKitFor(key) {
@@ -1230,8 +1230,9 @@ function boatKitFor(key) {
     fittings.push(new THREE.CylinderGeometry(0.22, 0.34, mh, 6).translate(mi - cx, y0 + mh / 2, mj - cz), new THREE.BoxGeometry(7, 0.3, 0.3).translate(mi - cx, y0 + mh * 0.72, mj - cz)); }
   /* the guns: the mount from the gun's art, its barrels round */
   const gS = splitGun(A.gun), gTH = P0.gunH, gun = loftSprite(gS.c, A.gun.w, A.gun.h, (i, j, e) => gTH * (e <= 1 ? 0.78 : 1), { under: 0, sharp: true, rimIn: 1 });
-  const g0 = gS.guns[0] || { z0: 2, z1: 9 }, bl = g0.z1 - g0.z0 + 1.2; /* (the barrels where the game draws them: 1 px lines either side of the mount's middle, too thin for splitGun to tell apart) */
-  const barrels = P0.barrels.map(x => new THREE.CylinderGeometry(0.42, 0.5, bl, 8).rotateX(Math.PI / 2).translate(x, gTH * 0.55, g0.z0 - 1.2 + bl / 2));
+  gun.geo.computeBoundingBox(); { const q = gun.geo.boundingBox; gun.geo.translate(-(q.min.x + q.max.x) / 2, 0, 0); } /* (the art's mount lies half a pixel off its pivot: centred, so the pair sits in its middle) */
+  const g0 = gS.guns[0] || { z0: 2, z1: 9 }, bl = g0.z1 - g0.z0 + 0.5; /* (the barrels where the game draws them: 1 px lines either side of the mount's middle, too thin for splitGun to tell apart) */
+  const barrels = P0.barrels.map(x => new THREE.CylinderGeometry(0.84, 1, bl, 12).rotateX(Math.PI / 2).translate(x, gTH * 0.45, g0.z0 - 0.5 + bl / 2));
   const K = { key, len: h, wid: w, hull: hull.geo, hullMat: mk(hull.tex), sup: sup.geo, supMat: mk(sup.tex), grey: new THREE.MeshStandardMaterial({ color: grey, roughness: 0.6, metalness: 0.3 }),
     fit: fittings.length ? mergeGeo(fittings) : null, cap: caps.length ? mergeGeo(caps) : null, gun: gun.geo, gunMat: mk(gun.tex), barrels: barrels.length ? mergeGeo(barrels) : null, nBarrels: barrels.length,
     mounts: P0.guns.map(([gx, gz, aim]) => ({ x: gx, z: gz, y: deckAt(cz + gz) - 0.05, aim })), dive: P0.dive || 0,
