@@ -6,14 +6,14 @@
    subPose(e, o)     where the submarine is in its dive: { y, pitch, D: frames into the dive, R: frames into the rise }
    createWrecks(c)   sinking: add(o, K, p) starts one, step(o, K, gf) moves it, debris(gf) the flotsam; a destroyer breaks in two */
 import * as THREE from 'three';
-import { merge, lin } from './models.js';
+import { merge, lin, rim, N, PLATE, SEAM, hash } from './models.js';
 
 const { PI, sin, cos, min, max, abs, sqrt } = Math;
 const clamp = (v, a, b) => max(a, min(b, v)), smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 
 /* ---------- the submarine */
 export function subKit() {
-  const HL = 21.5, SIDE = lin(0x6c7984), LOW = lin(0x48545d), KEEL = lin(0x2c3338), DECK = lin(0x4b4a46), SLAT = lin(0x2d2d2c), EDGE = lin(0x8b979f), TOWER = lin(0x85929b), DARK = lin(0x1b2024), RAIL = lin(0x929da4);
+  const HL = 21.5, SIDE = N.side, LOW = N.low, KEEL = lin(0x2c3338), DECK = N.roof, EDGE = N.edge, TOWER = N.house, DARK = lin(0x1b2024), RAIL = N.edge;
   /* the hull: a cross-section a row, half the outline from the deck's middle down to the keel */
   const rows = []; for (let z = -HL; z <= HL + 0.01; z += 1) rows.push(z);
   const sec = z => {
@@ -22,24 +22,24 @@ export function subKit() {
   };
   const pos = [], col = [], quad = (a, b, c, d, k) => { for (const q of [a, b, c, a, c, d]) { pos.push(...q); col.push(...k); } };
   for (let i = 0; i + 1 < rows.length; i++) { const z0 = rows[i], z1 = rows[i + 1], A = sec(z0), C = sec(z1);
-    for (let k = 0; k + 1 < A.length; k++) { const c = k === 0 ? (i % 2 ? DECK : SLAT) : k === 1 ? EDGE : k < 4 ? SIDE : k === 4 ? LOW : KEEL;
+    for (let k = 0; k + 1 < A.length; k++) { const c = k === 0 ? (i % 4 === 0 ? SEAM : PLATE[Math.floor(hash(Math.floor(i / 4), 3) * 4)]) : k === 1 ? EDGE : k < 4 ? (hash(i, k) < 0.13 ? N.rust2 : SIDE) : k === 4 ? LOW : KEEL;
       for (const s of [1, -1]) { const a = [s * A[k][0], A[k][1], z0], b = [s * C[k][0], C[k][1], z1], e = [s * C[k + 1][0], C[k + 1][1], z1], d = [s * A[k + 1][0], A[k + 1][1], z0]; if (s > 0) quad(a, b, e, d, c); else quad(a, d, e, b, c); } } }
   const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); hg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); hg.computeVertexNormals();
   const box = (w, h, l, x, y, z, c) => [new THREE.BoxGeometry(w, h, l).translate(x, y, z), c], cyl = (r0, r1, h, x, y, z, c, sx = 1, sz = 1, n = 14) => [new THREE.CylinderGeometry(r0, r1, h, n).scale(sx, 1, sz).translate(x, y, z), c];
-  const hull = merge([[hg, SIDE], ...[1, -1].flatMap(s => [box(2.6, 0.22, 1.5, s * 2.4, -0.5, 16.5, LOW), box(2.8, 0.22, 1.5, s * 2.3, -0.9, -17.5, LOW), box(0.22, 2.2, 1.6, s * 1.1, -1, -20.5, LOW), cyl(0.75, 0.75, 0.25, s * 1.3, -1.6, -19.2, lin(0x9a7b3a), 1, 1, 8).map((g, i) => i ? g : g.translate(-s * 1.3, 1.6, 19.2).rotateX(PI / 2).translate(s * 1.3, -1.6, -19.2))]),
+  const hull = merge([...rim([hg, SIDE], 0.42), ...[1, -1].flatMap(s => [box(2.6, 0.22, 1.5, s * 2.4, -0.5, 16.5, LOW), box(2.8, 0.22, 1.5, s * 2.3, -0.9, -17.5, LOW), box(0.22, 2.2, 1.6, s * 1.1, -1, -20.5, LOW), cyl(0.75, 0.75, 0.25, s * 1.3, -1.6, -19.2, lin(0x9a7b3a), 1, 1, 8).map((g, i) => i ? g : g.translate(-s * 1.3, 1.6, 19.2).rotateX(PI / 2).translate(s * 1.3, -1.6, -19.2))]),
     box(0.18, 1.5, 1.6, 0, 2.9, 19.4, RAIL), box(1.1, 0.35, 1.3, 0, 1.9, -9.5, DARK), box(1.1, 0.35, 1.3, 0, 1.9, 14.5, DARK)]);
   /* the tower: its casing, the open bridge (a dark floor inside a light rim), the platform behind with its rail and the flak gun */
   const Y = 1.7, rail = (rx, rz, y, z) => { const g = new THREE.TorusGeometry(1, 0.1, 4, 20).rotateX(PI / 2); g.scale(rx, 1, rz).translate(0, y, z); return [g, RAIL]; };
-  const sup = merge([cyl(1.55, 1.75, 3.5, 0, Y + 1.75, 1.6, TOWER, 1, 1.95, 18), cyl(1.18, 1.18, 0.12, 0, Y + 3.52, 1.7, DARK, 1, 2, 16), rail(1.5, 2.95, Y + 3.75, 1.6), box(1.5, 0.5, 0.3, 0, Y + 3.75, 3.9, RAIL),
-    cyl(1.5, 1.35, 1.9, 0, Y + 0.95, -3.4, TOWER, 1, 1.7, 16), cyl(1.28, 1.28, 0.1, 0, Y + 1.93, -3.4, DECK, 1, 1.7, 16), rail(1.5, 2.6, Y + 2.7, -3.6), cyl(0.3, 0.4, 0.9, 0, Y + 2.4, -3.6, DARK), box(0.24, 0.24, 2.6, 0, Y + 2.9, -4.6, DARK),
+  const sup = merge([...rim(cyl(1.55, 1.75, 3.5, 0, Y + 1.75, 1.6, TOWER, 1, 1.95, 18), 0.32), box(2.2, 0.55, 0.3, 0, Y + 2.7, 4.75, N.amber), cyl(1.18, 1.18, 0.12, 0, Y + 3.52, 1.7, DARK, 1, 2, 16), rail(1.5, 2.95, Y + 3.75, 1.6), box(1.5, 0.5, 0.3, 0, Y + 3.75, 3.9, RAIL),
+    ...rim(cyl(1.5, 1.35, 1.9, 0, Y + 0.95, -3.4, TOWER, 1, 1.7, 16), 0.28), cyl(1.28, 1.28, 0.1, 0, Y + 1.93, -3.4, DECK, 1, 1.7, 16), rail(1.5, 2.6, Y + 2.7, -3.6), cyl(0.3, 0.4, 0.9, 0, Y + 2.4, -3.6, DARK), box(0.24, 0.24, 2.6, 0, Y + 2.9, -4.6, DARK),
     ...[[1.5, -3.6], [-1.5, -3.6], [0, -6.2], [1.1, -5.4], [-1.1, -5.4]].map(([x, z]) => box(0.12, 0.8, 0.12, x, Y + 2.3, z, RAIL))]);
   const wire = (y0, z0, y1, z1) => { const l = Math.hypot(y1 - y0, z1 - z0), g = new THREE.BoxGeometry(0.11, 0.11, l).rotateX(-Math.atan2(y1 - y0, z1 - z0)).translate(0, (y0 + y1) / 2, (z0 + z1) / 2); return [g, DARK]; };
   const fit = merge([wire(Y + 4, 3.8, 3.4, 19.4), wire(Y + 3.6, -1.2, 1.9, -20.5)]);
   const scope = merge([cyl(0.2, 0.24, 6, 0.35, Y + 1.4, 1.8, RAIL, 1, 1, 6), box(0.5, 0.5, 0.6, 0.35, Y + 4.5, 1.9, DARK)]);
-  const gun = merge([cyl(0.8, 0.95, 0.7, 0, 0.35, 0, LOW), box(1, 0.7, 1.5, 0, 0.95, 0.1, SIDE)]), barrels = new THREE.CylinderGeometry(0.2, 0.27, 5, 7).rotateX(PI / 2).translate(0, 1, 3);
+  const gun = merge([cyl(0.8, 0.95, 0.7, 0, 0.35, 0, LOW), ...rim(box(1.2, 0.8, 1.6, 0, 0.95, 0.1, N.tur), 0.25)]), barrels = new THREE.CylinderGeometry(0.28, 0.36, 5, 8).rotateX(PI / 2).translate(0, 1, 3);
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.3, envMapIntensity: 0.6 });
   for (const g of [hull, sup, fit, scope]) { g.scale(1.42, 1.15, 1); g.computeVertexNormals(); } gun.scale(1.3, 1.15, 1.2); barrels.scale(1.5, 1.2, 1.1); /* (as wide as the game's own submarine: its lines alone would be a needle at this size) */
-  return { key: 'sub', len: 43, wid: 11, hull, hullMat: mat, sup, supMat: mat, grey: mat, fit, cap: null, scope, gun, gunMat: mat, barrels, nBarrels: 1, mounts: [{ x: 0, z: 10, y: 2, aim: 'ta' }], dive: DEEP, funnelTop: null,
+  return { key: 'sub', len: 43, wid: 11, hull, hullMat: mat, sup, supMat: mat, grey: mat, fit, scope, gun, gunMat: mat, barrels, nBarrels: 1, mounts: [{ x: 0, z: 10, y: 2, aim: 'ta' }], dive: DEEP, funnelTop: null,
     hit: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.8 }) };
 }
 /* the dive. The game: 45 frames going down (it can still be hit), then under; and 45 frames coming up, from when it can be hit again. Seen here it takes

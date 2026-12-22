@@ -1,7 +1,7 @@
 /* The Three.js demo (demos/threejs/): the real game, Enigma Campaign in Vogelfrei, drawn in 3D.
    The page runs the game itself in a hidden frame (demos/threejs/bridge.js) and draws its world with Three.js.
    This loads the page, steps the game by hand (window.__fv3) and checks: the game starts in Vogelfrei 448, level 1 starts on the carrier in 3D (the Feuervogel on its deck, its anti-aircraft guns as 3D mounts that aim as the game does and track the ship),
-   its ground and its enemies are drawn (the planes and tanks as 3D models lofted from their art, turned as the game turns them), the ship is the standard Feuervogel and banks in a turn, the camera follows the ship across the wide world, shots score,
+   its ground and its enemies are drawn (the planes and tanks as 3D models, turned as the game turns them), the ship is the standard Feuervogel and banks in a turn, the camera follows the ship across the wide world, shots score,
    the Nova uses a bomb, a death costs a life, level 1's boss (the Iron Leviathan) gets its 3D hull, which turns with its deck art in its "Hard to port", its guns the carrier's 3D mounts turned to the game's aim, its deck raised amidships,
    level 3 is a night level, the frame loop draws, and neither page nor bridge reports errors.
    Serve the folder (python3 -m http.server), then: node tests/threejs-demo.mjs [--verbose]
@@ -42,6 +42,7 @@ const cv = await page.evaluate(() => {
   out.aimed = gl.every(e => { const g = f.cvGuns.get(e.id); return !g || Math.abs(g.yaw.rotation.y + e.ga) < 1e-6; });
   out.mounts = m ? m.mounts.length : 0;
   const pl = f.info.p, C2 = f.B.carrier(); out.tracking = m ? m.mounts.filter(q => { const want = Math.atan2((pl.y - C2.y) / C2.s - q.v, (pl.x - C2.x) / C2.s - q.u), d = Math.atan2(Math.sin(want + q.yaw.rotation.y), Math.cos(want + q.yaw.rotation.y)); return Math.abs(d) < 0.1; }).length : 0;
+  const L = f.B.carrierLive(); out.life = [L.parked.length, m ? m.parked.filter(q => q.visible).length : -1, L.crew.length, m ? m.crew.count : -1];
   let n = 0; while (f.B.carrier() && n < 4000) { f.step(50); n += 50; } f.draw();
   out.goneAt = n; out.hidden = !!(m && !m.grp.visible);
   return out;
@@ -52,6 +53,7 @@ check('the Feuervogel stands on its deck', cv.alt === 0 && cv.shipY > 18 && cv.s
 check("the carrier's deck guns are 3D mounts on their sponsons, not cards", cv.guns >= 4 && cv.gunCards === 0 && cv.gunY.every(y => Math.abs(y - 12 * cv.s) < 0.01), cv);
 check("the deck guns turn to the game's aim", cv.aimed, cv);
 check("the island's turrets and the light AA guns track the Feuervogel", cv.mounts === 14 && cv.tracking >= 10, cv);
+check('the planes parked on its deck and its crew are models, as many as the game has', cv.life[0] === 6 && cv.life[1] === 6 && cv.life[2] === 16 && cv.life[3] === 16, cv);
 check('the carrier goes once it has fallen behind', cv.goneAt < 4000 && cv.hidden, cv);
 
 /* flying: the ground scrolls, chunks and enemy cards are built, shots score */
@@ -64,7 +66,7 @@ check('ground chunks are built round the view', fly.chunks >= 3, fly);
 check("the game's enemies are drawn as cards", fly.cards > 0, fly);
 check('shots score', fly.score > 0, fly);
 
-/* the planes: 3D models lofted from their own art, not cards, each nose along the game's heading (flown on until some are in the air) */
+/* the planes: 3D models, not cards, each nose along the game's heading (flown on until some are in the air) */
 const pl = await page.evaluate(() => {
   const f = window.__fv3, sc = document.createElement('canvas'); sc.width = sc.height = 1024;
   let ents = [], n = 0;
@@ -197,7 +199,7 @@ check('the ground defences are 3D models, not cards (every kind)', gd.defs >= 11
 check("every defence's gun turns to the game's aim (the AA fort's four each its own), the radar and the searchlight too", gd.guns >= 12 && gd.gunErr < 0.01 && gd.antErr < 0.01 && gd.lampErr < 0.01 && gd.lampUp > 0, gd);
 check('the pop-up turret is risen when up, hidden in its hatch when down; defences the game drops go from the scene', gd.popY > -2 && gd.downVis === false && gd.left === 0, gd);
 
-/* the road vehicles: each a 3D model lofted from its own art, its wheels round, turned to the game's heading, gone with the game's */
+/* the road vehicles: each a 3D model, turned to the game's heading, gone with the game's */
 const rvt = await page.evaluate(() => {
   const f = window.__fv3, sf = document.querySelector('iframe').contentWindow.__sf;
   const ids = sf(`(() => { const c = vfCam(), wy = y => y - Math.floor(world.scroll), Z = { hp: 999, v: 0, __still: true };
@@ -214,7 +216,7 @@ const rvt = await page.evaluate(() => {
   const mine = ids.map(e => e.__fv); for (const e of ids) e.dead = true; f.step(1); f.draw(); out.left = mine.filter(id => f.rvs.has(id)).length;
   return out;
 });
-check('the road vehicles are 3D models, not cards (truck, fuel truck, armoured car, staff car, motorcycle)', rvt.n === 5 && rvt.models === 5 && rvt.asCards === 0 && rvt.tall === 5 && rvt.wheeled === 4, rvt);
+check('the road vehicles are 3D models, not cards (truck, fuel truck, armoured car, staff car, motorcycle)', rvt.n === 5 && rvt.models === 5 && rvt.asCards === 0 && rvt.tall === 5 && rvt.wheeled === 5, rvt);
 check("each road vehicle turns to the game's heading; the ones the game drops go from the scene", rvt.hdErr < 0.01 && rvt.left === 0, rvt);
 check('the bridge reports no drawing errors', fly.warn.length === 0, fly);
 
@@ -230,14 +232,13 @@ check('the camera reaches the far left', cam.left < 12, cam);
 check('the camera reaches the far right', cam.right > 212, cam);
 check('the camera centres on a centred ship', Math.abs(cam.mid - 112) < 24, cam);
 
-/* the ship: the standard Feuervogel, lofted from the game's own sprite, banking in a turn */
+/* the ship: the standard Feuervogel, a model of its own (its size: with the other models, below), banking in a turn */
 const sh = await page.evaluate(() => {
-  const f = window.__fv3, sp = f.B.shipSprite(), body = f.ship && f.ship.userData.body, mesh = body && body.children.find(o => o.isMesh && o.material.map);
-  const img = mesh && mesh.material.map.image, out = { sprite: [sp.w, sp.h], tex: img ? [img.width, img.height] : null, tris: mesh ? mesh.geometry.index.count / 3 : 0 };
+  const f = window.__fv3, body = f.ship && f.ship.userData.body, mesh = body && body.children[0], out = { tris: mesh ? mesh.geometry.attributes.position.count / 3 : 0, flames: f.ship.userData.flames.length };
   f.draw(); for (let i = 0; i < 20; i++) { f.B.nudge(-2, 0); f.step(1); f.draw(); } out.roll = body.rotation.z; f.B.nudge(120, 0); f.step(2);
   return out;
 });
-check('the ship is the standard Feuervogel, from its sprite', sh.tex && sh.tex[0] === sh.sprite[0] && sh.tex[1] === sh.sprite[1] && sh.tris > 1000, sh);
+check('the ship is the Feuervogel built by hand, its two engines burning', sh.tris > 1000 && sh.flames === 2, sh);
 check('the ship banks in a turn', Math.abs(sh.roll) > 0.2, sh);
 
 /* level 1's sea (water.js): on, knowing the shore, calm before the boss, a ring where something falls in; the menu's painted sea and back; a night version */
@@ -332,21 +333,20 @@ check('the Iron Leviathan gets its 3D hull', boss.boss3, boss);
 const wind = await page.evaluate(() => { const f = window.__fv3, w0 = f.sea.wind; f.step(300); f.draw(); const w1 = f.sea.wind; f.step(320); f.draw(); return { w0, w1, w2: f.sea.wind, u: f.sea.on.mat.uniforms.uWind.value }; });
 check('the wind rises for the Iron Leviathan', wind.w0 < 0.2 && wind.w1 > 0.4 && wind.w1 < 0.7 && wind.w2 === 1 && wind.u === 1, wind);
 
-/* its "Hard to port" turn: the 3D hull turns with the game's heading, and its deck art stays straight in the atlas (it lies on the hull, not across it) */
+/* its "Hard to port" turn: the 3D hull turns with the game's heading */
 const turn = await page.evaluate(() => {
   const f = window.__fv3, sf = document.querySelector('iframe').contentWindow.__sf;
-  const width = () => { const c = document.createElement('canvas'); c.width = c.height = 1024; const x = c.getContext('2d'); f.B.drawAtlas(x);
-    const d = x.getImageData(0, 0, 512, 512).data; let l = 512, r = -1; for (let y = 0; y < 512; y++) for (let i = 0; i < 512; i++) if (d[(y * 512 + i) * 4 + 3] > 128) { l = Math.min(l, i); r = Math.max(r, i); } return r - l + 1; };
-  const w0 = width();
+  const glow = open => { sf(`flagship().parts.find(q => q.k === 'core').armored = ${!open}`); let m = 0; for (let k = 0; k < 40; k++) { f.info.gf += 1; f.draw(); m = Math.max(m, f.boss3.core.material.color.r); } return +m.toFixed(2); };
+  const shut = glow(false), open = glow(true);
   sf("(() => { const b = flagship(); if (b) { const c = b.parts.find(q => q.k === 'core'); c.hp = Math.min(c.hp, c.maxhp * 0.6); } })()");
   let t = 0;
   for (let i = 0; i < 3000; i++) { const b = sf('flagship()'); if (!b) break; if (b.ram) t = b.ram.t; if (t >= 230) break; b.parts.forEach(q => { if (q.k === 'core') q.hp = Math.max(q.hp, q.maxhp * 0.5); }); f.step(1); }
   f.draw(); const b = sf('flagship()'), hd = b ? b.hd || 0 : 0;
-  return { t, hd, rotY: f.boss3 ? f.boss3.grp.rotation.y : null, w0, w1: width() };
+  return { t, hd, rotY: f.boss3 ? f.boss3.grp.rotation.y : null, shut, open };
 });
 check('the Leviathan comes about ("Hard to port")', turn.t >= 230 && Math.abs(turn.hd) > 0.5, turn);
 check('its 3D hull turns with it', turn.rotY !== null && Math.abs(turn.rotY + turn.hd) < 0.01, turn);
-check('its deck art stays on the hull through the turn', Math.abs(turn.w1 - turn.w0) < 12, turn);
+check('its reactor lies open once the turrets are gone, and glows brighter', turn.shut > 0 && turn.open > turn.shut * 2, turn);
 
 /* its guns: the carrier's 3D mounts (four main turrets, four AA guns), each turned to the game's aim through the turn, none left in the
    deck art; its deck raised amidships (the deckhouse, the bridge, the funnel) */
@@ -430,17 +430,21 @@ const room = await page.evaluate(async () => {
 });
 const roomKeys = ['feuervogel', 'fighter', 'fighterL', 'pfeil', 'pfeilL', 'heavy', 'bomber', 'sower', 'tank', 'htank', 'drillG', 'drillS', 'buechseD', 'buechseN', 'loco', 'locoD', 'boxcar', 'ammocar', 'flatcar', 'tankcar', 'truck', 'ftruck', 'acar', 'staff', 'moto', 'pt', 'destroyer', 'sub', 'flak1', 'flak2', 'flak4', 'flakZ', 'bunker', 'aatower', 'fortgun', 'sam', 'arty', 'popup', 'search', 'radar', 'flak', 'carrier', 'leviathan'];
 /* the models built by hand (models.js): as large as the sprites they replace (so what is hit is what is seen), nose and gun forward, sound geometry */
-const hm = await page.evaluate(() => {
+const hm = await page.evaluate(async () => {
   const f = window.__fv3, B = f.B, out = {}, art = s => { const d = s.c.getContext('2d').getImageData(0, 0, s.w, s.h).data; let l = s.w, r = -1, t = s.h, b = -1; for (let j = 0; j < s.h; j++) for (let i = 0; i < s.w; i++) if (d[(j * s.w + i) * 4 + 3] >= 128) { l = Math.min(l, i); r = Math.max(r, i); t = Math.min(t, j); b = Math.max(b, j); } return [r - l + 1, b - t + 1]; };
   const T = B.tankSprites('tank'), L = { fighter: [f.planeKitFor('fighter'), B.planeSprite('fighter')], tank: [f.tankKitFor('tank'), T.h0], truck: [f.rvKitFor('truck'), B.rvSprite('truck')], pt: [f.boatKitFor('pt'), B.boatSprites('pt').hull], destroyer: [f.boatKitFor('destroyer'), B.boatSprites('destroyer').hull] };
   for (const k of ['fighterL', 'pfeil', 'pfeilL', 'heavy', 'bomber', 'sower']) L[k] = [f.planeKitFor(k), B.planeSprite(k)];
   for (const k of ['htank', 'drillG', 'drillS', 'buechseD', 'buechseN']) L[k] = [f.tankKitFor(k), B.tankSprites(k).h0];
+  for (const k of ['ftruck', 'acar', 'staff', 'moto']) L[k] = [f.rvKitFor(k), B.rvSprite(k)];
+  for (const k of ['loco', 'locoD', 'boxcar', 'ammocar', 'flatcar']) L[k] = [f.trainKitFor(k), B.trainSprite(k)];
+  for (const k of ['flak', 'flak2', 'flak4', 'flakZ', 'bunker', 'aatower', 'fortgun', 'arty']) L[k] = [{ geo: f.defKitFor(k).base }, B.defSprites(k).base];
+  L.feuervogel = [(await import(new URL('models-big.js', location.href).href)).feuervogelKit(), B.shipSprite()];
   for (const k in L) { const [K, s] = L[k], a = art(s), gs = [K.geo, K.hull, K.hullMat && K.hullMat.length ? K.wheels : null, K.body, K.tyres, K.sup, K.fit, K.tur, K.gun].filter(g => g && g.attributes), lo = [9e9, 9e9], hi = [-9e9, -9e9]; let bad = 0, tris = 0;
     for (const g of gs) { tris += g.attributes.position.count / 3; for (const n of ['position', 'normal']) for (const v of g.attributes[n].array) if (!isFinite(v)) bad++; if (g === K.tur || g === K.gun) continue; g.computeBoundingBox(); const q = g.boundingBox; lo[0] = Math.min(lo[0], q.min.x); hi[0] = Math.max(hi[0], q.max.x); lo[1] = Math.min(lo[1], q.min.z); hi[1] = Math.max(hi[1], q.max.z); }
     out[k] = { w: +(hi[0] - lo[0]).toFixed(1), l: +(hi[1] - lo[1]).toFixed(1), art: a, bad, tris }; }
   return out;
 });
-check('the models built by hand (every plane and tank, the truck, the boats) are as large as the art they replace, and sound', Object.keys(hm).length === 16 && Object.values(hm).every(o => o.bad === 0 && o.tris > 500 && Math.abs(o.w - o.art[0]) <= 2.6 && Math.abs(o.l - o.art[1]) <= 3.5), hm);
+check('the models built by hand (the Feuervogel, every plane, tank, road vehicle and train, the boats, the defences) are as large as the art they replace, and sound', Object.keys(hm).length === 34 && Object.values(hm).every(o => o.bad === 0 && o.tris > 500 && Math.abs(o.w - o.art[0]) <= 2.6 && Math.abs(o.l - o.art[1]) <= 3.5), hm);
 
 const tkp = await page.evaluate(() => ['tank', 'htank', 'drillG', 'buechseD'].map(k => { const K = window.__fv3.tankKitFor(k); return { k, len: K.len, deck: +K.deck.toFixed(2), guns: K.guns.length, r: K.guns.map(g => +g.r.toFixed(2)) }; }));
 check('the tanks stand at real proportions (deck at 0.3 of the hull length)', tkp.every(q => q.deck >= q.len * 0.28), tkp);

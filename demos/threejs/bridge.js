@@ -109,17 +109,16 @@ B.ui = () => {
     fade: app.fade ? clamp(app.fade.phase === 'out' ? app.fade.t / 24 : 1 - app.fade.t / 32, 0, 1) : 0,
   };
 };
-/* Enigma level 1's carrier (the Graf Zeppelin): its state, and its live deck (the game's own drawCarrier: the painted ship, the parked planes,
-   the crew, the lights, the wrecked guns) drawn into the 3D page's canvas with the carrier's centre at the canvas centre */
+/* Enigma level 1's carrier (the Graf Zeppelin): its state, and what lives on its deck, by drawCarrier's own numbers, in carrier units: the parked and
+   the burnt-out planes [u, v], the guns shot off, the lamps, the crew [u, v, coat], and the scale of planes and people against the ship's (k) */
 B.carrier = () => { const C = world.carrier; if (!C || C.gone) return null; return { x: C.x, y: C.y, wy: C.y - world.scroll, s: C.s, t: C.t, fly: !!C.fly, over: !!C.over }; };
-B.drawCarrier = (A, cw, ch) => {
-  const C = world.carrier; if (!C || C.gone) return false;
-  const keep = ctx; ctx = A; A.setTransform(1, 0, 0, 1, 0, 0); A.clearRect(0, 0, cw, ch); A.imageSmoothingEnabled = false;
-  A.save(); A.translate(cw / 2 - Math.round(C.x), ch / 2 - Math.round(C.y));
-  try { drawCarrier(); } catch (err) { if (B.warn.length < 20) B.warn.push('carrier: ' + err.message); } finally { A.restore(); ctx = keep; }
-  return true;
+B.carrierLive = () => {
+  const C = world.carrier; if (!C || C.gone) return null; const T = C.t, crew = [];
+  if (C.fly) { for (const b of C.boards || []) if (!b.e.dead) { const f = Math.min(1, (T - b.t0) / (CVF.BOARD - 12)); if (f < 1) for (let k = 0; k < 2; k++) crew.push([lerp(CVF.RUN[b.e.u <= -4 ? 0 : 1], b.e.u + (k ? 4 : -4), f), lerp(b.e.v + (k ? 9 : -7), b.e.v + 2, f), k ? 0 : 1]); } }
+  else for (let i = 0; i < 16; i++) { const dur = 34 + ((hash(i, 3) * 40) | 0), k = Math.floor((T + i * 13) / dur), f = Math.min(1, ((T + i * 13) % dur) / dur * 1.7), tg = j => [-40 + 72 * hash(i * 31 + j, 7), -140 + 300 * hash(i * 17 + j, 9)], a = tg(k), b = tg(k + 1); crew.push([lerp(a[0], b[0], f), lerp(a[1], b[1], f), i % 3 ? 0 : i % 2 ? 1 : 2]); }
+  return { k: carrierPK(C) / C.s, parked: CV.PARKED.slice(CV.PARKED.length - C.parked), burnt: C.burnt || [], gunDead: Array.from(C.gunDead, q => !!q), lamp: !!((gf >> 3) & 1), crew };
 };
-B.CV = { GUNS: CV.GUNS, BOW: CV.BOW };
+B.CV = { GUNS: CV.GUNS, BOW: CV.BOW, CATS: CV.CATS };
 /* the planes, for the 3D page's models: which art each plane type flies (its nose-south sprite), its heading, and where its propellers turn
    (in that sprite's pixels from its centre, nose at +y: [x, y, half-width]) */
 const planeOf = e => { const t = e.type;
@@ -217,7 +216,7 @@ B.drawAtlas = A => {
       try { if (boss) drawBoss(e); else drawEnemy(e); } catch (err) { if (B.warn.length < 20) B.warn.push(e.type + ': ' + err.message); }
       for (const p of hid) p.off = false;
       A.restore();
-      out.push({ id: e.__fv, type: e.type, x: e.x, y: e.y, wy: e.y - world.scroll, sx, sy, s, boss, ground: !!e.ground, surface: !!e.surface, air: boss ? !!e.air && e.phase !== 'parked' && e.phase !== 'spool' : !e.ground && !e.surface, dying: !!e.dying, hw: e.hw, hh: e.hh, hd, onCv: e.type === 'cgun' ? 'gun' : e.type === 'cparked' || e.type === 'cfighter' ? 'deck' : null, cvAir: e.type === 'cfighter' ? e.air || 0 : 0, ga: e.ga || 0, cd: e.cd || 0, hit: e.hit || 0, plane: planeOf(e), h: headOf(e), bank: e.bank || 0, k: e.k || 1, crash: e.crash ? (e.ct || 0) : -1, tank: tankOf(e), hunt: e.hunt ? e.hunt.aim : -1, car: carOf(e), up: !!e.up, ang: e.ang || 0, hdT: e.hd || 0, ta: e.ta === undefined ? e.hd || 0 : e.ta, moving: !!e.moving, turDead: !!e.turDead, rv: RVS.has(e.type) ? e.type : null, bp: boss && e.kind === 'ship' ? e.parts.filter(p => p.k === 'main' || p.k === 'aa').map(p => ({ k: p.k, x: p.bx === undefined ? p.ox : p.bx, y: p.by === undefined ? p.oy : p.by, a: p.ang || 0, dead: !!p.dead, hit: p.hit > 0, off: !!p.off })) : null, boat: BOATS.has(e.type) ? e.type : null, bh: (e.rv || e.sail) && e.hd !== undefined ? e.hd : PI / 2, dv: e.dive ? { a: e.dive.a, p: e.dive.p, r: e.dive.r, g: e.dive.g } : null, z: planeOf(e) || e.type === 'wing' ? heightOf(e) : 0, evade: e.liftV || 0, tb: e.tb || 0, st: e.st || '', stT: e.stT || 0, mother: !!e.mother, def: defOf(e), gas: e.gas ? e.gas.slice() : null, rc: e.rc ? (Array.isArray(e.rc) ? e.rc.slice() : e.rc) : 0, rot: e.rot || 0, ba: e.ba === undefined ? PI / 2 : e.ba, off: !!(e.off && e.off > 60), empty: !!e.empty, rocket: !!e.rocket });
+      out.push({ id: e.__fv, type: e.type, x: e.x, y: e.y, wy: e.y - world.scroll, sx, sy, s, boss, ground: !!e.ground, surface: !!e.surface, air: boss ? !!e.air && e.phase !== 'parked' && e.phase !== 'spool' : !e.ground && !e.surface, dying: !!e.dying, hw: e.hw, hh: e.hh, hd, onCv: e.type === 'cgun' ? 'gun' : e.type === 'cparked' || e.type === 'cfighter' ? 'deck' : null, cvAir: e.type === 'cfighter' ? e.air || 0 : 0, ga: e.ga || 0, cd: e.cd || 0, hit: e.hit || 0, plane: planeOf(e), h: headOf(e), bank: e.bank || 0, k: e.k || 1, crash: e.crash ? (e.ct || 0) : -1, tank: tankOf(e), hunt: e.hunt ? e.hunt.aim : -1, car: carOf(e), up: !!e.up, ang: e.ang || 0, hdT: e.hd || 0, ta: e.ta === undefined ? e.hd || 0 : e.ta, moving: !!e.moving, turDead: !!e.turDead, rv: RVS.has(e.type) ? e.type : null, bp: boss && e.kind === 'ship' ? e.parts.filter(p => p.k === 'main' || p.k === 'aa').map(p => ({ k: p.k, x: p.bx === undefined ? p.ox : p.bx, y: p.by === undefined ? p.oy : p.by, a: p.ang || 0, dead: !!p.dead, hit: p.hit > 0, off: !!p.off })) : null, core: boss && e.kind === 'ship' ? coreOf(e) : null, men: boss && e.kind === 'ship' && e.crew ? e.crew.map(c => [c.ox, c.oy]) : null, boat: BOATS.has(e.type) ? e.type : null, bh: (e.rv || e.sail) && e.hd !== undefined ? e.hd : PI / 2, dv: e.dive ? { a: e.dive.a, p: e.dive.p, r: e.dive.r, g: e.dive.g } : null, z: planeOf(e) || e.type === 'wing' ? heightOf(e) : 0, evade: e.liftV || 0, tb: e.tb || 0, st: e.st || '', stT: e.stT || 0, mother: !!e.mother, def: defOf(e), gas: e.gas ? e.gas.slice() : null, rc: e.rc ? (Array.isArray(e.rc) ? e.rc.slice() : e.rc) : 0, rot: e.rot || 0, ba: e.ba === undefined ? PI / 2 : e.ba, off: !!(e.off && e.off > 60), empty: !!e.empty, rocket: !!e.rocket });
     }
   } finally { ctx = keep; W = keepW; }
   return out;
@@ -243,7 +242,8 @@ B.drawOverlay = (A, ox, oy) => {
   try { huntMarks(A); } finally { A.restore(); ctx = keep; W = keepW; }
 };
 /* the showroom (main.js ?showroom): the level's boss, spawned by the game's own spawnBoss and drawn by drawBoss into slot (sx, sy, s) of
-   the 3D page's atlas, then taken out of the run again (nothing steps it); and the carrier's deck at its starting scale */
+   the 3D page's atlas, then taken out of the run again (nothing steps it) */
+const coreOf = e => { const c = e.parts.find(p => p.k === 'core'); return c && { dead: !!c.dead, armored: !!c.armored, hit: c.hit > 0 }; };
 B.bossArt = (A, sx, sy, s) => {
   spawnBoss();
   const e = world.enemies[world.enemies.length - 1]; if (!e || e.type !== 'boss') return null;
@@ -253,7 +253,7 @@ B.bossArt = (A, sx, sy, s) => {
     A.translate(sx + s / 2 - Math.round(e.x), sy + s / 2 - Math.round(e.y)); const hid = e.kind === 'ship' ? e.parts.filter(p => p.k === 'main' || p.k === 'aa') : []; for (const p of hid) p.off = true; drawBoss(e); for (const p of hid) p.off = false; A.restore(); }
   catch (err) { if (B.warn.length < 20) B.warn.push('boss art: ' + err.message); }
   finally { ctx = keep; W = keepW; }
-  return { id: -1, kind: e.kind, sx, sy, s, hd: 0, x: e.x, y: e.y, bp: e.kind === 'ship' ? e.parts.filter(p => p.k === 'main' || p.k === 'aa').map(p => ({ k: p.k, x: p.ox, y: p.oy, a: p.ang === undefined ? PI / 2 : p.ang, dead: false, hit: false, off: false })) : null };
+  return { id: -1, kind: e.kind, core: { dead: false, armored: false, hit: false }, men: [], sx, sy, s, hd: 0, x: e.x, y: e.y, bp: e.kind === 'ship' ? e.parts.filter(p => p.k === 'main' || p.k === 'aa').map(p => ({ k: p.k, x: p.ox, y: p.oy, a: p.ang === undefined ? PI / 2 : p.ang, dead: false, hit: false, off: false })) : null };
 };
 /* the hunting tanks (this page only, level 1): a tank leaves its convoy, or one drives in from the side or from behind, takes a place beside or
    behind the ship, keeps up with it over the fields and fires a few shells, then falls back. Fair play: at most HUNT.max at a time, an arrow at the

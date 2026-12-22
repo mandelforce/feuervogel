@@ -1,11 +1,12 @@
-/* Three.js demo: the models built by hand (used by main.js), each in the form of main.js's kits, in place of the ones lofted from the game's sprites.
+/* Three.js demo: the models built by hand (used by main.js), each in the form of main.js's kits.
    Each keeps its sprite's outline, size (1 unit = 1 game pixel), colours and pivot, nose or bow at +z, so aim, hits and shadows stay as they were:
      fighterKit(leader)   the fighter, and its leader (red nose, gold spine, white wingtips)
      pfeilKit(leader), heavyKit(), bomberKit(), sowerKit()   the other planes, from the same parts (tube, foil, canopy, fin)
      tankKit()            the tank: running tracks (a striped belt, two frames), hull and wheels, turret and gun
      heavyTankKit(), drillingKit(silver), buechseKit(night)   the bigger tanks (panzer: their common parts)
      truckKit()           the truck: canvas over its hoops, cab, bonnet
-     shipKit(K)           the PT boat and the destroyer, stout and grim, on steel decks: replaces the lofted parts in main.js's kit K
+     shipKit(K)           the PT boat and the destroyer, stout and grim, on steel decks: fills in main.js's kit K
+   The rest use these parts: models-ground.js (road vehicles, trains, ground defences), models-big.js (the Feuervogel, the carrier, the Iron Leviathan).
    THE FEUERVOGEL 3D STYLE (owner), for every model: crisp plates with bevelled edges on proportions a little too stout, as the pixel art has them: big turrets, short
    thick guns, broad tracks, full hulls. Real details (hatches, grilles, lamps, tools), worn military colours in large patches, a dark outline; grim, never shiny
    or toy-round, no wood on decks. The outline and size of the sprite stay, so that what is seen is what is hit.
@@ -245,25 +246,33 @@ export function buechseKit(night) {
     fit: (q, h, w) => [box(7, 0.3, 8.4, 0, 10.1, -11, C[3]), ...[0, 1, 2, 3, 4].map(i => box(0.7, 0.4, 8, -2.7 + i * 1.35, 10.2, -11, i % 2 ? C[2] : DARK)), ...both(s => [...rim(box(1.2, 0.4, 28, s * 5.7, 7.6, -0.6, C[2]), 0.22), ...rim([new THREE.CylinderGeometry(0.85, 0.85, 2.6, 10).translate(s * 2.4, 9, -17.6), C[3]], 0.2)]), box(0.5, 0.5, 9, 5.7, 8.1, 2, lin(0x6e5236)), box(1.1, 1.3, 3.4, -5.7, 8.4, -5, C[0]), box(1.1, 1.3, 3.4, -5.7, 8.4, 0, C[0]), ...[-1.6, 0, 1.6].map(x => box(1.3, 0.5, 1.5, x, 6.7, 15.5, GUN, 0, 0.77))] });
 }
 
+/* a lorry's front half, up from its frame, and what stands on the ground under it: the canvas truck's and the fuel truck's */
+export function truckCab(P1, P2, P3) {
+  /* the cab: doors, a rounded roof, split windscreen; the bonnet, its louvres and grille; wings over the front wheels, lamps, bumper, spare wheel */
+  const LAMP = lin(0xffe89a), parts = [];
+  parts.push(...rim(solid([[-4.7, 7.3], [4.7, 7.3], [4.8, 2.4], [-4.8, 2.4]], 0.2, [[-4.6, 7.1], [4.6, 7.1], [4.7, 2.4], [-4.7, 2.4]], 3.8, P2, P2), 0.4), ...rim(solid([[-4.6, 7.1], [4.6, 7.1], [4.7, 2.4], [-4.7, 2.4]], 3.8, [[-3.9, 5.9], [3.9, 5.9], [4, 2.7], [-4, 2.7]], 6.7, P2, P1), 0.4),
+    ...both(s => [box(3.5, 1.9, 0.14, s * 2.05, 5.25, 6.65, GLINT, 0, -0.42), box(0.14, 1.6, 2.3, s * 4.42, 5.2, 4.6, GLASS, 0), box(0.7, 0.9, 0.2, s * 5.4, 4.9, 6.6, DARK), box(0.14, 0.14, 1, s * 4.75, 3, 3.6, DARK)]), box(5.6, 0.14, 2.2, 0, 6.76, 4.3, P2), box(2, 0.2, 1.4, 0, 6.85, 4.3, P3));
+  const hood = z => [[3.3, 0.4, z], [3.35, 2.6, z], [2.5, 3.6, z], [0, 3.95, z], [-2.5, 3.6, z], [-3.35, 2.6, z], [-3.3, 0.4, z]];
+  parts.push(...rim(skin([hood(7), hood(12.2).map(([x, y, z]) => [x * 0.86, y * 0.93, z])], (i, k) => k === 2 || k === 3 ? P1 : P2, 0.35), 0.4), box(0.16, 0.12, 5, 0, 3.85, 9.6, P3, 0, 0.05), ...both(s => [8.4, 9.3, 10.2].map(z => box(0.2, 1.1, 0.35, s * 3.15, 1.9, z, P3))), box(4.2, 2.6, 0.25, 0, 2, 12.45, DARK), ...[-1.4, -0.7, 0, 0.7, 1.4].map(x => box(0.2, 2.5, 0.2, x, 2, 12.6, STEEL)),
+    ...both(s => [...rim(skin([-3.3, -2.4, -0.9, 0.9, 2.4, 3.3].map((z, i) => { const y = [0.2, 1.5, 2.3, 2.3, 1.5, 0.3][i]; return [[s * 3.2, y - 0.5, 7.5 + z], [s * 5.9, y - 0.5, 7.5 + z], [s * 5.9, y - 0.1, 7.5 + z], [s * 3.2, y + 0.1, 7.5 + z]]; }), P2, 0.7), 0.35), cyl(0.85, 0.7, 1.1, s * 4.5, 2.2, 11.6, P3, 1, 1, 10), rod(0.85, 0.85, 0.7, s * 4.5, 2.35, 11.75, LAMP, 10), box(0.7, 0.6, 2.4, s * 3, -0.2, 11.9, GUN)]), box(10.4, 0.9, 0.7, 0, 0, 12.9, GUN));
+  return parts;
+}
+export function truckRun(P2, P3) {
+  /* the wheels, and the frame under it all (standing on the ground: they do not bounce with the body) */
+  return [box(2.2, 1, 22, 0, 2, -0.4, DARK), ...[-5.6, 7.5].flatMap(z => [axle(0.4, 10, 0, 2.3, z, DARK, 6), ...both(s => [axle(2.35, 1.7, s * 5.2, 2.35, z, DARK, 16), axle(1.25, 1.85, s * 5.2, 2.35, z, P2, 10), axle(0.5, 2.05, s * 5.2, 2.35, z, P3, 6)])]), box(1.6, 1.5, 3, 4.6, 2.1, -0.6, P3), box(1.6, 1.2, 2.2, -4.6, 2.1, -0.6, P3)];
+}
 /* ---------- the truck */
 export function truckKit() {
-  const C1 = lin(0x878767), C2 = lin(0x6a6a51), C3 = lin(0x4b4b35), P1 = lin(0x9ea670), P2 = lin(0x77824e), P3 = lin(0x56603a), WOOD = lin(0x7c6844), W2 = lin(0x5e4e34), LAMP = lin(0xffe89a), UP = 2.2; /* (the body's own origin is UP above the ground) */
+  const C1 = lin(0x878767), C2 = lin(0x6a6a51), C3 = lin(0x4b4b35), P1 = lin(0x9ea670), P2 = lin(0x77824e), P3 = lin(0x56603a), WOOD = lin(0x7c6844), W2 = lin(0x5e4e34), UP = 2.2; /* (the body's own origin is UP above the ground) */
   const arch = (w, y0, h, z) => { const p = [[w, y0, z]]; for (let i = 0; i <= 8; i++) { const a = i / 8 * PI, c = cos(a), s = sin(a); p.push([w * Math.sign(c) * pow(abs(c), 0.55), y0 + h * (0.45 + 0.55 * pow(s, 0.7)), z]); } p.push([-w, y0, z]); return p; };
   /* the canvas: hoops standing out, the cloth sagging between them */
   const Z = [], n = 5, z0 = -12.4, z1 = 2; for (let i = 0; i <= n * 2; i++) Z.push([z0 + (z1 - z0) * i / (n * 2), i % 2]);
   const tarp = skin(Z.map(([z, sag]) => arch(sag ? 4.75 : 5.1, 2.1, sag ? 6.2 : 6.75, z)), (i, k) => k > 3 && k < 6 ? (i % 2 ? C1 : C2) : i % 4 === 0 || i % 4 === 3 ? C2 : C1, 0.5), parts = [...rim(tarp, 0.45)];
   for (let i = 0; i <= n; i++) { const z = z0 + (z1 - z0) * i / n; parts.push(box(6.6, 0.16, 0.4, 0, 8.86, z + (i ? -0.1 : 0.2), C3)); }
   parts.push(box(6.4, 4.2, 0.2, 0, 4.7, -12.75, DARK), ...rim(box(10, 1.7, 14.6, 0, 1.2, -5.2, WOOD), 0.4), ...both(s => [-10, -6.2, -2.4, 1.2].map(z => box(0.3, 1.9, 0.5, s * 5.15, 1.2, z, W2))), ...both(s => [box(0.12, 0.2, 14.2, s * 5.08, 1.2, -5.2, W2)]), box(7.4, 1.2, 0.3, 0, 1.2, -12.7, W2), ...both(s => box(0.8, 0.5, 0.2, s * 4.2, 0.5, -12.8, lin(0xb8241c))));
-  /* the cab: doors, a rounded roof, split windscreen; the bonnet, its louvres and grille; wings over the front wheels, lamps, bumper, spare wheel */
-  parts.push(...rim(solid([[-4.7, 7.3], [4.7, 7.3], [4.8, 2.4], [-4.8, 2.4]], 0.2, [[-4.6, 7.1], [4.6, 7.1], [4.7, 2.4], [-4.7, 2.4]], 3.8, P2, P2), 0.4), ...rim(solid([[-4.6, 7.1], [4.6, 7.1], [4.7, 2.4], [-4.7, 2.4]], 3.8, [[-3.9, 5.9], [3.9, 5.9], [4, 2.7], [-4, 2.7]], 6.7, P2, P1), 0.4),
-    ...both(s => [box(3.5, 1.9, 0.14, s * 2.05, 5.25, 6.65, GLINT, 0, -0.42), box(0.14, 1.6, 2.3, s * 4.42, 5.2, 4.6, GLASS, 0), box(0.7, 0.9, 0.2, s * 5.4, 4.9, 6.6, DARK), box(0.14, 0.14, 1, s * 4.75, 3, 3.6, DARK)]), box(5.6, 0.14, 2.2, 0, 6.76, 4.3, P2), box(2, 0.2, 1.4, 0, 6.85, 4.3, P3));
-  const hood = z => [[3.3, 0.4, z], [3.35, 2.6, z], [2.5, 3.6, z], [0, 3.95, z], [-2.5, 3.6, z], [-3.35, 2.6, z], [-3.3, 0.4, z]];
-  parts.push(...rim(skin([hood(7), hood(12.2).map(([x, y, z]) => [x * 0.86, y * 0.93, z])], (i, k) => k === 2 || k === 3 ? P1 : P2, 0.35), 0.4), box(0.16, 0.12, 5, 0, 3.85, 9.6, P3, 0, 0.05), ...both(s => [8.4, 9.3, 10.2].map(z => box(0.2, 1.1, 0.35, s * 3.15, 1.9, z, P3))), box(4.2, 2.6, 0.25, 0, 2, 12.45, DARK), ...[-1.4, -0.7, 0, 0.7, 1.4].map(x => box(0.2, 2.5, 0.2, x, 2, 12.6, STEEL)),
-    ...both(s => [...rim(skin([-3.3, -2.4, -0.9, 0.9, 2.4, 3.3].map((z, i) => { const y = [0.2, 1.5, 2.3, 2.3, 1.5, 0.3][i]; return [[s * 3.2, y - 0.5, 7.5 + z], [s * 5.9, y - 0.5, 7.5 + z], [s * 5.9, y - 0.1, 7.5 + z], [s * 3.2, y + 0.1, 7.5 + z]]; }), P2, 0.7), 0.35), cyl(0.85, 0.7, 1.1, s * 4.5, 2.2, 11.6, P3, 1, 1, 10), rod(0.85, 0.85, 0.7, s * 4.5, 2.35, 11.75, LAMP, 10), box(0.7, 0.6, 2.4, s * 3, -0.2, 11.9, GUN)]), box(10.4, 0.9, 0.7, 0, 0, 12.9, GUN));
-  /* the wheels, and the frame under it all (standing on the ground: they do not bounce with the body) */
-  const run = [box(2.2, 1, 22, 0, 2, -0.4, DARK), ...[-5.6, 7.5].flatMap(z => [axle(0.4, 10, 0, 2.3, z, DARK, 6), ...both(s => [axle(2.35, 1.7, s * 5.2, 2.35, z, DARK, 16), axle(1.25, 1.85, s * 5.2, 2.35, z, P2, 10), axle(0.5, 2.05, s * 5.2, 2.35, z, P3, 6)])]), box(1.6, 1.5, 3, 4.6, 2.1, -0.6, P3), box(1.6, 1.2, 2.2, -4.6, 2.1, -0.6, P3)];
+  parts.push(...truckCab(P1, P2, P3));
   const mat = paint({ roughness: 0.8, metalness: 0.06 });
-  return { key: 'truck', R: { clear: UP }, L: 26, hit: hitMat(), body: merge(parts), bodyMat: mat, tyres: merge(run), tyreMat: mat, hubs: null, chassis: null, gun: null, lift: UP };
+  return { key: 'truck', R: { clear: UP }, L: 26, hit: hitMat(), body: merge(parts), bodyMat: mat, tyres: merge(truckRun(P2, P3)), tyreMat: mat, lift: UP };
 }
 
 /* ---------- the PT boat and the destroyer: warships a little too stout, and grim: full hulls, big turrets of bevelled plates with short stout barrels, a stepped bridge
@@ -281,36 +290,41 @@ function turret(R, H, barrels) {
 }
 /* a hull: a full bow, a rounded stern, a little wider below the deck's edge; half its width at u (-1 stern to 1 bow); the deck in steel plates */
 function shipHull(HL, HW, dk, sheer, o) {
-  const half = u => HW * (u > o.sh ? pow(max(0, 1 - pow((u - o.sh) / (1 - o.sh), 1.85)), 0.77) : u < o.st ? pow(max(0, 1 - pow((o.st - u) / (1 + o.st), 2.3) * 0.68), 0.5) : 1);
+  const D = o.cols || 3, half = o.half ? u => o.half(u * HL) : u => HW * (u > o.sh ? pow(max(0, 1 - pow((u - o.sh) / (1 - o.sh), 1.85)), 0.77) : u < o.st ? pow(max(0, 1 - pow((o.st - u) / (1 + o.st), 2.3) * 0.68), 0.5) : 1);
   const deckY = z => { const f = (z / HL + 1) / 2; return dk + (f > 0.55 ? sheer * pow((f - 0.55) / 0.45, 2) : 0); }, E = o.ink, B = 0.965;
-  const sec = z => { const w = half(z / HL), g = w * B, y = deckY(z); return [[0, y], [max(0, g - E - 1) * 0.36, y], [max(0, g - E - 1) * 0.72, y], [max(0, g - E - 1), y], [max(0, g - E - 0.7), y + 0.75], [max(0, g - E), y + 0.8], [g, y + 0.45], [w, y * 0.55], [w * 0.97, 0.4], [w * 0.9, 0], [w * 0.55, -1.6], [0, -2]]; };
-  const pos = [], col = [], quad = (a, b, c, d, k) => { for (const q of [a, b, c, a, c, d]) { pos.push(...q); col.push(...k); } }, K = [0, 0, 0, N.edge, N.edge, INK, N.side, N.low, N.keel, N.keel, N.keel], P = o.plate;
+  const sec = z => { const w = half(z / HL), g = w * B, y = deckY(z); return [...Array.from({ length: D + 1 }, (_, j) => [max(0, g - E - 1) * (D === 3 ? [0, 0.36, 0.72, 1][j] : j / D), y]), [max(0, g - E - 0.7), y + 0.75], [max(0, g - E), y + 0.8], [g, y + 0.45], [w, y * 0.55], [w * 0.97, 0.4], [w * 0.9, 0], [w * 0.55, -1.6], [0, -2]]; };
+  const pos = [], col = [], quad = (a, b, c, d, k) => { for (const q of [a, b, c, a, c, d]) { pos.push(...q); col.push(...k); } }, K = [...Array(D).fill(0), N.edge, N.edge, INK, N.side, N.low, N.keel, N.keel, N.keel], P = o.plate;
   for (let i = 0; i < o.n; i++) { const z0 = -HL + 2 * HL * i / o.n, z1 = -HL + 2 * HL * (i + 1) / o.n, A = sec(z0), C = sec(z1);
     for (let k = 0; k + 1 < A.length; k++) for (const s of [1, -1]) {
-      const h = hash(Math.floor(i / P) + k * 7, s * 3 + o.n), c = k < 3 ? (i % P === 0 ? SEAM : k === 2 && hash(i, s * 5 + 1) < 0.14 ? N.rust2 : PLATE[Math.floor(h * 4)]) : k === 6 && hash(i, s) < 0.07 ? N.rust2 : k === 7 && hash(i, s) < 0.2 ? N.rust2 : K[k];
+      const h = hash(Math.floor(i / P) + k * 7, s * 3 + o.n), c = k < D ? (i % P === 0 ? o.seam || SEAM : o.tint && o.tint(z0, s * A[k][0]) ? o.tint(z0, s * A[k][0]) : k === D - 1 && hash(i, s * 5 + 1) < 0.14 ? N.rust2 : PLATE[Math.floor(h * 4)]) : k === D + 3 && hash(i, s) < 0.07 ? N.rust2 : k === D + 4 && hash(i, s) < 0.2 ? N.rust2 : K[k];
       const a = [s * A[k][0], A[k][1], z0], b = [s * C[k][0], C[k][1], z1], e = [s * C[k + 1][0], C[k + 1][1], z1], d = [s * A[k + 1][0], A[k + 1][1], z0]; if (s > 0) quad(a, b, e, d, c); else quad(a, d, e, b, c); } }
-  const A = sec(-HL); for (let k = 0; k + 1 < A.length; k++) quad([A[k][0], A[k][1], -HL], [A[k + 1][0], A[k + 1][1], -HL], [-A[k + 1][0], A[k + 1][1], -HL], [-A[k][0], A[k][1], -HL], K[max(6, k)]);
+  const A = sec(-HL); for (let k = 0; k + 1 < A.length; k++) quad([A[k][0], A[k][1], -HL], [A[k + 1][0], A[k + 1][1], -HL], [-A[k + 1][0], A[k + 1][1], -HL], [-A[k][0], A[k][1], -HL], K[max(D + 3, k)]);
   { const w = half(-1) * B, y = deckY(-HL) + 0.82; quad([-w, y, -HL], [-w, y, -HL + E], [w, y, -HL + E], [w, y, -HL], INK); }
   return { part: [smooth(raw(pos, col), 0.55), null], half: z => half(z / HL) * B, deckY };
 }
+/* the ships' upperworks: a deckhouse, a lit row of windows, a rail along the hull's edge, a torpedo tube */
+const block = (w, z0, z1, c, y, h, k, lean, top) => rim(shell(facet(w, z0, z1, c, c * 1.3), y, [[0, 1], [h * 0.8, (1 + k) / 2 + 0.02], [h, k]], (i, j) => i ? top : hash(j, w) < 0.08 ? N.rust2 : j % 4 === 1 ? N.steel : N.house, lean), 0.4); /* (a deckhouse of plates, its front leaning back) */
+const windows = (w, y, z, lean) => [box(w * 2 + 0.9, 1.5, 0.3, 0, y, z - 0.08, INK, 0, -lean), ...both(s => [0.28, 0.76].map(q => [new THREE.BoxGeometry(w * 0.4, 0.85, 0.4).rotateZ(s * 0.13).rotateX(-lean).translate(s * w * q, y + (q - 0.5) * 0.3, z), N.amber])), box(w * 2 + 1.5, 0.35, 1.1, 0, y + 1, z - 0.15, N.turLow)]; /* (a lit row of windows under a brow) */
+const shipRail = (H, z0, z1, st) => both(s => { const L = []; for (let z = z0; z < z1; z += st) { const a = H.half(z) - 1.3, b = H.half(z + st) - 1.3, y = H.deckY(z) + 1.75, l = hypot(st, b - a); if (b < 0.6) break; L.push(box(0.2, 0.2, l, s * (a + b) / 2, y, z + st / 2, N.edge, s * Math.atan2(b - a, st)), box(0.2, 1.2, 0.2, s * a, y - 0.55, z, N.turLow)); } return L; });
+const torp = (r, l, x, y, z) => [...rim([new THREE.CylinderGeometry(r, r, l, 10).rotateX(PI / 2).translate(x, y, z), N.turLow], 0.25), rod(r * 0.8, r * 0.8, 0.1, x, y, z + l / 2, N.red, 10)];
 export function shipKit(K) {
   const big = K.key === 'destroyer', mat = paint({ roughness: 0.7, metalness: 0.25 }), Y = big ? 3.4 : 2.1, sup = [], fit = [];
   const H = big ? shipHull(40, 14, 3.4, 2, { n: 60, sh: 0.29, st: -0.7, ink: 1.3, plate: 5 }) : shipHull(17.5, 6.1, 2.1, 1, { n: 30, sh: 0.06, st: -0.6, ink: 1, plate: 4 });
-  const block = (w, z0, z1, c, y, h, k, lean, top) => rim(shell(facet(w, z0, z1, c, c * 1.3), y, [[0, 1], [h * 0.8, (1 + k) / 2 + 0.02], [h, k]], (i, j) => i ? top : hash(j, w) < 0.08 ? N.rust2 : j % 4 === 1 ? N.steel : N.house, lean), 0.4); /* (a deckhouse of plates, its front leaning back) */
-  const windows = (w, y, z, lean) => [box(w * 2 + 0.9, 1.5, 0.3, 0, y, z - 0.08, INK, 0, -lean), ...both(s => [0.28, 0.76].map(q => [new THREE.BoxGeometry(w * 0.4, 0.85, 0.4).rotateZ(s * 0.13).rotateX(-lean).translate(s * w * q, y + (q - 0.5) * 0.3, z), N.amber])), box(w * 2 + 1.5, 0.35, 1.1, 0, y + 1, z - 0.15, N.turLow)]; /* (a lit row of windows under a brow) */
-  const rail = (z0, z1, st) => both(s => { const L = []; for (let z = z0; z < z1; z += st) { const a = H.half(z) - 1.3, b = H.half(z + st) - 1.3, y = H.deckY(z) + 1.75, l = hypot(st, b - a); if (b < 0.6) break; L.push(box(0.2, 0.2, l, s * (a + b) / 2, y, z + st / 2, N.edge, s * Math.atan2(b - a, st)), box(0.2, 1.2, 0.2, s * a, y - 0.55, z, N.turLow)); } return L; });
-  const tube = (r, l, x, y, z) => [...rim([new THREE.CylinderGeometry(r, r, l, 10).rotateX(PI / 2).translate(x, y, z), N.turLow], 0.25), rod(r * 0.8, r * 0.8, 0.1, x, y, z + l / 2, N.red, 10)];
+  const rail = (z0, z1, st) => shipRail(H, z0, z1, st);
   if (big) {
     sup.push(...block(6.5, -3.8, 12.9, 1.9, Y - 0.2, 3.1, 0.94, 0.3, N.roof), ...block(5.1, 0.4, 11.4, 1.8, Y + 2.8, 3.5, 0.9, 1.1, N.turTop), ...windows(3.1, Y + 4.7, 10.7, 0.3), box(12.6, 0.4, 2.6, 0, Y + 4.9, 5.2, N.roof), ...both(s => box(0.3, 0.8, 4.4, s * 4.95, Y + 4.7, 6, N.amber)), cyl(1.5, 1.7, 1.2, 0, Y + 6.8, 5.6, N.tur, 1, 1, 14), box(5.2, 0.7, 0.9, 0, Y + 7.6, 5.6, N.turLow), /* (the bridge, its wings, the range finder) */
       cyl(1, 1, 1, 0, Y + 3.3, -1.9, N.steel), cyl(0.85, 0.85, 0.2, 0, Y + 3.85, -1.9, N.amber, 1, 1, 12), /* (the searchlight) */
       box(8, 1.4, 9.6, 0, Y + 0.6, -8.7, N.steel), ...rim(cyl(1, 1.12, 7.2, 0, Y + 3.5, -8.6, N.house, 3.6, 4.3, 20), 0.4), cyl(1.04, 1.05, 0.9, 0, Y + 5.4, -8.6, N.red, 3.7, 4.4, 20), cyl(1.12, 1.05, 1.2, 0, Y + 7.3, -8.6, DARK, 3.7, 4.4, 20), cyl(0.82, 0.82, 0.1, 0, Y + 7.95, -8.6, INK, 3.7, 4.4, 20), /* (the funnel, sooty) */
-      ...both(s => [...tube(0.9, 8, s * 8.4, Y + 1.4, -9), box(2, 0.6, 1, s * 8.4, Y + 0.4, -11.4, N.steel), box(2, 0.6, 1, s * 8.4, Y + 0.4, -6.6, N.steel), cyl(1, 1.2, 1.2, s * 8.9, Y + 0.7, 2, N.tur, 1, 1, 10), rod(0.36, 0.36, 3.2, s * 8.9, Y + 1.6, 1.8, GUN, 8), ...[0, 1, 2].map(i => axle(0.8, 1.8, s * 5, Y + 0.9, -36 + i * 1.9, i % 2 ? N.turLow : N.rust2, 10))])); /* (torpedoes, light guns, depth charges) */
+      ...both(s => [...torp(0.9, 8, s * 8.4, Y + 1.4, -9), box(2, 0.6, 1, s * 8.4, Y + 0.4, -11.4, N.steel), box(2, 0.6, 1, s * 8.4, Y + 0.4, -6.6, N.steel), cyl(1, 1.2, 1.2, s * 8.9, Y + 0.7, 2, N.tur, 1, 1, 10), rod(0.36, 0.36, 3.2, s * 8.9, Y + 1.6, 1.8, GUN, 8), ...[0, 1, 2].map(i => axle(0.8, 1.8, s * 5, Y + 0.9, -36 + i * 1.9, i % 2 ? N.turLow : N.rust2, 10))])); /* (torpedoes, light guns, depth charges) */
     fit.push(cyl(0.24, 0.42, 11, 0, Y + 9.5, 0.7, N.turLow, 1, 1, 6), box(6.6, 0.36, 0.36, 0, Y + 12, 0.7, N.turLow), box(4, 0.36, 0.36, 0, Y + 13.7, 0.7, N.turLow), [new THREE.SphereGeometry(0.6, 8, 6).translate(0, Y + 15.3, 0.7), N.red], cyl(1.2, 1.3, 0.6, 0, H.deckY(33) + 0.3, 33, N.turLow, 1, 1, 12), ...both(s => box(0.4, 0.35, 3.8, s * 1.3, H.deckY(35) + 0.2, 35.2, DARK, s * 0.2)), ...rail(-36, 33, 3.6));
     K.funnelTop.set(0, Y + 8.4, -8.6);
   } else {
     sup.push(...block(3.6, -6.4, 2.5, 1.1, Y - 0.2, 3.2, 0.88, 0.9, N.turTop), ...windows(2.05, Y + 1.9, 2.05, 0.3), ...both(s => box(0.3, 0.7, 2.4, s * 3.45, Y + 1.8, -1, N.amber)), box(1.8, 0.25, 1.8, -0.9, Y + 3.1, -3.8, N.roof), /* (the wheelhouse, its hatch) */
-      ...rim(cyl(1, 1.1, 2.2, 0, Y + 1, -9.2, N.house, 1.4, 1.6, 14), 0.25), cyl(1.1, 1.04, 0.7, 0, Y + 2.3, -9.2, DARK, 1.4, 1.6, 14), ...both(s => [...tube(0.7, 7, s * 3.8, Y + 0.85, -8.6), cyl(0.7, 0.7, 1.1, s * 1.7, Y + 0.6, -13.8, s > 0 ? N.rust2 : N.turLow, 1, 1, 10)]));
+      ...rim(cyl(1, 1.1, 2.2, 0, Y + 1, -9.2, N.house, 1.4, 1.6, 14), 0.25), cyl(1.1, 1.04, 0.7, 0, Y + 2.3, -9.2, DARK, 1.4, 1.6, 14), ...both(s => [...torp(0.7, 7, s * 3.8, Y + 0.85, -8.6), cyl(0.7, 0.7, 1.1, s * 1.7, Y + 0.6, -13.8, s > 0 ? N.rust2 : N.turLow, 1, 1, 10)]));
     fit.push(cyl(0.13, 0.2, 5, 1.2, Y + 5.3, -4.2, DARK, 1, 1, 5), box(2.6, 0.2, 0.2, 1.2, Y + 6.6, -4.2, DARK), [new THREE.SphereGeometry(0.5, 8, 6).translate(-1.4, Y + 3.4, -1.4), N.red], ...rail(-15, 8, 3));
   }
-  return Object.assign(K, { hull: merge([H.part]), hullMat: mat, sup: merge(sup), supMat: mat, grey: mat, fit: merge(fit), cap: null, gun: big ? turret(5.7, 4, [[-2.2, 1.02, 9.6], [2.2, 1.02, 9.6]]) : turret(2.55, 2.1, [[0, 0.72, 6.2]]), gunMat: mat, barrels: null, nBarrels: big ? 2 : 1, mounts: K.mounts.map(m => Object.assign({}, m, { y: H.deckY(m.z) + 0.7 })) });
+  return Object.assign(K, { hull: merge([H.part]), hullMat: mat, sup: merge(sup), supMat: mat, grey: mat, fit: merge(fit), gun: big ? turret(5.7, 4, [[-2.2, 1.02, 9.6], [2.2, 1.02, 9.6]]) : turret(2.55, 2.1, [[0, 0.72, 6.2]]), gunMat: mat, barrels: null, nBarrels: big ? 2 : 1, mounts: K.mounts.map(m => Object.assign({}, m, { y: H.deckY(m.z) + 0.7 })) });
 }
+
+/* (the parts, for models-ground.js and models-big.js) */
+export { INK, DARK, GLASS, GLINT, WHITE, GUN, STEEL, raw, box, cyl, rod, axle, smooth, rim, skin, solid, facet, shell, paint, hitMat, both, cross, face, tube, foil, foilTop, canopy, spinner, fin, plane, cupola, hatch, N, PLATE, SEAM, hash, shipHull, shipRail, turret, block, windows, stout };
