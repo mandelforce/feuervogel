@@ -11,7 +11,7 @@ const PLAYER = 'p-0123456789abcdef0123';
 // A run that passes every check; each test changes one field.
 const goodRun = () => ({ player: PLAYER, name: 'ACE', mode: 'camp', plat: 'pc', diff: 1, score: 50000, stage: 3, conts: 0, dur: 600, version: '1.2.0' });
 
-function fakeDb({ recent = 0, today = 0 } = {}) {
+function fakeDb({ recent = 0, today = 0, noTwistCols = false, noGroundCols = false } = {}) {
   const inserts = [];
   const prep = sql => ({
     bind: (...args) => ({
@@ -20,7 +20,7 @@ function fakeDb({ recent = 0, today = 0 } = {}) {
         return null;
       },
       all: async () => ({ results: [] }),
-      run: async () => { inserts.push(args); },
+      run: async () => { if (noTwistCols && /twist/.test(sql)) throw new Error('D1_ERROR: table daily_ratings has no column named twist'); if (noGroundCols && /\btod\b/.test(sql)) throw new Error('D1_ERROR: table daily_ratings has no column named tod'); inserts.push(args); },
     }),
   });
   return { db: { prepare: prep }, inserts };
@@ -72,8 +72,8 @@ test('only known modes, platforms and difficulties', async () => {
 });
 
 test('score plausibility', async () => {
-  assert.equal((await submit({ ...goodRun(), score: 3 * 1500000 })).status, 200);
-  assert.equal((await submit({ ...goodRun(), score: 3 * 1500000 + 1 })).status, 400);
+  assert.equal((await submit({ ...goodRun(), score: 3 * 3000000 })).status, 200);
+  assert.equal((await submit({ ...goodRun(), score: 3 * 3000000 + 1 })).status, 400);
   assert.equal((await submit({ ...goodRun(), score: -5 })).status, 400);
   assert.equal((await submit({ ...goodRun(), score: 'lots' })).status, 400);
   assert.equal((await submit({ ...goodRun(), stage: 0 })).status, 400);
@@ -119,4 +119,120 @@ test('weekly boards use ISO weeks', async () => {
       assert.equal(r.inserts[0][9], week, iso);
     }
   } finally { Date.now = realNow; }
+});
+
+// ---- /status: the red dot on the SCORES button (rank like /top) ----
+// A tiny in-memory stand-in for the two queries /status makes.
+function memoryDb(rows) {
+  const run = (sql, args) => {
+    if (/GROUP BY mode, plat, diff/.test(sql)) { // the player's best score on each board
+      const best = new Map();
+      for (const r of rows) if (r.player === args[0]) { const k = `${r.mode}|${r.plat}|${r.diff}`; best.set(k, Math.max(best.get(k) ?? -1, r.score)); }
+      return [...best].map(([k, score]) => { const [mode, plat, diff] = k.split('|'); return { mode, plat, diff: +diff, score }; });
+    }
+    if (/FROM \(SELECT player, MAX\(score\)/.test(sql)) { // how many players have a better best score
+      const [mode, diff, plat, mine] = args, per = new Map();
+      for (const r of rows) if (r.mode === mode && r.diff === diff && r.plat === plat) per.set(r.player, Math.max(per.get(r.player) ?? -1, r.score));
+      return [{ n: [...per.values()].filter(s => s > mine).length }];
+    }
+    throw new Error('unexpected query: ' + sql);
+  };
+  const prepare = sql => ({ bind: (...args) => ({ sql, args, all: async () => ({ results: run(sql, args) }), first: async () => run(sql, args)[0] ?? null }) });
+  return { prepare, batch: async list => list.map(s => ({ results: run(s.sql, s.args) })) };
+}
+const pid = name => 'p-' + name.padEnd(18, '0');
+const ME = pid('me'), A = pid('a'), B = pid('b'), C = pid('c');
+const row = (player, score, o = {}) => ({ player, score, mode: 'camp', plat: 'pc', diff: 1, ...o });
+async function status(rows, query, origin = ORIGIN) {
+  const res = await worker.fetch(new Request('https://worker.test/status?' + query, { headers: { Origin: origin } }), { DB: memoryDb(rows) });
+  return { status: res.status, body: await res.json(), allow: res.headers.get('Access-Control-Allow-Origin') };
+}
+
+test('/status: rank counts players with a better best score, like /top', async () => {
+  const rows = [row(ME, 500), row(A, 900), row(A, 100), row(B, 700), row(C, 500)]; // A's lower second score must not count twice; a tie does not outrank
+  const r = await status(rows, `player=${ME}`);
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.boards, [{ mode: 'camp', plat: 'pc', diff: 1, rank: 3 }]);
+});
+
+test('/status: one entry per board the player has a score on, others are ignored', async () => {
+  const rows = [row(ME, 500), row(ME, 40, { mode: 'endless', plat: 'mobile', diff: 0 }), row(A, 900, { diff: 2 })];
+  const r = await status(rows, `player=${ME}`);
+  const keys = r.body.boards.map(b => `${b.mode}|${b.plat}|${b.diff}|${b.rank}`).sort();
+  assert.deepEqual(keys, ['camp|pc|1|1', 'endless|mobile|0|1']);
+});
+
+test('/status: the best score leads, whoever else played', async () => {
+  const r = await status([row(ME, 900), row(A, 500), row(B, 100)], `player=${ME}`);
+  assert.equal(r.body.boards[0].rank, 1);
+});
+
+test('/status: unknown or invalid players get an empty list, not an error', async () => {
+  assert.deepEqual((await status([row(ME, 500)], `player=${pid('nobody')}`)).body, { boards: [] });
+  assert.deepEqual((await status([row(ME, 500)], 'player=short')).body, { boards: [] });
+  assert.deepEqual((await status([row(ME, 500)], '')).body, { boards: [] });
+});
+
+test('/status: answers the game page, never echoes a foreign origin, reads only', async () => {
+  assert.equal((await status([row(ME, 500)], `player=${ME}`)).allow, ORIGIN);
+  assert.equal((await status([row(ME, 500)], `player=${ME}`, 'https://evil.example')).allow, ORIGIN);
+  const res = await worker.fetch(new Request('https://worker.test/status?player=' + ME, { method: 'POST', headers: { Origin: ORIGIN } }), { DB: memoryDb([]) });
+  assert.equal(res.status, 404);
+});
+
+// ---- Daily Sortie ratings (/rate) ----
+async function rate(body, { origin = ORIGIN, ...dbOpts } = {}) {
+  const { db, inserts } = fakeDb(dbOpts);
+  const res = await worker.fetch(new Request('https://w.test/rate', { method: 'POST', headers: { Origin: origin }, body: JSON.stringify(body) }), { DB: db });
+  return { status: res.status, inserts };
+}
+const today = () => new Date().toISOString().slice(0, 10);
+const goodRating = () => ({ player: PLAYER, v: '1.2.6.43', plat: 'mobile', date: today(), kit: 'desert', sub: 0, cv: 1, diff: 1, score: 400000, dur: 300, stars: 4 });
+
+test('rating: a good rating is stored once per player, date and version', async () => {
+  const r = await rate(goodRating());
+  assert.equal(r.status, 200); assert.equal(r.inserts.length, 1);
+  const [player, date, cv, kit, sub, diff, plat, stars] = r.inserts[0];
+  assert.deepEqual([player, date, cv, kit, sub, diff, plat, stars], [PLAYER, today(), 1, 'desert', 0, 1, 'mobile', 4]);
+});
+
+test('rating: the twist and the flavour of the day are stored with it, and only as words', async () => {
+  const r = await rate({ ...goodRating(), twist: 'night', flavour: 'loop' });
+  assert.equal(r.inserts.length, 1); assert.equal(r.inserts[0].length, 16); assert.deepEqual(r.inserts[0].slice(12, 14), ['night', 'loop']);
+  const old = await rate(goodRating()); assert.deepEqual(old.inserts[0].slice(12), [null, null, null, null]);
+  const bad = await rate({ ...goodRating(), twist: "x'; DROP", flavour: 'A'.repeat(40) }); assert.equal(bad.status, 200); assert.deepEqual(bad.inserts[0].slice(12), [null, null, null, null]);
+});
+
+test('rating: the light of the day and the ground dials are stored with it, only in their own shapes', async () => {
+  const r = await rate({ ...goodRating(), twist: 'fog', flavour: 'rank', tod: 'sunset', dials: 'clearings+lakes+treeK' });
+  assert.equal(r.status, 200); assert.equal(r.inserts[0].length, 16); assert.deepEqual(r.inserts[0].slice(12), ['fog', 'rank', 'sunset', 'clearings+lakes+treeK']);
+  const none = await rate({ ...goodRating(), tod: 'day', dials: '' }); assert.deepEqual(none.inserts[0].slice(14), ['day', null]); /* a day with no dials sends nothing for them */
+  for (const dials of ["a'; DROP TABLE x", 'one+two+three+four+five', 'x'.repeat(60), 'a+', '+a', 'ab cd', 'ab,cd', 123]) { const b = await rate({ ...goodRating(), tod: 'day', dials }); assert.equal(b.status, 200); assert.equal(b.inserts[0][15], null, 'dials ' + JSON.stringify(dials)); }
+  const t = await rate({ ...goodRating(), tod: "x'; DROP", dials: 'ab+cd' }); assert.deepEqual(t.inserts[0].slice(14), [null, 'ab+cd']);
+});
+
+test('rating: before schema.sql is applied the rating is kept with the columns the table has', async () => {
+  const a = await rate({ ...goodRating(), twist: 'fog', flavour: 'rank', tod: 'morning', dials: 'guns+cuts' }, { noGroundCols: true });
+  assert.equal(a.status, 200); assert.equal(a.inserts.length, 1); assert.equal(a.inserts[0].length, 14); assert.deepEqual(a.inserts[0].slice(12), ['fog', 'rank']); /* the twist and flavour columns exist, the light and dials do not */
+  const r = await rate({ ...goodRating(), twist: 'fog', flavour: 'rank', tod: 'morning', dials: 'guns+cuts' }, { noTwistCols: true });
+  assert.equal(r.status, 200); assert.equal(r.inserts.length, 1); assert.equal(r.inserts[0].length, 12); assert.equal(r.inserts[0][7], 4);
+});
+
+test('rating: stars 1 to 5 only', async () => {
+  for (const stars of [1, 5]) assert.equal((await rate({ ...goodRating(), stars })).status, 200);
+  for (const stars of [0, 6, -1, 'many', null]) assert.equal((await rate({ ...goodRating(), stars })).status, 400);
+});
+
+test('rating: a real recent date, a plain kit name, a known platform', async () => {
+  assert.equal((await rate({ ...goodRating(), date: '2001-01-01' })).status, 400);
+  assert.equal((await rate({ ...goodRating(), date: 'tomorrow' })).status, 400);
+  assert.equal((await rate({ ...goodRating(), kit: 'Desert; DROP' })).status, 400);
+  assert.equal((await rate({ ...goodRating(), plat: 'console' })).status, 400);
+  assert.equal((await rate({ ...goodRating(), player: 'x' })).status, 400);
+});
+
+test('rating: allowed origins and a daily limit', async () => {
+  assert.equal((await rate(goodRating(), { origin: 'https://evil.example' })).status, 403);
+  assert.equal((await rate(goodRating(), { today: 40 })).status, 429);
+  assert.equal((await rate(goodRating(), { today: 39 })).status, 200);
 });

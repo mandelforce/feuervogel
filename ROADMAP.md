@@ -29,12 +29,25 @@ Goal: make FEUERVOGEL 89 easier to understand, safer to change and possible to p
 
 ## Phase 2: Safety net
 
-- [x] Replay test: three bot scenarios with a seeded `Math.random`, compared with `tests/golden.json` (`tests/replay.mjs`). Works from outside the game, so the game code is untouched. In CI as an advisory step until proven stable.
-- [ ] One seeded RNG inside the game for everything that affects gameplay. Cosmetic effects (clouds, sparks) may keep `Math.random`. Until then the replay test needs a fresh page per scenario and a stopped frame loop.
+- [x] Replay test: three bot scenarios with a seeded `Math.random`, compared with `tests/golden.json` (`tests/replay.mjs`). Works from outside the game, so the game code is untouched. Blocking in CI since 2026-10-12.
+- [x] Replay coverage for the Phase 4 refactor: eight scenarios (all six bosses, Endless, two-player, a save-and-resume), a checksum of the simulation every 500 frames that names where a run first differs, and an isolation check that drawing never changes a run.
+- [x] One seeded RNG inside the game. While `update()` (and `newGame`, `bomb`, `fireBeam`, `doContinue`) runs, `Math.random` draws from a per-run seeded stream; sound, drawing, idle weather and `lowFX`-gated effects use the free stream. Each run picks a new seed, so play stays varied. Guarded by the isolation checks in `tests/replay.mjs`.
 - [x] Terrain: checked and already deterministic for the Campaign. The layout comes from fixed-seed hash noise (seed 1944, no `Math.random`), and the per-frame time budget in `ensureChunks` only affects painted pictures, not the simulation. A terrain fingerprint for all six stages now guards it (`tests/golden.json`). Open: where enemies and ground targets are placed still uses `rnd()` (random each run); making placement fixed would change gameplay, so ask first.
-- [ ] Ambient state (weather timers, birds, clouds) draws random numbers and keeps running while the title screen idles, so a run's randomness depends on idle time. Reset or isolate it when a run starts.
-- [ ] Run the replay test as a required CI check once it has proven stable.
+- [ ] The playfield height `H` now comes from the window layout (`#app` box), so gameplay depends on the screen. Fine for play, but any replay or server-side check must pin it. Consider a fixed logical height for the simulation.
+- [x] Ambient state (weather, birds, clouds) now draws from the free stream, so a run no longer depends on idle time.
+- [x] Run the replay test as a blocking CI step (since 2026-10-12, after matching on every run through Phase 4). Making it a required check for merging is a GitHub setting (branch protection).
+- [ ] Input handlers still run gameplay actions between frames (`bomb`, `fireBeam`, `doContinue`). They use the sim stream, but a replay would have to record the frame each input was applied. Prefer: handlers only set input state, `update()` applies it.
 - [ ] Optional later: store a replay with submitted scores to allow server-side checks. Needs a decision first, as it touches leaderboard rules.
+
+## Performance (older phones matter)
+
+- [x] Frame statistics in the game ("Show FPS": FPS, longest frame gap, longest work time).
+- [x] `tests/perf.mjs`: slowed-down CPU (4x, 6x), real frame loop, start-up, heap growth, page weight; warnings only in CI.
+- [x] `tests/profile.js`: which functions use the time, and what slow frames do.
+- [ ] Measure on a real older iPhone or iPad (Show FPS) and compare with the CI numbers.
+- [ ] Spread terrain chunk completion (`drawFeatures`, final upload: about 5 ms in one frame) over several frames.
+- [ ] Reuse particle and bullet objects instead of creating new ones every frame (less garbage collection).
+- [ ] Look into the periodic 8 to 13 ms draw stalls seen on desktop (cause not found: not a single slow function).
 
 ## Phase 3: Modules
 
@@ -61,8 +74,10 @@ src/
 
 ## Phase 4: Structure
 
-- [ ] **Entity table.** Each enemy type declares its stats and its own `update`, `draw` and `onKill`. `update()` and `render()` loop over entities. Start with bosses (`BOSSDEF` and `BOSSMOVE` are already close), then ground enemies, then air.
-- [ ] **One `Game` state object** instead of scattered globals. `newGame()` becomes `createState()`. All score changes go through one function, so scoring has a single home.
+Done inside `index.html` before the module split (Phase 3): modules are easier to cut once entities and state are grouped. Order, one PR per step, each replay-identical: (0) replay coverage, see Phase 2; (1) one `addScore()` for all score changes; (2-7) the entity table: behaviour, drawing, type traits, kill effects, stats, then bosses; (8-12) the state object by lifetime: `run`, `world`, `app`, `feel` (the screen effects; named so because `fx()` already exists), then `newGame()` becomes `createRun()`. Land or pause feature branches before steps 8-11, which touch lines across the whole file. This also prepares the Generative mode (mini-bosses from entity recipes, terrain-tagged spawns, a run state that can be saved whole).
+
+- [x] **Entity table.** Each enemy type declares its stats and its own `update`, `draw` and `onKill`. `update()` and `render()` loop over entities. Start with bosses (`BOSSDEF` and `BOSSMOVE` are already close), then ground enemies, then air.
+- [x] **State objects** instead of scattered globals, by lifetime: `run`, `world`, `app`, `feel`. A fresh run comes from `createRun()`. All score changes go through `addScore()`, so scoring has a single home.
 - [ ] **Input layer.** Keyboard, mouse, touch and gamepad produce one intent object (`move`, `bomb`, `pause`).
 - [ ] Break up `update`, `render` and `drawProtoPlane` into named steps.
 
@@ -72,6 +87,24 @@ src/
 - [ ] Render calls go through a small interface so another backend (WebGL, native) can replace the canvas one.
 - [ ] Script to export generated sprites and audio to files, for an engine port.
 - [ ] Try a web wrapper (Capacitor or Tauri) first; it should need little change.
+
+## Gameplay: interactive structures (planned, after the Campaign's per-enemy seeds)
+
+Source: the owner's design note "Interactive Scenery, Structures and Ground Encounter Mechanics" (scenery that takes part in encounters: structures that launch a finite stock of enemies, armour the charged laser breaks, a radar that strengthens nearby guns, chain reactions, reactive ground units). Assessed in November 2026: feasible and in line with the Campaign's rules (a fixed sequence of events, designed reactions to the player). Built in this order, each step with its own test:
+
+1. **A hangar with a stock** on an airbase level (`tools/citygen.js` has an airbase preset). It holds a fixed number of fighters and launches them on a schedule from its own seed. Destroying it cancels the launches still to come. Doors, an alarm and doors that close when it is empty show its state without a HUD counter. The carrier's launches (`CV.LAUNCHES`) are the working model. Test: the same launches whether or not other enemies were shot, fewer when the hangar is destroyed.
+2. **A vehicle depot** with the same mechanism (tanks), then **armour on structures**: the charged laser breaks it, other weapons get through slowly (for example a quarter of their damage), so a player without the laser can still destroy it. Shown on the structure itself (plating that cracks); the boss bar's armour segment is for bosses.
+3. **Radar and defences**: while a radar in range stands, nearby flak and turrets aim better. Only once its effect is visible (a link between radar and guns, a clear change when it falls).
+4. **Chain reactions**, extending the existing `explosive` rule (fuel depot, tanker, armoury, ammo car) to new structures, with a short delay and a visible spread so the player sees the cause.
+5. **Reactive ground units**, one type at a time: convoys that speed up or bunch when attacked (scattering only where the road allows), soldiers that run and take cover (troops already flee and use houses), surrender as a visual detail with no scoring.
+6. **Scripted locations** (alarms, lights, opening doors around a whole base) last: mostly art and sound, the most work per minute of play.
+
+Rules for this phase:
+
+- **Campaign determinism.** A structure activates at a scroll position, never by the ship's distance. Its whole stock counts in the timetable's ghosts as if every unit launched, so destroying it never changes what the director spawns. Everything it launches is seeded from it (`rsSeed`). Coordinated guns follow a schedule their group shares, not each other's state.
+- **No going back.** The game never scrolls back, so the window to react is the few seconds a structure is on screen. The first launch comes early enough to answer.
+- **Readable on 224 px.** Two or three interacting structures per encounter, not six, and each encounter keeps a bullet budget like the existing ones.
+- **Scores** for new structures need the owner's OK (scoring rules are fixed).
 
 ## Open decisions
 

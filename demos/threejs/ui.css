@@ -1,0 +1,45 @@
+/* Three.js demo: the in-game UI's page elements (hud.js, menu.js), after the game's own rules for them. The font 'StarFall Text' and --pxframe come from the game's page. */
+#hud { position: absolute; inset: 0; width: 100% !important; height: 100% !important; pointer-events: none; z-index: 1; }
+/* a light shade behind the score and the weapon, so they read on snow and sand */
+#stage::before, #stage::after { content: ''; position: absolute; left: 0; right: 0; height: 15%; pointer-events: none; z-index: 1; }
+#stage::before { top: 0; background: linear-gradient(rgba(14, 10, 24, .5), rgba(14, 10, 24, 0)); }
+#stage::after { bottom: 0; background: linear-gradient(rgba(14, 10, 24, 0), rgba(14, 10, 24, .45)); }
+body.showroom #stage::before, body.showroom #stage::after { display: none; }
+
+.ibtn { position: absolute; top: calc(8px + env(safe-area-inset-top, 0px)); right: 8px; z-index: 3; width: 36px; height: 36px; padding: 0; display: grid; place-items: center; color: #f2ecd8; background: rgba(18, 14, 26, .55); border: 2px solid rgba(242, 236, 216, .85); border-radius: 4px; cursor: pointer; touch-action: manipulation; transition: opacity .15s, background .15s; }
+.ibtn svg { width: 20px; height: 20px; display: block; }
+.ibtn:hover { background: rgba(58, 50, 98, .9); }
+@media (hover: hover) { .ibtn { opacity: .6; } .ibtn:hover, .ibtn:focus-visible { opacity: 1; } }
+.ibtn:focus-visible, #novaBtn:focus-visible { outline: 3px solid #f4d050; outline-offset: 2px; }
+
+#novaBtn { position: absolute; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 2; width: 64px; height: 64px; border-radius: 50%; border: 2px solid #120e1a; padding: 0; color: #fff; background: radial-gradient(circle at 35% 30%, #e8dcff 0, #8466dc 38%, #34226a 100%); font: 15px 'StarFall Text', ui-monospace, monospace; text-shadow: 0 1px 0 #120e1a; box-shadow: 0 3px 0 #120e1a, 0 0 18px rgba(132, 102, 220, .45); touch-action: manipulation; }
+#novaBtn:active { transform: translateY(2px); box-shadow: 0 1px 0 #120e1a; }
+#novaBtn.empty { background: radial-gradient(circle at 35% 30%, #8a8794 0, #4a4755 40%, #2a2833 100%); color: #9a97a6; box-shadow: 0 3px 0 #120e1a; }
+#novaPips { position: absolute; right: 46px; bottom: calc(46px + env(safe-area-inset-bottom, 0px)); z-index: 2; width: 0; height: 0; pointer-events: none; }
+#novaPips img { position: absolute; width: 10px; height: 10px; image-rendering: pixelated; }
+@media not all and (pointer: coarse) { #novaBtn, #novaPips { display: none; } } /* PC: X, Space or the right mouse button */
+#stage.busy #novaBtn, #stage.busy #novaPips, #stage.frozen #novaBtn, #stage.frozen .ibtn, body.showroom .ibtn, body.showroom #novaBtn, body.showroom #novaPips, body.showroom #hud, body.showroom #menu { display: none; }
+
+#menu { position: absolute; inset: 0; z-index: 4; display: none; place-items: center; background: rgba(18, 14, 26, .5); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+#menu.open { display: grid; }
+#menu .panel { box-sizing: border-box; width: min(90%, 330px); max-height: 94%; overflow-y: auto; padding: 10px 12px; color: #f2ecd8; font: 15px/1.25 'StarFall Text', ui-monospace, monospace; letter-spacing: 0; text-transform: none; border: 9px solid transparent; border-image: var(--pxframe) 3 / 9px stretch; background: repeating-linear-gradient(-45deg, #171526 0 6px, #1e1a32 6px 12px) padding-box; filter: drop-shadow(0 6px 0 #120e1a); animation: menuIn .14s ease-out; }
+@keyframes menuIn { from { transform: translateY(8px); opacity: 0; } }
+#menu h2 { margin: 0 0 12px; text-align: center; font-size: 21px; font-weight: 600; letter-spacing: .12em; line-height: 1.25; text-transform: uppercase; color: transparent; background: linear-gradient(#fff8d0 0 50%, #f4c040 50% 100%); -webkit-background-clip: text; background-clip: text; filter: drop-shadow(2px 2px 0 #120e1a); }
+#menu .menu { display: grid; gap: 2px; }
+#menu .menu button { position: relative; display: flex; justify-content: space-between; gap: 10px; width: 100%; padding: 8px 10px 8px 28px; font: 600 17px 'StarFall Text', ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; text-align: left; color: #a99cdc; background: none; border: 0; border-radius: 0; text-shadow: 2px 2px 0 #120e1a; cursor: pointer; touch-action: manipulation; }
+#menu .menu button i { font-style: normal; color: #a8f6dc; }
+#menu .menu button i.off { color: #5e5690; }
+#menu .menu button.danger { color: #c88070; }
+#menu .menu button::before { content: ''; position: absolute; left: 9px; top: 11px; width: 11px; height: 13px; background: #fff0a0; clip-path: polygon(0 0, 100% 50%, 0 100%, 0 72%, 45% 50%, 0 28%); visibility: hidden; }
+/* one highlight: the hovered row, else the focused one */
+#menu .menu:not(:has(button:hover)) button:focus, #menu .menu button:hover { outline: none; background: #3a3262; box-shadow: inset 0 2px 0 #6e62a8, inset 0 -2px 0 #120e1a; color: #fff0a0; }
+#menu .menu button:focus { outline: none; }
+#menu .menu:not(:has(button:hover)) button:focus::before, #menu .menu button:hover::before { visibility: visible; animation: menuBlink .5s steps(1) infinite; }
+@keyframes menuBlink { 50% { opacity: 0; } }
+#menu .sep { height: 2px; margin: 6px 4px; background: repeating-linear-gradient(90deg, #4b4278 0 4px, transparent 4px 8px); }
+#menu .note { padding: 0 4px 6px; color: #c8c0ec; }
+#menu .note p { margin: 0 0 8px; }
+#menu .note b { color: #fff0a0; font-weight: 400; }
+@media (max-height: 600px) { #menu .menu button { padding-top: 5px; padding-bottom: 5px; font-size: 15px; } #menu .menu button::before { top: 7px; } }
+@media (prefers-reduced-motion: reduce) { #menu .panel, #menu .menu button::before { animation: none !important; } }
+#menu textarea { width: 100%; box-sizing: border-box; font: 12px/1.35 ui-monospace, Menlo, monospace; color: #f4f2e8; background: #14102a; border: 1px solid #4a3f80; padding: 6px; resize: none; -webkit-user-select: text; user-select: text; }

@@ -1,0 +1,136 @@
+/* The Three.js demo's in-game UI (demos/threejs/hud.js, menu.js): the HUD, the messages, the boss bar, the results, the continue countdown, game over,
+   the pause menu and the phone's Nova button, driven by the real game in the hidden frame. The world in 3D is tests/threejs-demo.mjs.
+   Serve the folder (python3 -m http.server), then: node tests/threejs-ui.mjs [--verbose] [--shots=<folder>] (the folder: a picture of each screen)
+   Prints only failures and a count of the checks that passed, unless --verbose. */
+import { chromium } from 'playwright';
+
+const BASE = (process.env.STARFALL_URL || 'http://localhost:8000/').replace(/\/?$/, '/');
+const VERBOSE = process.argv.includes('--verbose'), SHOTS = (process.argv.find(a => a.startsWith('--shots=')) || '').slice(8);
+let pass = 0, fail = 0;
+const check = (name, ok, info) => { const i = info !== undefined ? '  ' + JSON.stringify(info) : ''; if (ok) { pass++; if (VERBOSE) console.log('ok   ' + name + i); } else { fail++; console.log('FAIL ' + name + i); } };
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const errors = [];
+
+async function open(name, ctx) {
+  const page = await (await browser.newContext(ctx)).newPage();
+  page.on('pageerror', e => errors.push(name + ': ' + e.message));
+  page.on('console', m => { if (m.type() === 'error' && !/leaderboard|workers\.dev|Failed to load resource|net::ERR/i.test(m.text())) errors.push(name + ': ' + m.text()); });
+  await page.goto(BASE + 'demos/threejs/?level=1&god=1&sound=0&bloom=0&shadows=0' + (name === 'lag' ? '&quality=low' : ''));
+  const loaded = () => page.waitForFunction(() => window.__fv3 && window.__fv3.info && window.__fv3.info.state === 'play' && document.getElementById('loading').style.display === 'none', null, { timeout: 180000 });
+  await loaded();
+  /* the page's own loop is held (opt.paused); go(n) steps the game and draws once; ink(...) counts what the HUD has painted in a part of the screen (fractions) */
+  const setup = () => page.evaluate(() => {
+    const f = window.__fv3; f.opt.paused = true; window.sf = s => document.querySelector('iframe').contentWindow.__sf(s);
+    window.go = n => { f.step(n); f.drawUI(); };
+    window.ink = (x0, y0, x1, y1) => { const c = f.hud.cv, w = c.width, h = c.height, d = c.getContext('2d').getImageData(x0 * w | 0, y0 * h | 0, Math.max(1, (x1 - x0) * w | 0), Math.max(1, (y1 - y0) * h | 0)).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 200) n++; return n / (d.length / 4); };
+  });
+  await setup();
+  const shot = async n => { if (SHOTS) { await page.evaluate(() => window.__fv3.draw()); await page.locator('#stage').screenshot({ path: SHOTS + '/' + name + '-' + n + '.png' }); } };
+  return { page, loaded, setup, shot, ev: (fn, a) => page.evaluate(fn, a) };
+}
+
+async function pc() {
+  const { page, loaded, setup, shot, ev } = await open('pc', { viewport: { width: 560, height: 900 } });
+  const a = await ev(() => { go(60); const c = __fv3.hud.cv, s = document.getElementById('stage').getBoundingClientRect(); return { u: __fv3.B.ui(), full: c.width === Math.round(s.width * devicePixelRatio), score: ink(0, 0, 0.5, 0.06), weapon: ink(0, 0.87, 0.25, 1), msg: ink(0.2, 0.36, 0.8, 0.5) }; });
+  check("the HUD is drawn at the screen's full resolution: score and medals at the top, weapon, Novas and lives at the bottom", a.full && a.score > 0.05 && a.weapon > 0.05, a);
+  check("the level's name shows as the level starts", !!a.u.msg && /1/.test(a.u.msg.a) && a.msg > 0.01, a);
+  check('the HUD has the game\'s numbers', a.u.score === 0 && a.u.lives === 2 && a.u.bombs === 3 && a.u.wpn.name === 'SCATTER', a.u);
+  await shot('start');
+
+  const m = await ev(() => { sf("app.msg = null; run.score = 48250; run.medalT = 170; run.medalMul = 4; run.stats.medals = 23; player.wpn = 'A'; player.lvl = 4; player.sup = 4; player.supT = 500; app.chainBan = { n: 7, rec: true, t: 150 }"); go(1);
+    sf("label(player.x + 20, player.y - 60, '1200')"); go(25); const u = __fv3.B.ui(); return { mul: u.medalMul, sup: u.wpn.sup, labels: u.labels.length, chain: u.chain, ring: ink(0.36, 0, 0.45, 0.06), banner: ink(0.15, 0.1, 0.85, 0.17) }; });
+  check('a medal chain has its ring and multiplier, and its banner when it ends', m.mul === 4 && m.ring > 0.1 && m.chain.n === 7 && m.banner > 0.02, m);
+  check('points won are shown where they were won', m.labels >= 1, m);
+  await shot('chain');
+
+  const w = await ev(() => { sf("app.chainBan = null; showMsg('WARNING', '', 150)"); go(1); go(20); return { band: ink(0.02, 0.38, 0.98, 0.55) }; });
+  await shot('warning');
+  check('WARNING has its band', w.band > 0.03, w);
+  const b = await ev(() => { sf('app.msg = null; world.enemies.length = 0; spawnBoss()'); let n = 0; while (!__fv3.B.ui().boss && n < 900) { __fv3.step(5); n += 5; } for (let i = 0; i < 50; i++) { __fv3.step(1); __fv3.drawUI(); }
+    const full = ink(0.03, 0.045, 0.97, 0.09), px = () => { const c = __fv3.hud.cv, S = c.width / 224; return [...c.getContext('2d').getImageData(Math.round(200 * S), Math.round(28 * S), 1, 1).data]; }, at0 = px();
+    sf("(() => { const e = world.enemies.find(e => e.type === 'boss'); for (const q of e.parts) q.hp *= 0.5; })()"); for (let i = 0; i < 90; i++) { __fv3.step(1); __fv3.drawUI(); } return { boss: __fv3.B.ui().boss, full, at0, at1: px() }; });
+  await shot('boss');
+  check("the boss bar carries the boss's name", b.boss && b.boss.name === 'IRON LEVIATHAN' && b.full > 0.2, b);
+  check('it drains with the damage', b.at0[0] > 150 && b.at1[0] < 100, b);
+
+  /* the pause menu, by keyboard */
+  await page.keyboard.press('Escape');
+  const p1 = await ev(() => ({ open: document.getElementById('menu').classList.contains('open'), focus: document.activeElement.textContent, rows: [...document.querySelectorAll('#menu .menu button')].map(e => e.dataset.id), font: document.fonts.check("16px 'StarFall Text'") }));
+  await shot('menu');
+  check('Esc opens the menu on Resume', p1.open && p1.focus === 'Resume' && ['resume', 'freeze', 'music', 'sound', 'level', 'picture', 'how', 'restart'].every(k => p1.rows.includes(k)), p1);
+  check("the menu is in the game's own font", p1.font, p1);
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+  const p2 = await ev(() => ({ title: document.getElementById('menuTitle').textContent, focus: document.activeElement.dataset.id, bloom: __fv3.opt.bloom }));
+  await shot('picture');
+  check('the arrows and Enter work it: Picture, Bloom', p2.title === 'Picture' && p2.focus === 'bloom' && p2.bloom === true, p2);
+  await page.keyboard.press('Escape');
+  const p3 = await ev(() => ({ title: document.getElementById('menuTitle').textContent, focus: document.activeElement.dataset.id }));
+  check('Esc goes back to where it was', p3.title === 'Menu' && p3.focus === 'picture', p3);
+  await page.keyboard.press('Escape');
+  const p4 = await ev(() => { const f = __fv3, out = { open: !!f.menu.page, paused: f.opt.paused }; f.opt.paused = true; const s0 = f.info.scroll, r0 = f.B.ui().resumeT; go(30); out.ready = r0; out.stood = f.info.scroll === s0; out.ink = ink(0.3, 0.34, 0.7, 0.5); f.step(180); out.on = f.B.ui().resumeT === 0 && f.info.scroll > s0; return out; });
+  check('leaving it counts GET READY while the game stands still, then flies on', !p4.open && !p4.paused && p4.ready > 100 && p4.stood && p4.ink > 0.02 && p4.on, p4);
+
+  /* out of lives: the countdown waits for the player, Enter continues */
+  await ev(() => { sf('world.enemies.length = 0; app.cont = 500; player.dead = 1; run.gameOverPending = true; run.lives = 0'); go(20); }); await shot('continue');
+  const c0 = await ev(() => { __fv3.step(100); return { cont: __fv3.B.ui().cont, left: __fv3.B.ui().contsLeft }; });
+  await page.keyboard.press('Enter');
+  const c1 = await ev(() => { __fv3.step(1); const u = __fv3.B.ui(); return { cont: u.cont, lives: u.lives, left: u.contsLeft }; });
+  check('CONTINUE? counts down and waits; Enter continues', c0.cont > 0 && c0.cont < 420 && c1.cont === 0 && c1.lives === 2 && c1.left === c0.left - 1, { c0, c1 });
+
+  /* the results: they stay until the player goes on, then the next level is flown */
+  await ev(() => { __fv3.step(130); sf('world.enemies.length = 0; openResults()'); for (let i = 0; i < 26; i++) go(20); }); await shot('results');
+  const r = await ev(() => { const u = __fv3.B.ui(); return { done: !!(u.results && u.results.done), ink: ink(0.05, 0.1, 0.95, 0.9), score: u.score }; });
+  check('the results count up and stay', r.done && r.ink > 0.05, r);
+  await page.keyboard.press('Enter'); const n = await ev(() => { __fv3.step(3); const lv = [__fv3.B.ui().fade]; __fv3.step(40); return { fade: lv[0], level: __fv3.info.level, score: __fv3.info.score }; });
+  check('Enter fades to the next level, the score kept', n.fade > 0 && n.level === 2 && n.score >= r.score, n);
+  await ev(() => { sf('app.congrats = { t: 0 }'); for (let i = 0; i < 10; i++) go(20); }); await shot('congrats'); await ev(() => { sf('app.congrats = null'); go(1); });
+
+  /* game over, then the same level again */
+  await ev(() => { sf('player.dead = 1e9; gameOver()'); for (let i = 0; i < 8; i++) go(10); }); await shot('over');
+  const o = await ev(() => ({ state: __fv3.info.state, ink: ink(0.15, 0.36, 0.85, 0.48) }));
+  check('GAME OVER shows', o.state === 'over' && o.ink > 0.05, o);
+  await page.keyboard.press('Enter');
+  await ev(() => { let i = 0; while (__fv3.info.state === 'over' && i++ < 1500) { if (i % 60 === 0) __fv3.B.confirm(); __fv3.step(1); } }); await loaded(); await setup();
+  const o2 = await ev(() => ({ level: __fv3.info.level, score: __fv3.info.score, lives: __fv3.info.lives }));
+  check('then the same level starts again', o2.level === 2 && o2.score === 0 && o2.lives === 2, o2);
+  check('no bridge warnings', (await ev(() => __fv3.B.warn.length)) === 0, await ev(() => __fv3.B.warn));
+}
+
+async function phone() {
+  const { page, shot, ev } = await open('phone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const a = await ev(() => { go(60); return { nova: getComputedStyle(document.getElementById('novaBtn')).display, pips: document.querySelectorAll('#novaPips img').length, bombs: __fv3.info.bombs, corner: ink(0, 0.9, 0.2, 0.96), stage: document.getElementById('stage').getBoundingClientRect().width }; });
+  await shot('start');
+  check('a phone has the Nova button, the Novas standing round it', a.nova !== 'none' && a.pips === 3 && a.bombs === 3 && a.stage === 390, a);
+  await ev(() => { let n = 0; while (__fv3.info.p.alt < 1 && n < 900) { __fv3.step(10); n += 10; } __fv3.step(120); });
+  await page.touchscreen.tap(390 - 46, 844 - 46);
+  const b = await ev(() => { go(2); return { bombs: __fv3.info.bombs, pips: document.querySelectorAll('#novaPips img').length }; });
+  check('a tap on it sets one off', b.bombs === 2 && b.pips === 2, b);
+  await ev(() => { sf('run.bombs = 0'); go(1); });
+  check('it greys out when none is left', await ev(() => document.getElementById('novaBtn').classList.contains('empty')));
+  await page.touchscreen.tap(390 - 26, 26); await shot('menu');
+  const m = await ev(() => { const p = document.querySelector('#menu .panel').getBoundingClientRect(); return { open: !!__fv3.menu.page, in: p.top >= 0 && p.bottom <= innerHeight && p.left >= 0 && p.right <= innerWidth }; });
+  check('the menu button opens the menu, which fits the screen', m.open && m.in, m);
+  await page.tap('[data-id=freeze]'); await page.waitForTimeout(600);
+  const f0 = await ev(() => ({ frozen: __fv3.frozen, paused: __fv3.opt.paused, btn: getComputedStyle(document.getElementById('menuBtn')).display }));
+  await page.touchscreen.tap(190, 500);
+  const f1 = await ev(() => { const o = { frozen: __fv3.frozen, paused: __fv3.opt.paused, ready: __fv3.B.ui().resumeT }; __fv3.opt.paused = true; return o; });
+  check('Freeze for screenshot clears the buttons until the next tap', f0.frozen && f0.paused && f0.btn === 'none' && !f1.frozen && !f1.paused && f1.ready > 0, { f0, f1 });
+  await ev(() => { __fv3.step(200); sf("spawnBoss(); app.cont = 0"); let n = 0; while (!__fv3.B.ui().boss && n < 900) { __fv3.step(5); n += 5; } for (let i = 0; i < 40; i++) { __fv3.step(1); __fv3.drawUI(); } }); await shot('boss');
+  await ev(() => { sf('world.enemies.length = 0; openResults()'); for (let i = 0; i < 20; i++) go(20); }); await shot('results');
+  check('the Nova button makes way for the results', await ev(() => getComputedStyle(document.getElementById('novaBtn')).display) === 'none');
+}
+
+async function lag() {
+  const { page, ev, shot } = await open('lag', { viewport: { width: 390, height: 760 } });
+  await ev(() => { __fv3.opt.paused = false; }); await page.keyboard.press('r'); const on = await ev(() => ({ on: __fv3.rec.on, fps: !document.getElementById('fps').hidden }));
+  await page.waitForFunction(() => __fv3.rec.frames.length > 45, null, { timeout: 60000 }); await page.keyboard.press('r'); await shot('lag');
+  const r = await ev(() => { const t = document.getElementById('lagText'), p = document.querySelector('#menu .panel').getBoundingClientRect(); return { on: __fv3.rec.on, page: __fv3.menu.page, paused: __fv3.opt.paused, text: t && t.value.slice(0, 700), in: p.top >= 0 && p.bottom <= innerHeight, copy: !!document.querySelector('[data-id=copy]') }; });
+  check('R starts the lag recorder and stops it, its report in the menu', on.on && on.fps && !r.on && r.page === 'lag' && r.paused && /LAG REPORT/.test(r.text) && /quality LOW/.test(r.text) && r.in && r.copy, { on, r });
+}
+
+await Promise.all([pc(), phone(), lag()].map(q => q.catch(e => { fail++; console.log('FAIL ' + e.message); })));
+check('no page errors', errors.length === 0, errors.slice(0, 5));
+await browser.close();
+console.log(`${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);
