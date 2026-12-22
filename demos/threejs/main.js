@@ -22,6 +22,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { makeSea, seaField, SHIPS, RINGS, SEA_LAYER } from './water.js';
 import { createHud } from './hud.js';
 import { createMenu, gameStyle } from './menu.js';
+import { createRecorder } from './record.js';
 
 /* ================= constants */
 const W = 448, FLY = 36, XPAD = 176, FOV = 40, TAU = Math.PI * 2;
@@ -44,6 +45,14 @@ const opt = {
   bloom: qs.get('bloom') !== '0', shadows: qs.get('shadows') !== '0', clouds: qs.get('clouds') !== '0',
   god: qs.get('god') === '1', sound: qs.get('sound') !== '0', paused: false, fast: false, fps: qs.get('fps') === '1',
 };
+
+/* ================= the lag recorder (record.js): Menu, Lag recorder, or the R key */
+const lagRec = createRecorder(() => {
+  const c = renderer.domElement, gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info');
+  return { programs: renderer.info.programs.length, textures: renderer.info.memory.textures, quality: QUALITY[quality].name, scroll: info ? info.scroll : 0, level: curLevel, size: c.width + 'x' + c.height, get device() { return navigator.userAgent + ' | ' + gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER) + ' | screen ' + screen.width + 'x' + screen.height + ' at ' + devicePixelRatio + ', water ' + (opt.water) + ', bloom ' + opt.bloom + ', shadows ' + opt.shadows; } };
+});
+/* a map of model kits, each built when its kind first comes: the recorder notes it */
+class KitMap extends Map { constructor(name) { super(); this.name = name; } set(k, v) { if (this.name) lagRec.note('model ' + this.name + ' ' + k); return super.set(k, v); } }
 
 /* ================= renderer, scene, post */
 const stage = document.getElementById('stage');
@@ -115,7 +124,7 @@ const M = {
   flame: new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 2.2, 0.8), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }),
   wall: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 }),
   tree: new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, flatShading: true }),
-  hull: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.35, flatShading: true }),
+  hull: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.35, flatShading: true, side: THREE.DoubleSide }),
   ring: new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.4, 1.6), transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
 };
 const G = { blob: new THREE.IcosahedronGeometry(1, 0), cone: new THREE.ConeGeometry(1, 2.6, 6).translate(0, 0.9, 0), ring: new THREE.RingGeometry(0.85, 1, 48) };
@@ -270,7 +279,7 @@ const CH = 64, GW = W / 2 + 1;
 
 function resetGround() {
   for (const k of [...chunks.keys()]) dropChunk(k);
-  raw.clear();
+  raw.clear(); job = null;
   for (const o of [...playRoot.children]) playRoot.remove(o);
   cards.clear(); boss3 = null; clouds.length = 0; rings.length = 0; fire.clear(); smoke.clear();
   if (ship) playRoot.add(ship);
@@ -454,18 +463,22 @@ function treesMesh(p, px, c) {
   }
   return grp;
 }
-function buildChunk(p) {
-  const c = B.chunk(p); if (!c) return false;
+/* one chunk's ground, built in parts (yield), so that in play no frame has to take all of it */
+function* chunkSteps(p) {
+  const c = B.chunk(p); if (!c) return false; lagRec.note('ground ' + p);
   const cv = copyChunk(c), px = cv.getContext('2d').getImageData(0, 0, W, CH).data;
-  if (!raw.has(p)) raw.set(p, rawHeights(p, px));
+  const rv = c._rv | 0; if (!raw.has(p)) raw.set(p, rawHeights(p, px));
+  yield;
   const above = B.chunk(p + 1); if (above && !raw.has(p + 1)) raw.set(p + 1, rawHeights(p + 1, copyChunk(above).getContext('2d').getImageData(0, 0, W, CH).data));
   if (curLevel === 1) { const a = raw.get(p + 1), b = raw.get(p - 1); shoreField.setChunk(p, a && a.land, raw.get(p).land, b && b.land); }
+  yield;
   const h = chunkHeights(p), tex = chunkTex(cv);
+  yield;
   const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92, metalness: 0 });
   if (lvNight) { mat.emissiveMap = tex; mat.emissive = new THREE.Color(1, 1, 1); mat.emissiveIntensity = 0.75; }
   const grp = new THREE.Group(), ter = new THREE.Mesh(terrainGeo(p, h), mat); ter.receiveShadow = true; grp.add(ter);
-  const rec = { grp, ter, tex, cv, rv: c._rv | 0, h, mat, extra: [] }; seaBed(rec);
-  chunks.set(p, rec);
+  const rec = { grp, ter, tex, cv, rv, h, mat, extra: [] }; seaBed(rec);
+  yield;
   const bl = chunkBuildings(p, px);
   if (bl.length) {
     /* the roofs: this chunk and the ones above and below, stacked, so a roof that crosses a chunk line keeps its paint */
@@ -478,10 +491,25 @@ function buildChunk(p) {
       const b = new THREE.Mesh(g, [rm, M.wall]); b.castShadow = b.receiveShadow = true; b.userData.list = bl; grp.add(b); rec.extra.push(rt, rm); rec.bld = b;
     }
   }
+  yield;
   const tr = treesMesh(p, px, c); if (tr) { grp.add(tr); rec.trees = tr; }
-  groundRoot.add(grp);
+  chunks.set(p, rec); groundRoot.add(grp);
   return true;
 }
+function buildChunk(p) {
+  const j = job && job.p === p ? job.it : chunkSteps(p); if (job && job.p === p) job = null;
+  let q; do q = j.next(); while (!q.done); return q.value;
+}
+let job = null; /* the chunk in work: { p, it } */
+/* in play: one part of one chunk a frame, begun a chunk before it comes into view */
+function groundWork() {
+  keepChunks(0);
+  if (job && !B.chunk(job.p)) job = null;
+  if (!job) { const [lo, hi] = groundSpan(); for (let k = lo; k <= hi + 1; k++) if (!chunks.has(k) && B.chunk(k) && B.chunk(k + 1)) { job = { p: k, it: chunkSteps(k) }; break; } }
+  if (job && job.it.next().done) job = null;
+}
+/* the chunks in view, first and last */
+function groundSpan() { const sc = info.scroll; return [-Math.floor((view.H - sc + 80) / CH), -Math.floor((-sc - Math.max(0, rig.b - rig.t - view.H) - 60) / CH)]; }
 function dropChunk(p) {
   const c = chunks.get(p); if (!c) return;
   groundRoot.remove(c.grp);
@@ -490,11 +518,11 @@ function dropChunk(p) {
 }
 /* keep the chunks round the view built; a chunk the game paints again (a crater, a burnt house) is copied again */
 function keepChunks(budget) {
-  const sc = info.scroll, lo = -Math.floor((view.H - sc + 80) / CH), hi = -Math.floor((-sc - Math.max(0, rig.b - rig.t - view.H) - 60) / CH);
+  const [lo, hi] = groundSpan();
   for (const k of [...chunks.keys()]) if (k < lo - 1 || k > hi + 2) dropChunk(k);
-  for (let k = lo; k <= hi && budget > 0; k++) {
+  for (let k = lo; k <= hi; k++) {
     const rec = chunks.get(k), c = B.chunk(k);
-    if (!rec) { if (c && B.chunk(k + 1) && buildChunk(k)) budget--; continue; }
+    if (!rec) { if (budget > 0 && c && B.chunk(k + 1) && buildChunk(k)) budget--; continue; }
     if (c && (c._rv | 0) !== rec.rv) { rec.rv = c._rv | 0; rec.cv.getContext('2d').drawImage(c, 0, 0); rec.tex.needsUpdate = true; }
   }
 }
@@ -590,7 +618,9 @@ function leviathan(e) {
   const quad = (p0, p1, p2, p3, u) => { for (const q of [p0, p1, p2, p0, p2, p3]) { dpos.push(...q); duv.push(...u); } };
   for (let y = -s / 2; y < s / 2; y++) for (let x = -s / 2; x < s / 2; x++) {
     if (!inside(x, y)) continue; const h = hgt(x, y);
-    for (const q of [[x, h, y], [x, h, y + 1], [x + 1, h, y + 1], [x, h, y], [x + 1, h, y + 1], [x + 1, h, y]]) { dpos.push(...q); duv.push(...U(q[0], q[2])); }
+    /* (its top: one quad for a row's run of the same height, begun at the run's first cell) */
+    let x1 = x + 1; if (x === -s / 2 || !inside(x - 1, y) || hgt(x - 1, y) !== h) while (inside(x1, y) && hgt(x1, y) === h) x1++; else x1 = x;
+    if (x1 > x) for (const q of [[x, h, y], [x, h, y + 1], [x1, h, y + 1], [x, h, y], [x1, h, y + 1], [x1, h, y]]) { dpos.push(...q); duv.push(...U(q[0], q[2])); }
     const uc = U(x + 0.5, y + 0.5);
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { /* (a wall where the neighbour is lower: coloured from this cell's pixel) */
       const hn = inside(x + dx, y + dy) ? hgt(x + dx, y + dy) : DH; if (hn >= h - 0.01) continue;
@@ -600,8 +630,8 @@ function leviathan(e) {
     }
   }
   const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.Float32BufferAttribute(dpos, 3)); dg.setAttribute('uv', new THREE.Float32BufferAttribute(duv, 2)); dg.computeVertexNormals();
-  const grp = new THREE.Group(), hull = new THREE.Mesh(hg, M.hull), deck = new THREE.Mesh(dg, new THREE.MeshStandardMaterial({ map: atlasTex, roughness: 0.55, metalness: 0.3, side: THREE.DoubleSide }));
-  hull.castShadow = deck.castShadow = true; hull.receiveShadow = deck.receiveShadow = true; hull.material.side = THREE.DoubleSide;
+  const grp = new THREE.Group(), hull = new THREE.Mesh(hg, M.hull), deck = new THREE.Mesh(dg, bossDeck);
+  hull.castShadow = deck.castShadow = true; hull.receiveShadow = deck.receiveShadow = true;
   grp.add(hull, deck); playRoot.add(grp);
   /* its guns: the carrier's own 3D mounts, in the same navy's style. The four main turrets are the carrier's enclosed twin turrets made
      large, the four AA guns its open twin mounts; each stands on the deck where the game has it, turns to the game's aim (p.ang), goes
@@ -613,6 +643,7 @@ function leviathan(e) {
     grp.add(m.grp, stub); return { m, stub, meshes }; });
   return { id: e.id, grp, sink: 0, hw: Math.max(...rows.map(r => (r.r - r.l) / 2)), bow: rows[0], stern: rows[rows.length - 1], e, guns };
 }
+const bossDeck = new THREE.MeshStandardMaterial({ map: atlasTex, roughness: 0.55, metalness: 0.3, side: THREE.DoubleSide });
 const bossHit = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.8 });
 function leviathanGuns(o, e) {
   (e.bp || []).forEach((p, i) => { const g = o.guns[i]; if (!g) return;
@@ -798,7 +829,7 @@ function carrierFrame() {
    Turned to the game's heading in one smooth turn (the game steps its art in 16, 32 or 64 headings), rolled into its turns (or by the
    game's own bank, for the bombers and the Sower), its propellers turning where the game draws them; white when hit; a fighter shot down
    spirals down trailing smoke. One mesh a plane and one for its propellers: fewer draws than the stacked cards they replace. */
-const planeKit = new Map(), planes = new Map();
+const planeKit = new KitMap('plane'), planes = new Map();
 const propMat = new THREE.MeshBasicMaterial({ color: 0xdcdcd2, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false });
 function planeKitFor(key) {
   if (planeKit.has(key)) return planeKit.get(key);
@@ -892,7 +923,7 @@ function planesSweep(seen) { for (const [id, o] of planes) if (!seen.has(id)) {
    Drilling's three, each one) with a mantlet and a muzzle brake; a cupola on the roof. The hull follows e.hd, pitches and rolls with the
    ground and swaps its two track frames as the game does; the turret turns on its own (e.ta). White when hit; a turret shot off leaves a
    stub. Sizes in the art's own pixels, as everything else. */
-const tankKit = new Map(), tanks = new Map();
+const tankKit = new KitMap('tank'), tanks = new Map();
 const stubGeo = new THREE.CylinderGeometry(2.2, 2.6, 1.2, 10), stubMat = new THREE.MeshStandardMaterial({ color: 0x1c1a18, roughness: 0.9 });
 const gunMat = new THREE.MeshStandardMaterial({ color: 0x3a3a3c, roughness: 0.55, metalness: 0.45 });
 const wheelMat = new THREE.MeshStandardMaterial({ color: 0x34322e, roughness: 0.8, metalness: 0.3 });
@@ -1028,7 +1059,7 @@ function tanksSweep(seen) { for (const [id, o] of tanks) if (!seen.has(id)) { pl
      tankcar   the flatcar carrying the 3D tank (tankBuild), its turret turned as the game turns it
    Turned as the game turns the art (by PI when the train runs up the screen, by e.ang on a curve). White when hit; a gun shot off leaves
    a stub. */
-const trainKit = new Map(), trains = new Map();
+const trainKit = new KitMap('train'), trains = new Map();
 const flakPed = new THREE.CylinderGeometry(3.4, 3.8, 1.3, 16).translate(0, 0.65, 0); /* (the flak gun's pedestal) */
 const TR = { y0: 2.6, under: new THREE.MeshStandardMaterial({ color: 0x1e1c1c, roughness: 0.7, metalness: 0.5 }) };
 function carProfile(key, P) {
@@ -1126,7 +1157,7 @@ ovMesh.renderOrder = 8; ovMesh.frustumCulled = false; scene.add(ovMesh);
    it (e.ta, the destroyer's after gun e.tb). On the water: a wake at bow and stern while moving, the destroyer's funnel smoking; the
    submarine dives and surfaces as the game's does (under: only its periscope above the water). White when hit; a gun shot off leaves a
    stub. Sunk (the game's wreck: its sinking hull and oil), the model tips by the bow or the stern and goes down, an oil slick spreading. */
-const boatKit = new Map(), boats = new Map();
+const boatKit = new KitMap('boat'), boats = new Map();
 /* each boat's heights, in the art's pixels: the deck, its rise to the bow, the hull's depth below the water (a mirror of the deck at
    `under`); its superstructure where the game's art paints it ([i, j, w, h, height above the deck]); its guns (where the game puts
    them, from the hull's centre, and which aim each follows); the destroyer's funnel ([i, j, rx, ry, height]) and mast ([i, j, height]),
@@ -1238,7 +1269,7 @@ function boatsSweep(seen) {
    aims it (e.ga; the fort's four e.gas), recoils (e.rc), and leaves a stub when shot off. The radar's antenna turns (e.rot); the
    searchlight's lamp turns to its beam (e.ba), a cone of light at night; the artillery piece's long barrel is drawn as the game draws it;
    the pop-up turret rises out of its hatch as its doors slide open (e.st). White when hit. */
-const defKit = new Map(), defs = new Map();
+const defKit = new KitMap('def'), defs = new Map();
 /* each kind's heights, in the art's pixels: the base (`pit`: sandbags by brightness; `block`: a slab of this height; `tower`); where the
    guns stand ([x, z] from the middle) and how high; the gun's mount height (th), its barrels' elevation, their length beyond the art */
 const DEF = {
@@ -1430,7 +1461,7 @@ function defsSweep(seen) { for (const [id, o] of defs) if (!seen.has(id)) { play
    wheels (the dark bulges past the body's sides) are cut out of it and made round wheels on axles under a dark chassis, the body riding
    above them; the motorcycle is lofted whole, rider and sidecar standing up. They follow e.hd and the ground's slope, bounce a little when
    moving, and go white when hit. Sizes in the art's own pixels, as everything else. */
-const rvKit = new Map(), rvs = new Map();
+const rvKit = new KitMap('rv'), rvs = new Map();
 const tyreMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1c, roughness: 0.92 }), hubMat = new THREE.MeshStandardMaterial({ color: 0x5a5c58, roughness: 0.6, metalness: 0.4 });
 /* per type: the parts along its length (t from the back, 0, to the nose, 1: [t0, t1, height, arch]), the wheels' share of the length */
 const RV = {
@@ -1555,7 +1586,25 @@ function startLevel(n) {
   opt.level = n; opt.paused = false; menu.close(true); hud.reset();
   loadEl.style.display = 'flex'; loadText.textContent = 'BUILDING LEVEL ' + n;
   /* a frame for the message first: building a level's ground holds the page for a moment */
-  setTimeout(() => requestAnimationFrame(() => setTimeout(() => { B.god = opt.god; B.start(n); onLevel(); loadEl.style.display = 'none'; }, 0)), 30);
+  setTimeout(() => requestAnimationFrame(() => setTimeout(() => { B.god = opt.god; B.start(n); onLevel(); keepChunks(99);
+    /* (the game's sprites first: a model is made from them, once) */
+    const t0 = performance.now(), go = () => { if (opt.level !== n) return; const ok = B.artReady(); if (!ok && performance.now() - t0 < 5000) { setTimeout(go, 20); return; } if (ok) warmUp(); loadEl.style.display = 'none'; }; go(); }, 0)), 30);
+}
+/* Behind the loading screen: every enemy's model built and drawn once, with every material it can wear, so that in play none has to be built, sent to
+   the graphics chip or have its shader made the moment it first appears (each a visible hitch, the shaders above all in Safari) */
+const WARM = [
+  [planeKitFor, K => { const g = new THREE.Group(); g.add(new THREE.Mesh(K.geo, K.mat)); if (K.pg) g.add(new THREE.Mesh(K.pg, propMat)); return g; }, ['fighter', 'fighterL', 'pfeil', 'pfeilL', 'heavy', 'bomber', 'sower']],
+  [tankKitFor, K => tankBuild(K).grp, ['tank', 'htank', 'drillG', 'drillS', 'buechseD', 'buechseN']], [trainKitFor, K => trainBuild(K).grp, ['loco', 'locoD', 'boxcar', 'ammocar', 'flatcar', 'tankcar']],
+  [boatKitFor, K => boatBuild(K).grp, Object.keys(BOAT)], [defKitFor, K => defBuild(K).grp, Object.keys(DEF)], [rvKitFor, K => rvBuild(K).grp, Object.keys(RV)]];
+const puffMat = new THREE.SpriteMaterial({ map: cloudTex, transparent: true, depthWrite: false, fog: false }); /* (kept: a shader goes with the last material that uses it) */
+function warmUp() {
+  const g = new THREE.Group(), mats = new Set([...Object.values(M), ...Object.values(AAM), ...stackMats, cardMat, bossDeck, bossHit, trainHit, propMat, scorchMat, oilMat, stubMat, gunMat, wheelMat, misMat, noseMat, lensMat, lensOff, capMat, tyreMat, hubMat, TR.under]);
+  for (const [kit, build, keys] of WARM) for (const k of keys) { const K = kit(k); if (!K) continue; g.add(build(K)); for (const v of Object.values(K)) if (v && v.isMaterial) mats.add(v); }
+  const one = new THREE.PlaneGeometry(1, 1); one.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12).fill(1), 3));
+  for (const m of mats) { const q = new THREE.Mesh(one, m); q.castShadow = q.receiveShadow = true; if (m === cardMat) q.customDepthMaterial = cardDepth; g.add(q); }
+  const wood = new THREE.InstancedMesh(one, M.tree, 1); wood.setMatrixAt(0, new THREE.Matrix4()); wood.setColorAt(0, new THREE.Color(1, 1, 1)); wood.castShadow = wood.receiveShadow = true; g.add(wood, new THREE.Sprite(puffMat));
+  g.traverse(o => { o.visible = true; o.frustumCulled = false; }); g.position.set(X3(info.cam + 112), 5, -info.scroll + view.H * 0.45);
+  playRoot.add(g); draw(); draw(); /* (twice: the first frame's shadows are drawn before the lights are counted, with other shaders) */ playRoot.remove(g); one.dispose(); wood.dispose();
 }
 function onLevel() {
   info = B.info(); curLevel = info.level; lastScroll = info.scroll; opt.level = curLevel || opt.level;
@@ -1598,6 +1647,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyX' || e.code === 'Space') B.bomb();
   else if (e.code === 'KeyP' || e.code === 'Escape') menu.open();
   else if (e.code === 'KeyF') opt.fast = !opt.fast;
+  else if (e.code === 'KeyR' && !e.metaKey && !e.ctrlKey) record();
   else if (e.code === 'KeyL') startLevel(opt.level % 6 + 1);
 });
 addEventListener('keyup', e => { if (KEYMAP[e.code] && B) B.keys[KEYMAP[e.code]] = false; });
@@ -1690,11 +1740,12 @@ function draw() {
   scene.fog.near = rig.D + 120; scene.fog.far = rig.D + 1100;
   water.position.set(cx, 0, cz); if (!northOn()) water.material.normalMap.offset.set(info.gf * 0.0006, info.gf * 0.0011 + sc / 240);
   /* the game's art: enemies and bosses into the atlas, shots and bullets into the overlay */
-  const list = B.drawAtlas(actx);
+  lagRec.mark('models'); const list = B.drawAtlas(actx);
   const CV = carrierFrame(); /* (the carrier first: the guns and planes on its deck stand on its heights) */
   ovx.clearRect(0, 0, W, ov.height); B.drawOverlay(ovx, 0, 0);
   ovTex.needsUpdate = true;
   ovMesh.scale.set(W, 1, ov.height); ovMesh.position.set(0, FLY + 1, -sc + ov.height / 2);
+  lagRec.mark('art');
   const seen = new Set();
   let bossE = null;
   for (const e of list) {
@@ -1747,10 +1798,11 @@ function draw() {
   /* the haze over the strip beyond the game's top edge, where its enemies appear and its ground is still being made */
   const top = new THREE.Vector3(cx, FLY, -sc).project(camera), f = clamp((1 - top.y) / 2, 0, 0.4);
   if (Math.abs(f - hazeF) > 0.002 || hazeN !== lvNight) { hazeF = f; hazeN = lvNight; const c = lvNight ? '5,7,13' : '168,191,212'; haze.style.background = `linear-gradient(to bottom, rgba(${c},1) 0%, rgba(${c},0.92) ${(f * 55).toFixed(1)}%, rgba(${c},0) ${(f * 100 + 6).toFixed(1)}%)`; }
+  lagRec.mark('models');
   bloom.enabled = opt.bloom && Q.bloom;
   renderer.info.reset();
   if (sea.on) { const c = renderer.domElement; sea.on.pass(renderer, scene, camera, c.width, c.height, Math.min(1, Q.sea / renderer.getPixelRatio())); }
-  composer.render();
+  composer.render(); lagRec.mark('gl');
 }
 
 /* ================= HUD */
@@ -1776,7 +1828,12 @@ const flag = (id, label, k, then) => ({ id, label, value: opt[k] ? 'ON' : 'OFF',
 const setTex = () => { opt.tex = opt.tex === 'pixel' ? 'smooth' : 'pixel'; for (const c of chunks.values()) { c.tex.magFilter = opt.tex === 'pixel' ? THREE.NearestFilter : THREE.LinearFilter; c.tex.needsUpdate = true; } };
 /* Music and Sound; with the sound off altogether (?sound=0) either one turns it on first, as the game's menu does */
 const audioRow = (id, label, k) => { const on = opt.sound && B.audioOn(k); return { id, label, value: on ? 'ON' : 'OFF', on, act: () => { if (!opt.sound) { opt.sound = true; soundOn = false; B.setAudio(k, true); wakeSound(); } else B.setAudio(k, !on); } }; };
-const showFps = () => { fpsEl.hidden = !opt.fps; }; showFps();
+function copyReport() {
+  const b = menu.root.querySelector('[data-id=copy]'), t = document.getElementById('lagText'), say = s => { const q = menu.root.querySelector('[data-id=copy]'); if (q) q.textContent = s; };
+  const old = () => { t.focus(); t.select(); say(document.execCommand('copy') ? 'Copied' : 'Select the text and copy it'); };
+  if (navigator.clipboard && b) navigator.clipboard.writeText(lagRec.text).then(() => say('Copied'), old); else old();
+}
+const showFps = () => { fpsEl.hidden = !opt.fps && !lagRec.on; }; showFps();
 const menu = createMenu(stage, {
   onOpen() { opt.paused = true; letGo(); drag = null; },
   onClose() { opt.paused = false; if (B) B.resume(); },
@@ -1784,10 +1841,13 @@ const menu = createMenu(stage, {
   pages: {
     main: { title: 'Menu', rows: () => [
       { id: 'resume', label: 'Resume', primary: true, act: () => menu.close() }, { id: 'freeze', label: 'Freeze for screenshot', act: freeze }, ...(B ? [audioRow('music', 'Music', 'musicOn'), audioRow('sound', 'Sound', 'sfxOn')] : []), null,
-      { id: 'level', label: 'Level', value: String(opt.level), act: () => 'level' }, { id: 'picture', label: 'Picture', act: () => 'picture' }, { id: 'how', label: 'How to play', act: () => 'how' }, null,
+      { id: 'level', label: 'Level', value: String(opt.level), act: () => 'level' }, { id: 'picture', label: 'Picture', act: () => 'picture' }, { id: 'how', label: 'How to play', act: () => 'how' }, { id: 'lag', label: 'Lag recorder', value: lagRec.on ? 'REC' : '', act: () => 'lag' }, null,
       { id: 'restart', label: 'Restart level', danger: true, act: () => { startLevel(opt.level); } }, { id: 'showroom', label: 'Quit to showroom', danger: true, act: () => { location.search = '?showroom'; } }] },
     level: { title: 'Level', rows: () => Object.keys(LEVEL_NAMES).map(n => ({ id: 'l' + n, label: n + ' ' + LEVEL_NAMES[n], primary: +n === opt.level, act: () => { startLevel(+n); } })) },
     picture: { title: 'Picture', rows: () => [{ id: 'ground', label: 'Ground', value: opt.tex.toUpperCase(), act: setTex }, flag('bloom', 'Bloom', 'bloom'), flag('shadows', 'Shadows', 'shadows'), flag('clouds', 'Clouds', 'clouds'), { id: 'water', label: 'Level 1 sea', value: opt.water === 'north' ? 'NORTHERN' : 'PAINTED', act: () => { opt.water = opt.water === 'north' ? 'painted' : 'north'; makeWater(lvNight); } }, flag('fps', 'FPS', 'fps', showFps), { id: 'quality', label: 'Quality', value: opt.quality.toUpperCase(), act: () => { const L = ['auto', 'high', 'medium', 'low']; opt.quality = L[(L.indexOf(opt.quality) + 1) % 4]; auto.held = false; auto.from = -1; setQuality(['auto', 'high'].includes(opt.quality) ? 0 : opt.quality === 'medium' ? 1 : 3); } }, flag('god', 'Immortal', 'god')] },
+    lag: { title: 'Lag recorder', get html() { return lagRec.on ? '<p>Recording. Play on where it lags, then come back here and stop.</p>' : lagRec.text ? '<p>Copy this and send it. It holds the frame times and your browser and graphics chip, nothing else.</p><textarea id="lagText" readonly aria-label="Lag report" rows="9"></textarea>' : '<p>It times every frame while you play. Play for a minute or two where it lags, then stop: it writes a short report to send.</p>'; },
+      shown() { const t = document.getElementById('lagText'); if (t) t.value = lagRec.text; },
+      rows: () => [...(!lagRec.on && lagRec.text ? [{ id: 'copy', label: 'Copy report', primary: true, act: copyReport }] : []), { id: 'rec', label: lagRec.on ? 'Stop and show the report' : lagRec.text ? 'Record again' : 'Start recording', primary: lagRec.on || !lagRec.text, act: () => { if (lagRec.on) { lagRec.stop(); showFps(); } else record(); } }] },
     how: { title: 'How to play', rows: () => [], html: '<p><b>Fly</b>: arrows or WASD, or drag. The guns fire on their own.</p><p><b>Nova</b>: X, Space or right click; on a phone the round button. It clears the bullets and hits everything in view.</p><p><b>Medals</b>: catch the next before the ring runs out, and each is worth more.</p><p><b>Menu</b>: Esc or P. <b>Gamepad</b>: stick, A Nova, Start menu.</p><p><b>F</b> fast forward. <b>L</b> next level.</p>' },
   },
 });
@@ -1830,29 +1890,40 @@ addEventListener('resize', () => setTimeout(resize, 80));
 let uiDirty = true;
 resize();
 for (const ev of ['pointerdown', 'pointerup', 'keydown', 'click']) addEventListener(ev, () => { still = 0; }, { capture: true, passive: true });
-let still = 0, last = performance.now(), acc = 0, fpsN = 0, fpsT = 0;
+let still = 0, last = performance.now(), fpsN = 0, fpsT = 0;
+/* how many steps of the game this frame gets. The browser's clock is rough (Safari's is in whole milliseconds), so counting time against 1/60 s gives none in one
+   frame and two in the next on a steady 60 a second screen: a stutter. So: the nearest whole number for the frame, and what is left over is made up
+   only when it has grown to most of a step. A faster screen (120) gets a step every other frame */
+let owed = 0;
+function stepsFor(dt) {
+  const d = dt * 60; owed += d; let n = d > 0.75 ? Math.round(d) : Math.floor(owed + 0.25);
+  if (d > 0.75) { if (owed - n > 0.75) n++; else if (owed - n < -0.75) n--; }
+  n = clamp(n, 0, 4); owed = d > 3 ? 0 : clamp(owed - n, -1, 1); return n; /* (after a long gap the game goes on from there, not faster) */
+}
 function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
-  fpsN++; fpsT += dt; if (fpsT > 0.5) { const c = renderer.domElement; fpsEl.textContent = Math.round(fpsN / fpsT) + ' FPS · ' + renderer.info.render.calls + ' DRAWS · ' + c.width + 'x' + c.height + ' ' + QUALITY[quality].name + ' · CPU ' + (cpuT / fpsN).toFixed(1) + ' MS'; fpsN = 0; fpsT = 0; cpuT = 0; }
-  if (!B || !info || loadEl.style.display !== 'none') return;
+  fpsN++; fpsT += dt; if (fpsT > 0.5) { const c = renderer.domElement; fpsEl.textContent = (lagRec.on ? 'REC · ' : '') + Math.round(fpsN / fpsT) + ' FPS · ' + renderer.info.render.calls + ' DRAWS · ' + c.width + 'x' + c.height + ' ' + QUALITY[quality].name + ' · CPU ' + (cpuT / fpsN).toFixed(1) + ' MS'; fpsN = 0; fpsT = 0; cpuT = 0; }
+  if (!B || !info || loadEl.style.display !== 'none') { lagRec.skip(); return; }
+  if (opt.paused) lagRec.skip(); else lagRec.begin(now);
   const t0 = performance.now(); padInput();
-  if (!opt.paused) {
-    acc += dt; let n = 0; const steps = opt.fast ? 4 : 1;
-    while (acc >= 1 / 60 && n < 4 * steps) { for (let k = 0; k < steps; k++) step(); acc -= 1 / 60; n++; }
-    if (acc > 0.1) acc = 0;
-  }
+  if (!opt.paused) { const n = stepsFor(dt) * (opt.fast ? 4 : 1); for (let k = 0; k < n; k++) step(); lagRec.steps(n); }
+  lagRec.mark('game');
   /* paused: the world stands still, so after a moment (the ground still being built) the picture is left alone until a key, a tap or a resize (as in the game) */
   if (!opt.paused || uiDirty) still = 0; else if (++still > 20) return;
   if (!opt.paused) autoQuality(dt);
-  keepChunks(2); draw();
+  if (opt.paused) keepChunks(2); else groundWork(); lagRec.mark('ground'); draw();
   if (uiSteps > 0 || uiDirty) { uiDirty = false; drawUI(); } /* (once per step of the game, whatever the screen's rate) */
+  lagRec.mark('ui'); lagRec.end();
   cpuT += performance.now() - t0;
 }
+/* start or stop a recording; stopped, its report opens in the menu */
+function record() { if (lagRec.on) { lagRec.stop(); showFps(); menu.open('lag'); } else { lagRec.start(); fpsEl.hidden = false; if (menu.page) menu.close(); } }
+if (opt.quality !== 'auto' && !SHOWROOM) setQuality({ high: 0, medium: 1, low: 3 }[opt.quality]);
 if (SHOWROOM) import('./showroom.js').then(m => m.default({ THREE, scene, camera, renderer, composer, bloom, stage, sun, hemi, get B() { return B; }, get water() { return water; }, loadEl, loadText, resize,
   loftSprite, playerModel, planeKitFor, tankKitFor, tankBuild, tankHot, trainKitFor, trainBuild, boatKitFor, boatBuild, boatHot, defKitFor, defBuild, defHot, rvKitFor, rvBuild, rvHot, lensMat, lensOff, carrierModel, aaMount, leviathan, setLook, M, atlas, actx, atlasTex, cvx, cvTex, CV_CW, CV_CH, CV_DT, playRoot, fire, smoke }));
 else requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, get boss3() { return boss3; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
+window.__fv3 = { groundWork, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, get boss3() { return boss3; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };

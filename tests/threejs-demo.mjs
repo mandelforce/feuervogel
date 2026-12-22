@@ -264,6 +264,19 @@ const ql = await page.evaluate(() => {
 check('the quality steps down for a slow device only, and not for the low power mode', ql.fast === 0 && ql.slow === 1 && ql.floor === 3 && ql.lpm1 === 1 && ql.lpm === 0 && ql.fixed === 0 && ql.w === ql.w0 && ql.lowW < ql.seaW, ql);
 check('the sea bed under the sea is not drawn', ql.skipped > 0.5, ql);
 
+/* smooth play: the game's steps on a clock of whole milliseconds (Safari's), and nothing built in play that the loading screen can build */
+const sm = await page.evaluate(() => {
+  const f = window.__fv3, run = (hz, n) => { const o = {}; let last = 0, all = 0; for (let i = 1; i <= n; i++) { const t = Math.round(i * 1000 / hz + (i % 3) * 0.3), k = f.stepsFor((t - last) / 1000); last = t; if (i > 9) { o[k] = (o[k] || 0) + 1; all += k; } } return { o, rate: all / (n - 9) * hz }; };
+  const out = { hz60: run(60, 1200), hz120: run(120, 2400), hz30: run(30, 600) };
+  f.rec.start(); let now = 0; for (let i = 0; i < 160; i++) { f.rec.begin(now += i === 90 ? 80 : 16); f.step(2); f.rec.mark('game'); f.groundWork(); f.rec.mark('ground'); if (i % 8 === 0) f.draw(); f.rec.end(); }
+  out.models = f.rec.frames.flatMap(q => q.notes).filter(s => /^model/.test(s)); out.text = f.rec.stop(); out.kit = f.kits('plane', 'pfeil') && f.kits('plane', 'pfeilL') && f.kits('def', 'flak');
+  const sc = f.info.scroll; out.holes = 0; for (let y = 0; y < f.view.H; y += 32) if (!f.chunks.has(-Math.floor((y - sc) / 64))) out.holes++;
+  return out;
+});
+check('one step of the game a frame at 60 a second, on a clock of whole milliseconds; as many a second at 120 and 30', Object.keys(sm.hz60.o).join() === '1' && ['hz120', 'hz30'].every(k => Math.abs(sm[k].rate - 60) < 0.7), sm);
+check('no model is built in play, and the ground is there in time', sm.models.length === 0 && sm.kit && sm.holes === 0, sm);
+check('the lag recorder reports the frames and the late one', /160 frames|159 frames/.test(sm.text) && /late frames: 1 /.test(sm.text) && /worst frames/.test(sm.text), sm);
+
 /* the Nova */
 const nv = await page.evaluate(() => { const f = window.__fv3, b0 = f.info.bombs; f.B.bomb(); f.step(2); return { b0, b1: f.info.bombs }; });
 check('the Nova uses a bomb', nv.b1 === nv.b0 - 1, nv);

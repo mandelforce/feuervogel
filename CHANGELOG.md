@@ -1,6 +1,13 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Three.js demo, smoother play and a lag recorder (owner: "performance is much better but there are still some lags, even on the MacBook Air with M1 Chip ... Any way you can record me playing to measure the lags?").
+  - **The lag recorder** (Menu, "Lag recorder", or the R key; `record.js`): it times every frame while you play and writes a short report to copy: the frame rate, the late frames, what each took and what was new in it. Nothing is sent anywhere.
+  - **Even steps:** the demo counted time against 1/60 s. On a clock of whole milliseconds (Safari's) at 60 frames a second, a third of the frames got no step of the game and a third got two: a constant judder. Now each such frame gets one.
+  - **Nothing built in play:** the enemies' models and their shaders are made behind the loading screen (it waits for the game's own sprites too), not when each enemy first appears.
+  - **The ground** is built a chunk ahead, one part a frame. The Iron Leviathan's deck is far fewer triangles.
+  - `?quality=` in the address now works from the start.
+  - **Tests:** `tests/threejs-demo.mjs` (70 checks) and `tests/threejs-ui.mjs` (27) check the steps, that no model is built in play, and the recorder.
 - Three.js demo, much less work for the graphics chip (owner: "The performance is pretty bad on an iphone 18 pro. Framerate goes down to 15"). A frame of open sea at a phone's size, drawn in software: 987 ms before, 288 ms now (705 ms with the painted sea).
   - **The sea** is drawn into a picture of its own, one pixel for each point of the screen at most, and laid on the water plane; its noise is read from a small texture instead of worked out; the foam's lace and the bed only where they can be seen.
   - **The sea bed** under the opaque sea is no longer drawn, the enemies' atlas (4 MB) is sent to the graphics chip only when something wears it, the carrier's deck every other frame. Four blast lights instead of six.

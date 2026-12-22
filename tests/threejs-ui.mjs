@@ -15,7 +15,7 @@ async function open(name, ctx) {
   const page = await (await browser.newContext(ctx)).newPage();
   page.on('pageerror', e => errors.push(name + ': ' + e.message));
   page.on('console', m => { if (m.type() === 'error' && !/leaderboard|workers\.dev|Failed to load resource|net::ERR/i.test(m.text())) errors.push(name + ': ' + m.text()); });
-  await page.goto(BASE + 'demos/threejs/?level=1&god=1&sound=0&bloom=0&shadows=0');
+  await page.goto(BASE + 'demos/threejs/?level=1&god=1&sound=0&bloom=0&shadows=0' + (name === 'lag' ? '&quality=low' : ''));
   const loaded = () => page.waitForFunction(() => window.__fv3 && window.__fv3.info && window.__fv3.info.state === 'play' && document.getElementById('loading').style.display === 'none', null, { timeout: 180000 });
   await loaded();
   /* the page's own loop is held (opt.paused); go(n) steps the game and draws once; ink(...) counts what the HUD has painted in a part of the screen (fractions) */
@@ -121,7 +121,15 @@ async function phone() {
   check('the Nova button makes way for the results', await ev(() => getComputedStyle(document.getElementById('novaBtn')).display) === 'none');
 }
 
-await Promise.all([pc(), phone()].map(q => q.catch(e => { fail++; console.log('FAIL ' + e.message); })));
+async function lag() {
+  const { page, ev, shot } = await open('lag', { viewport: { width: 390, height: 760 } });
+  await ev(() => { __fv3.opt.paused = false; }); await page.keyboard.press('r'); const on = await ev(() => ({ on: __fv3.rec.on, fps: !document.getElementById('fps').hidden }));
+  await page.waitForFunction(() => __fv3.rec.frames.length > 45, null, { timeout: 60000 }); await page.keyboard.press('r'); await shot('lag');
+  const r = await ev(() => { const t = document.getElementById('lagText'), p = document.querySelector('#menu .panel').getBoundingClientRect(); return { on: __fv3.rec.on, page: __fv3.menu.page, paused: __fv3.opt.paused, text: t && t.value.slice(0, 700), in: p.top >= 0 && p.bottom <= innerHeight, copy: !!document.querySelector('[data-id=copy]') }; });
+  check('R starts the lag recorder and stops it, its report in the menu', on.on && on.fps && !r.on && r.page === 'lag' && r.paused && /LAG REPORT/.test(r.text) && /quality LOW/.test(r.text) && r.in && r.copy, { on, r });
+}
+
+await Promise.all([pc(), phone(), lag()].map(q => q.catch(e => { fail++; console.log('FAIL ' + e.message); })));
 check('no page errors', errors.length === 0, errors.slice(0, 5));
 await browser.close();
 console.log(`${pass} passed, ${fail} failed`);

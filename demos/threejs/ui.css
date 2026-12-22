@@ -42,3 +42,4 @@ body.showroom #stage::before, body.showroom #stage::after { display: none; }
 #menu .note b { color: #fff0a0; font-weight: 400; }
 @media (max-height: 600px) { #menu .menu button { padding-top: 5px; padding-bottom: 5px; font-size: 15px; } #menu .menu button::before { top: 7px; } }
 @media (prefers-reduced-motion: reduce) { #menu .panel, #menu .menu button::before { animation: none !important; } }
+#menu textarea { width: 100%; box-sizing: border-box; font: 12px/1.35 ui-monospace, Menlo, monospace; color: #f4f2e8; background: #14102a; border: 1px solid #4a3f80; padding: 6px; resize: none; -webkit-user-select: text; user-select: text; }
