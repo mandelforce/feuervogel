@@ -1,6 +1,11 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D (the Three.js demo), level 1's trees (owner: "Level 1 has many trees that obstruct tanks too often, streets need to have less trees right next to them. Small bushes are okay").
+  - **The cause:** the demo grew extra trees on every dark green pixel, so the open meadows became a closed wood: about 16,900 trees over the level. Now it has the trees the game itself has, about 1,900: open meadows, clumps, the wood and the forest. The other levels are as they were.
+  - **Roads and the railway:** no tall crown within a tank's width of them; a tree there is a low bush. Of 417 looks at a tank or road vehicle over the level, 404 had a crown at or over it before, none now.
+  - **Cost:** 23 to 36% fewer triangles a frame over land.
+  - **Tests:** `tests/threejs-demo.mjs` checks that no tree is added to the game's own and that only bushes stand by the road.
 - Dynamic lighting, on by default (build 1.2.6.113; owner: "We decided for the punchy lighting setup", then chose it in the game, on by default, Medium quality). The Punchy setup from `demos/lighting/`, now in the game as `LIGHT` (its own section after Ash mode). **Settings > Lighting** turns it off.
   - **What lights:** explosions (one burst of light per blast, a soft glow and a bright rim around the game's own flames, a slow-fading core, a flash and a shockwave for big ones, embers left on the ground), the player's shots in each weapon's colour and stronger with its level (the Lance and the Arc as strips of light, the super laser), muzzle flashes, hits, enemy bullets and their muzzle flashes, warnings (danger zones, mortar targets, charging guns and bosses), engines, burning wrecks, pickups, searchlights, flares and the bosses' lights, the Nova's wave, lightning, the night plan's lamps and fires. The player's fire leaves a faint glow on land, never on water. Big blasts and lightning throw a second shadow of the planes and the player. Where a generator is destroyed, the lamps of its district go dark.
   - **How:** a light buffer half the size of what the screen shows, blended in with colour dodge and a little bloom, just before `drawLocks`, so the explosions' flames, the bullets and the HUD drawn after it keep their look. No darkening of the frame. Looks only: no random streams, nothing in the snapshot.

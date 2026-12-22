@@ -316,12 +316,12 @@ function rawHeights(p, px) {
       if (P) {
         const k = P.K[py * P.W + x];
         base[q] = KH[k]; if (KH[k] > 0) land[q] = 1;
-        can[q] = k === KK.WOOD || (!lvNight && KH[k] > 0 && g > r + 4 && g >= b && r + g + b < 260) ? 0.6 + lum : 0;
+        can[q] = k === KK.WOOD || (curLevel !== 1 && !lvNight && KH[k] > 0 && g > r + 4 && g >= b && r + g + b < 260) ? 0.6 + lum : 0;
       } else if (lvNight) base[q] = 2;
       else {
         const wat = b > r + 14 && b >= g - 6;
         base[q] = wat ? -6 : 2.2;
-        if (!wat && g > r + 4 && g >= b && r + g + b < 260) can[q] = 0.6 + lum;
+        if (curLevel !== 1 && !wat && g > r + 4 && g >= b && r + g + b < 260) can[q] = 0.6 + lum;
         if (!wat && Math.abs(r - g) < 12 && Math.abs(g - b) < 14 && r + g + b > 240 && r + g + b < 560) base[q] += 2.5;
       }
     }
@@ -436,12 +436,40 @@ function chunkBuildings(p, px) {
   }
   return out;
 }
-/* trees: the chunk's own list of the trees it painted, and more where it shows wood with no tree listed */
+/* level 1's roads and rails stay open: how far (x, wy) is from the edge of the nearest one, up to LANE_LOOK px. The older ground gives their lines, the level plan its terrain kinds */
+const LANE_LOOK = 16, TANK_ROOM = 9; /* (TANK_ROOM: from a road's edge to the nearest tall crown: a tank's overhang, and the crown's lean in the tilted view) */
+function planAt(PL, x, wy) { const y = PL.planY0 - Math.round(wy); return y < 0 || y >= PL.plan.L || x < 0 || x >= PL.plan.W ? -1 : PL.plan.K[y * PL.plan.W + Math.round(x)]; }
+function laneDist(PL, x, wy) {
+  if (!PL) { const l = B.lines(wy); let d = Math.abs(x - l.road) - l.half; for (const rx of l.rails) d = Math.min(d, Math.abs(x - rx) - 6); return d; }
+  const lane = k => k >= 0 && (k === KK.ROAD || k === KK.STREET || k === KK.RUNWAY || k === KK.APRON || k === KK.RAIL || k === KK.BRIDGE);
+  if (lane(planAt(PL, x, wy))) return 0;
+  for (let d = 2; d <= LANE_LOOK; d += 2) for (let a = 0; a < 8; a++) if (lane(planAt(PL, x + Math.cos(a * TAU / 8) * d, wy + Math.sin(a * TAU / 8) * d))) return d;
+  return LANE_LOOK;
+}
+/* level 1's trees: the ones the game has, no others (its meadows are open grass); in the plan's wood, crowns close together. By a road or the
+   railway a tree is a low bush, which hides no tank, and on it there is none */
+function levelOneTrees(p, c) {
+  const wy0 = -p * CH, ci = B.chunkInfo(p), PL = ci && ci.plan ? B.plan() : null, list = [], out = [];
+  if (PL) {
+    for (const t of PL.plan.trees || []) { const y = PL.planY0 - t.y; if (y >= wy0 && y < wy0 + CH) list.push({ x: t.x, y, r: Math.max(1.8, t.r) }); }
+    for (let ly = 3; ly < CH; ly += 6) for (let x = 3; x < W - 3; x += 6) {
+      const jx = x + hash(x, wy0 + ly) * 4 - 2, jy = clamp(ly + hash(wy0 + ly, x) * 4 - 2, 0, CH - 1);
+      if (planAt(PL, jx, wy0 + jy) === KK.WOOD) list.push({ x: jx, y: wy0 + jy, r: 3.2 + hash(x + 5, wy0 + ly) * 1.6 });
+    }
+  } else for (const t of c.trees || []) if (t.y >= wy0 && t.y < wy0 + CH && !t.ghost) list.push({ x: t.x, y: t.y, r: Math.max(1.8, t.s.w / 2.4) });
+  for (const t of list) {
+    const d = laneDist(PL, t.x, t.y); if (d < 2) continue;
+    const bush = d - t.r * 1.15 < TANK_ROOM;
+    out.push({ x: t.x, y: t.y, r: bush ? Math.min(2.2, d * 0.6) : t.r, k: 'blob', bush });
+  }
+  return out;
+}
+/* trees: the chunk's own list of the trees it painted, and more where it shows wood with no tree listed (level 1: levelOneTrees) */
 function treesMesh(p, px, c) {
-  const wy0 = -p * CH, list = [], occ = new Set(), key = (x, y) => (x >> 3) + ',' + (y >> 3);
-  for (const t of (c.trees || [])) { if (t.y < wy0 || t.y >= wy0 + CH || t.ghost) continue; const r = Math.max(1.8, (t.r || (t.s && t.s.w ? t.s.w / 2.4 : 3))); list.push({ x: t.x, y: t.y, r, k: 'blob' }); occ.add(key(t.x | 0, t.y | 0)); }
+  const wy0 = -p * CH, one = curLevel === 1, list = one ? levelOneTrees(p, c) : [], occ = new Set(), key = (x, y) => (x >> 3) + ',' + (y >> 3);
+  if (!one) for (const t of (c.trees || [])) { if (t.y < wy0 || t.y >= wy0 + CH || t.ghost) continue; const r = Math.max(1.8, (t.r || (t.s && t.s.w ? t.s.w / 2.4 : 3))); list.push({ x: t.x, y: t.y, r, k: 'blob' }); occ.add(key(t.x | 0, t.y | 0)); }
   const R = raw.get(p);
-  if (R) for (let ly = 2; ly < CH; ly += 5) for (let x = 2; x < W - 2; x += 5) {
+  if (R && !one) for (let ly = 2; ly < CH; ly += 5) for (let x = 2; x < W - 2; x += 5) {
     const jx = x + ((x * 7 + ly * 13) % 5) - 2, jy = clamp(ly + ((x * 11 + ly * 3) % 5) - 2, 0, CH - 1), q = (jy >> 1) * GW + (jx >> 1);
     if (R.can[q] < 0.6 || occ.has(key(jx, wy0 + jy)) || ((jx * 92821 + (wy0 + jy) * 68917) >>> 0) % 7 > 4) continue;
     list.push({ x: jx, y: wy0 + jy, r: 2.6 + ((jx * 31 + jy * 17) % 7) * 0.25, k: 'cone' });
@@ -454,7 +482,7 @@ function treesMesh(p, px, c) {
     const cone = kind === 'cone' && conifer, mesh = new THREE.InstancedMesh(cone ? G.cone : G.blob, M.tree, L.length);
     L.forEach((t, i) => {
       const h = hAt(t.x, t.y), r = t.r * 1.15;
-      pp.set(X3(t.x), h + (cone ? 0 : r * 0.75), t.y); e.set(0, (t.x * 1.7 + t.y) % TAU, 0); q.setFromEuler(e); s.set(r, cone ? r * 1.25 : r * 0.9, r);
+      pp.set(X3(t.x), h + (cone ? 0 : r * (t.bush ? 0.3 : 0.75)), t.y); e.set(0, (t.x * 1.7 + t.y) % TAU, 0); q.setFromEuler(e); s.set(r, cone ? r * 1.25 : r * (t.bush ? 0.6 : 0.9), r);
       m4.compose(pp, q, s); mesh.setMatrixAt(i, m4);
       const o = (clamp(Math.floor(t.y - wy0), 0, CH - 1) * W + clamp(t.x | 0, 0, W - 1)) * 4, lift = lvNight ? 1 : 1.12;
       col.setRGB(px[o] / 255 * lift, px[o + 1] / 255 * lift, px[o + 2] / 255 * lift, THREE.SRGBColorSpace); mesh.setColorAt(i, col);

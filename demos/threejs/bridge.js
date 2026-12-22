@@ -178,6 +178,8 @@ B.info = () => {
 B.CH = CH;
 B.chunk = p => world.chunks.get(p) || null;
 B.chunkInfo = p => world.chunkInfo.get(p) || null;
+/* the older ground's lines at a row: the road's middle and half width, the rails (a level plan has its own, in its terrain kinds) */
+B.lines = wy => ({ road: roadX(wy), half: roadHalf(wy), rails: info(-Math.floor(wy / CH)).rails });
 B.genP = () => world.genP;
 B.plan = () => { const S = run.sortie; return S && S.plan ? { plan: S.plan, planY0: S.planY0 } : null; };
 

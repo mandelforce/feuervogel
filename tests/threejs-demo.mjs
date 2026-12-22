@@ -375,6 +375,26 @@ await ready(1);
 const again = await page.evaluate(() => { const f = window.__fv3; f.opt.paused = true; f.step(20); f.draw(); const m = f.carrier3; return { C: !!f.B.carrier(), vis: !!(m && m.grp.visible), inScene: !!(m && m.grp.parent), guns: f.cvGuns.size }; });
 check('level 1 again starts on the carrier', again.C && again.vis && again.inScene && again.guns >= 4, again);
 
+/* level 1's trees: the game's own, no wood grown over its meadows, and no tall crown by a road where the tanks drive (low bushes may stand there) */
+await page.goto(BASE + 'demos/threejs/?level=1&god=1&sound=0'); /* (loaded afresh: the level in its day look) */
+await ready(1);
+await page.evaluate(() => { window.__fv3.opt.paused = true; });
+const trees = await page.evaluate(() => {
+  const f = window.__fv3; while (f.info.scroll < 2818) f.step(20); f.keepChunks(12);
+  const out = { trees: 0, listed: 0, bushes: 0, near: 0, tallBushes: 0, chunks: 0 };
+  for (const [p, rec] of f.chunks) {
+    const ci = f.B.chunkInfo(p), c = f.B.chunk(p); if (!ci || ci.plan || !c || !c.trees) continue; out.chunks++;
+    out.listed += c.trees.filter(t => t.y >= -p * 64 && t.y < -p * 64 + 64).length;
+    if (rec.trees) for (const m of rec.trees.children) for (const t of m.userData.trees) {
+      out.trees++; const l = f.B.lines(t.y), d = Math.abs(t.x - l.road) - l.half;
+      if (t.bush) { out.bushes++; if (t.r > 2.2) out.tallBushes++; } else if (d - t.r < 8) out.near++;
+    }
+  }
+  return out;
+});
+check("level 1's trees are the game's own, none grown on its meadows", trees.chunks >= 4 && trees.trees > 50 && trees.trees <= trees.listed, trees);
+check('no tall tree stands by a road, only low bushes', trees.near === 0 && trees.bushes > 0 && trees.tallBushes === 0, trees);
+
 /* the showroom (?showroom): every model so far, built from the game's own art, one at a time on the turntable */
 await page.goto(BASE + 'demos/threejs/?showroom&item=carrier');
 await page.waitForFunction(() => window.__fv3room && window.__fv3room.ready, null, { timeout: 180000 });
