@@ -9,6 +9,10 @@
   - **The Nova** is on the right mouse button and the phone's button, as in the game, no longer on a double tap.
   - While paused the page stops redrawing, as the game does.
   - **Tests:** `tests/threejs-ui.mjs` (26 checks) plays through all of it, on a PC and on a phone.
+- Three.js demo, the Iron Leviathan revised (owner: "The turrets / flaks need to be made of existing 3D ones that have the fitting style. The middle of the ship should be elevated as a real destroyer").
+  - **Its guns:** the four main turrets are now the carrier's enclosed twin turrets, made large; the four AA guns are the carrier's open twin mounts. Each stands where the game has it, turns to the game's aim (also through "Hard to port"), goes white when hit and leaves a stub when shot off. The game's 2D turrets are left out of the deck art.
+  - **Its deck** is a height field over the live art, raised amidships as a warship's: the deckhouse between the AA guns, the bridge on it forward, the funnel, and the inner turret of each pair on a barbette, firing over the outer one.
+  - **Tests:** `tests/threejs-demo.mjs` (now 60 checks) checks that the eight mounts are there and each is turned to the game's aim through the turn, and that the deck is raised amidships.
 - Three.js demo, the road vehicles in 3D (owner: "Road vehicles"). The truck, the fuel truck, the armoured car, the staff car and the motorcycle with its sidecar are 3D models instead of cards, each lofted from its own nose-south art (the Enigma Run's).
   - **Shape:** each is cut along its length into what it is.
     - The truck: its load bed under an arched canvas, then the cab and the bonnet.

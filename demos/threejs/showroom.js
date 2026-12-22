@@ -144,11 +144,11 @@ export default function showroom(api) {
         const all = [...C.mounts, ...guns], base = all.map(m => m.yaw.rotation.y);
         return { obj: C.grp, anim: t => all.forEach((m, i) => { m.yaw.rotation.y = base[i] + Math.sin(t * 0.4 + i * 0.7) * 0.7; }) };
       } },
-    { key: 'leviathan', group: 'BOSSES', name: 'IRON LEVIATHAN', note: 'Level 1\'s boss, the battleship: a 3D hull lofted from the outline of its own art, the game\'s live drawing of it (turrets and all) as its deck. In the demo it turns hard to port, hull and deck together.', sea: true,
+    { key: 'leviathan', group: 'BOSSES', name: 'IRON LEVIATHAN', note: 'Level 1\'s boss, the battleship: a 3D hull lofted from the outline of its own art, the game\'s live drawing of it as its deck, raised amidships as a destroyer\'s: the deckhouse, the bridge on it, the funnel, the inner turrets on barbettes. Its four main turrets and four AA guns are the carrier\'s own 3D mounts. In the demo it turns hard to port, hull and deck together.', sea: true,
       make: () => {
         const a = api.B.bossArt(api.actx, 0, 0, 512); if (!a) return null; api.atlasTex.needsUpdate = true;
         const L = api.leviathan(a); if (!L) return null; api.playRoot.remove(L.grp);
-        return { obj: L.grp, anim: t => { L.grp.position.y = Math.sin(t * 0.8) * 0.3; L.grp.rotation.z = Math.sin(t * 0.55) * 0.01; } };
+        return { obj: L.grp, anim: t => { L.grp.position.y = Math.sin(t * 0.8) * 0.3; L.grp.rotation.z = Math.sin(t * 0.55) * 0.01; (L.guns || []).forEach((g, i) => { g.m.yaw.rotation.y = -Math.PI / 2 + Math.sin(t * 0.4 + i * 0.9) * 0.8 + (a.bp[i].y < 0 ? Math.PI : 0); }); } };
       } },
   ];
 
