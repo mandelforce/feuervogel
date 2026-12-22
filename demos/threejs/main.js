@@ -30,7 +30,7 @@ import { carrierKit, deckPaint, sailorGeo } from './models-big.js';
 import { leviathanKit, bigTurretKit } from './models-leviathan.js';
 import { colossusKit, colossusGun } from './models-colossus.js';
 import { hammerKit, hammerGun, moon } from './models-hammer.js';
-import { castleKit, keepKit, keepGun, gateKit, houseKit, protoKit, bridgeKit, heightAt, FLOOR, ROOF, DRUM, LEAN, TOP } from './models-castle.js';
+import { castleKit, keepKit, keepGun, gateKit, houseKit, protoKit, bridgeKit, heightAt, FLOOR, ROOF, DRUM, LEAN, TOP, LOOKS, castleLook } from './models-castle.js';
 import { DEF_KEYS, defModel, mountKit, ftruckKit, acarKit, staffKit, motoKit, locoKit, locoDKit, boxcarKit, ammocarKit, flatcarKit } from './models-ground.js';
 import { createHaze } from './haze.js';
 import { createLand, landGeos } from './land.js';
@@ -697,7 +697,7 @@ function hammerWreck(o) {
 let castle3 = null, castleK = null, keepK = null;
 const casU = { value: new THREE.Vector3() }, keepGuns = {}, yardKits = {}, yards = new Map(), eyeMat = new THREE.MeshBasicMaterial(), pupilMat = new THREE.MeshBasicMaterial({ color: 0x140404 }), crowMat = new THREE.MeshStandardMaterial({ color: 0x15161c, roughness: 0.8, side: THREE.DoubleSide });
 const crowGeo = (() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 2.6, 0.9, 0, 0, -0.9, 0, 0, 0.9, 0, 0, 0, 0, -3.2, -0.9, 0, 0, 0.5, 0, 1, 4.6, 1.5, -0.4, 0.5, 0, -1.2, -0.5, 0, 1, -0.5, 0, -1.2, -4.6, 1.5, -0.4], 3)); g.computeVertexNormals(); return g; })();
-const moatGeo = new THREE.PlaneGeometry(W + 2 * XPAD, 32).rotateX(-Math.PI / 2), moatMat = new THREE.MeshStandardMaterial({ color: 0x17323c, roughness: 0.42, metalness: 0.1, envMapIntensity: 0.35 }); /* (murky, still) */
+const moatGeo = new THREE.PlaneGeometry(W + 2 * XPAD, 32).rotateX(-Math.PI / 2), QC = new URLSearchParams(location.search).get('castle'), moatMat = new THREE.MeshStandardMaterial({ color: castleLook(QC in LOOKS ? QC : 'raven').moat, /* (?castle=: another look for it) */ roughness: 0.42, metalness: 0.1, envMapIntensity: 0.35 }); /* (murky, still) */
 function castleHole(m) { /* (casU: the gate's place, and whether there is a castle) */
   m.onBeforeCompile = s => { s.uniforms.uCas = casU; s.vertexShader = 'varying vec2 vCas;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vCas = position.xz;');
     s.fragmentShader = 'uniform vec3 uCas; varying vec2 vCas;\n' + s.fragmentShader.replace('#include <map_fragment>', '{ float u = uCas.x - vCas.y; if (uCas.y > .5 && u > -26. && u < 1372. && (abs(vCas.x) < 111. || u < -4. || u > 1344.)) discard; }\n#include <map_fragment>'); };

@@ -11,7 +11,19 @@ import { lin, merge, INK, DARK, GUN, STEEL, box, cyl, rod, axle, rim, skin, face
 import { brushes, tex } from './models-leviathan.js';
 
 const { PI, sin, cos, max, min, abs, atan2, hypot, floor, round } = Math, clamp = (v, a, b) => max(a, min(b, v));
-const S1 = lin(0xb4aea4), S2 = lin(0xd2ccc0), S3 = lin(0x8d8981), S4 = lin(0x5f5c58), SL = lin(0x4c5666), SL2 = lin(0x647084), I1 = lin(0x3a3f4e), I2 = lin(0x5d6679), I3 = lin(0x232631), I4 = lin(0xa3adc0), RED = lin(0x8e211c), GOLD = lin(0xb08a3a), WOOD = lin(0x6b4a2c), WOOD2 = lin(0x4d3520), BONE = lin(0xb8b2a0), BRASS = lin(0x9a7a3a), BEAK = lin(0xd0a850), BEAK2 = lin(0x6a5228), I4B = lin(0x737d92), MUD = lin(0x57503f);
+let S1 = lin(0xb4aea4), S2 = lin(0xd2ccc0), S3 = lin(0x8d8981), S4 = lin(0x5f5c58), SL = lin(0x4c5666), SL2 = lin(0x647084), I1 = lin(0x3a3f4e), I2 = lin(0x5d6679), I3 = lin(0x232631), I4 = lin(0xa3adc0), RED = lin(0x8e211c), GOLD = lin(0xb08a3a), WOOD = lin(0x6b4a2c), WOOD2 = lin(0x4d3520), BONE = lin(0xb8b2a0), BRASS = lin(0x9a7a3a), BEAK = lin(0xd0a850), BEAK2 = lin(0x6a5228), I4B = lin(0x737d92), MUD = lin(0x57503f);
+/* the castle's looks (?castle=): its stone, its iron, slate and cloth; the bird over the keep (bird: its feathers dark to light, its beak; null: none, slate roofs in its place); floors and moat tinted */
+const h4 = (...L) => L.map(lin);
+export const LOOKS = {
+  raven: { S: h4(0xb4aea4, 0xd2ccc0, 0x8d8981, 0x5f5c58), I: h4(0x3a3f4e, 0x5d6679, 0x232631, 0xa3adc0, 0x737d92), SL: h4(0x4c5666, 0x647084), RED: 0x8e211c, GOLD: 0xb08a3a, bird: h4(0x3a3f4e, 0x5d6679, 0x232631, 0xa3adc0, 0x737d92), beak: h4(0xd0a850, 0x9a7a3a, 0x6a5228), floor: [1, 1, 1], moat: 0x17323c },
+  black: { S: h4(0x565560, 0x75737f, 0x403f49, 0x292831), I: h4(0x34343c, 0x54545e, 0x1f1f26, 0x9a968c, 0x6e6a66), SL: h4(0x2c2c36, 0x44444f), RED: 0x9c1c18, GOLD: 0xc89a3c, bird: h4(0x8a6420, 0xb98a30, 0x5c4214, 0xf0cc74, 0xd6a748), beak: h4(0xe8e2d0, 0xb4ac98, 0x6e675a), floor: [0.72, 0.66, 0.7], moat: 0x2a1216 },
+  stone: { S: h4(0xb4aea4, 0xd2ccc0, 0x8d8981, 0x5f5c58), I: h4(0x3a3f4e, 0x5d6679, 0x232631, 0xa3adc0, 0x737d92), SL: h4(0x46566e, 0x62748e), RED: 0x8e211c, GOLD: 0xb08a3a, bird: null, floor: [1, 1, 1], moat: 0x17323c },
+  sand: { S: h4(0xd8b57c, 0xf0d8a4, 0xae8b58, 0x75592f), I: h4(0x6a5030, 0x927248, 0x3e2e1c, 0xd8bc88, 0xb0905c), SL: h4(0x1f7a78, 0x38a09a), RED: 0x1f7a78, GOLD: 0xe0b040, bird: h4(0x7c4a24, 0xb07038, 0x4c2c16, 0xf0c878, 0xd09a4c), beak: h4(0x3a3230, 0x2c2624, 0x1c1816), floor: [2.1, 1.65, 1.08], moat: 0x7a5c34 },
+  ice: { S: h4(0xb4cce0, 0xe8f2fa, 0x86a4c0, 0x567492), I: h4(0x40566e, 0x64809c, 0x283a4e, 0xc8dcec, 0x8cacc8), SL: h4(0x7ea2c0, 0xb4d0e4), RED: 0x2c4c74, GOLD: 0xc8d8e4, bird: h4(0xa8c4da, 0xdceaf4, 0x7898b4, 0xffffff, 0xf0f8ff), beak: h4(0x4a5a6c, 0x344252, 0x222c38), floor: [1.9, 2.15, 2.35], moat: 0x8cb8d0 },
+  sea: { S: h4(0xdcdcd4, 0xf6f4ea, 0xb4b6b4, 0x767c82), I: h4(0x2c4662, 0x466a8c, 0x1a2c40, 0xa8c0d4, 0x6e90ae), SL: h4(0x24568a, 0x3c78b0), RED: 0x24568a, GOLD: 0xd0b060, bird: h4(0x4a5a6a, 0xd4dade, 0x26323e, 0xffffff, 0xf0f2f2), beak: h4(0xf0b030, 0xc48a20, 0x80560e), floor: [1.7, 1.78, 1.7], moat: 0x1f6690 },
+};
+let look = LOOKS.raven;
+export function castleLook(k) { look = LOOKS[k] || LOOKS.raven; [S1, S2, S3, S4] = look.S; [I1, I2, I3, I4, I4B] = look.I; [SL, SL2] = look.SL; RED = lin(look.RED); GOLD = lin(look.GOLD); if (look.beak) [BEAK, BRASS, BEAK2] = look.beak; mats = null; return look; }
 const EMBER = [2.2, 0.3, 0.1], LAMP = [2, 1.15, 0.42]; /* (what glows: brighter than white, so that it blooms) */
 export const FLOOR = 3, WALL = 15, ROOF = 17, DRUM = 18.2, LEAN = 26.2, TOP = 33; /* (LEAN: from here up the tower leans: over the roof's guns, so that it touches none, however far) */
 
@@ -45,7 +57,7 @@ let mats = null;
 export function castleMats() {
   if (mats) return mats;
   const A = art(), m = (map, o) => paint({ map, roughness: 0.9, metalness: 0.04, ...o }), hot = { color: 0xffe6c4, emissive: 0x7a6a58 };
-  return mats = { stone: m(A.stone), iron: m(A.iron, { roughness: 0.6, metalness: 0.35 }), glow: new THREE.MeshBasicMaterial({ vertexColors: true }), hitS: m(A.stone, hot), hitI: m(A.iron, hot), floors: A.floors.map(map => new THREE.MeshStandardMaterial({ map, roughness: 0.94, metalness: 0 })) };
+  return mats = { stone: m(A.stone), iron: m(A.iron, { roughness: 0.6, metalness: 0.35 }), glow: new THREE.MeshBasicMaterial({ vertexColors: true }), hitS: m(A.stone, hot), hitI: m(A.iron, hot), floors: A.floors.map(map => new THREE.MeshStandardMaterial({ map, color: new THREE.Color(...look.floor), roughness: 0.94, metalness: 0 })) };
 }
 /* parts as one geometry, the picture laid on by where each face looks; a part with a third entry { r, x, z } is round: laid on round it */
 function lay(parts) {
@@ -142,6 +154,7 @@ export function keepKit() {
   st.push(...drum(19.7, 21, LEAN - ROOF + 1, 0, (LEAN + ROOF) / 2, 0, S3, 0.4, 28)); /* (the tower's foot) */
   /* the gate under the beak, slits in the walls, the coals behind them */
   ir.push(...rim(box(15, 13, 2, 0, 7, 40.6, I3), 0.35), ...[-5, -2.5, 0, 2.5, 5].map(x => box(0.9, 12, 0.7, x, 7, 41.9, I2)), box(14, 0.9, 0.8, 0, 9, 42, I2)); for (const s of [1, -1]) { gl.push(lit(0.5, 4.6, 1, s * 41, 8, -10), lit(0.5, 4.6, 1, s * 41, 8, 10)); st.push(...rim(box(4, 15, 5, s * 11, 6, 42, S3), 0.35)); }
+  if (look.bird) { const iron = [I1, I2, I3, I4, I4B]; [I1, I2, I3, I4, I4B] = look.bird;
   /* the wings: an arm of iron from the shoulder over the keep's edge and out, long feathers hanging back from it, a row of short ones over them. Between the guns' drums they stay on the roof; outside
      them they spread and hang down into the yard */
   const bone = (a, b, r0, r1, c) => { const d = hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), g = new THREE.CylinderGeometry(r1, r0, d, 10).translate(0, d / 2, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3((b[0] - a[0]) / d, (b[1] - a[1]) / d, (b[2] - a[2]) / d))).translate(...a); return rim([g, c], 0.3); };
@@ -163,6 +176,11 @@ export function keepKit() {
   ir.push(...rim(skin([ring(21, 11.4, 15, 21), ring(32, 10.6, 15.6, 23.6), ring(41, 10.2, 16, 26.6), ring(49, 9, 16.4, 27), ring(55, 6.4, 17, 24.8)], (i, k) => k === 7 ? I2 : k === 0 || k === 6 ? I1 : I3, 0.3), 0.45));
   ir.push(...rim(skin([ring(53.4, 5.8, 18.4, 25), ring(61, 4.6, 18, 24.2), ring(69, 3, 16.6, 21.8), ring(75, 1.1, 12.6, 17.4)], (i, k) => k === 7 ? BEAK : k === 0 || k === 6 ? BRASS : BEAK2, 0.3), 0.38), ...rim(skin([ring(53, 4.8, 15.4, 17.6), ring(61, 3.4, 15, 17), ring(68, 1.2, 15, 16)], BEAK2, 0.3), 0.3)); gl.push(lit(6.6, 0.7, 9, 0, 17.9, 56.4, [1.6, 0.2, 0.07])); for (const s of [1, -1]) ir.push(box(0.9, 0.5, 2.6, s * 2.6, 24.3, 59.4, INK));
   for (let i = 0; i < 4; i++) ir.push(...rim(box(1.2, 1.7, 4.6, 0, 27.3 - i * 0.75 - (i > 2 ? 0.5 : 0), 46.4 - i * 6, i % 2 ? I2 : I4, 0, -0.22), 0.2));
+  [I1, I2, I3, I4, I4B] = iron; } else {
+    /* no bird: slate roofs over the halls on either side, a gatehouse with two turrets before the tower, one long hall */
+    const gable = (x, z, w, l, y, h) => [...rim(box(w * 2 - 1.6, 4, l * 2 - 1.6, x, y - 1.4, z, S2), 0.3), ...rim(skin([-l, l].map(q => [[x + w, y], [x, y + h], [x - w, y]].map(([a, b]) => [a, b, z + q])), (i, q) => q === 0 ? SL2 : q === 1 ? SL : S3, 0.3), 0.35), ...[-0.6, -0.2, 0.2, 0.6].flatMap(q => [1, -1].map(m => [new THREE.BoxGeometry(w * 1.12, 0.35, 0.5).rotateZ(-m * atan2(h, w)).translate(x + m * w / 2, y + h / 2 + 0.15, z + q * l), I3]))];
+    for (const s of [1, -1]) { ir.push(...gable(s * 31, 0, 8.4, 15.8, 19.4, 3.6)); st.push(...drum(6.6, 7.2, 25, s * 11.2, 9.6, 42, S2, 0.4, 18), ...crown(6.2, s * 11.2, 22, 42, 8, S1, 0.7)); ir.push(...rim([new THREE.ConeGeometry(5.4, 6, 14).translate(s * 11.2, 25, 42), SL], 0.3), cyl(0.3, 0.3, 2.6, s * 11.2, 28.6, 42, GOLD)); gl.push(lit(1, 3.4, 0.5, s * 11.2, 14, 49.2, LAMP), lit(0.4, 1.6, 2.4, s * 39.2, 18.4, -8, LAMP), lit(0.4, 1.6, 2.4, s * 39.2, 18.4, 8, LAMP)); }
+    st.push(...rim(box(15, 22, 12, 0, 8, 41, S1), 0.4), ...[-5, 0, 5].flatMap(x => merlon(x, 19, 46, 0, S2, 0.8))); ir.push(...rim(box(10, 12, 1.4, 0, 6, 47.4, I3), 0.3), ...[-3.4, -1.1, 1.1, 3.4].map(x => box(0.8, 11, 0.6, x, 6, 48.3, I2)), box(7, 9, 0.5, 0, 14.6, 47.8, RED), box(7.6, 0.8, 0.7, 0, 19, 47.9, GOLD)); }
   /* the tower's shaft, one high (the picture laid on as if it stood 56 high), its lit slits; its top: a platform that juts out on corbels, a crown of merlons */
   const n = 28, R = [[0, 19.8], [0.05, 19.7], [0.12, 19.6], [0.86, 18.8], [0.93, 21], [1, 24]], [g] = skin(R.map(([h, r]) => Array.from({ length: n }, (_, i) => [sin(i / n * 2 * PI) * r, h, cos(i / n * 2 * PI) * r])), (i, k) => i === 4 ? S2 : i === 3 ? S3 : i < 2 ? S3 : k % 7 === 0 ? S3 : S1, 0.5), sg = [];
   for (const [t, h] of [[-0.7, 0.3], [0, 0.42], [0.7, 0.3], [-0.42, 0.62], [0.42, 0.62], [-1, 0.74], [0, 0.76], [1, 0.74]]) sg.push([new THREE.BoxGeometry(1.5, 0.075, 0.8).rotateY(t).translate(sin(t) * 19.3, h, cos(t) * 19.3), LAMP]);
