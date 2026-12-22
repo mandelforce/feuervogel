@@ -2,7 +2,7 @@
    Plays level 2 up to the boss and checks: the model stands where the game has it and turns with it, as wide and long as its art; its guns point where the game aims them and can turn
    all the way round without touching anything; its tracks run with the ground; what it drives over is crushed; the cracks in its armour glow brighter as its core is worn down;
    its sandstorm is seen; in its last stand its aim lines are; beaten, a burnt wreck stays and leaves with the ground.
-   Serve the folder (python3 -m http.server), then: node tests/threejs-colossus.mjs [--verbose] */
+   Serve the folder (python3 -m http.server), then: node tests/threejs-colossus.mjs [--verbose]; FRONT=grille, plough or plain checks its other faces */
 import { chromium } from 'playwright';
 import { clipOf } from './threejs-clip.mjs';
 
@@ -12,7 +12,7 @@ const t0 = Date.now(), check = (name, ok, info) => { if (VERBOSE) console.log(((
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), page = await browser.newPage({ viewport: { width: 300, height: 480 } }), errors = [];
 page.on('pageerror', e => errors.push(e.message));
 page.on('console', m => { if (m.type() === 'error' && !/leaderboard|workers\.dev|Failed to load resource|net::ERR/i.test(m.text())) errors.push(m.text()); });
-await page.goto(BASE + 'demos/threejs/?level=2&god=1&sound=0&clouds=0');
+await page.goto(BASE + 'demos/threejs/?level=2&god=1&sound=0&clouds=0' + (process.env.FRONT ? '&front=' + process.env.FRONT : ''));
 await page.waitForFunction(() => { const f = window.__fv3; return f && f.info && f.info.level === 2 && f.info.state === 'play' && document.getElementById('loading').style.display === 'none'; }, null, { timeout: 90000 });
 
 const at = await page.evaluate(() => {

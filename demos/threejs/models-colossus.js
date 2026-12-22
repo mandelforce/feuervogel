@@ -1,6 +1,7 @@
 /* Three.js demo: level 2's boss, the Sand Colossus (used by main.js), its front at +z: a crawling fortress built like a horned beast of the desert, in the Feuervogel
    3D style, from the parts of models.js. It keeps the game's outline (96 x 112), its guns' places and the core's (the fight is the game's own).
-     colossusKit(): { hull (deck and sides), sup (what stands on it), belts [right, left], mats { hull, sup, tur, hit (a gun just hit: bright, its paint still seen; plain white, a turret this large blinded the player), belts }, at(k): a gun's height, len }
+     colossusKit(front): { hull (deck and sides), sup (what stands on it), belts [right, left], mats { hull, sup, tur, hit (a gun just hit: bright, its paint still seen; plain white, a turret this large blinded the player), belts }, at(k): a gun's height, len }
+     front: beast (the standard: tusks, a jaw of teeth), grille (a furnace's mouth), plough (a blade), plain (armour with spare links); in the page ?front=
      colossusGun(k): a gun lying along +x, for a mount: 'core' (the triple turret, the boss's core), 'main', 'aa', 'mortar'
    Every gun can turn all the way round and touches nothing (tests/threejs-demo.mjs turns them): the great turret stands on a high barbette, and its guns sweep over
    the small ones, which stay low.
@@ -88,7 +89,7 @@ function linkTex() {
 const PITCH = 5.4;
 
 /* ---------- the fortress */
-export function colossusKit() {
+export function colossusKit(front = 'beast') {
   /* the hull between and over the tracks: a deck out over their inner halves, a glacis falling to the jaw */
   const sec = ([z, w, y, t = 2]) => [[w - 2.4, y], [w, y - 1.2], [w, y - t], [min(w, 29.8), y - t - 0.2], [min(w, 29.8) - 1, 3]].flatMap((p, i, L) => [p]).concat([[min(w, 29.8) - 1, 3], [min(w, 29.8), y - t - 0.2], [w, y - t], [w, y - 1.2], [w - 2.4, y]].map(([a, b]) => [-a, b])).map(([a, b]) => [a, b, z]);
   const hull = field(rim(skin([[-55.6, 25, 10], [-52, 29.6, DK - 0.6], [-49, 29.8, DK], [-48.4, 38, DK], [46.4, 38, DK], [47, 29.8, DK], [50, 28.6, DK - 1.6], [55.4, 25, 8.6]].map(sec), W1, 0.4), 0.7), 'hull');
@@ -100,11 +101,27 @@ export function colossusKit() {
 
   /* the beast's face: a brow over two burning slits, a ridge down to the snout, tusks from the cheeks, a jaw of steel teeth low at the front that crushes what lies in the way */
   add(...rim(skin([[27, 13.4, 3.4], [33, 13.6, 5.2], [42, 13, 5], [46.6, 11.4, 1.4]].map(([z, w, h]) => [[w, 0], [w, h * 0.55], [w * 0.62, h], [-w * 0.62, h], [-w, h * 0.55], [-w, 0]].map(([a, b]) => [a, DK - 0.3 + b, z])), (i, k) => k === 2 ? (i === 2 ? S3 : S2) : k === 1 || k === 3 ? (i === 1 ? OLIVE : S1) : S3, 0.3), 0.35));
-  add(...rim(skin([[26, 2, 5.6], [36, 2.4, 6.4], [45, 2.2, 5.2], [51, 1.9, 0.6], [57, 1.3, -5.4]].map(([z, w, h]) => [[w, h - 2], [w * 0.5, h], [-w * 0.5, h], [-w, h - 2], [-w * 0.8, h - 4.4], [w * 0.8, h - 4.4]].map(([a, b]) => [a, DK - 0.3 + b, z])), (i, k) => k === 1 ? BONE : k === 0 || k === 2 ? S3 : S4, 0.3), 0.3));
   add(...both(s => [...rim([new THREE.BoxGeometry(9.4, 1.5, 3).rotateZ(-s * 0.12).rotateY(-s * 0.18).translate(s * 7.6, DK + 4.2, 45), S4], 0.3), [new THREE.BoxGeometry(7, 1.2, 1.2).rotateZ(-s * 0.12).rotateY(-s * 0.18).translate(s * 7.4, DK + 2.9, 46.5), W1, 'hot'],
-    ...rim(horn([[27, 12, 45, 2.9], [29.6, 11.6, 50.4, 2.6], [28.2, 10, 55.4, 2], [23.6, 9, 58.6, 1.3], [18.4, 9.2, 59.4, 0.25]].map(([x, y, z, r]) => [s * x, y, z, r]), i => i === 0 ? S4 : i === 1 ? IRON : BONE), 0.3), rod(2.1, 2.1, 1.6, s * 20.6, DK - 0.2, 47.4, DARK, 12), rod(1.6, 1.6, 0.3, s * 20.6, DK - 0.2, 48.9, W1, 12).concat('lamp'),
+    rod(2.1, 2.1, 1.6, s * 20.6, DK - 0.2, 47.4, DARK, 12), rod(1.6, 1.6, 0.3, s * 20.6, DK - 0.2, 48.9, W1, 12).concat('lamp'),
     ...rim(box(3.4, 2.2, 6, s * 17.6, DK + 0.8, 40, S3), 0.25)]));
-  add(...rim(skin([[-23, 0.4], [-20, 1], [0, 1.2], [20, 1], [23, 0.4]].map(([x, k]) => [[8.4, 54.6], [8.2, 57 + k * 0.4], [3.4, 58 + k * 0.4], [2, 55]].map(([y, z]) => [x, y, z])), (i, k) => k === 0 ? IRON : S4, 0.3), 0.3), ...[-20, -15, -10, -5, 5, 10, 15, 20, 0].map(x => horn([[x, 7.4, 57, 1.7], [x, 5.4, 59, 1.2], [x, 3, 60.2, 0.2]], (i) => i ? BONE : STEEL, 5)));
+  /* its front, by `front`: beast (tusks, a jaw of teeth), grille (a furnace's mouth behind bars), plough (a blade), plain (armour with spare links) */
+  const slope = L => L.map(([g, c, f]) => [g.rotateX(0.68).translate(0, 10.9, 52.9), c, f]);
+  if (front !== 'plain') { const P = [[26, 2, 5.6], [36, 2.4, 6.4], [45, 2.2, 5.2], [51, 1.9, 0.6], [57, 1.3, -5.4]].slice(0, front === 'beast' ? 5 : 3); if (front !== 'beast') P.push([48.6, 1.4, 2.4]);
+    add(...rim(skin(P.map(([z, w, h]) => [[w, h - 2], [w * 0.5, h], [-w * 0.5, h], [-w, h - 2], [-w * 0.8, h - 4.4], [w * 0.8, h - 4.4]].map(([a, b]) => [a, DK - 0.3 + b, z])), (i, k) => k === 1 ? (front === 'beast' ? BONE : IRON) : k === 0 || k === 2 ? S3 : S4, 0.3), 0.3)); }
+  if (front === 'beast') {
+    add(...both(s => [...rim(horn([[27, 12, 45, 2.9], [29.6, 11.6, 50.4, 2.6], [28.2, 10, 55.4, 2], [23.6, 9, 58.6, 1.3], [18.4, 9.2, 59.4, 0.25]].map(([x, y, z, r]) => [s * x, y, z, r]), i => i === 0 ? S4 : i === 1 ? IRON : BONE),0.3)]));
+    add(...rim(skin([[-23, 0.4], [-20, 1], [0, 1.2], [20, 1], [23, 0.4]].map(([x, k]) => [[8.4, 54.6], [8.2, 57 + k * 0.4], [3.4, 58 + k * 0.4], [2, 55]].map(([y, z]) => [x, y, z])), (i, k) => k === 0 ? IRON : S4, 0.3), 0.3), ...[-20, -15, -10, -5, 5, 10, 15, 20, 0].map(x => horn([[x, 7.4, 57, 1.7], [x, 5.4, 59, 1.2], [x, 3, 60.2, 0.2]], (i) => i ? BONE : STEEL, 5)));
+  } else if (front === 'grille') {
+    add(...slope([hot(36, 0.4, 5.4, 0, 0.3, 0), ...[-1, 1].flatMap(s => [...rim(box(40, 1.7, 1.3, 0, 0.6, s * 3.3, S4), 0.3), ...rim(box(2, 1.9, 7.6, s * 19.2, 0.6, 0, S3), 0.3)]), ...Array.from({ length: 12 }, (_, i) => box(1.25, 1.1, 6, (i - 5.5) * 3.05, 0.9, 0, i % 4 === 1 ? RUST : IRON))]),
+      ...rim(box(47, 3.4, 2.2, 0, 5.4, 56, S4), 0.3), ...Array.from({ length: 11 }, (_, i) => cyl(0.55, 0.55, 0.5, (i - 5) * 4.2, 7.2, 56.2, STEEL, 1, 1, 7)));
+  } else if (front === 'plough') { /* a blunt wedge, its edge worn bright, braced to the hull */
+    const C = [-30, -20, -8, 0, 8, 20, 30], out = x => 60.6 - abs(x) * 0.13;
+    add(...rim(skin(C.map(x => [[x, 11.4, out(x) - 2.6], [x, 10.6, out(x) - 1.2], [x, 5, out(x) - 1.4], [x, 1.2, out(x) + 1.2], [x, 1, out(x) - 0.6], [x, 5, out(x) - 3]]), (i, k) => k === 2 ? STEEL : k === 0 ? S2 : k === 1 ? (i % 2 ? S1 : S3) : S4, 0.3), 0.4),
+      ...[-25, -14, -4.6, 4.6, 14, 25].flatMap(x => rim(box(1.2, 9, 1.4, x, 6.4, out(x) - 0.9, IRON), 0.2)), ...both(s => [...rim(box(2.6, 2.6, 5, s * 12, 7, 54.4, S4), 0.25), ...rim(box(2.6, 2.6, 4, s * 22, 7, 53.6, S4), 0.25)]));
+  } else {
+    add(...slope([-15.4, -11, -6.6, -2.2, 2.2, 6.6, 11, 15.4].flatMap((x, i) => [...rim(box(3.7, 1, 4.8, x, 0.6, i === 5 ? 0.5 : 0, i === 2 ? RUST : IRON), 0.2), box(3.7, 0.5, 0.8, x, 1.3, i === 5 ? 0.5 : 0, STEEL)])), ...slope(rim(box(36, 0.9, 0.9, 0, 1, -3.2, S4), 0.2)),
+      ...rim(box(46, 4, 2, 0, 5.6, 56, S3), 0.3), ...both(s => [...rim(box(2.2, 3.2, 2.4, s * 14, 5.4, 57.4, IRON), 0.25), ...rim(axle(1.3, 3.4, s * 14, 5.6, 58.4, RED, 10), 0.2)]));
+  }
 
   /* the furnace behind: louvres with the fire under them, two great fans, exhausts, spare links and drums */
   add(...both(s => [hot(9, 0.3, 13, s * 13.4, DK + 0.2, -46.4), ...[0, 1, 2, 3, 4, 5, 6].map(i => box(9.6, 0.9, 1.1, s * 13.4, DK + 0.9, -52 + i * 1.95, i % 3 ? S4 : IRON, 0, 0.5)), ...rim(box(0.9, 1.7, 14.4, s * 18.6, DK + 0.6, -46.4, S1), 0.2), ...rim(box(0.9, 1.7, 14.4, s * 8.9, DK + 0.6, -46.4, S1), 0.2),
