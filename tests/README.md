@@ -552,3 +552,9 @@ node tests/dials-probe.mjs --seeds 20 --draws 100 --verbose  # more sorties, and
 ```
 node tests/threejs-demo.mjs            # STARFALL_URL for another server or port
 ```
+
+`threejs-ui.mjs` (26 checks, about a minute) checks that demo's in-game UI on a PC and on a phone: the HUD and its numbers, the medal chain, the messages, the boss bar, the pause menu by keyboard and touch, GET READY, the continue countdown, the results and the way to the next level, game over, the Nova button and Freeze for screenshot. `--shots=<folder>` saves a picture of each screen.
+
+```
+node tests/threejs-ui.mjs              # STARFALL_URL for another server or port
+```

@@ -3,6 +3,7 @@
      FV3B.start(level)   a Campaign level in the Vogelfrei wide world (448 px), as Settings > Vogelfrei demo flies it
      FV3B.step()         one simulation step (the game's own update(); its own frame loop no longer steps)
      FV3B.info()         the run's numbers, the ship, the camera
+     FV3B.ui()           what the in-game UI shows (hud.js); FV3B.confirm() answers its screens, FV3B.resume() starts GET READY
      FV3B.drawAtlas(A)   every enemy and boss drawn by the game's own drawEnemy / drawBoss into the 3D page's atlas canvas, each in its slot
      FV3B.drawOverlay(A, ox, oy)   the shots, the enemy bullets and the pickups, drawn by the game's own code (cut from renderMain), over a W x H window
      FV3B.events         what happened since the last read: explosions (boom), ground damage, the Nova, splashes, a boat sunk (sink)
@@ -46,19 +47,59 @@ B.start = level => {
   acc = -1e15; app.paused = false; B.events.length = 0;
 };
 B.step = () => {
-  if (app.state !== 'play') return app.state;
+  if (app.state !== 'play' && app.state !== 'over') return app.state;
   if (app.paused) { app.paused = false; app.blurPaused = false; }
-  if ((app.results || app.congrats) && gf % 20 === 0) skipResults();
-  if (app.cont > 0 && typeof doContinue === 'function') doContinue();
   update(); acc = -1e15;
-  return 'play';
+  return app.state;
 };
+/* Enter, a click or a tap while the game waits for one: the results, the congratulations, the continue countdown, game over. False: it was not waiting */
+B.confirm = () => {
+  if (app.state === 'over') { if (app.overT > 60) leaveOver(); return true; }
+  if (app.state !== 'play') return false;
+  if (app.results || app.congrats) { skipResults(); return true; }
+  if (app.cont > 0) { doContinue(); return true; }
+  return false;
+};
+/* back from the pause menu: the game's own GET READY count (its update() stands still while it runs) */
+B.resume = () => { if (app.state === 'play' && !app.results && !app.congrats && !(app.cont > 0)) app.resumeT = 180; };
 B.bomb = () => { if (app.state === 'play' && !app.results) bomb(); };
 /* a drag on the 3D page moves the ship, as the game's own drag does */
-B.nudge = (dx, dy) => { if (!player || player.dead) return; player.x = clamp(player.x + dx, 8, W - 8); player.y = clamp(player.y + dy, 16, H - 16); };
+B.nudge = (dx, dy) => { if (!player || player.dead || app.resumeT > 0) return; player.x = clamp(player.x + dx, 8, W - 8); player.y = clamp(player.y + dy, 16, H - 16); };
 /* the game's sound: started from a key or tap on the 3D page, which the game's own page never sees */
 B.sound = on => { muted = !on; if (on) audio(); if (master) master.gain.value = on ? 1 : 0; };
+/* Music and Sound, the pause menu's two switches (settings.musicOn / sfxOn), as the game's toggleAudio sets them */
+B.audioOn = k => settings[k] !== false;
+B.setAudio = (k, on) => { settings[k] = on; saveSettings(); applyVolumes(); };
 B.K = () => CityGen.K;
+/* the in-game UI (hud.js): the game's pixel font and its two icons, and all the HUD, the messages and the screens over the game show, read from the
+   game's state as drawHUDBody, drawBossBar and renderMain read it. A boss's name is worked out by drawBossBar's own line, cut from its source */
+B.uiArt = () => ({ font: FONT, life: SPR.life, nova: SPR.novaIcon });
+let bossName = () => '';
+try {
+  const src = drawBossBar.toString(), a = src.indexOf('const nm = '), b = src.indexOf('if (nm)', a);
+  if (a < 0 || b < 0) throw new Error('drawBossBar has changed: the name is not found');
+  bossName = eval('(function (big) { ' + src.slice(a, b) + ' return nm; })');
+} catch (err) { B.warn.push('boss name: ' + err.message); }
+const ids = new WeakMap(); let idN = 0;
+const idOf = o => { if (!ids.has(o)) ids.set(o, ++idN); return ids.get(o); };
+B.ui = () => {
+  const p = player, w = p && (WPN[p.wpn] || WPN.S), sum = (e, k) => e.parts ? e.parts.reduce((n, q) => n + Math.max(0, q[k] || 0), 0) : Math.max(0, e[k] || 0);
+  const big = app.state === 'over' ? null : world.enemies.find(e => e.big && !e.dying && !e.barHide && (e.y > -20 || e.type === 'boss'));
+  if (app.medalPop > 0) app.medalPop--; /* (the game counts these two down where it draws them) */
+  if (app.roll && app.roll.t < 30) app.roll.t++;
+  return {
+    gf, state: app.state, score: run.score, lives: run.lives, bombs: run.bombs, stage: stageLabel(run.stage), player: !!p,
+    medals: run.stats ? run.stats.medals : 0, artifact: !!(run.stats && run.stats.artifact), medalT: run.medalT, medalWin: MEDAL_WIN, medalMul: run.medalMul, medalPop: app.medalPop || 0, roll: app.roll && app.roll.t < 30 ? app.roll : null,
+    wpn: w ? { name: w.name, hud: w.hud, lvl: p.lvl, sup: p.sup || 0, supT: p.supT === undefined ? SUP_TIME : p.supT, supMax: SUP_MAX, supTime: SUP_TIME } : null,
+    boss: big ? { ref: idOf(big), boss: big.type === 'boss', name: bossName(big), hp: sum(big, 'hp'), mx: sum(big, 'maxhp'), ar: sum(big, 'armor'), am: sum(big, 'armorMax') } : null,
+    msg: app.msg ? { id: idOf(app.msg), a: app.msg.a, b: app.msg.b, c: app.msg.c, t: app.msg.t } : null,
+    chain: app.chainBan ? { id: idOf(app.chainBan), n: app.chainBan.n, rec: app.chainBan.rec } : null,
+    labels: world.parts.filter(q => q.kind === 'label').map(q => ({ x: q.x, y: q.y, s: q.text, life: q.life })),
+    resumeT: app.resumeT || 0, cont: app.cont, contsLeft: maxCont() - run.conts, contsUsed: run.camp ? Math.max(0, app.credits - run.camp.credits0) : 0,
+    results: app.results, congrats: app.congrats, camp: run.camp, overT: app.overT, leaving: !!(app.flyby && app.flyby.rt >= 0),
+    fade: app.fade ? clamp(app.fade.phase === 'out' ? app.fade.t / 24 : 1 - app.fade.t / 32, 0, 1) : 0,
+  };
+};
 /* Enigma level 1's carrier (the Graf Zeppelin): its state, and its live deck (the game's own drawCarrier: the painted ship, the parked planes,
    the crew, the lights, the wrecked guns) drawn into the 3D page's canvas with the carrier's centre at the canvas centre */
 B.carrier = () => { const C = world.carrier; if (!C || C.gone) return null; return { x: C.x, y: C.y, wy: C.y - world.scroll, s: C.s, t: C.t, fly: !!C.fly, over: !!C.over }; };
@@ -184,7 +225,7 @@ try {
 B.drawOverlay = (A, ox, oy) => {
   if (!overlayFn) return;
   const keep = ctx, keepW = W; ctx = A; W = VF.on ? VF.W : W;
-  try { A.save(); A.setTransform(1, 0, 0, 1, ox, oy); A.imageSmoothingEnabled = false; overlayFn(); }
+  try { A.save(); A.setTransform(1, 0, 0, 1, ox, oy); A.imageSmoothingEnabled = false; overlayFn(); if (app.state === 'over') drawFlyby(); /* (game over: the wreck's orb, the squadron) */ }
   catch (err) { if (B.warn.length < 20) B.warn.push('overlay: ' + err.message); }
   finally { A.restore(); ctx = keep; W = keepW; }
 };
