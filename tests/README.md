@@ -559,6 +559,12 @@ node tests/threejs-demo.mjs            # STARFALL_URL for another server or port
 node tests/threejs-colossus.mjs        # STARFALL_URL for another server or port
 ```
 
+`threejs-hammer.mjs` (13 checks, about a minute and a half) plays level 3 to its boss, the Night Hammer, and checks its 3D model: place, size and aim as in the game, guns that touch nothing however they turn (the great barrel at each angle it swings to), wheels that turn with its way, the searchlights' and star shells' pools where the game catches the ship, the rings that light up as it winds up a shot, the recoil, the stubs and the wreck.
+
+```bash
+node tests/threejs-hammer.mjs          # STARFALL_URL for another server or port
+```
+
 `threejs-wake.mjs` (6 checks, about half a minute) checks that demo's wakes on level 1: they stay on the water where they were laid while the ship turns, fade, and lie before the Iron Leviathan's bow when it goes astern.
 
 ```bash
