@@ -1,6 +1,13 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Three.js demo, a new sea for level 1 (owner: "I like the clear shallows style but we would need a version for day of northern hemisphere ... some more waves and is less tropical", then "This is good for level 1. The northern wind should indeed come for the boss fight"). Before, the waves were the game's painted ones on the sea bed, still, under a thin tinted sheet.
+  - **The water** (`demos/threejs/water.js`): clear, bottle green over shingle and weed near the shore, cool blue further out, a swell in one wind direction that turns to the coast and breaks there. The scene's shadows, blast lights and fog fall on it.
+  - **The wind:** a light breeze through the level; when the Iron Leviathan comes it freshens over 10 seconds, with a taller swell and whitecaps, and falls again once the boss is beaten. The Shadow Wing does not raise it.
+  - **What moves on it:** the carrier, the Leviathan and the boats draw a wake in the water itself (no foam puffs there any more), and whatever falls in sends out a ring.
+  - **The shore:** each ground chunk works out how far its water is from land. Piers and rocks the game paints at the water's edge stand out of the water; small ponds stay as painted.
+  - **The menu:** Picture, "Level 1 sea" switches between it and the painted sea (`?water=painted`). The other levels and the showroom keep the painted sea.
+  - **Tests:** `tests/threejs-demo.mjs` (now 65 checks) checks the sea, its shore, the rings, the switch and the wind.
 - Three.js demo, the in-game UI (owner: "bring in the UI of the Feuervogel game - first the ingame UI. Keep it as close to the original as possible, modernize where you see it fit"). The demo's plain text line and settings box are gone; it has the game's own HUD, messages, screens and pause menu, fed by the game's state (`FV3B.ui()` in `bridge.js`).
   - **As in the game:** the score, the medal count with its chain ring and multiplier, the weapon's name and level blocks (and the super bar), the Novas and lives, the boss bar with the boss's name, the points where they were won, the level's name, WARNING on its morse band, STAGE CLEAR, the results, the congratulations, CONTINUE?, GAME OVER, GET READY after a pause, the fade between levels; on a phone the round Nova button with the Novas standing round it. Same places, pixel font, icons and colours.
   - **Modernized:** drawn at the screen's full resolution over the 3D picture, on whole screen pixels; soft shadows and a light shade at the top and bottom, so it reads on snow and sand; quieter leading zeros; a smooth medal ring and boss bar; short transitions (messages, a life or Nova gained or lost, a weapon's new level). The chain banner, a phone's in the game, shows on every screen.
