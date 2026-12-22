@@ -6,7 +6,7 @@
      heavyTankKit(), drillingKit(silver), buechseKit(night)   the bigger tanks (panzer: their common parts)
      truckKit()           the truck: canvas over its hoops, cab, bonnet
      shipKit(K)           the PT boat and the destroyer, stout and grim, on steel decks: fills in main.js's kit K
-   The rest use these parts: models-ground.js (road vehicles, trains, ground defences), models-big.js (the carrier), models-leviathan.js (the Iron Leviathan), models-ship.js (the Feuervogel), models-firehawk.js (its painted versions).
+   The rest use these parts: models-ground.js (road vehicles, trains, ground defences), models-big.js (the carrier), models-leviathan.js (the Iron Leviathan), models-colossus.js (the Sand Colossus), models-ship.js (the Feuervogel), models-firehawk.js (its painted versions).
    THE FEUERVOGEL 3D STYLE (owner), for every model: crisp plates with bevelled edges on proportions a little too stout, as the pixel art has them: big turrets, short
    thick guns, broad tracks, full hulls. Real details (hatches, grilles, lamps, tools), worn military colours in large patches, a dark outline; grim, never shiny
    or toy-round, no wood on decks. The outline and size of the sprite stay, so that what is seen is what is hit.
@@ -166,14 +166,14 @@ export function sowerKit() {
 
 /* ---------- the tank */
 let beltTex = null;
-function belts({ W = 9, xi = 5.1, half = 12, r = 2.4, pitch = 2 } = {}) { /* the tracks: a belt of links round the wheels, the texture along it; two frames, half a link apart */
+export function belts({ W = 9, xi = 5.1, half = 12, r = 2.4, pitch = 2 } = {}) { /* the tracks: a belt of links round the wheels, the texture along it; two frames, half a link apart */
   if (!beltTex) { const c = document.createElement('canvas'); c.width = 4; c.height = 16; const x = c.getContext('2d'); x.fillStyle = '#131316'; x.fillRect(0, 0, 4, 16); x.fillStyle = '#3a3b41'; x.fillRect(0, 2, 4, 7); x.fillStyle = '#54565e'; x.fillRect(0, 3, 4, 2);
     beltTex = [0, 0.5].map(o => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.offset.y = o; return t; }); }
   const L = [], arc = (z, y, r, a0, a1, n) => { for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; L.push([z + cos(a) * r, y + sin(a) * r]); } };
   const ze = half - r - 0.35, zl = ze - r * 0.98, ye = r + 0.2, rl = r * 0.667, yl = rl + 0.05;
   arc(ze, ye, r, -0.95, PI / 2, 6); arc(-ze, ye, r, PI / 2, PI + 0.95, 6); arc(-zl, yl, rl, PI + 0.95, 1.5 * PI, 2); arc(zl, yl, rl, -PI / 2, -0.95, 2);
   const pos = [], uv = [], len = []; let s = 0; for (let i = 0; i <= L.length; i++) { len.push(s); const a = L[i % L.length], b = L[(i + 1) % L.length]; s += hypot(b[0] - a[0], b[1] - a[1]); } const per = round(s / pitch) / len[L.length];
-  for (const sd of [1, -1]) { const xo = sd * W, xn = sd * xi, q = (a, b, c, d, u) => { const T = sd > 0 ? [a, b, c, a, c, d] : [a, c, b, a, d, c], U = sd > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]; T.forEach((v, i) => { pos.push(...v); uv.push(...u[U[i]]); }); };
+  for (const sd of [1, -1]) { const xo = sd * W, xn = sd * xi, q = (a, b, c, d, u) => { const T = sd < 0 ? [a, b, c, a, c, d] : [a, c, b, a, d, c], U = sd < 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]; T.forEach((v, i) => { pos.push(...v); uv.push(...u[U[i]]); }); };
     for (let i = 0; i < L.length; i++) { const a = L[i], b = L[(i + 1) % L.length], v0 = len[i] * per, v1 = len[i + 1] * per; q([xn, a[1], a[0]], [xn, b[1], b[0]], [xo, b[1], b[0]], [xo, a[1], a[0]], [[0, v0], [0, v1], [1, v1], [1, v0]]);
       const k = 0.88, m = p => [p[0] * k, ye + (p[1] - ye) * 0.79], A = m(a), B = m(b); q([xo, a[1], a[0]], [xo, b[1], b[0]], [xo, B[1], B[0]], [xo, A[1], A[0]], [[0, 0.02], [0, 0.02], [0, 0.02], [0, 0.02]]); } }
   const g = smooth(raw(pos), 0.9); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); return g;

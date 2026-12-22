@@ -553,6 +553,12 @@ node tests/dials-probe.mjs --seeds 20 --draws 100 --verbose  # more sorties, and
 node tests/threejs-demo.mjs            # STARFALL_URL for another server or port
 ```
 
+`threejs-colossus.mjs` (12 checks, about a minute) plays that demo's level 2 to its boss, the Sand Colossus, and checks its 3D model: place, turn, size and aim as in the game, guns that touch nothing however they turn (`threejs-clip.mjs`, shared with the Iron Leviathan's check), tracks that run with the ground, crushed boulders, cracks that glow with the damage, the sandstorm, the last stand's aim lines and the wreck.
+
+```bash
+node tests/threejs-colossus.mjs        # STARFALL_URL for another server or port
+```
+
 `threejs-hunt.mjs` (7 checks, about 20 seconds) checks that demo's hunting tanks on level 1: they come from the side, from behind and out of a convoy, start outside the picture, never fire without the muzzle's glow first, and stay out of the water and in sight.
 
 ```
