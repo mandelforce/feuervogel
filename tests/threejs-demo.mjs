@@ -428,7 +428,7 @@ const room = await page.evaluate(async () => {
   R.show(0); await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
   return { items: out, calls: R.renderer.info.render.calls, loading: document.getElementById('loading').style.display, warn: window.__fv3.B.warn.slice() };
 });
-const roomKeys = ['feuervogel', 'ship-sprite', 'ship-feather', 'ship-panzer', 'ship-jet', 'ship-ember', 'ship-falcon', 'ship-eagle', 'ship-phoenix', 'ship-swallow', 'ship-hawk', 'ship-shrike', 'ship-jetbird', 'ship-birdjet', 'ship-firehawk', 'fighter', 'fighterL', 'pfeil', 'pfeilL', 'heavy', 'bomber', 'sower', 'tank', 'htank', 'drillG', 'drillS', 'buechseD', 'buechseN', 'loco', 'locoD', 'boxcar', 'ammocar', 'flatcar', 'tankcar', 'truck', 'ftruck', 'acar', 'staff', 'moto', 'pt', 'destroyer', 'sub', 'flak1', 'flak2', 'flak4', 'flakZ', 'bunker', 'aatower', 'fortgun', 'sam', 'arty', 'popup', 'search', 'radar', 'flak', 'carrier', 'leviathan'];
+const roomKeys = ['feuervogel', 'ship-sprite', 'ship-feather', 'ship-panzer', 'ship-jet', 'ship-ember', 'ship-falcon', 'ship-eagle', 'ship-phoenix', 'ship-swallow', 'ship-hawk', 'ship-shrike', 'ship-jetbird', 'ship-birdjet', 'ship-firehawk', 'ship-urvogel', 'ship-glut', 'ship-kriegsvogel', 'ship-sturm', 'ship-jaeger', 'ship-nachtjet', 'fighter', 'fighterL', 'pfeil', 'pfeilL', 'heavy', 'bomber', 'sower', 'tank', 'htank', 'drillG', 'drillS', 'buechseD', 'buechseN', 'loco', 'locoD', 'boxcar', 'ammocar', 'flatcar', 'tankcar', 'truck', 'ftruck', 'acar', 'staff', 'moto', 'pt', 'destroyer', 'sub', 'flak1', 'flak2', 'flak4', 'flakZ', 'bunker', 'aatower', 'fortgun', 'sam', 'arty', 'popup', 'search', 'radar', 'flak', 'carrier', 'leviathan'];
 /* the models built by hand (models.js): as large as the sprites they replace (so what is hit is what is seen), nose and gun forward, sound geometry */
 const hm = await page.evaluate(async () => {
   const f = window.__fv3, B = f.B, out = {}, art = s => { const d = s.c.getContext('2d').getImageData(0, 0, s.w, s.h).data; let l = s.w, r = -1, t = s.h, b = -1; for (let j = 0; j < s.h; j++) for (let i = 0; i < s.w; i++) if (d[(j * s.w + i) * 4 + 3] >= 128) { l = Math.min(l, i); r = Math.max(r, i); t = Math.min(t, j); b = Math.max(b, j); } return [r - l + 1, b - t + 1]; };
@@ -445,7 +445,7 @@ const hm = await page.evaluate(async () => {
     out[k] = { w: +(hi[0] - lo[0]).toFixed(1), l: +(hi[1] - lo[1]).toFixed(1), art: a, bad, tris }; }
   return out;
 });
-check('the models built by hand (the Feuervogel, every plane, tank, road vehicle and train, the boats, the defences) are as large as the art they replace, and sound', Object.keys(hm).length === 47 && Object.values(hm).every(o => o.bad === 0 && o.tris > 500 && Math.abs(o.w - o.art[0]) <= 2.6 && Math.abs(o.l - o.art[1]) <= 3.5), hm);
+check('the models built by hand (the Feuervogel, every plane, tank, road vehicle and train, the boats, the defences) are as large as the art they replace, and sound', Object.keys(hm).length === 53 && Object.values(hm).every(o => o.bad === 0 && o.tris > 500 && Math.abs(o.w - o.art[0]) <= 2.6 && Math.abs(o.l - o.art[1]) <= 3.5), hm);
 
 const tkp = await page.evaluate(() => ['tank', 'htank', 'drillG', 'buechseD'].map(k => { const K = window.__fv3.tankKitFor(k); return { k, len: K.len, deck: +K.deck.toFixed(2), guns: K.guns.length, r: K.guns.map(g => +g.r.toFixed(2)) }; }));
 check('the tanks stand at real proportions (deck at 0.3 of the hull length)', tkp.every(q => q.deck >= q.len * 0.28), tkp);

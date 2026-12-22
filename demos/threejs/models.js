@@ -6,7 +6,7 @@
      heavyTankKit(), drillingKit(silver), buechseKit(night)   the bigger tanks (panzer: their common parts)
      truckKit()           the truck: canvas over its hoops, cab, bonnet
      shipKit(K)           the PT boat and the destroyer, stout and grim, on steel decks: fills in main.js's kit K
-   The rest use these parts: models-ground.js (road vehicles, trains, ground defences), models-big.js (the carrier, the Iron Leviathan), models-ship.js (the Feuervogel).
+   The rest use these parts: models-ground.js (road vehicles, trains, ground defences), models-big.js (the carrier, the Iron Leviathan), models-ship.js (the Feuervogel), models-firehawk.js (its painted versions).
    THE FEUERVOGEL 3D STYLE (owner), for every model: crisp plates with bevelled edges on proportions a little too stout, as the pixel art has them: big turrets, short
    thick guns, broad tracks, full hulls. Real details (hatches, grilles, lamps, tools), worn military colours in large patches, a dark outline; grim, never shiny
    or toy-round, no wood on decks. The outline and size of the sprite stay, so that what is seen is what is hit.

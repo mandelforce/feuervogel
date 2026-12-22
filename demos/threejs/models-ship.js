@@ -4,6 +4,7 @@
    that we might need"); 'feather', 'panzer', 'jet', 'ember' and the second round (MIX) are trial versions. Fly any of them with ?ship=<key>; all stand in the showroom. */
 import * as THREE from 'three';
 import { lin, merge, INK, DARK, GUN, STEEL, WHITE, GLASS, GLINT, box, rod, rim, skin, paint, both, face, tube, foil, foilTop, fin, canopy } from './models.js';
+import { FIREHAWKS } from './models-firehawk.js';
 
 const { PI, min } = Math, EYES = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 0.35, 0.18) });
 const V = [0x5638a4, 0x8466dc, 0x36246e, 0xb49cf4].map(lin), G = [0x1f9684, 0x4ccfae, 0x135a54, 0xa4f4d8, 0x0d3836].map(lin), BONE = lin(0xe6e2d6), BONE2 = lin(0xa8a4b4); /* (violet and green: mid, light, dark, bright; the green's deepest) */
@@ -231,4 +232,5 @@ export const FORMS = {
   jetbird: { name: 'MIX 1: JET BODY, FEATHER WINGS', trial: true, make: () => mixKit(MIX.jetbird), note: 'The jet with its cockpit, intakes and fins, on wings of two rows of feathers.' },
   birdjet: { name: 'MIX 2: BIRD BODY, JET ENGINES', trial: true, make: () => mixKit(MIX.birdjet), note: 'The feathered bird with intakes, engines and fins, broad blades on crooked wings, canards of feathers.' },
   firehawk: { name: 'MIX 3: FIREHAWK', trial: true, make: () => mixKit(MIX.firehawk), note: "Both at once: a bird's head and tail fan, a cockpit and intakes, feathered crooked wings with glowing edges." },
+  ...FIREHAWKS, /* (with a painted skin: models-firehawk.js) */
 };
