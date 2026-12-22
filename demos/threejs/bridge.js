@@ -41,6 +41,8 @@ bomb = function () { const b0 = run.bombs, r = realBomb.apply(this, arguments); 
 
 /* the run */
 B.keys = keys;
+/* the Enigma Run's own sprites (PNGs) come in a moment after a level's start: true once they are in use */
+B.artReady = () => ENIG_ART.on;
 B.start = level => {
   if (app.booting) finishBoot();
   settings.diff = 1; VF.level = level; vfSetup(); startEnigma(level, false);
