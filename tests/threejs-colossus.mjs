@@ -2,7 +2,7 @@
    Plays level 2 up to the boss and checks: the model stands where the game has it and turns with it, as wide and long as its art; its guns point where the game aims them and can turn
    all the way round without touching anything; its tracks run with the ground; what it drives over is crushed; the cracks in its armour glow brighter as its core is worn down;
    its sandstorm is seen; in its last stand its aim lines are; beaten, a burnt wreck stays and leaves with the ground.
-   Serve the folder (python3 -m http.server), then: node tests/threejs-colossus.mjs [--verbose]; FRONT=grille, plough or plain checks its other faces */
+   Serve the folder (python3 -m http.server), then: node tests/threejs-colossus.mjs [--verbose]; FRONT=beast, grille or plain checks its other faces */
 import { chromium } from 'playwright';
 import { clipOf } from './threejs-clip.mjs';
 

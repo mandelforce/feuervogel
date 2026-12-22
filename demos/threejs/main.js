@@ -588,10 +588,10 @@ function leviathanGuns(o, e) {
 /* the Sand Colossus: a model of its own (models-colossus.js), nothing of its art drawn: the hull, the running tracks (each at the speed of the ground under it), its guns turned to the
    game's aim, bright when hit, a stub when shot off; cracks in its armour that glow brighter as its core is worn down. Boulders and scrub under it are crushed. Beaten, it stays as a burnt wreck */
 let fort3 = null, fortKit = null;
-const FRONTS = ['beast', 'grille', 'plough', 'plain'], QF = new URLSearchParams(location.search).get('front'); /* (?front=: another face for it) */
+const FRONTS = ['plough', 'beast', 'grille', 'plain'], QF = new URLSearchParams(location.search).get('front'); /* (?front=: another face for it) */
 const fortGuns = {};
 function colossus(e) {
-  const K = fortKit || (fortKit = colossusKit(FRONTS.includes(QF) ? QF : 'beast')), grp = new THREE.Group(), tilt = new THREE.Group(), solidMesh = (g, m, par = tilt) => { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; par.add(q); return q; };
+  const K = fortKit || (fortKit = colossusKit(FRONTS.includes(QF) ? QF : 'plough')), grp = new THREE.Group(), tilt = new THREE.Group(), solidMesh = (g, m, par = tilt) => { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; par.add(q); return q; };
   const hull = [[solidMesh(K.hull, K.mats.hull), K.mats.hull], [solidMesh(K.sup, K.mats.sup), K.mats.sup]], belts = K.belts.map((g, i) => solidMesh(g, K.mats.belts[i])); grp.add(tilt); playRoot.add(grp);
   const guns = e.bp.map(p => { const G = fortGuns[p.k] || (fortGuns[p.k] = colossusGun(p.k)), mount = new THREE.Group(), yaw = new THREE.Group(), stub = new THREE.Mesh(stubGeo, stubMat), mat = p.k === 'core' ? K.mats.tur : K.mats.sup;
     mount.add(yaw); mount.position.set(p.x, K.at(p.k), p.y); solidMesh(G.geo, mat, yaw); stub.scale.setScalar(G.stub); stub.position.set(p.x, K.at(p.k) + 0.4, p.y); stub.visible = false; tilt.add(mount, stub);

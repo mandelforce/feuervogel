@@ -149,7 +149,7 @@ export default function showroom(api) {
         const L = api.leviathan(a); if (!L) return null; api.playRoot.remove(L.grp); api.leviathanGuns(L, a);
         return { obj: L.grp, anim: t => { a.core.armored = Math.sin(t * 0.5) < 0; api.leviathanGuns(L, a); L.grp.position.y = Math.sin(t * 0.8) * 0.3; L.grp.rotation.z = Math.sin(t * 0.55) * 0.01; (L.guns || []).forEach((g, i) => { g.m.yaw.rotation.y = -Math.PI / 2 + Math.sin(t * 0.4 + i * 0.9) * 0.8 + (a.bp[i].y < 0 ? Math.PI : 0); }); } };
       } },
-    { key: 'colossus', group: 'BOSSES', name: 'SAND COLOSSUS', note: 'Level 2\'s boss: a crawling fortress built like a horned beast. A jaw of steel teeth that crushes boulders, giant running tracks, a triple turret with an Eye of Horus on either cheek, and a furnace behind. Cracks in its armour glow brighter the more its core is worn down.',
+    { key: 'colossus', group: 'BOSSES', name: 'SAND COLOSSUS', note: 'Level 2\'s boss: a crawling fortress. Burning eyes over a steel plough\'s blade that crushes boulders, giant running tracks, a triple turret with an Eye of Horus on either cheek, and a furnace behind. Cracks in its armour glow brighter the more its core is worn down.',
       make: () => {
         const e = api.B.fortress(), o = api.colossus(e); api.playRoot.remove(o.grp); let t0 = 0;
         return { obj: o.grp, anim: t => { e.bp.forEach((p, i) => { p.a = Math.PI / 2 + Math.sin(t * 0.35 + i * 1.1) * (p.k === 'core' ? 0.8 : 1.2); }); e.fort.hp = 0.5 + 0.5 * Math.cos(t * 0.3); api.colossusGuns(o, e); api.fortBelts(o, 0, Math.min(0.1, Math.max(0, t - t0)) * 16, 0, 0); t0 = t; } };

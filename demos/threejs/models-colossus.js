@@ -1,7 +1,7 @@
-/* Three.js demo: level 2's boss, the Sand Colossus (used by main.js), its front at +z: a crawling fortress built like a horned beast of the desert, in the Feuervogel
+/* Three.js demo: level 2's boss, the Sand Colossus (used by main.js), its front at +z: a crawling fortress with burning eyes behind a plough's blade, in the Feuervogel
    3D style, from the parts of models.js. It keeps the game's outline (96 x 112), its guns' places and the core's (the fight is the game's own).
      colossusKit(front): { hull (deck and sides), sup (what stands on it), belts [right, left], mats { hull, sup, tur, hit (a gun just hit: bright, its paint still seen; plain white, a turret this large blinded the player), belts }, at(k): a gun's height, len }
-     front: beast (the standard: tusks, a jaw of teeth), grille (a furnace's mouth), plough (a blade), plain (armour with spare links); in the page ?front=
+     front: plough (the standard: a blade), beast (tusks, a jaw of teeth), grille (a furnace's mouth), plain (armour with spare links); in the page ?front=
      colossusGun(k): a gun lying along +x, for a mount: 'core' (the triple turret, the boss's core), 'main', 'aa', 'mortar'
    Every gun can turn all the way round and touches nothing (tests/threejs-demo.mjs turns them): the great turret stands on a high barbette, and its guns sweep over
    the small ones, which stay low.
@@ -89,7 +89,7 @@ function linkTex() {
 const PITCH = 5.4;
 
 /* ---------- the fortress */
-export function colossusKit(front = 'beast') {
+export function colossusKit(front = 'plough') {
   /* the hull between and over the tracks: a deck out over their inner halves, a glacis falling to the jaw */
   const sec = ([z, w, y, t = 2]) => [[w - 2.4, y], [w, y - 1.2], [w, y - t], [min(w, 29.8), y - t - 0.2], [min(w, 29.8) - 1, 3]].flatMap((p, i, L) => [p]).concat([[min(w, 29.8) - 1, 3], [min(w, 29.8), y - t - 0.2], [w, y - t], [w, y - 1.2], [w - 2.4, y]].map(([a, b]) => [-a, b])).map(([a, b]) => [a, b, z]);
   const hull = field(rim(skin([[-55.6, 25, 10], [-52, 29.6, DK - 0.6], [-49, 29.8, DK], [-48.4, 38, DK], [46.4, 38, DK], [47, 29.8, DK], [50, 28.6, DK - 1.6], [55.4, 25, 8.6]].map(sec), W1, 0.4), 0.7), 'hull');
@@ -99,12 +99,12 @@ export function colossusKit(front = 'beast') {
   add(...rim(skin([ring(24.6, DK - 0.3), ring(23.6, DK + 1.8), ring(20.2, DK + 2.6), ring(19.6, RING - 1.2), ring(20.6, RING - 0.3)], (i, k) => i === 0 ? (k % 5 === 1 ? OLIVE : S3) : i === 1 ? S2 : i === 3 ? S4 : k % 5 === 2 ? RUST : k % 2 ? S1 : S3, 0.3), 0.35));
   for (let i = 0; i < 10; i++) add(...move([...rim(skin([[19.4, 6.2], [24, 1.6]].map(([z, h]) => [[-1, 0], [-1, h], [1, h], [1, 0]].map(([a, b]) => [a, DK + b, z])), i % 3 ? S1 : OLIVE, 0.3), 0.22), hot(2.6, 0.7, 0.4, 5.6, DK + 4.6, 19)], 0, 0, TZ, i * PI / 5 + 0.05));
 
-  /* the beast's face: a brow over two burning slits, a ridge down to the snout, tusks from the cheeks, a jaw of steel teeth low at the front that crushes what lies in the way */
+  /* its face: a brow over two burning slits (what stands before it: see front, below) */
   add(...rim(skin([[27, 13.4, 3.4], [33, 13.6, 5.2], [42, 13, 5], [46.6, 11.4, 1.4]].map(([z, w, h]) => [[w, 0], [w, h * 0.55], [w * 0.62, h], [-w * 0.62, h], [-w, h * 0.55], [-w, 0]].map(([a, b]) => [a, DK - 0.3 + b, z])), (i, k) => k === 2 ? (i === 2 ? S3 : S2) : k === 1 || k === 3 ? (i === 1 ? OLIVE : S1) : S3, 0.3), 0.35));
   add(...both(s => [...rim([new THREE.BoxGeometry(9.4, 1.5, 3).rotateZ(-s * 0.12).rotateY(-s * 0.18).translate(s * 7.6, DK + 4.2, 45), S4], 0.3), [new THREE.BoxGeometry(7, 1.2, 1.2).rotateZ(-s * 0.12).rotateY(-s * 0.18).translate(s * 7.4, DK + 2.9, 46.5), W1, 'hot'],
     rod(2.1, 2.1, 1.6, s * 20.6, DK - 0.2, 47.4, DARK, 12), rod(1.6, 1.6, 0.3, s * 20.6, DK - 0.2, 48.9, W1, 12).concat('lamp'),
     ...rim(box(3.4, 2.2, 6, s * 17.6, DK + 0.8, 40, S3), 0.25)]));
-  /* its front, by `front`: beast (tusks, a jaw of teeth), grille (a furnace's mouth behind bars), plough (a blade), plain (armour with spare links) */
+  /* its front, by `front`: plough (a blade, the standard), beast (tusks, a jaw of teeth), grille (a furnace's mouth behind bars), plain (armour with spare links) */
   const slope = L => L.map(([g, c, f]) => [g.rotateX(0.68).translate(0, 10.9, 52.9), c, f]);
   if (front !== 'plain') { const P = [[26, 2, 5.6], [36, 2.4, 6.4], [45, 2.2, 5.2], [51, 1.9, 0.6], [57, 1.3, -5.4]].slice(0, front === 'beast' ? 5 : 3); if (front !== 'beast') P.push([48.6, 1.4, 2.4]);
     add(...rim(skin(P.map(([z, w, h]) => [[w, h - 2], [w * 0.5, h], [-w * 0.5, h], [-w, h - 2], [-w * 0.8, h - 4.4], [w * 0.8, h - 4.4]].map(([a, b]) => [a, DK - 0.3 + b, z])), (i, k) => k === 1 ? (front === 'beast' ? BONE : IRON) : k === 0 || k === 2 ? S3 : S4, 0.3), 0.3)); }
