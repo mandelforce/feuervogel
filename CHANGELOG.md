@@ -1,6 +1,12 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Three.js demo, much less work for the graphics chip (owner: "The performance is pretty bad on an iphone 18 pro. Framerate goes down to 15"). A frame of open sea at a phone's size, drawn in software: 987 ms before, 288 ms now (705 ms with the painted sea).
+  - **The sea** is drawn into a picture of its own, one pixel for each point of the screen at most, and laid on the water plane; its noise is read from a small texture instead of worked out; the foam's lace and the bed only where they can be seen.
+  - **The sea bed** under the opaque sea is no longer drawn, the enemies' atlas (4 MB) is sent to the graphics chip only when something wears it, the carrier's deck every other frame. Four blast lights instead of six.
+  - **The quality** (Picture, "Quality": AUTO, HIGH, MEDIUM, LOW; `?quality=`): AUTO draws fewer pixels, and at the last step no bloom, where the frame rate stays under 50. A phone's low power mode (30 frames a second whatever is drawn) is told apart and keeps its quality.
+  - **The FPS line** also shows the picture's size, the quality and the milliseconds the processor takes for a frame.
+  - **Tests:** `tests/threejs-demo.mjs` (now 67 checks) checks the quality's steps and that the bed is left out.
 - Three.js demo, a new sea for level 1 (owner: "I like the clear shallows style but we would need a version for day of northern hemisphere ... some more waves and is less tropical", then "This is good for level 1. The northern wind should indeed come for the boss fight"). Before, the waves were the game's painted ones on the sea bed, still, under a thin tinted sheet.
   - **The water** (`demos/threejs/water.js`): clear, bottle green over shingle and weed near the shore, cool blue further out, a swell in one wind direction that turns to the coast and breaks there. The scene's shadows, blast lights and fog fall on it.
   - **The wind:** a light breeze through the level; when the Iron Leviathan comes it freshens over 10 seconds, with a taller swell and whitecaps, and falls again once the boss is beaten. The Shadow Wing does not raise it.
