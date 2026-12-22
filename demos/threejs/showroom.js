@@ -154,6 +154,11 @@ export default function showroom(api) {
         const e = api.B.fortress(), o = api.colossus(e); api.playRoot.remove(o.grp); let t0 = 0;
         return { obj: o.grp, anim: t => { e.bp.forEach((p, i) => { p.a = Math.PI / 2 + Math.sin(t * 0.35 + i * 1.1) * (p.k === 'core' ? 0.8 : 1.2); }); e.fort.hp = 0.5 + 0.5 * Math.cos(t * 0.3); api.colossusGuns(o, e); api.fortBelts(o, 0, Math.min(0.1, Math.max(0, t - t0)) * 16, 0, 0); t0 = t; } };
       } },
+    { key: 'hammer', group: 'BOSSES', name: 'NIGHT HAMMER', note: 'Level 3\'s boss: a supergun on two railway tracks. Its barrel is the shaft of a hammer, the muzzle brake its head. Rings round the barrel light up one after another as it winds up a shot; two searchlights look for you; behind it a wagon of shells as tall as a man, and more on their way to the breech.',
+      make: () => {
+        const e = api.B.hammer(), o = api.hammer(e); api.playRoot.remove(o.grp);
+        return { obj: o.grp, anim: t => { const c = t % 7; e.bp.forEach((p, i) => { p.a = Math.PI / 2 + Math.sin(t * 0.35 + i * 1.1) * (p.k === 'core' ? 0.35 : 1.2); }); e.rail.heat = c > 3 && c < 5.5 ? (c - 3) / 2.5 : 0; api.hammerGuns(o, e); o.core.slide.position.x = c > 5.5 ? -9 * Math.exp(-(c - 5.5) * 3) : -e.rail.heat; } };
+      } },
   ];
 
   /* ---------- the list */
