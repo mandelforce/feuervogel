@@ -6,12 +6,16 @@
      FV3B.ui()           what the in-game UI shows (hud.js); FV3B.confirm() answers its screens, FV3B.resume() starts GET READY
      FV3B.drawAtlas(A)   every enemy and boss drawn by the game's own drawEnemy / drawBoss into the 3D page's atlas canvas, each in its slot
      FV3B.drawOverlay(A, ox, oy)   the shots, the enemy bullets and the pickups, drawn by the game's own code (cut from renderMain), over a W x H window
+     FV3B.hunt(kind, side)   level 1's hunting tanks ('side', 'rear', 'break': out of a convoy; side -1 or 1); FV3B.hunters() lists them
+     FV3B.dive(kind)         planes that dive from high above ('peel', 'side', 'rear'); FV3B.divers() lists them
+     FV3B.fleet(kind, side)  level 1's ships under way in formation ('line', 'wedge', 'chase', 'escort'); FV3B.fleets() lists the ships that steer
+     FV3B.traffic            the traffic: vehicles that brake, give way, pass over each other or crash (TRAFFIC, every level); FV3B.clipList() names any that overlap
      FV3B.events         what happened since the last read: explosions (boom), ground damage, the Nova, splashes, a boat sunk (sink)
    The game's own drawing is switched off (render does nothing): the 3D page draws. Saves stay in memory (sandboxStore, as the lighting demo).
    The game's file is not changed. */
 (() => {
 if (window.FV3B) return;
-const B = window.FV3B = { god: false, events: [], warn: [] };
+const B = window.FV3B = { god: false, auto: true, /* (auto: this page's own attacks, HUNT, DIVE and SAIL below, come by themselves; the tests switch them off to stage one) */ events: [], warn: [] };
 
 /* the demo must not touch a player's saves: on the game's own site it shares their storage */
 (function sandboxStore() {
@@ -54,7 +58,7 @@ B.start = level => {
 B.step = () => {
   if (app.state !== 'play' && app.state !== 'over') return app.state;
   if (app.paused) { app.paused = false; app.blurPaused = false; }
-  update(); acc = -1e15;
+  update(); if (B.auto) { huntTick(); diveTick(); sailTick(); } trafficTick(); acc = -1e15;
   return app.state;
 };
 /* Enter, a click or a tap while the game waits for one: the results, the congratulations, the continue countdown, game over. False: it was not waiting */
@@ -168,7 +172,7 @@ B.info = () => {
   const S = run.sortie, p = player;
   return {
     gf, state: app.state, W, H, scroll: world.scroll, cam: VF.on ? vfCam() : 0,
-    level: S ? S.level : 0, tod: (S && S.timeOfDay) || 'day', night: !!(S && S.timeOfDay === 'night') || (world.nightF || 0) > 0.5,
+    level: S ? S.level : 0, tod: (S && S.timeOfDay) || 'day', night: S ? S.timeOfDay === 'night' : (world.nightF || 0) > 0.5, /* (a level's own time of day: nightF still holds the dark of the level before) */
     results: !!(app.results || app.congrats), score: run.score, lives: run.lives, bombs: run.bombs,
     boss: world.enemies.some(e => e.type === 'boss' && !e.dying),
     p: p ? { x: p.x, y: p.y, dead: !!p.dead, inv: p.inv | 0, out: !!p.out, alt: p.alt === undefined ? 1 : p.alt, deck: !!p.deck } : null,
@@ -178,6 +182,10 @@ B.info = () => {
 B.CH = CH;
 B.chunk = p => world.chunks.get(p) || null;
 B.chunkInfo = p => world.chunkInfo.get(p) || null;
+/* the older ground's lines at a row: the road's middle and half width, the rails (a level plan has its own, in its terrain kinds) */
+B.lines = wy => ({ road: roadX(wy), half: roadHalf(wy), rails: info(-Math.floor(wy / CH)).rails });
+/* the older farmland's field at a place: its number, or null where no field is */
+B.field = (x, wy) => { x = Math.floor(x); wy = Math.floor(wy); if (themeAtWy(wy) !== 0) return null; const P = parcel(x, wy); return P.meadow || nearRiver(x, wy) || terrainType(x, wy) !== 'field' ? null : P.key; };
 B.genP = () => world.genP;
 B.plan = () => { const S = run.sortie; return S && S.plan ? { plan: S.plan, planY0: S.planY0 } : null; };
 
@@ -209,7 +217,7 @@ B.drawAtlas = A => {
       try { if (boss) drawBoss(e); else drawEnemy(e); } catch (err) { if (B.warn.length < 20) B.warn.push(e.type + ': ' + err.message); }
       for (const p of hid) p.off = false;
       A.restore();
-      out.push({ id: e.__fv, type: e.type, x: e.x, y: e.y, wy: e.y - world.scroll, sx, sy, s, boss, ground: !!e.ground, surface: !!e.surface, air: boss ? !!e.air && e.phase !== 'parked' && e.phase !== 'spool' : !e.ground && !e.surface, dying: !!e.dying, hw: e.hw, hh: e.hh, hd, onCv: e.type === 'cgun' ? 'gun' : e.type === 'cparked' || e.type === 'cfighter' ? 'deck' : null, cvAir: e.type === 'cfighter' ? e.air || 0 : 0, ga: e.ga || 0, cd: e.cd || 0, hit: e.hit || 0, plane: planeOf(e), h: headOf(e), bank: e.bank || 0, k: e.k || 1, crash: e.crash ? (e.ct || 0) : -1, tank: tankOf(e), car: carOf(e), up: !!e.up, ang: e.ang || 0, hdT: e.hd || 0, ta: e.ta === undefined ? e.hd || 0 : e.ta, moving: !!e.moving, turDead: !!e.turDead, rv: RVS.has(e.type) ? e.type : null, bp: boss && e.kind === 'ship' ? e.parts.filter(p => p.k === 'main' || p.k === 'aa').map(p => ({ k: p.k, x: p.bx === undefined ? p.ox : p.bx, y: p.by === undefined ? p.oy : p.by, a: p.ang || 0, dead: !!p.dead, hit: p.hit > 0, off: !!p.off })) : null, boat: BOATS.has(e.type) ? e.type : null, bh: e.rv && e.hd !== undefined ? e.hd : PI / 2, tb: e.tb || 0, st: e.st || '', stT: e.stT || 0, mother: !!e.mother, def: defOf(e), gas: e.gas ? e.gas.slice() : null, rc: e.rc ? (Array.isArray(e.rc) ? e.rc.slice() : e.rc) : 0, rot: e.rot || 0, ba: e.ba === undefined ? PI / 2 : e.ba, off: !!(e.off && e.off > 60), empty: !!e.empty, rocket: !!e.rocket });
+      out.push({ id: e.__fv, type: e.type, x: e.x, y: e.y, wy: e.y - world.scroll, sx, sy, s, boss, ground: !!e.ground, surface: !!e.surface, air: boss ? !!e.air && e.phase !== 'parked' && e.phase !== 'spool' : !e.ground && !e.surface, dying: !!e.dying, hw: e.hw, hh: e.hh, hd, onCv: e.type === 'cgun' ? 'gun' : e.type === 'cparked' || e.type === 'cfighter' ? 'deck' : null, cvAir: e.type === 'cfighter' ? e.air || 0 : 0, ga: e.ga || 0, cd: e.cd || 0, hit: e.hit || 0, plane: planeOf(e), h: headOf(e), bank: e.bank || 0, k: e.k || 1, crash: e.crash ? (e.ct || 0) : -1, tank: tankOf(e), hunt: e.hunt ? e.hunt.aim : -1, car: carOf(e), up: !!e.up, ang: e.ang || 0, hdT: e.hd || 0, ta: e.ta === undefined ? e.hd || 0 : e.ta, moving: !!e.moving, turDead: !!e.turDead, rv: RVS.has(e.type) ? e.type : null, bp: boss && e.kind === 'ship' ? e.parts.filter(p => p.k === 'main' || p.k === 'aa').map(p => ({ k: p.k, x: p.bx === undefined ? p.ox : p.bx, y: p.by === undefined ? p.oy : p.by, a: p.ang || 0, dead: !!p.dead, hit: p.hit > 0, off: !!p.off })) : null, boat: BOATS.has(e.type) ? e.type : null, bh: (e.rv || e.sail) && e.hd !== undefined ? e.hd : PI / 2, dv: e.dive ? { a: e.dive.a, p: e.dive.p, r: e.dive.r, g: e.dive.g } : null, z: planeOf(e) || e.type === 'wing' ? heightOf(e) : 0, evade: e.liftV || 0, tb: e.tb || 0, st: e.st || '', stT: e.stT || 0, mother: !!e.mother, def: defOf(e), gas: e.gas ? e.gas.slice() : null, rc: e.rc ? (Array.isArray(e.rc) ? e.rc.slice() : e.rc) : 0, rot: e.rot || 0, ba: e.ba === undefined ? PI / 2 : e.ba, off: !!(e.off && e.off > 60), empty: !!e.empty, rocket: !!e.rocket });
     }
   } finally { ctx = keep; W = keepW; }
   return out;
@@ -232,7 +240,7 @@ B.drawOverlay = (A, ox, oy) => {
   const keep = ctx, keepW = W; ctx = A; W = VF.on ? VF.W : W;
   try { A.save(); A.setTransform(1, 0, 0, 1, ox, oy); A.imageSmoothingEnabled = false; overlayFn(); if (app.state === 'over') drawFlyby(); /* (game over: the wreck's orb, the squadron) */ }
   catch (err) { if (B.warn.length < 20) B.warn.push('overlay: ' + err.message); }
-  finally { A.restore(); ctx = keep; W = keepW; }
+  try { huntMarks(A); } finally { A.restore(); ctx = keep; W = keepW; }
 };
 /* the showroom (main.js ?showroom): the level's boss, spawned by the game's own spawnBoss and drawn by drawBoss into slot (sx, sy, s) of
    the 3D page's atlas, then taken out of the run again (nothing steps it); and the carrier's deck at its starting scale */
@@ -247,5 +255,350 @@ B.bossArt = (A, sx, sy, s) => {
   finally { ctx = keep; W = keepW; }
   return { id: -1, kind: e.kind, sx, sy, s, hd: 0, x: e.x, y: e.y, bp: e.kind === 'ship' ? e.parts.filter(p => p.k === 'main' || p.k === 'aa').map(p => ({ k: p.k, x: p.ox, y: p.oy, a: p.ang === undefined ? PI / 2 : p.ang, dead: false, hit: false, off: false })) : null };
 };
+/* the hunting tanks (this page only, level 1): a tank leaves its convoy, or one drives in from the side or from behind, takes a place beside or
+   behind the ship, keeps up with it over the fields and fires a few shells, then falls back. Fair play: at most HUNT.max at a time, an arrow at the
+   screen's edge before one comes in, a glow at the muzzle for HUNT.aim frames before each shell (after that the turret hardly turns),
+   slower shells from behind, none from closer than HUNT.near. The timetable's own tanks are placed as ever. */
+const HUNT = { max: 2, v: 0.85, aim: 42, near: 48, far: 200, gap: [600, 900], shots: 3, life: 700 };
+let huntAt = 0, huntN = 0;
+const hunters = () => world.enemies.filter(e => e.hunt && !e.dead);
+function huntFree(x, wy) {
+  const cx = clamp(x, 2, W - 3), t = terrainType(Math.floor(cx), Math.floor(wy));
+  return !WATER.has(t) && t !== 'roof' && !critterHouse(cx, wy, 9) && !inTent(cx, wy, 8) && !inStation(cx, wy, 8);
+}
+const huntClear = (x, wy) => [[0, 0], [-8, 0], [8, 0], [0, -9], [0, 9]].every(([a, b]) => huntFree(x + a, wy + b));
+const huntSeen = e => { const c = vfCam(); return e.x > c + 5 && e.x < c + SW - 5 && e.y > 8 && e.y < H - 10; };
+function huntStep(e) {
+  const h = e.hunt, s = hasT() ? nearShip(e.x, e.y) : null, cam = vfCam(); h.t++;
+  if (!h.leave && (!s || e.turDead || h.shots <= 0 || h.t > HUNT.life || h.stuck > 150 || world.enemies.some(o => o.type === 'boss'))) { h.leave = true; h.aim = 0; }
+  /* where it wants to be on the screen, and the way over the ground there (holding its place takes the scroll's speed) */
+  let vx = 0, vy = 0;
+  if (h.leave) { if (h.kind !== 'rear') vx = h.side * 0.3; }
+  else {
+    let gx = s.x + h.side * (h.kind === 'rear' ? 34 : 78), gy = h.kind === 'rear' ? Math.min(s.y + 95, H - 26) : clamp(s.y - 10, 50, H - 60);
+    if (gx < cam + 16 || gx > cam + SW - 16) { h.side = -h.side; gx = s.x + h.side * (h.kind === 'rear' ? 34 : 78); }
+    vx = (clamp(gx, cam + 16, cam + SW - 16) - e.x) * 0.04; vy = (gy - e.y) * 0.04 - world.scrollV;
+  }
+  const v = Math.min(HUNT.v, Math.hypot(vx, vy)); e.moving = false;
+  if (v > 0.08) {
+    const want = Math.atan2(vy, vx); let a = null;
+    for (const o of [0, 0.4, 0.8, 1.2, 1.7]) { for (const sg of o ? [h.turn, -h.turn] : [1]) { const q = want + o * sg, c = Math.cos(q), n = Math.sin(q); if ([10, 19, 28].every(l => huntFree(e.wx + c * l, e.wy + n * l)) && !blockedMove(e, c * v, n * v)) { a = q; if (o) h.turn = sg; break; } } if (a !== null) break; }
+    if (a !== null) {
+      const d = angDiff(e.hd, a); e.hd += clamp(d, -0.05, 0.05);
+      const k = v * clamp(1.4 - Math.abs(d), 0, 1), mx = Math.cos(e.hd) * k, my = Math.sin(e.hd) * k; /* (it turns on its tracks first, then drives the way it points) */
+      if (k > 0.02 && huntFree(e.wx + Math.cos(e.hd) * 11, e.wy + Math.sin(e.hd) * 11) && (huntFree(e.wx + mx, e.wy + my) || !huntFree(e.wx, e.wy)) && !blockedMove(e, mx, my)) { e.wx += mx; e.wy += my; e.moving = true; h.stuck = 0; }
+      else if (Math.abs(d) < 0.3) h.stuck++;
+    } else h.stuck++;
+  }
+  groundPos(e);
+  if (!s || h.leave || e.turDead) return;
+  const to = aim(e.x, e.y), off = angDiff(e.ta, to), far = Math.hypot(s.x - e.x, s.y - e.y), ok = huntSeen(e) && far > HUNT.near && far < HUNT.far;
+  e.ta += clamp(off, h.aim ? -0.012 : -0.05, h.aim ? 0.012 : 0.05);
+  if (h.aim) {
+    if (!ok) { h.aim = 0; h.cd = 30; return; }
+    if (--h.aim > 0) return;
+    h.cd = Math.round(rnd(95, 140) * fireSlow()); h.shots--;
+    const bx = e.x + Math.cos(e.ta) * 14, by = e.y + Math.sin(e.ta) * 14;
+    eshot(bx, by, e.ta, bspeed() * (h.kind === 'rear' ? 0.85 : 1), 'shell'); flash(bx, by, 3); smokePuff(bx, by); sfx('cannon');
+  } else if (h.cd > 0) h.cd--;
+  else if (ok && Math.abs(off) < 0.12 && volleyOK(1)) h.aim = HUNT.aim;
+}
+{ const real = ENT.tank.update; ENT.tank.update = function (e) { return e.hunt ? huntStep(e) : real.apply(this, arguments); }; }
+const newHunt = (kind, side) => ({ kind, side, turn: 1, t: 0, cd: 40, aim: 0, shots: HUNT.shots, stuck: 0, leave: false });
+/* one more hunter of a kind; false: no place for it now */
+B.hunt = (kind, side) => {
+  if (!player || player.dead) return false;
+  const cam = vfCam(), sc = Math.floor(world.scroll);
+  if (kind === 'break') {
+    const e = world.enemies.filter(e => e.type === 'tank' && e.road && !e.hunt && !e.drill && !e.buechse && !e.toRoad && !e.enc && !e.dead && !e.turDead && e.y > 20 && e.y < H * 0.75 && e.x > cam + 5 && e.x < cam + SW - 5 && huntClear(e.wx, e.wy))
+      .sort((a, b) => Math.abs(a.y - player.y) - Math.abs(b.y - player.y))[0];
+    if (!e) return false;
+    e.road = false; e.hunt = newHunt('break', side); return true;
+  }
+  const spots = kind === 'rear' ? [0, 24, -24, 48, -48, 72, -72].map(d => [clamp(player.x + side * 34 + d, cam + 16, cam + SW - 16), H + 24]) : [0, 24, -24, 48, -48, 72].map(d => [side < 0 ? cam - 34 : cam + SW + 34, clamp(player.y + 20 + d, 40, H - 40)]);
+  for (const [x, y] of spots) {
+    const wy = y - sc; if (!huntClear(x, wy) || !placeOK(x, wy, 16)) continue;
+    const hd = kind === 'rear' ? -PI / 2 : side < 0 ? 0 : PI; if (![14, 28, 42].every(l => huntFree(x + Math.cos(hd) * l, wy + Math.sin(hd) * l))) continue;
+    world.enemies.push(G('tank', x, wy, tankStats({ v: 0, hd, ta: hd, hunt: newHunt(kind, side) }))); sfx('horn');
+    return true;
+  }
+  return false;
+};
+function huntTick() {
+  const S = run.sortie; if (!S || S.level !== 1 || app.state !== 'play' || app.results || app.congrats || app.cont > 0 || app.resumeT > 0 || world.quiet || !player || player.dead || flyLow()) return;
+  if (huntAt > gf + HUNT.gap[1] || huntAt < gf - 60) huntAt = gf + 60; /* (a new run, or a long wait) */
+  if (gf < huntAt) return;
+  huntAt = gf + 40;
+  if (hunters().length >= HUNT.max || world.scrollV < 0.2 || world.enemies.some(e => e.type === 'boss')) return;
+  const kinds = ['break', 'side', 'rear'], side = player.x - vfCam() > SW / 2 ? -1 : 1;
+  for (let i = 0; i < 3; i++) { const k = kinds[(huntN + i) % 3], sd = Math.random() < 0.7 ? side : -side; if (B.hunt(k, sd) || B.hunt(k, -sd)) { huntN = (huntN + i + 1) % 3; huntAt = gf + rnd(HUNT.gap[0], HUNT.gap[1]) | 0; return; } }
+}
+/* the arrow at the screen's edge while a hunter is still outside */
+function huntMarks(A) {
+  if (app.state !== 'play') return;
+  const cam = vfCam();
+  for (const e of hunters()) {
+    if (e.hunt.leave || e.hunt.kind === 'break' || (gf >> 3) % 2) continue;
+    const below = e.y > H - 4, L = e.x < cam + 4, R = e.x > cam + SW - 4; if (!below && !L && !R) continue;
+    A.save(); A.translate(Math.round(clamp(e.x, cam + 12, cam + SW - 12)), Math.round(clamp(e.y, 20, H - 14))); A.rotate(below ? -PI / 2 : L ? 0 : PI);
+    for (const [c, g] of [['#1a0a10', 1], ['#ff5040', 0]]) { A.fillStyle = c; for (let i = -g; i < 6 + g; i++) A.fillRect(i - 3, -(5 - i) - g, 1, Math.max(1, (5 - i) * 2 + 1) + 2 * g); }
+    A.restore();
+  }
+}
+B.hunters = () => hunters().map(e => ({ id: e.rs0, kind: e.hunt.kind, side: e.hunt.side, t: e.hunt.t, aim: e.hunt.aim, shots: e.hunt.shots, leave: e.hunt.leave, stuck: e.hunt.stuck, x: e.x, y: e.y, wy: e.wy, hd: e.hd, moving: !!e.moving }));
+
+/* the diving planes (this page only): fighters cross high above, roll over one after another and dive on the ship, fire a short burst, pull out in a hard
+   bank and climb away. peel: an echelon from the top; side: a pair from both sides, crossing; rear: a pair overtakes high overhead, then half a loop
+   down (a split-S) brings them back head-on. Each has a height above the ship's (a), its nose down (p), its roll (r). Fair play: while high they can
+   neither be shot nor touch the ship, and do not fire; a falling whistle as one goes over; the dive passes beside where the ship was; one burst each. */
+const DIVE = { high: 150, low: 42, touch: 12, gap: [620, 960], shots: 3 };
+let diveAt = 0, diveN = 0;
+const divers = () => world.enemies.filter(e => e.dive && !e.dead);
+const diveWhistle = () => { if (!muted && actx) tone(1500, 1.1, 'sine', 0.035, 520); };
+const ease = (v, to, k) => v + (to - v) * k;
+function diveStep(e) {
+  const d = e.dive, s = hasT() ? nearShip(e.x, e.y) : null; d.t++; d.g = 0;
+  const go = st => { d.st = st; d.t = 0; };
+  if (!s && d.st !== 'out') go('out');
+  if (d.st === 'high') {
+    d.r = ease(d.r, 0, 0.1); d.p = ease(d.p, 0, 0.1); e.v = d.v0;
+    if (d.kind === 'rear' ? e.y < s.y - 95 || e.y < 60 : d.t > d.wait) { go(d.kind === 'rear' ? 'flip' : 'over'); diveWhistle(); }
+  } else if (d.st === 'flip') { /* on its back, then half a loop down: heading and height come out of the loop */
+    d.r = PI * Math.min(1, d.t / 22); if (d.t >= 22) go('loop');
+  } else if (d.st === 'loop') {
+    const w = 0.042, R = d.a0 / 2; d.p = Math.min(PI, d.t * w); d.a = R * (1 + Math.cos(d.p)); d.g = 1; e.v = R * w;
+    e.x += Math.cos(e.h) * e.v * Math.cos(d.p); e.y += Math.sin(e.h) * e.v * Math.cos(d.p);
+    if (d.p >= PI) { e.h += PI; d.p = 0; d.r = 0; d.a = 0; e.v = 2.1; go('dive'); }
+  } else if (d.st === 'over') { /* it rolls on its wing and drops its nose, turning towards the ship */
+    const k = Math.min(1, d.t / 26); d.r = d.side * 2.1 * Math.sin(k * PI * 0.62); d.p = 0.95 * k * k; e.h += clamp(angDiff(e.h, aim(e.x, e.y)), -0.05, 0.05); d.g = 1;
+    if (k >= 1) go('dive');
+  } else if (d.st === 'dive') {
+    if (d.t === 1) { d.tx = s.x + d.side * 26; d.ty = s.y; }
+    d.tx = ease(d.tx, s.x + d.side * 26, 0.03); d.ty = ease(d.ty, s.y, 0.03);
+    const far = Math.hypot(d.tx - e.x, d.ty - e.y), left = Math.max(20, far - 85);
+    e.h += clamp(angDiff(e.h, Math.atan2(d.ty - e.y, d.tx - e.x)), -0.04, 0.04); d.r = ease(d.r, 0, 0.09); e.v = Math.min(3, e.v + 0.03);
+    d.p = ease(d.p, d.a > 3 ? clamp(Math.atan2(d.a, left), 0, 1.25) : 0, 0.16);
+    if (d.a < 14 && far > 45 && far < 210 && !d.fired && e.y > 6 && e.y < H - 20 && !vfOffScreen(e.x) && volleyOK(2)) { d.fired = true; d.burst = DIVE.shots; d.next = d.t; }
+    if (d.burst > 0 && d.t >= d.next) { d.burst--; d.next = d.t + 7; eshot(e.x, e.y, aim(e.x, e.y), bspeed() * 1.05); sfx('gun'); }
+    if (far < 34 || d.t > 150 || Math.abs(angDiff(e.h, Math.atan2(d.ty - e.y, d.tx - e.x))) > 1.3) go('out');
+  } else { /* out: the hard pull, a steep bank, and up */
+    const k = Math.min(1, d.t / 24); d.p = ease(d.p, d.t < 10 ? 0 : -0.62, 0.09); d.r = ease(d.r, d.t < 60 ? d.side * 1.25 : 0, 0.12); e.h += d.t < 60 ? d.side * 0.03 * k : 0; e.v = ease(e.v, 2.5, 0.03); d.g = d.t < 46 ? 1 : 0;
+  }
+  if (d.st !== 'loop') { const c = Math.cos(d.p); e.x += Math.cos(e.h) * e.v * c; e.y += Math.sin(e.h) * e.v * c; d.a = Math.max(0, d.a - Math.sin(d.p) * e.v * (d.st === 'dive' ? 1.25 : 1)); }
+  e.untarget = d.a > DIVE.low; e.ghost = d.a > DIVE.touch;
+  const c = VF.on ? vfCam() : 0; if (d.t > 700 || (d.st === 'out' && (d.a > 170 || e.x < c - 70 || e.x > c + SW + 70 || e.y < -70 || e.y > H + 70))) e.dead = true;
+}
+{ const real = ENT.fighter.update; ENT.fighter.update = function (e) { if (e.dive && !e.crash) return diveStep(e); if (e.crash) { e.untarget = false; if (e.dive) e.dive.g = 0; } return real.apply(this, arguments); }; }
+function newDiver(kind, x, y, h, v, side, wait) {
+  const e = mkFighter(x, y, h, v, { turn: 0, boom: false, fireAt: -1, far: 260, untarget: true, ghost: true }); e.fireAt = -1; e.boom = false;
+  e.dive = { kind, st: 'high', t: 0, a: DIVE.high, a0: DIVE.high, p: 0, r: 0, g: 0, v0: v, side, wait, fired: false, burst: 0, next: 0 }; world.enemies.push(e); return e;
+}
+B.dive = kind => {
+  if (!player || player.dead) return false;
+  const cam = VF.on ? vfCam() : 0, sd = player.x - cam > SW / 2 ? -1 : 1;
+  if (kind === 'peel') { const n = 3 + (Math.random() < 0.4 ? 1 : 0), x0 = cam + SW / 2 + sd * 8; for (let i = 0; i < n; i++) newDiver(kind, x0 + sd * i * 26, /* (the one nearest to the ship goes first, so none cuts under the others) */ -40 - i * 20, PI / 2, 1.7, sd * (i % 2 ? -1 : 1), 66 + i * 34); }
+  else if (kind === 'side') for (const q of [-1, 1]) newDiver(kind, q < 0 ? cam - 60 : cam + SW + 60, clamp(player.y - 150, 20, H * 0.4), q < 0 ? 0.12 : PI - 0.12, 1.7, q, q < 0 ? 38 : 54);
+  else for (const q of [-1, 1]) newDiver(kind, clamp(player.x + q * 44, cam + 20, cam + SW - 20), H + 60 + (q > 0 ? 34 : 0), -PI / 2, 2.6, q, 0);
+  return true;
+};
+function diveTick() {
+  if (!run.sortie || app.state !== 'play' || app.results || app.congrats || app.cont > 0 || app.resumeT > 0 || world.quiet || !player || player.dead || flyLow()) return;
+  if (diveAt > gf + DIVE.gap[1] || diveAt < gf - 60) diveAt = gf + 420; /* (a new run, or a long wait) */
+  if (gf < diveAt) return;
+  diveAt = gf + 40;
+  if (world.enemies.some(e => e.type === 'boss' || e.type === 'wing' || e.dive) || world.enemies.reduce((n, e) => n + (!e.ground && !e.surface && !e.dead ? 1 : 0), 0) > 7) return;
+  if (B.dive(['peel', 'side', 'rear'][diveN % 3])) { diveN++; diveAt = gf + rnd(DIVE.gap[0], DIVE.gap[1]) | 0; }
+}
+B.divers = () => divers().map(e => ({ id: e.rs0, kind: e.dive.kind, st: e.dive.st, a: e.dive.a, p: e.dive.p, r: e.dive.r, x: e.x, y: e.y, h: e.h, fired: e.dive.fired, safe: !!e.untarget, ghost: !!e.ghost }));
+
+/* the ships under way (this page only, level 1's sea): PT boats and destroyers steer a course of their own instead of only coming down the screen, and come in
+   formation from the sides, the top and from behind. line: line astern across the screen, weaving; wedge: a V from the top that turns together and
+   crosses; chase: from behind, past the ship, then across its bows; escort: a destroyer broadside on with a PT boat either side. A ship turns at its own rate, keeps
+   its place on the leader, keeps off the land and the others; its guns, its hit box and its turret's blast turn with it. Of the ships the timetable
+   sends, more than half take a slanting course too. */
+const SAIL = { gap: [700, 1000], pt: { v: 0.75, turn: 0.022, L: 14, B: 5 }, destroyer: { v: 0.38, turn: 0.006, L: 36, B: 12 } };
+let sailAt = 0, sailN = 0;
+const sailors = () => world.enemies.filter(e => e.sail && !e.dead);
+const wetAt = (x, wy) => terrainType(Math.floor(clamp(x, 2, W - 3)), Math.floor(wy)) === 'sea';
+const seaAhead = (e, h, L) => { const c = Math.cos(h), s = Math.sin(h); for (const k of [L + 6, L + 20, L + 36]) if (!wetAt(e.wx + c * k, e.wy + s * k) || !wetAt(e.wx + c * k - s * 9, e.wy + s * k + c * 9) || !wetAt(e.wx + c * k + s * 9, e.wy + s * k - c * 9)) return false; return true; };
+function sailBox(e) { const K = SAIL[e.type], c = Math.abs(Math.cos(e.hd)), s = Math.abs(Math.sin(e.hd)); e.hw = c * K.L + s * K.B; e.hh = s * K.L + c * K.B; }
+function sailStep(e) {
+  const S = e.sail, K = SAIL[e.type]; S.t++;
+  if (S.lead && (S.lead.dead || S.lead.dying)) { S.lead = null; S.h = e.hd; S.legs = []; } /* (the leader gone: each holds its course) */
+  let want, v = S.v;
+  if (S.lead) {
+    const L = S.lead, c = Math.cos(L.hd), s = Math.sin(L.hd), gx = L.wx + S.ox * c - S.oy * s, gy = L.wy + S.ox * s + S.oy * c, ahead = 46; /* (it steers for a point ahead of its place; faster when behind) */
+    const dx = gx + c * ahead - e.wx, dy = gy + s * ahead - e.wy, lag = (gx - e.wx) * c + (gy - e.wy) * s; want = Math.atan2(dy, dx); v = clamp(L.sail.v + lag * 0.02, L.sail.v * 0.35, L.sail.v * 1.6);
+  } else { if (S.cross !== undefined && (S.t > 420 || (player && e.y < player.y - 55))) { S.h = S.cross; S.cross = undefined; } while (S.legs.length && S.t >= S.legs[0][0]) S.h = S.legs.shift()[1]; want = S.h + S.weave * Math.sin(S.t * 0.02); }
+  const gw = giveWay(e); if (gw) { want = e.hd + gw * 0.9; v *= 0.75; }
+  if (!seaAhead(e, e.hd, K.L)) { let a = null; for (const o of [0.5, 1, 1.5, 2.1, 2.8]) { for (const q of [S.turn, -S.turn]) if (seaAhead(e, e.hd + q * o, K.L)) { a = e.hd + q * o; S.turn = q; break; } if (a !== null) break; } if (a === null) v = 0; else { want = a; v *= 0.6; if (!S.lead) { S.h = a; S.legs = []; } } }
+  e.hd += clamp(angDiff(e.hd, want), -K.turn, K.turn);
+  const mx = Math.cos(e.hd) * v, my = Math.sin(e.hd) * v; S.go = ease(S.go, v > 0 && !blockedMove(e, mx, my) && !underFlagship(e.x + mx, e.y + my, e.hw) && !underCarrier(e.x + mx, e.y + my, e.hw, 0) ? 1 : 0, 0.08);
+  if (S.go > 0.05 && !blockedMove(e, mx * S.go, my * S.go)) { e.wx += mx * S.go; e.wy += my * S.go; }
+  groundPos(e); sailBox(e);
+  const c = Math.cos(e.hd), s = Math.sin(e.hd), cam = VF.on ? vfCam() : 0, near = e.x > cam + 4 && e.x < cam + SW - 4;
+  const gun = (f, key, cd, gap, two) => { const gx = e.x + c * f, gy = e.y + s * f; if (hasT()) e[key] += clamp(angDiff(e[key], aim(gx, gy)), -0.05, 0.05);
+    if (--e[cd] <= 0 && near && canFire(e, 60)) { e[cd] = Math.round(gap * fireSlow()); const mxx = gx + Math.cos(e[key]) * (two ? 12 : 6), myy = gy + Math.sin(e[key]) * (two ? 12 : 6); if (two) { for (const q of [-0.05, 0.05]) eshot(mxx, myy, e[key] + q, bspeed()); flash(mxx, myy); sfx('cannon'); } else { eshot(mxx, myy, e[key], bspeed()); sfx('gun'); } } };
+  if (e.type === 'pt') gun(7, 'ta', 'cd', 95, false); else { gun(22, 'ta', 'cdA', 120, true); gun(-24, 'tb', 'cdB', 120, true); }
+}
+for (const t of ['pt', 'destroyer']) { const real = ENT[t].update; ENT[t].update = function (e) { return e.sail ? sailStep(e) : real.apply(this, arguments); }; }
+/* (a turret's blast is where the turret is on a turned ship) */
+{ const real = popTurretE; popTurretE = function (e) { if (!e.sail) return real.apply(this, arguments); const T = ENT[e.type], at = T.turretAt; T.turretAt = [Math.cos(e.hd) * at[1], Math.sin(e.hd) * at[1]]; try { return real.apply(this, arguments); } finally { T.turretAt = at; } }; }
+const newSail = (h, o) => Object.assign({ t: 0, h, legs: [], weave: 0, lead: null, ox: 0, oy: 0, v: 0.75, go: 1, turn: 1, fleet: 0 }, o);
+/* a formation: ships [type, ahead, abeam] round the leader (the first), which starts at screen (x, y) on heading h. False: no room there now */
+function putFleet(kind, ships, x, y, h, o) {
+  const sc = Math.floor(world.scroll), c = Math.cos(h), s = Math.sin(h), at = ships.map(([t, ox, oy]) => [t, x + ox * c - oy * s, y - sc + ox * s + oy * c, ox, oy]);
+  for (const [t, wx, wy] of at) { const K = SAIL[t]; if (![-1, -0.5, 0, 0.5, 1].every(q => wetAt(wx + c * K.L * q, wy + s * K.L * q)) || !seaAhead({ wx, wy }, h, K.L) || !placeOK(wx, wy, K.L)) return false; }
+  let lead = null; const m = hpm();
+  for (const [t, wx, wy, ox, oy] of at) {
+    const S = newSail(h, Object.assign({ kind, lead, ox, oy, fleet: sailN + 1 }, lead ? {} : o)); S.legs = lead ? [] : (o.legs || []).slice();
+    const e = t === 'pt' ? G('pt', wx, wy, { ta: h, cd: rnd(60, 130) | 0, v: 0, dx: 0, hd: h, far: 260, sail: S }) : G('destroyer', wx, wy, { hp: 50 * m, maxhp: 50 * m, ta: h, tb: h, cdA: 110, cdB: 160, v: 0, hd: h, far: 260, sail: S });
+    if (!lead) lead = e; sailBox(e); world.enemies.push(e);
+  }
+  return true;
+}
+B.fleet = (kind, side) => {
+  if (!player || player.dead) return false;
+  const cam = vfCam(), X = d => side < 0 ? cam - d : cam + SW + d, hx = side < 0 ? 0 : PI, dn = a => side < 0 ? a : PI - a; /* (side: where it comes from) */
+  const L3 = [['pt', 0, 0], ['pt', -42, 0], ['pt', -84, 0]];
+  for (const y of [70, 110, 40, 150]) {
+    if (kind === 'line' && putFleet(kind, L3, X(24), y, dn(0.05), { v: 0.8, weave: 0.35 })) return true;
+    if (kind === 'escort' && putFleet(kind, [['destroyer', 0, 0], ['pt', 8, 34], ['pt', 8, -34]], X(44), y, dn(0.06), { v: 0.5 })) return true;
+  }
+  for (const dx of [0, 40, -40, 80, -80]) {
+    const x = clamp(cam + SW / 2 + dx, 30, W - 30);
+    if (kind === 'wedge' && putFleet(kind, [['pt', 0, 0], ['pt', -26, 26], ['pt', -26, -26], ['pt', -52, 52]], x, -34, PI / 2 + side * 0.25, { v: 0.7, legs: [[120, side < 0 ? 0.1 : PI - 0.1]] })) return true;
+    if (kind === 'chase' && putFleet(kind, [['pt', 0, 0], ['pt', -30, side * -26]], clamp(cam + SW / 2 + side * (60 + dx / 2), 24, W - 24), H + 34, -PI / 2, { v: 1.15, cross: side < 0 ? -0.1 : PI + 0.1 })) return true;
+  }
+  return false;
+};
+function sailTick() {
+  const S = run.sortie; if (!S || S.level !== 1 || app.state !== 'play') return;
+  if (world.enemies.some(e => e.type === 'boss')) return;
+  /* the timetable's own ships: a slanting course for more than half of them */
+  for (const e of world.enemies) if ((e.type === 'pt' || e.type === 'destroyer') && !e.sailSeen && !e.dead) { e.sailSeen = true; if (e.sail || e.rv || e.enc || e.slip || e.homeY !== undefined || e.y > 0 || Math.random() > 0.65) continue;
+    const q = e.wx < W * 0.35 ? -1 : e.wx > W * 0.65 ? 1 : Math.random() < 0.5 ? -1 : 1, big = e.type === 'destroyer', h = PI / 2 + q * rnd(big ? 0.35 : 0.5, big ? 0.7 : 1.15); if (!seaAhead(e, h, SAIL[e.type].L)) continue;
+    e.hd = h; e.far = 200; if (big) { e.tb = e.tb || h; } e.sail = newSail(h, { kind: 'solo', v: big ? 0.32 : 0.6, weave: big ? 0 : 0.2 }); sailBox(e); }
+  if (app.results || app.congrats || app.cont > 0 || app.resumeT > 0 || world.quiet || !player || player.dead || flyLow()) return;
+  if (sailAt > gf + SAIL.gap[1] || sailAt < gf - 60) sailAt = gf + 90;
+  if (gf < sailAt) return;
+  sailAt = gf + 50;
+  if (sailors().length > 3 || world.scrollV < 0.2) return;
+  const kinds = ['line', 'wedge', 'escort', 'chase'];
+  for (let i = 0; i < 4; i++) { const k = kinds[(sailN + i) % 4], sd = Math.random() < 0.5 ? -1 : 1; if (B.fleet(k, sd) || B.fleet(k, -sd)) { sailN += i + 1; sailAt = gf + rnd(SAIL.gap[0], SAIL.gap[1]) | 0; return; } }
+}
+B.fleets = () => sailors().map(e => ({ id: e.rs0, type: e.type, kind: e.sail.kind, lead: !e.sail.lead, x: e.x, y: e.y, wy: e.wy, hd: e.hd, hw: e.hw, hh: e.hh, go: e.sail.go, fleet: e.sail.fleet }));
+
+/* the traffic (this page only): no vehicle runs through another. On the ground each brakes before it would touch the one ahead, and waits for a train that is
+   coming; ships give way in good time, the smaller to the bigger (giveWay), and stop short; a submarine stays down while a hull is over it; planes whose
+   ways cross pass one over the other (lift: a height of this page's, in steps of LIFT; the game's own rules do not see it, but a plane lifted clear cannot ram the
+   ship either). Should two touch all the same, they crash: the lighter is lost and the heavier hurt, two of about the same weight are both lost; no points for that.
+   Each type: where it moves, its weight, half its length, half its width. */
+const TRAFFIC = { moto: ['g', 1, 5, 3], staff: ['g', 2, 7, 4], acar: ['g', 3, 9.5, 5], truck: ['g', 3, 10.5, 5.5], ftruck: ['g', 3, 9.5, 5], tank: ['g', 6, 9.5, 7], htank: ['g', 8, 12, 9], loco: ['g', 60, 0, 6], boxcar: ['g', 60, 0, 6], ammocar: ['g', 60, 0, 6], flatcar: ['g', 60, 0, 6], tankcar: ['g', 60, 0, 6],
+  pt: ['s', 1, 14, 5], sub: ['s', 3, 21, 5], destroyer: ['s', 6, 36, 12], fighter: ['a', 1, 7, 9], cfighter: ['a', 1, 7, 9], pfeil: ['a', 2, 12, 12], kolibri: ['a', 2, 12, 12], heavy: ['a', 4, 11, 15], bomber: ['a', 8, 14, 24], sower: ['a', 12, 30, 44], wing: ['a', 20, 20, 50] };
+const LIFT = 15, TOUCH_Z = 5;
+B.traffic = { on: true, crashes: [], braked: 0, lifted: 0, queued: 0, left: 0, longest: 0 };
+let queueOf = null;
+/* the height of a plane above the ship's: a diving plane's own; a fighter comes down out of the sky as it enters at the top; and the lift */
+const entry = e => e.type === 'fighter' && !e.dive && !e.crash && Math.sin(e.h) > 0.3 ? clamp((70 - e.y) / 110, 0, 1) : 0;
+function heightOf(e) { const f = entry(e); return (e.dive ? e.dive.a : 46 * f * f) + (e.lift || 0); }
+const roams = e => { const T = TRAFFIC[e.type]; return T && !e.dead && !e.dying && !e.crash && !(e.type === 'sub' && (e.st === 'under' || e.st === 'break')) && !(e.type === 'cfighter' && !(e.air > 0.9)) ? T : null; };
+function boxOf(e, x, y, hd, pad = 0) {
+  const T = TRAFFIC[e.type], a = hd !== undefined ? hd : T[0] === 'a' ? headOf(e) : TRAIN_CARS.has(e.type) ? PI / 2 - (e.ang || 0) : T[0] === 's' && !e.sail && !e.rv ? PI / 2 : e.hd === undefined ? PI / 2 : e.hd;
+  return { x, y, c: Math.cos(a), s: Math.sin(a), L: (T[2] || e.hh || 13) * (e.mother ? 2 : 1) + pad, B: T[3] * (e.mother ? 2 : 1) + pad };
+}
+function boxesTouch(p, q) { /* two turned boxes: apart if any of their four sides' directions parts them */
+  const dx = q.x - p.x, dy = q.y - p.y, R = p.L + p.B + q.L + q.B; if (Math.abs(dx) > R || Math.abs(dy) > R) return false;
+  const cc = Math.abs(p.c * q.c + p.s * q.s), ss = Math.abs(p.c * q.s - p.s * q.c);
+  return Math.abs(dx * p.c + dy * p.s) < p.L + q.L * cc + q.B * ss && Math.abs(-dx * p.s + dy * p.c) < p.B + q.L * ss + q.B * cc && Math.abs(dx * q.c + dy * q.s) < q.L + p.L * cc + p.B * ss && Math.abs(-dx * q.s + dy * q.c) < q.B + p.L * ss + p.B * cc;
+}
+const seat = e => TRAFFIC[e.type][0] === 'a' ? [e.x, e.y] : [e.wx, e.wy];
+/* would e, going from (x0, y0, h0) to where it is now, run into another? A train takes the track it is about to run over as well */
+function runsInto(e, x0, y0, h0) {
+  const dom = TRAFFIC[e.type][0], now = boxOf(e, e.wx, e.wy, undefined, 1.2), was = boxOf(e, x0, y0, h0, 1.2);
+  for (const o of world.enemies) {
+    if (o === e || !roams(o) || TRAFFIC[o.type][0] !== dom || Math.abs(o.wx - e.wx) > 150 || Math.abs(o.wy - e.wy) > 260) continue;
+    const b = boxOf(o, o.wx, o.wy);
+    if (TRAIN_CARS.has(o.type) && Math.abs(o.v || 0) > 0.05) { const r = Math.min(150, Math.abs(o.v) * 75 + 10); b.L += r / 2; b.y += Math.sign(o.v) * r / 2; b.x += 0; }
+    if (!boxesTouch(now, b)) continue;
+    if (boxesTouch(boxOf(e, e.wx, e.wy), b) && !boxesTouch(boxOf(e, x0, y0, h0), b)) return true;
+    if (boxesTouch(was, b) && Math.hypot(o.wx - e.wx, o.wy - e.wy) >= Math.hypot(o.wx - x0, o.wy - y0) - 1e-6) continue; /* (already that close, and on its way out) */
+    if (boxesTouch(was, b) && TRAIN_CARS.has(o.type)) continue; /* (on the crossing already: get off it) */
+    return true;
+  }
+  return false;
+}
+for (const t in TRAFFIC) if (TRAFFIC[t][0] !== 'a' && !TRAIN_CARS.has(t) && ENT[t]) {
+  const real = ENT[t].update; ENT[t].update = function (e) {
+    if (!B.traffic.on) return real.apply(this, arguments);
+    if (t === 'sub' && e.st === 'under' && e.stT <= 61 && world.enemies.some(o => o !== e && roams(o) && TRAFFIC[o.type][0] === 's' && boxesTouch(boxOf(e, e.wx, e.wy, undefined, 10), boxOf(o, o.wx, o.wy)))) e.stT = 62;
+    const x = e.wx, y = e.wy, h = e.hd, r = real.apply(this, arguments);
+    if (!e.dead && (e.wx !== x || e.wy !== y || e.hd !== h) && roams(e) && runsInto(e, x, y, h)) {
+      e.wx = x; e.wy = y; if (runsInto(e, x, y, h)) e.hd = h; e.moving = false; B.traffic.braked++; e.brakes = (e.brakeAt >= gf - 1 ? e.brakes : 0) + 1; e.brakeAt = gf; if (e.y > 0 && e.y < H) B.traffic.longest = Math.max(B.traffic.longest, e.brakes); if (e.hunt) e.hunt.stuck++; groundPos(e); if (e.sail) sailBox(e);
+    }
+    return r; };
+}
+/* the closest two come within T frames as they go now: [when, how near] */
+function closest(p, q, T) { const dx = q.X - p.X, dy = q.Y - p.Y, vx = q.VX - p.VX, vy = q.VY - p.VY, vv = vx * vx + vy * vy, t = vv < 1e-4 ? 0 : clamp(-(dx * vx + dy * vy) / vv, 0, T); return [t, Math.hypot(dx + vx * t, dy + vy * t), vv]; }
+const track = e => e.trk && e.trk.n > 1 ? e.trk : null;
+/* a ship under way: which way to turn for one it would come too close to (0: none). The lighter gives way; of two alike, both, each to its right */
+function giveWay(e) {
+  const me = track(e); if (!me || !B.traffic.on) return 0; const T = TRAFFIC[e.type];
+  for (const o of world.enemies) { if (o === e || !roams(o) || TRAFFIC[o.type][0] !== 's' || TRAFFIC[o.type][1] < T[1]) continue; const q = track(o); if (!q) continue;
+    const [t, near, vv] = closest(me, q, 130); if (vv < 0.02 || t < 1 || near > (T[2] + TRAFFIC[o.type][2]) * 0.75 + 8) continue;
+    const s = Math.cos(e.hd) * (q.Y + q.VY * t - me.Y - me.VY * t) - Math.sin(e.hd) * (q.X + q.VX * t - me.X - me.VX * t); return Math.abs(s) < 3 ? 1 : s > 0 ? -1 : 1; }
+  return 0;
+}
+/* lost in a crash: as when it is shot, but nobody's points, medals or count */
+function crashOut(e) {
+  const kind = TRAFFIC[e.type][0]; if (kind === 's') { crushShip(e); return; }
+  const T = ENT[e.type], keep = [T.medals, T.revenge, label, run.stats.air, run.stats.kills, run.stats.ground]; e.score = 0; e.kc = true; T.medals = 0; T.revenge = 0; label = () => {};
+  try { if (e.type === 'fighter') { if (e.dive) { e.dive.g = 0; } e.lead = null; startCrash(e); boom(e.x, e.y, 9); } else fate(e, 'fs', () => killE(e)); }
+  finally { [T.medals, T.revenge, label, run.stats.air, run.stats.kills, run.stats.ground] = keep; }
+}
+{ const real = crushShipE; crushShipE = function (o) { B.events.push({ k: 'sink', id: o.__fv }); return real.apply(this, arguments); }; } /* (the 3D page sinks its model, whoever ran it down) */
+let touching = new Set(), tidN = 0, queue = [];
+/* the game puts a new vehicle in at the edge without a look at what still waits there: such a one waits outside until its place is free (or is left out, once it would appear in the picture) */
+const clearAt = e => { const b = boxOf(e, e.wx, e.wy, undefined, 3), d = TRAFFIC[e.type][0]; return !world.enemies.some(o => o !== e && roams(o) && TRAFFIC[o.type][0] === d && boxesTouch(b, boxOf(o, o.wx, o.wy))); };
+function queueTick() {
+  const sc = Math.floor(world.scroll);
+  if (queue.length) queue = queue.filter(e => { if (e.wy + sc > -8) { B.traffic.left++; return false; } if (!clearAt(e)) return true; groundPos(e); world.enemies.push(e); return false; });
+  for (let i = world.enemies.length - 1; i >= 0; i--) { const e = world.enemies[i], T = TRAFFIC[e.type]; if (!T || T[0] === 'a' || TRAIN_CARS.has(e.type) || e.trk || e.queued || e.y > -8 || !roams(e) || clearAt(e)) continue; e.queued = true; world.enemies.splice(i, 1); queue.push(e); B.traffic.queued++; }
+}
+B.clips = () => { const V = world.enemies.filter(roams), out = []; for (let i = 0; i < V.length; i++) for (let j = i + 1; j < V.length; j++) { const p = V[i], q = V[j], d = TRAFFIC[p.type][0]; if (d !== TRAFFIC[q.type][0] || (TRAIN_CARS.has(p.type) && TRAIN_CARS.has(q.type))) continue; if (d === 'a' && Math.abs(heightOf(p) - heightOf(q)) >= TOUCH_Z) continue; if (boxesTouch(boxOf(p, ...seat(p)), boxOf(q, ...seat(q)))) out.push([p, q]); } return out; };
+B.clipList = () => B.clips().map(([p, q]) => [p.type + (p.dive ? ':dive' : p.sail ? ':sail' : p.hunt ? ':hunt' : ''), q.type + (q.dive ? ':dive' : q.sail ? ':sail' : q.hunt ? ':hunt' : ''), Math.round(p.x), Math.round(p.y), p.tid, q.tid].join(' '));
+function trafficTick() {
+  if (app.state !== 'play') return;
+  if (world !== queueOf) { queueOf = world; queue = []; touching = new Set(); }
+  if (B.traffic.on) queueTick();
+  const air = [];
+  for (const e of world.enemies) { const T = roams(e); if (!T) continue; const [X, Y] = seat(e), k = e.trk; if (!e.tid) e.tid = ++tidN;
+    if (!k) e.trk = { X, Y, VX: 0, VY: 0, n: 0 }; else { const a = k.n ? 0.25 : 1; k.VX += (X - k.X - k.VX) * a; k.VY += (Y - k.Y - k.VY) * a; k.X = X; k.Y = Y; k.n++; }
+    if (T[0] === 'a') air.push(e); }
+  if (!B.traffic.on) return;
+  /* the planes: the heaviest fly on; each lighter one takes the lowest step at which nobody already placed comes near it soon */
+  air.sort((a, b) => TRAFFIC[b.type][1] - TRAFFIC[a.type][1] || a.tid - b.tid);
+  for (let i = 0; i < air.length; i++) { const e = air[i], T = TRAFFIC[e.type], base = heightOf(e) - (e.lift || 0), must = new Set(), bad = new Set(), by = []; let want = 0;
+    /* (it leaves its step only for one placed before it, and never takes a step anybody holds: so nobody swaps for nothing) */
+    if (T[1] < 20) { for (let j = 0; j < air.length; j++) { const o = air[j]; if (j === i || o.lift === undefined) continue; const Q = TRAFFIC[o.type];
+      if (Math.abs(o.x - e.x) < 80 && Math.abs(o.y - e.y) < 80 && boxesTouch(boxOf(e, e.x, e.y, undefined, 2), boxOf(o, o.x, o.y))) by.push(o);
+      const [t, near, vv] = closest(e.trk, o.trk, 60);
+      if (vv < 0.03 ? !boxesTouch(boxOf(e, e.x, e.y, undefined, 2), boxOf(o, o.x, o.y)) : near > Math.max(T[2], T[3]) + Math.max(Q[2], Q[3]) + 4) continue;
+      const oz = heightOf(o) - o.lift + o.liftTo; for (let k = 0; k < 7; k++) if (Math.abs(base + k * LIFT - oz) < LIFT - 4) { bad.add(k); if (j < i) must.add(k); } }
+      const at = Math.round((e.liftTo || 0) / LIFT); if (e.lift !== undefined && at > 0 && !must.has(at) && bad.size) want = at; else { while (bad.has(want) && want < 6) want++; if (e.lift !== undefined && at === 0 && !must.has(0)) want = 0; } }
+    want *= LIFT;
+    if (e.lift === undefined) { e.lift = e.liftTo = want; e.liftT = 0; }
+    if (want > 0) e.liftT = 24; else if (e.liftT > 0) { e.liftT--; want = e.liftTo; } /* (it stays up until the other is well clear) */
+    e.liftTo = want; const go = clamp((want - e.lift) * 0.12, -0.75, 0.75), z = base + e.lift, v = by.some(o => { const d = z - heightOf(o); return Math.abs(d + go) < 9 && Math.abs(d + go) < Math.abs(d); }) ? 0 : go; e.liftV = v; /* (never through one right above or below) */ e.lift = Math.abs(want - e.lift) < 0.05 && v ? want : e.lift + v; if (e.lift > 1) B.traffic.lifted++;
+    if (!e.dive && e.type !== 'sower') { const g = e.lift > 9; if (g !== !!e.liftG) { e.liftG = g; e.ghost = g; } } }
+  /* and those that touch now and did not before: a crash */
+  const now = new Set();
+  for (const [p, q] of B.clips()) { const key = p.tid + ',' + q.tid; now.add(key); if (touching.has(key) || p.trk.n < 2 || q.trk.n < 2) continue;
+    const a = TRAFFIC[p.type][1], b = TRAFFIC[q.type][1], [big, small, k] = a >= b ? [p, q, a / b] : [q, p, b / a];
+    B.traffic.crashes.push([gf, big.type, small.type, Math.round(small.x), Math.round(small.y)]); if (B.traffic.crashes.length > 200) B.traffic.crashes.shift();
+    crashOut(small); if (k < 1.5) crashOut(big); else if (big.hp > 1) { big.hp = Math.max(1, big.hp - TRAFFIC[small.type][1] * 4); big.hit = 4; } sfx('clunk'); }
+  touching = now;
+}
+
 B.ready = true;
 })();

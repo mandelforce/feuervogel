@@ -1,6 +1,34 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D (the Three.js demo): diving planes, ships from every side, a real submarine, ships that sink, clouds, and no vehicle runs through another (owner: "we need more interesting enemy plane attacks, planes diving down from higher up to bank on the 3D nature"; `demos/threejs/bridge.js`, DIVE, SAIL and TRAFFIC; `sea3d.js`, `haze.js`). The 2D game is not touched.
+  - **Diving planes**, every level: two to four come in high above the ship, out of reach, roll over and dive to its height (peeling off one by one, from the side, or from behind with half a loop), fire one burst and climb away banking. One attack every 10 to 16 seconds, none once a boss is there. Ordinary fighters come down out of the sky as they enter.
+  - **Ships** on level 1 come from the left, the right, the top and from behind and sail across: in line, in a wedge, a destroyer with two boats beside it, a pair giving chase. Many of the single ones cross at a slant.
+  - **The submarine** has its own hull with tower, deck gun, planes and periscope; it dives bow first through foam, is seen as a pale shape under the water and comes up bow first.
+  - **Sinking ships** burn, list and go down by one end, the destroyer in two halves, with foam, wreckage and burning oil; before, a black silhouette.
+  - **The haze** at the top edge is half as high and made of drifting clouds.
+  - **Traffic**, every level (owner: "Make sure that all vehicles have collision detection and can't clip or run into another vehicle. If they accidentally hit another vehicle, they crash"): vehicles brake behind each other and wait for trains, ships give way to bigger ones, planes whose ways cross pass over or under each other. Those that touch all the same crash: the smaller is lost and the bigger hurt, two alike are both lost, no points for it. A vehicle the game would put on top of a waiting one waits outside the picture or is left out.
+  - **Tests:** `tests/threejs-attacks.mjs` (new); the demo test follows the new sinking.
+- Feuervogel 3D (the Three.js demo), level 1: tanks hunt the ship (owner: "Tanks should not just drive in convoys but try to get players from the side or even behind sometimes"; `demos/threejs/bridge.js`, HUNT). The 2D game is not touched.
+  - Now and then a tank leaves its convoy, or one drives in from the side or comes up from behind, takes a place beside or behind the ship, keeps up with it across the fields, fires up to three shells and falls back. They steer round water, buildings and other vehicles, and flatten a lane through the trees so they stay in sight.
+  - Fair play: two at a time, the next one 10 to 15 seconds after the last; a blinking red arrow at the edge and a horn before one comes in; the muzzle glows for 0.7 s before each shell; slower shells from behind; none from very close; none once the boss is there.
+  - **Tests:** `tests/threejs-hunt.mjs` (new).
+- Feuervogel 3D (the Three.js demo), level 1's countryside (owner: "Build all of these"; `demos/threejs/land.js`). Level 1 only; looks only, the game itself is not touched.
+  - **Streams** are blue-green water with fine ripples; before, the sea's surf covered them from bank to bank.
+  - **Hedgerows** along the fields, below a tank's height.
+  - **Tanks fell the trees** they drive over; every vehicle flattens bushes and hedges.
+  - **Trees** in two crown shapes with trunks and now and then a poplar, each its own size and green.
+  - **By the road:** telegraph poles with wires, stretches of fence, dust behind moving vehicles; stooks and haystacks on the wheat.
+  - **Gentle hills** in the meadows; flat at the water, along the railway and on the island with the airbase. Buildings and plants of level 1 now stand on the ground's real height (they were sunk into it).
+  - **What the fight leaves:** burnt stumps, craters, and broken walls that smoke for a while where a building stood (at most 160, 48 and 10 smoking).
+  - **Cost** against the demo before the tree fix above: 8 to 20% fewer triangles a frame over the farmland, 11% more over the island; 15 to 40 more things to draw. Building the ground in play: 6 ms at worst in one frame (4.4 before). Not measured on a phone.
+  - **Fix:** level 1 started after the night level 3 was drawn at night.
+  - **Tests:** `tests/threejs-demo.mjs` (now 81 checks) checks all of these but the hills and the dust.
+- Feuervogel 3D (the Three.js demo), level 1's trees (owner: "Level 1 has many trees that obstruct tanks too often, streets need to have less trees right next to them. Small bushes are okay").
+  - **The cause:** the demo grew extra trees on every dark green pixel, so the open meadows became a closed wood: about 16,900 trees over the level. Now it has the trees the game itself has, about 1,900: open meadows, clumps, the wood and the forest. The other levels are as they were.
+  - **Roads and the railway:** no tall crown within a tank's width of them; a tree there is a low bush. Of 417 looks at a tank or road vehicle over the level, 404 had a crown at or over it before, none now.
+  - **Cost:** 23 to 36% fewer triangles a frame over land.
+  - **Tests:** `tests/threejs-demo.mjs` checks that no tree is added to the game's own and that only bushes stand by the road.
 - Dynamic lighting, on by default (build 1.2.6.113; owner: "We decided for the punchy lighting setup", then chose it in the game, on by default, Medium quality). The Punchy setup from `demos/lighting/`, now in the game as `LIGHT` (its own section after Ash mode). **Settings > Lighting** turns it off.
   - **What lights:** explosions (one burst of light per blast, a soft glow and a bright rim around the game's own flames, a slow-fading core, a flash and a shockwave for big ones, embers left on the ground), the player's shots in each weapon's colour and stronger with its level (the Lance and the Arc as strips of light, the super laser), muzzle flashes, hits, enemy bullets and their muzzle flashes, warnings (danger zones, mortar targets, charging guns and bosses), engines, burning wrecks, pickups, searchlights, flares and the bosses' lights, the Nova's wave, lightning, the night plan's lamps and fires. The player's fire leaves a faint glow on land, never on water. Big blasts and lightning throw a second shadow of the planes and the player. Where a generator is destroyed, the lamps of its district go dark.
   - **How:** a light buffer half the size of what the screen shows, blended in with colour dodge and a little bloom, just before `drawLocks`, so the explosions' flames, the bullets and the HUD drawn after it keep their look. No darkening of the frame. Looks only: no random streams, nothing in the snapshot.

@@ -161,15 +161,15 @@ const bt = await page.evaluate(() => {
   out.subUp = y(ids[2]); out.subUnder = y(ids[3]);
   const d = ids[1]; sf('(() => { const d = world.enemies.find(e => e.type === "destroyer" && e.hp === 999); d.hp = 0; killE(d); })()'); f.step(1); f.draw();
   const od = f.boats.get(d.__fv); out.sinking = !!(od && od.sink);
-  f.step(150); f.draw(); out.sunkY = y(d);
-  f.step(200); f.draw(); out.sunkGone = !f.boats.has(d.__fv);
+  f.step(200); f.draw(); out.sunkY = od && od.sink.parts ? Math.max(...od.sink.parts.map(h => h.position.y)) : y(d);
+  f.step(150); f.draw(); out.sunkGone = !f.boats.has(d.__fv);
   const mine = ids.map(e => e.__fv); for (const e of ids) e.dead = true; f.step(1); f.draw(); out.left = mine.filter(id => f.boats.has(id)).length;
   return out;
 });
 check('the boats are 3D models, not cards (the PT boat, the destroyer, the submarine)', bt.boats >= 4 && bt.models === bt.boats && bt.asCards === 0 && ['destroyer', 'pt', 'sub'].every(k => bt.keys.includes(k)), bt);
-check('each boat lies as the game draws it, every gun turned to its aim', bt.hullErr < 0.01 && bt.guns >= 5 && bt.gunErr < 0.01, bt);
+check('each boat lies as the game draws it, every gun turned to its aim', bt.hullErr < 0.01 && bt.guns >= 5 && bt.gunErr < 0.02, bt) /* (0.02: a hull that heels in its turn tilts its guns with it) */;
 check('a submarine under the water when it dives, on it when surfaced', bt.subUnder < -5 && Math.abs(bt.subUp) < 0.5, bt);
-check('a boat sunk goes down, then from the scene; the others go when the game drops them', bt.sinking && bt.sunkY < -8 && bt.sunkGone && bt.left === 0, bt);
+check('a boat sunk goes down, then from the scene; the others go when the game drops them', bt.sinking && bt.sunkY < -3 && bt.sunkGone && bt.left === 0, bt);
 
 /* the ground defences: every kind a 3D model from its own art, every gun turned to the game's aim (the AA fort's four each to its own),
    the radar's antenna and the searchlight's lamp turned as the game turns them, the pop-up turret risen when up and hidden when down */
@@ -243,7 +243,7 @@ check('the ship banks in a turn', Math.abs(sh.roll) > 0.2, sh);
 /* level 1's sea (water.js): on, knowing the shore, calm before the boss, a ring where something falls in; the menu's painted sea and back; a night version */
 const sea = await page.evaluate(() => {
   const f = window.__fv3, out = { north: !!f.sea.on, wind: f.sea.wind }, W = 225, d = f.shoreField.image.data, R = f.shoreField.image.height; let wet = 0, dry = 0, bad = 0;
-  for (const [p, c] of f.chunks) { const r0 = ((-p * 32) % R + R) % R; for (let j = 2; j < 30; j += 3) for (let i = 2; i < W - 2; i += 3) { const v = d[(r0 + j) * W + i]; if (v > 8) { wet++; if (c.h[j * W + i] > 0.5) bad++; } else if (!v) dry++; } }
+  for (const [p, c] of f.chunks) { const r0 = ((-p * 32) % R + R) % R; for (let j = 2; j < 30; j += 3) for (let i = 2; i < W - 2; i += 3) { const v = d[((r0 + j) * W + i) * 2]; if (v > 8) { wet++; if (c.h[j * W + i] > 0.5) bad++; } else if (!v) dry++; } }
   Object.assign(out, { wet, dry, bad });
   const n0 = f.sea.rings.length ? f.sea.rings[0].gf : -1; document.querySelector('iframe').contentWindow.__sf('splash(100, 100, 8)'); f.step(1); f.draw(); out.ring = f.sea.rings[0].gf > n0 && f.sea.on.mat.uniforms.uRip.value[0].z >= 0;
   f.opt.water = 'painted'; f.makeWater(false); f.draw(); out.painted = !f.sea.on; f.opt.water = 'north'; f.makeWater(true); f.draw(); out.night = f.sea.on.mat.uniforms.uNight.value; f.makeWater(false); f.draw(); out.back = !!f.sea.on;
@@ -372,8 +372,49 @@ check('level 3 builds its ground', l3.chunks >= 3, l3);
 /* back to level 1: the carrier is there again (the scene is cleared between levels; the model is kept) */
 await page.evaluate(() => window.__fv3.startLevel(1));
 await ready(1);
-const again = await page.evaluate(() => { const f = window.__fv3; f.opt.paused = true; f.step(20); f.draw(); const m = f.carrier3; return { C: !!f.B.carrier(), vis: !!(m && m.grp.visible), inScene: !!(m && m.grp.parent), guns: f.cvGuns.size }; });
+const again = await page.evaluate(() => { const f = window.__fv3; f.opt.paused = true; f.step(20); f.draw(); const m = f.carrier3; return { night: f.info.night, C: !!f.B.carrier(), vis: !!(m && m.grp.visible), inScene: !!(m && m.grp.parent), guns: f.cvGuns.size }; });
+check('level 1 after the night level is by day again', again.night === false, again);
 check('level 1 again starts on the carrier', again.C && again.vis && again.inScene && again.guns >= 4, again);
+
+/* level 1's trees: the game's own, no wood grown over its meadows, and no tall crown by a road where the tanks drive (low bushes may stand there) */
+await page.goto(BASE + 'demos/threejs/?level=1&god=1&sound=0'); /* (loaded afresh: the level in its day look) */
+await ready(1);
+await page.evaluate(() => { window.__fv3.opt.paused = true; });
+const trees = await page.evaluate(() => {
+  const f = window.__fv3; while (f.info.scroll < 2818) f.step(20); f.keepChunks(12);
+  const out = { trees: 0, listed: 0, bushes: 0, hedges: 0, near: 0, tallBushes: 0, chunks: 0 };
+  for (const [p, rec] of f.chunks) {
+    const ci = f.B.chunkInfo(p), c = f.B.chunk(p); if (!ci || ci.plan || !c || !c.trees) continue; out.chunks++;
+    out.listed += c.trees.filter(t => t.y >= -p * 64 && t.y < -p * 64 + 64).length;
+    if (rec.trees) for (const m of rec.trees.children) for (const t of m.userData.trees) {
+      if (t.hedge) { out.hedges++; if (t.r > 2.6) out.tallBushes++; continue; }
+      out.trees++; const l = f.B.lines(t.y), d = Math.abs(t.x - l.road) - l.half;
+      if (t.bush) { out.bushes++; if (t.r > 2.2) out.tallBushes++; } else if (d - t.r < 8) out.near++;
+    }
+  }
+  return out;
+});
+check("level 1's trees are the game's own, none grown on its meadows", trees.chunks >= 4 && trees.trees > 50 && trees.trees <= trees.listed, trees);
+check('no tall tree stands by a road, only low bushes', trees.near === 0 && trees.bushes > 0 && trees.tallBushes === 0, trees);
+
+/* level 1's countryside (land.js): hedges, streams without surf, what tanks and blasts leave, dust, and all of it cleared for a new level */
+check('hedges stand along the fields, low', trees.hedges > 100, trees);
+const ld = await page.evaluate(() => {
+  const f = window.__fv3, sf = document.querySelector('iframe').contentWindow.__sf, out = { stream: 0, surf: 0, deco: 0 }, d = f.shoreField.image.data, R = f.shoreField.image.height; while (f.info.scroll < 3322) f.step(20); f.keepChunks(12); /* (where a stream crosses the farmland) */
+  const plants = () => [...f.chunks.values()].flatMap(r => r.trees ? r.trees.children : []).flatMap(m => m.userData.trees.map((t, i) => ({ t, m, i })));
+  for (const [p, r] of f.chunks) { if (r.deco) out.deco++; const r0 = ((-p * 32) % R + R) % R; for (let j = 0; j < 32; j++) for (let i = 0; i < 225; i++) { const o = ((r0 + j) * 225 + i) * 2; if (d[o] > 4) out[d[o + 1] ? 'stream' : 'surf']++; } }
+  const T = plants().filter(q => !q.t.bush), a = T[0], up = q => { const e = q.m.instanceMatrix.array; return e[q.i * 16 + 5] / Math.hypot(e[q.i * 16 + 4], e[q.i * 16 + 5], e[q.i * 16 + 6]); };
+  out.up0 = up(a); f.land.roll({ x: a.t.x, wy: a.t.y - 1, hdT: 0 }, false); out.byCar = !!a.t.down; f.land.roll({ x: a.t.x, wy: a.t.y - 1, hdT: 0 }, true); out.byTank = !!a.t.down; f.step(40); out.up1 = up(a); out.still = f.land.falling.length;
+  const b = T.find(q => !q.t.down && !q.t.gone), n0 = f.land.marks; sf('worldDamage(' + b.t.x + ',' + b.t.y + ',14)'); f.step(1); out.burnt = !!b.t.gone; out.stumps = f.land.marks.stumps - n0.stumps; out.craters = f.land.marks.craters - n0.craters;
+  const h = [...f.chunks.values()].filter(r => r.bld && r.bld.userData.list.length).map(r => [r, r.bld.userData.list[0]])[0]; if (h) { sf('worldDamage(' + (h[1].x0 + h[1].w / 2) + ',' + (h[1].wy0 + h[1].h / 2) + ',10)'); f.step(1); out.ruin = !!h[0].ruin; out.smokes = f.land.smokes.length; }
+  for (let i = 0; i < 400; i++) f.land.burn(a.t.x, a.t.y, 14); f.draw(); out.warn = f.B.warn.slice();
+  return out;
+});
+check('the inland water is streams, no surf on them', ld.stream > 100 && ld.surf === 0, ld);
+check('the older farmland has its stooks, fences and poles', ld.deco >= 3, ld);
+check('a tank fells the tree it drives over, a car does not', ld.up0 > 0.99 && !ld.byCar && ld.byTank && ld.up1 < 0.4 && ld.still === 0, ld);
+check('a blast leaves a stump and a crater, a fallen house a smoking ruin', ld.burnt && ld.stumps >= 1 && ld.craters >= 1 && ld.ruin && ld.smokes >= 1, ld);
+check('the countryside reports no errors', ld.warn.length === 0, ld);
 
 /* the showroom (?showroom): every model so far, built from the game's own art, one at a time on the turntable */
 await page.goto(BASE + 'demos/threejs/?showroom&item=carrier');

@@ -49,8 +49,9 @@ uniform vec2 uHead[${SHIPS}]; /* the heading, as long as the wake is strong */
 vec4 cell(vec2 i){ return texelFetch(uNoise, ivec2(mod(i, 256.)), 0); }
 float vn(vec2 p){ vec2 i = floor(p), f = p - i; f = f*f*(3. - 2.*f); vec4 c = cell(i); return mix(mix(c.x, c.y, f.x), mix(c.z, c.w, f.x), f.y); }
 float fbm(vec2 p){ return vn(p)*.55 + vn(p*2.03+7.1)*.3 + vn(p*4.1+3.7)*.15; }
-/* the distance to the shore in game pixels: 0 on land and on enclosed ponds */
-float shore(vec2 p){ float x = p.x + 224.; x = x < 0. ? -x : x > 448. ? 896. - x : x; return texture2D(uField, vec2((x*.5 + .5)/${FIELD_W}., (p.y*.5 + .5)/${FIELD_CH * 32}.)).r * 255. * .5; }
+/* x: the distance to the shore in game pixels: 0 on land and on enclosed ponds; y: 1 on a stream, 0 on the sea */
+vec2 field(vec2 p){ float x = p.x + 224.; x = x < 0. ? -x : x > 448. ? 896. - x : x; return texture2D(uField, vec2((x*.5 + .5)/${FIELD_W}., (p.y*.5 + .5)/${FIELD_CH * 32}.)).rg * vec2(255.*.5, 1.); }
+float shore(vec2 p){ return field(p).x; }
 /* the ships' wakes: x the bow wave's V, y the churned water astern */
 vec2 wake(vec2 p){ vec2 r = vec2(0.);
   for (int i = 0; i < ${SHIPS}; i++) { vec4 b = uShip[i]; float g = length(uHead[i]); if (g < .02) continue;
@@ -77,6 +78,13 @@ float hn(vec2 q, float d, float t){
 void main(){
   vec2 p = vP, q = p; float t = uT, d0 = shore(p); if (d0 < .02) { gl_FragColor = vec4(0.); return; } /* (a pond, or under the land: the painted ground shows) */
   float dk = mix(1., .3, uNight); vec2 rp = rip(p), wk = wake(p);
+  if (field(p).y > .5) { /* a stream: no surf; clear at its banks, blue-green in the middle, fine ripples running down it */
+    float k = smoothstep(.5, 5.5, d0), a = vn(vec2(p.x*.11 - t*.9, p.y*.42)), b = vn(vec2(p.x*.32 - t*1.7, p.y*.8 + 9.));
+    vec3 c = mix(vec3(.34,.41,.33), mix(uSea, vec3(.10,.36,.47), .62), k)*mix(1., .35, uNight); c *= .84 + .32*a; c += vec3(.16,.19,.19)*smoothstep(.66, .86, a*.5 + b*.5)*k*dk;
+    c = mix(c, uSurf[1], clamp(rp.y*.8 + smoothstep(.2, .9, wk.x + wk.y)*.5, 0., .8)); c *= mix(.58, 1., getShadowMask()); c = pow(clamp(c, 0., 1.), vec3(2.2))*.86;
+    float m = min(c.r, min(c.g, c.b)); c += (m < .04 ? sqrt(m/6.25) : m + .04) - m; gl_FragColor = vec4(c, 1.);
+    #include <fog_fragment>
+    return; }
   float h = hn(q, d0, t); vec2 s = (vec2(hn(q+vec2(1.3,0.), shore(p+vec2(1.3,0.)), t), hn(q+vec2(0.,1.3), shore(p+vec2(0.,1.3)), t)) - h)/1.3; s += (vec2(rip(p+vec2(1.,0.)).x, rip(p+vec2(0.,1.)).x) - rp.x)*.5;
   /* (the bed as the slopes bend the view of it) */
   vec2 b = p + s*8., bq = b; float d = max(shore(b), 0.);
@@ -117,7 +125,7 @@ export function makeSea(night, field) {
   const geo = new THREE.PlaneGeometry(2400, 2400).rotateX(-Math.PI / 2), mat = northernSea(night, field), rt = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: false });
   const show = new THREE.ShaderMaterial({ uniforms: { uPic: { value: rt.texture }, uSize: { value: new THREE.Vector2(1, 1) } }, vertexShader: 'void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: 'uniform sampler2D uPic; uniform vec2 uSize; void main(){ vec4 c = texture2D(uPic, gl_FragCoord.xy/uSize); if (c.a < .5) discard; gl_FragColor = vec4(c.rgb/c.a, 1.); }' });
-  const mesh = new THREE.Mesh(geo, show), src = new THREE.Mesh(geo, mat); src.receiveShadow = true; src.layers.set(SEA_LAYER); mesh.add(src); mesh.renderOrder = 1; const black = new THREE.Color(0), keep = new THREE.Color();
+  const mesh = new THREE.Mesh(geo, show), src = new THREE.Mesh(geo, mat); src.receiveShadow = true; src.layers.set(SEA_LAYER); mesh.add(src); mesh.renderOrder = -2; /* (first of all: what lies under it is drawn onto it next, sea3d.js) */ const black = new THREE.Color(0), keep = new THREE.Color();
   return { mesh, mat, rt,
     /* w, h: the drawing buffer's size; scale: the picture's size against it. The shadows are those of the frame before: they are drawn with the scene, after this */
     pass(renderer, scene, camera, w, h, scale) {
@@ -141,26 +149,28 @@ function northernSea(night, field) {
 
 /* the shore distances' texture: a row for every 2 px, FIELD_CH chunks round */
 export function seaField() {
-  const data = new Uint8Array(FIELD_W * FIELD_CH * 32).fill(SHORE_MAX * 2), t = new THREE.DataTexture(data, FIELD_W, FIELD_CH * 32, THREE.RedFormat);
+  const data = new Uint8Array(FIELD_W * FIELD_CH * 32 * 2).map((v, i) => i & 1 ? 0 : SHORE_MAX * 2), t = new THREE.DataTexture(data, FIELD_W, FIELD_CH * 32, THREE.RGFormat);
   t.magFilter = t.minFilter = THREE.LinearFilter; t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true;
-  t.at = (p, i, j) => data[(((-p * 32) % (FIELD_CH * 32) + FIELD_CH * 32) % (FIELD_CH * 32) + j) * W + i];
-  /* chunk p's part, from the land (1) or water (0) of the chunks above it, itself and below it (null where there is none): 225 x 32 cells each */
-  const W = FIELD_W, H = 96, N = W * H, D = new Float32Array(N), seen = new Uint8Array(N);
-  t.setChunk = (p, above, own, below) => {
+  t.at = (p, i, j) => data[((((-p * 32) % (FIELD_CH * 32) + FIELD_CH * 32) % (FIELD_CH * 32) + j) * W + i) * 2];
+  /* chunk p's part, from the land (1) or water (0) of the chunks above it, itself and below it (null where there is none): 225 x 32 cells each.
+     streams: on the older ground, narrow water is a stream, also where a bridge cuts a short piece off */
+  const W = FIELD_W, H = 96, N = W * H, D = new Float32Array(N), seen = new Uint8Array(N), parts = [], brook = new Uint8Array(N);
+  t.setChunk = (p, above, own, below, streams) => {
     [above || own, own, below || own].forEach((m, k) => { for (let i = 0; i < W * 32; i++) D[k * W * 32 + i] = m[i] ? 0 : 1e4; });
     /* small enclosed waters (a village pond, a blue roof): left as painted */
-    seen.fill(0);
+    seen.fill(0); brook.fill(0); parts.length = 0;
     for (let s = 0; s < N; s++) { if (seen[s] || !D[s]) continue; const q = [s]; seen[s] = 1; let open = false;
       for (let k = 0; k < q.length; k++) { const o = q[k], i = o % W, j = o / W | 0; if (!j || j === H - 1) open = true;
         if (i > 0 && !seen[o - 1] && D[o - 1]) { seen[o - 1] = 1; q.push(o - 1); } if (i < W - 1 && !seen[o + 1] && D[o + 1]) { seen[o + 1] = 1; q.push(o + 1); }
         if (j > 0 && !seen[o - W] && D[o - W]) { seen[o - W] = 1; q.push(o - W); } if (j < H - 1 && !seen[o + W] && D[o + W]) { seen[o + W] = 1; q.push(o + W); } }
-      if (!open && q.length < 700) for (const o of q) D[o] = 0; }
+      if (!open && q.length < (streams ? 24 : 700)) for (const o of q) D[o] = 0; else if (streams) parts.push(q); }
     /* the distance: two sweeps, a cell 2 px wide */
     const at = (i, j) => i < 0 || j < 0 || i >= W || j >= H ? 1e4 : D[j * W + i];
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const o = j * W + i; D[o] = Math.min(D[o], at(i - 1, j) + 2, at(i, j - 1) + 2, at(i - 1, j - 1) + 2.83, at(i + 1, j - 1) + 2.83); }
     for (let j = H - 1; j >= 0; j--) for (let i = W - 1; i >= 0; i--) { const o = j * W + i; D[o] = Math.min(D[o], at(i + 1, j) + 2, at(i, j + 1) + 2, at(i + 1, j + 1) + 2.83, at(i - 1, j + 1) + 2.83); }
+    for (const q of parts) { let m = 0; for (const o of q) if (D[o] > m) m = D[o]; if (m < 20) for (const o of q) brook[o] = 255; } /* (at its widest under 40 px: a stream) */
     const r0 = ((-p * 32) % (FIELD_CH * 32) + FIELD_CH * 32) % (FIELD_CH * 32);
-    for (let j = 0; j < 32; j++) for (let i = 0; i < W; i++) { let s = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) s += Math.min(SHORE_MAX, D[(32 + j + b) * W + Math.min(W - 1, Math.max(0, i + a))]); data[(r0 + j) * W + i] = s / 9 * 2; }
+    for (let j = 0; j < 32; j++) for (let i = 0; i < W; i++) { let s = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) s += Math.min(SHORE_MAX, D[(32 + j + b) * W + Math.min(W - 1, Math.max(0, i + a))]); const o = ((r0 + j) * W + i) * 2, k = (32 + j) * W + i; data[o] = s / 9 * 2; data[o + 1] = Math.max(brook[k], i ? brook[k - 1] : 0, i < W - 1 ? brook[k + 1] : 0, brook[k - W], brook[k + W]); }
     t.needsUpdate = true;
   };
   return t;
