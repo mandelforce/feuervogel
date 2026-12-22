@@ -3,7 +3,7 @@
      fighterKit(leader)   the fighter, and its leader (red nose, gold spine, white wingtips)
      tankKit()            the tank: running tracks (a striped belt, two frames), hull and wheels, turret and gun
      truckKit()           the truck: canvas over its hoops, cab, bonnet
-     shipKit(K)           the PT boat and the destroyer: replaces the lofted parts in main.js's kit K
+     shipKit(K)           the PT boat and the destroyer, chubby and grim, on steel decks: replaces the lofted parts in main.js's kit K
    Colours are vertex colours; a model's dark outline (rim) is part of its geometry: a slightly larger shell seen from inside, so no extra draw. */
 import * as THREE from 'three';
 
@@ -51,6 +51,8 @@ function skin(rings, colour, crease) {
 }
 /* between two outlines ([x, z] each): sides sloped as they differ, a flat top */
 const solid = (lo, y0, hi, y1, side, top) => { const [g] = skin([lo.map(([x, z]) => [x, y0, z]), hi.map(([x, z]) => [x, y1, z])], side, 0.3), p = g.attributes.position.array, c = g.attributes.color.array; for (let i = 0; i < p.length; i += 9) if (p[i + 1] === y1 && p[i + 4] === y1 && p[i + 7] === y1) for (let v = 0; v < 9; v++) c[i + v] = top[v % 3]; return [g, side]; };
+/* a rounded cross-section (or plan): `n` points round a squarish oval, e the squareness */
+const oval = (n, a, b, e) => Array.from({ length: n }, (_, k) => { const t = (k + 0.5) / n * 2 * PI, c = cos(t), q = sin(t); return [a * Math.sign(c) * pow(abs(c), e), b * Math.sign(q) * pow(abs(q), e)]; });
 const paint = (o = {}) => new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true, roughness: 0.65, metalness: 0.12, envMapIntensity: 0.45, shadowSide: THREE.FrontSide }, o)); /* (shadowSide: the outline's shell must not shade the model in it) */
 const hitMat = () => new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.8 });
 const both = f => [1, -1].flatMap(s => { const q = f(s); return q.length && !Array.isArray(q[0]) ? [q] : q; }); /* (one part or a list of them, on either side) */
@@ -100,8 +102,6 @@ function belts() { /* the tracks: a belt of links round the wheels, the texture 
 /* The tank is a toy on purpose, as the game's sprite is: fat dark tracks, a small round body between them, a big domed turret, a stubby gun, two lamps for eyes. */
 export function tankKit() {
   const S1 = lin(0xae9450), S2 = lin(0xc9b06e), S3 = lin(0x80693a), S4 = lin(0x4f3f22), LAMP = lin(0xfff0b8), ORANGE = lin(0xffa53c), DECK = 7;
-  /* a rounded cross-section (or plan): `n` points round a squarish oval, e the squareness */
-  const oval = (n, a, b, e) => Array.from({ length: n }, (_, k) => { const t = (k + 0.5) / n * 2 * PI, c = cos(t), q = sin(t); return [a * Math.sign(c) * pow(abs(c), e), b * Math.sign(q) * pow(abs(q), e)]; });
   const spots = (i, k, L) => L.some(([a, b, c, d]) => i >= a && i <= b && k >= c && k <= d); /* (the sprite's brown camouflage: patches of [ring from, to, side from, to]) */
   /* the body: narrow, its nose and tail rounded down between the tracks */
   const hr = [[-11.6, 3.6, 4.6, 3.6], [-10.9, 4.4, 3.2, 6.1], [-9.4, 4.9, 1.8, 7], [-3, 5, 1.6, 7.1], [4, 5, 1.6, 7.1], [7.4, 4.9, 1.7, 6.7], [9.8, 4.6, 2, 5.5], [11.3, 4, 2.6, 4.2], [11.9, 3.2, 3, 3.6]];
@@ -140,49 +140,48 @@ export function truckKit() {
   return { key: 'truck', R: { clear: UP }, L: 26, hit: hitMat(), body: merge(parts), bodyMat: mat, tyres: merge(run), tyreMat: mat, hubs: null, chassis: null, gun: null, lift: UP };
 }
 
-/* ---------- the PT boat and the destroyer */
-const N = { side: lin(0x737c82), low: lin(0x4f585e), keel: lin(0x55302c), edge: lin(0xa9b0b3), wood: lin(0x9c8557), wood2: lin(0x86704a), steel: lin(0x626b71), house: lin(0x9aa2a5), roof: lin(0x858e92), tur: lin(0x7a8488), turTop: lin(0x959ea1), brass: lin(0xa08a4a), white: lin(0xd2d4d0), red: lin(0x8a3428) };
-/* a barrel: its sleeve, the tube, the muzzle's ring and bore */
-const barrel = (x, y, z, l, r) => [rod(r * 1.45, r * 1.3, l * 0.3, x, y, z, N.tur), rod(r, r * 0.86, l, x, y, z, GUN), rod(r * 1.15, r * 1.15, l * 0.1, x, y, z + l * 0.93, GUN), rod(r * 0.6, r * 0.6, 0.1, x, y, z + l * 1.03, DARK)];
-function gunhouse() { /* the destroyer's: faceted, sloped, on its ring */
-  const lo = [[-3.6, 4.4], [3.6, 4.4], [5, 1.6], [4.6, -4], [2.6, -5.4], [-2.6, -5.4], [-4.6, -4], [-5, 1.6]], hi = lo.map(([x, z]) => [x * 0.78, z > 0 ? z * 0.56 : z * 0.88]);
-  return merge([cyl(4.6, 4.9, 0.8, 0, 0.4, -0.3, N.low, 1, 1, 24), ...rim(solid(lo, 0.7, hi, 3.7, N.tur, N.turTop), 0.4), box(1.5, 0.45, 1.5, 1.6, 3.85, -2.6, N.roof), cyl(0.7, 0.8, 0.6, -1.7, 3.95, -2, N.house, 1, 1, 10), box(7.6, 0.55, 0.8, 0, 3.6, -3.9, N.low), ...both(s => box(0.5, 0.5, 0.7, s * 4.1, 3, -3.9, DARK)), ...both(s => barrel(s * 2.1, 1.9, 3.1, 10.8, 0.9))]);
+/* ---------- the PT boat and the destroyer: chubby and grim. Fat round hulls, big domed turrets with stubby barrels, a bridge that scowls; dark steel plates,
+   rust and soot, no wood */
+const N = { side: lin(0x5d666d), low: lin(0x434b51), keel: lin(0x4a2622), edge: lin(0x8b959b), steel: lin(0x4b5358), house: lin(0x7b858b), roof: lin(0x687278), tur: lin(0x69737a), turTop: lin(0x89949a), turLow: lin(0x4d565c), rust: lin(0x5f3d2b), rust2: lin(0x4c3a30), amber: lin(0xffb24a), red: lin(0x8f2c22), white: lin(0xb9bdb9) };
+const PLATE = [0x454c51, 0x4d555a, 0x3e454a, 0x52595d].map(lin), SEAM = lin(0x2b3034), hash = (a, b) => { const v = sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+/* a stubby barrel: a fat sleeve, a short tube, a big muzzle with its bore */
+const stub = (x, y, z, l, r) => [rod(r * 1.3, r * 1.2, l * 0.3, x, y, z, N.turLow, 12), ...rim(rod(r, r, l * 0.8, x, y, z, GUN, 12), 0.25), ...rim(rod(r * 1.35, r * 1.35, l * 0.26, x, y, z + l * 0.76, GUN, 12), 0.25), rod(r * 1.42, r * 1.42, l * 0.06, x, y, z + l * 0.84, STEEL, 12), rod(r * 0.8, r * 0.8, 0.12, x, y, z + l * 1.02, DARK, 10)];
+/* a domed turret, `R` its radius: the dome with its rust, two balls for the barrels, hatch and sight */
+function dome(R, H, barrels) {
+  const prof = [[0, 0.95], [0.14, 1.02], [0.42, 1], [0.68, 0.88], [0.86, 0.68], [0.97, 0.42], [1, 0.18]].map(([y, k]) => oval(20, R * k, R * 1.06 * k, 0.88).map(([x, z]) => [x, 0.35 + y * H, z - R * 0.14]));
+  return merge([cyl(R * 0.98, R * 1.02, 0.5, 0, 0.25, -R * 0.14, DARK, 1, 1, 20), ...rim(skin(prof, (i, k) => i === 0 ? N.turLow : i === 1 && hash(i, k + R) < 0.3 ? N.rust2 : i === 5 || (i === 3 && k % 5 === 0) ? N.tur : i >= 3 ? N.turTop : k > 8 && k < 14 ? N.turTop : N.tur, 1.2), 0.45),
+    cyl(R * 0.27, R * 0.31, 0.7, -R * 0.33, H + 0.2, -R * 0.35, N.tur, 1, 1, 12), box(R * 0.3, 0.25, 0.4, -R * 0.33, H + 0.65, -R * 0.35, DARK), box(R * 0.3, 0.7, R * 0.3, R * 0.38, H * 0.93 + 0.2, -R * 0.3, N.turLow), box(R * 0.24, 0.35, 0.2, R * 0.38, H * 0.93 + 0.3, -R * 0.13, N.amber),
+    ...barrels.flatMap(([x, r, l]) => [[new THREE.SphereGeometry(r * 1.75, 10, 7).translate(x, H * 0.45, R * 0.66), N.turLow], ...stub(x, H * 0.45, R * 0.8, l, r)])]);
 }
-function twinMount() { /* the PT boat's: an open mount behind a sloped shield, the gunner's seat, ammunition boxes */
-  const plate = (a, b, c, d, k) => skin([[a, b, c, d], [a, b, c, d].map(([x, y, z]) => [x * 0.93, y, z - 0.28])], k, 0.3);
-  return merge([cyl(2.6, 2.9, 0.6, 0, 0.3, 0, N.low, 1, 1, 20), cyl(1.3, 1.6, 1.2, 0, 1, -0.2, N.steel, 1, 1, 12), box(3.6, 1.5, 2.6, 0, 1.6, 0.6, GUN), plate([-3, 0.4, 2.4], [3, 0.4, 2.4], [2.5, 3.2, 1.3], [-2.5, 3.2, 1.3], N.turTop),
-    ...both(s => [plate([s * 3, 0.4, 2.4], [s * 3.6, 0.4, -1.2], [s * 3, 2.9, -1.2], [s * 2.5, 3.2, 1.3], N.tur), box(0.9, 0.9, 1.2, s * 2.3, 1.6, -0.4, N.brass)]), box(5.4, 0.35, 0.5, 0, 3.2, 1.2, INK), box(1.5, 0.3, 1.2, 0, 1.5, -2.2, DARK), box(1.5, 1.1, 0.3, 0, 2, -2.8, DARK), ...both(s => barrel(s * 1.5, 1.7, 1.7, 8.4, 0.85))]);
-}
-/* a hull: a cross-section a row from the deck's middle to the keel; half its width at u (-1 stern to 1 bow) */
+/* two slanted, lit windows that frown (the inner ends low), on a front that leans back */
+const scowl = (w, x, y, z, lean) => both(s => [[new THREE.BoxGeometry(w + 0.7, 1.75, 0.25).rotateZ(s * 0.3).rotateX(-lean).translate(s * x, y - 0.03, z - 0.05), INK], [new THREE.BoxGeometry(w, 1.05, 0.4).rotateZ(s * 0.3).rotateX(-lean).translate(s * x, y, z), N.amber]]);
+/* a hull: round at both ends, bulging below the deck's edge; half its width at u (-1 stern to 1 bow); the deck in steel plates */
 function shipHull(HL, HW, dk, sheer, o) {
-  const half = u => HW * (u > o.sh ? pow(max(0, 1 - pow((u - o.sh) / (1 - o.sh), 1.75)), 0.85) : u < -0.72 ? 1 - o.tuck * pow((-0.72 - u) / 0.28, 2) : 1);
-  const deckY = z => { const f = (z / HL + 1) / 2; return dk + (f > 0.55 ? sheer * pow((f - 0.55) / 0.45, 2) : 0); }, E = o.ink;
-  const sec = z => { const w = half(z / HL), y = deckY(z); return [[0, y], [max(0, w - E - 1), y], [max(0, w - E - 0.85), y + 0.55], [max(0, w - E), y + 0.6], [w, y + 0.35], [w * 0.97, y * 0.5 + 0.2], [w * 0.92, 0.5], [w * 0.9, 0], [w * 0.55, -1.6], [0, -2]]; };
-  const K = [null, N.edge, N.edge, INK, N.side, N.side, N.low, N.keel, N.keel], pos = [], col = [], quad = (a, b, c, d, k) => { for (const q of [a, b, c, a, c, d]) { pos.push(...q); col.push(...k); } };
-  for (let i = 0; i < o.n; i++) { const z0 = -HL + 2 * HL * i / o.n, z1 = -HL + 2 * HL * (i + 1) / o.n, A = sec(z0), B = sec(z1);
-    for (let k = 0; k + 1 < A.length; k++) { const c = K[k] || (z0 > HL * o.fore ? N.steel : i % 2 ? N.wood : N.wood2);
-      for (const s of [1, -1]) { const a = [s * A[k][0], A[k][1], z0], b = [s * B[k][0], B[k][1], z1], e = [s * B[k + 1][0], B[k + 1][1], z1], d = [s * A[k + 1][0], A[k + 1][1], z0]; if (s > 0) quad(a, b, e, d, c); else quad(a, d, e, b, c); } } }
-  const A = sec(-HL); for (let k = 0; k + 1 < A.length; k++) quad([A[k][0], A[k][1], -HL], [A[k + 1][0], A[k + 1][1], -HL], [-A[k + 1][0], A[k + 1][1], -HL], [-A[k][0], A[k][1], -HL], K[max(3, k)]);
-  { const w = half(-1), y = deckY(-HL) + 0.62; quad([-w, y, -HL], [-w, y, -HL + E], [w, y, -HL + E], [w, y, -HL], INK); } /* (the dark edge across the stern) */
-  return { part: [smooth(raw(pos, col), 0.4), null], half: z => half(z / HL), deckY };
+  const half = u => HW * (u > o.sh ? pow(max(0, 1 - pow((u - o.sh) / (1 - o.sh), 2)), 0.68) : u < o.st ? pow(max(0, 1 - pow((o.st - u) / (1 + o.st), 2.6) * 0.86), 0.5) : 1);
+  const deckY = z => { const f = (z / HL + 1) / 2; return dk + (f > 0.55 ? sheer * pow((f - 0.55) / 0.45, 2) : 0); }, E = o.ink, B = 0.94;
+  const sec = z => { const w = half(z / HL), g = w * B, y = deckY(z); return [[0, y], [max(0, g - E - 1) * 0.36, y], [max(0, g - E - 1) * 0.72, y], [max(0, g - E - 1), y], [max(0, g - E - 0.7), y + 0.75], [max(0, g - E), y + 0.8], [g, y + 0.45], [w, y * 0.55], [w * 0.97, 0.4], [w * 0.9, 0], [w * 0.55, -1.6], [0, -2]]; };
+  const pos = [], col = [], quad = (a, b, c, d, k) => { for (const q of [a, b, c, a, c, d]) { pos.push(...q); col.push(...k); } }, K = [0, 0, 0, N.edge, N.edge, INK, N.side, N.low, N.keel, N.keel, N.keel], P = o.plate;
+  for (let i = 0; i < o.n; i++) { const z0 = -HL + 2 * HL * i / o.n, z1 = -HL + 2 * HL * (i + 1) / o.n, A = sec(z0), C = sec(z1);
+    for (let k = 0; k + 1 < A.length; k++) for (const s of [1, -1]) {
+      const h = hash(Math.floor(i / P) + k * 7, s * 3 + o.n), c = k < 3 ? (i % P === 0 ? SEAM : k === 2 && hash(i, s * 5 + 1) < 0.2 ? N.rust2 : PLATE[Math.floor(h * 4)]) : k === 6 && hash(i, s) < 0.13 ? N.rust : k === 7 && hash(i, s) < 0.3 ? N.rust2 : K[k];
+      const a = [s * A[k][0], A[k][1], z0], b = [s * C[k][0], C[k][1], z1], e = [s * C[k + 1][0], C[k + 1][1], z1], d = [s * A[k + 1][0], A[k + 1][1], z0]; if (s > 0) quad(a, b, e, d, c); else quad(a, d, e, b, c); } }
+  const A = sec(-HL); for (let k = 0; k + 1 < A.length; k++) quad([A[k][0], A[k][1], -HL], [A[k + 1][0], A[k + 1][1], -HL], [-A[k + 1][0], A[k + 1][1], -HL], [-A[k][0], A[k][1], -HL], K[max(6, k)]);
+  { const w = half(-1) * B, y = deckY(-HL) + 0.82; quad([-w, y, -HL], [-w, y, -HL + E], [w, y, -HL + E], [w, y, -HL], INK); }
+  return { part: [smooth(raw(pos, col), 0.55), null], half: z => half(z / HL) * B, deckY };
 }
 export function shipKit(K) {
-  const big = K.key === 'destroyer', mat = paint({ roughness: 0.6, metalness: 0.18 }), Y = big ? 3.4 : 2.1, sup = [], fit = [];
-  const H = big ? shipHull(40, 13.8, 3.4, 1.8, { n: 60, sh: 0.3, tuck: 0.3, fore: 0.45, ink: 1.25 }) : shipHull(17.5, 6, 2.1, 0.9, { n: 28, sh: 0.1, tuck: 0.14, fore: 0.42, ink: 1 });
-  const rail = (z0, z1, st) => both(s => { for (let z = z0; z < z1; z += st) { const a = H.half(z) - 1.5, b = H.half(z + st) - 1.5, y = H.deckY(z) + 1.45, l = hypot(st, b - a); if (b < 0.6) break; fit.push(box(0.16, 0.16, l, s * (a + b) / 2, y, z + st / 2, N.white, s * Math.atan2(b - a, st)), box(0.16, 1, 0.16, s * a, y - 0.45, z, N.white)); } return []; });
+  const big = K.key === 'destroyer', mat = paint({ roughness: 0.7, metalness: 0.25 }), Y = big ? 3.4 : 2.1, sup = [], fit = [];
+  const H = big ? shipHull(40, 14, 3.4, 2, { n: 60, sh: 0.28, st: -0.62, ink: 1.3, plate: 5 }) : shipHull(17.5, 6.1, 2.1, 1, { n: 30, sh: 0.02, st: -0.5, ink: 1, plate: 4 });
+  const block = (w, z0, z1, y0, y1, k, lean, side, top) => rim(skin([[0, 1], [0.75, (1 + k) / 2 + 0.03], [1, k]].map(([t, q]) => oval(16, w * q, (z1 - z0) / 2 * q, 0.6).map(([x, z]) => [x, y0 + (y1 - y0) * t, (z0 + z1) / 2 + z - (z > 0 ? lean * t : 0)])), (i, j) => i ? top : hash(j, w) < 0.1 ? N.rust : side, 0.8), 0.45); /* (a rounded block, its front leaning back) */
   if (big) {
-    const oct = (w, z0, z1, c, k = 1) => [[-w + c, z1], [w - c, z1], [w, z1 - c * 1.4], [w, z0 + c], [w - c, z0], [-w + c, z0], [-w, z0 + c], [-w, z1 - c * 1.4]].map(([x, z]) => [x * k, z]);
-    sup.push(...rim(solid(oct(5.6, -4, 12, 1.6), Y - 0.1, oct(5.6, -4, 12, 1.6, 0.96), Y + 2.8, N.house, N.roof), 0.35), ...rim(solid(oct(4.4, 1.5, 10.5, 1.6), Y + 2.7, oct(4.4, 1.5, 10.5, 1.6, 0.94), Y + 5.4, N.house, N.roof), 0.35), box(5.4, 0.9, 0.3, 0, Y + 4.4, 10.7, GLASS), ...both(s => box(0.3, 0.9, 5, s * 4.5, Y + 4.4, 6, GLASS)), box(12.4, 0.35, 2.4, 0, Y + 4.6, 5, N.roof), box(6.4, 0.3, 6, 0, Y + 5.5, 5.8, N.edge),
-      cyl(1.3, 1.5, 1.2, 0, Y + 6.2, 7.4, N.house), box(4.8, 0.55, 0.7, 0, Y + 6.9, 7.4, N.low), cyl(1, 1, 0.9, 0, Y + 3.3, -2.6, N.steel), cyl(0.9, 0.9, 0.2, 0, Y + 3.8, -2.6, N.white, 1, 1, 12), /* (range finder, searchlight) */
-      ...rim(cyl(1, 1.12, 7, 0, Y + 3.5, -8.4, N.house, 3, 4, 20), 0.35), cyl(1.05, 1.05, 0.7, 0, Y + 5.6, -8.4, N.red, 3.1, 4.1, 20), cyl(1.12, 1.06, 0.9, 0, Y + 7.3, -8.4, DARK, 3.1, 4.1, 20), box(7, 1.6, 9, 0, Y + 0.7, -8.4, N.steel),
-      ...both(s => [cyl(0.75, 0.75, 1.4, s * 4.6, Y + 1.3, -5, N.house, 1, 1, 10), ...rim([new THREE.SphereGeometry(1, 10, 6).scale(1.15, 0.8, 3.2).translate(s * 8.2, Y + 1.7, -7.5), N.white], 0.3), box(1.3, 0.2, 4.6, s * 8.2, Y + 2.5, -7.5, N.wood), box(0.25, 2, 0.25, s * 7, Y + 1, -5.6, N.steel), box(0.25, 2, 0.25, s * 7, Y + 1, -9.4, N.steel), ...[0, 1, 2].map(i => axle(0.6, 1.5, s * 4.6, Y + 0.7, -35.4 + i * 1.5, DARK, 8))]), /* (the boats, depth charges) */
-      ...[-2.1, -0.7, 0.7, 2.1].map(x => rod(0.62, 0.62, 5.6, x, Y + 1.3, -18.4, N.low, 8)), cyl(2.6, 2.6, 0.6, 0, Y + 0.4, -15.5, N.steel)); /* (the torpedo tubes) */
-    fit.push(cyl(0.2, 0.36, 13, 0, Y + 9, 0.6, N.steel, 1, 1, 6), box(7, 0.3, 0.3, 0, Y + 12.4, 0.6, N.steel), box(4.4, 0.3, 0.3, 0, Y + 14, 0.6, N.steel), cyl(1, 1.1, 0.7, 0, Y + 10, 0.6, N.house), box(1.6, 0.4, 1.4, 0, 5.2, 33, DARK), ...both(s => box(0.3, 0.25, 4, s, 4.95, 35, DARK))); rail(-37, 34, 3.4);
-    K.funnelTop.set(0, Y + 8, -8.4);
+    sup.push(...block(7.2, -3.5, 13.5, Y - 0.2, Y + 3.2, 0.92, 0.6, N.house, N.roof), ...block(5.7, -0.5, 12, Y + 3, Y + 7.2, 0.84, 2.4, N.house, N.turTop), ...scowl(3.2, 2.35, Y + 5.3, 10.2, 0.72), ...both(s => box(2.6, 0.8, 3, s * 6.3, Y + 4.4, 5, N.roof)), cyl(1.7, 1.9, 1.1, 0, Y + 7.6, 4.4, N.tur, 1, 1, 14), box(5.6, 0.8, 1, 0, Y + 8.4, 4.4, N.turLow), /* (the bridge, the range finder) */
+      ...rim(cyl(1, 1.12, 7.2, 0, Y + 3.4, -8.6, N.house, 4.2, 4.6, 18), 0.45), cyl(1.03, 1.05, 1, 0, Y + 5.2, -8.6, N.red, 4.3, 4.7, 18), cyl(1.1, 1.04, 1.3, 0, Y + 7.2, -8.6, DARK, 4.3, 4.7, 18), cyl(0.8, 0.8, 0.1, 0, Y + 7.9, -8.6, INK, 4.3, 4.7, 18), /* (the funnel, sooty) */
+      ...both(s => [...rim([new THREE.CylinderGeometry(1, 1, 8, 10).rotateX(PI / 2).translate(s * 8.6, Y + 1.5, -9), N.turLow], 0.35), rod(0.8, 0.8, 0.1, s * 8.6, Y + 1.5, -4.95, N.red, 10), cyl(1.1, 1.3, 1.2, s * 8.8, Y + 0.7, 2, N.tur, 1, 1, 10), rod(0.4, 0.4, 3, s * 8.8, Y + 1.6, 2, GUN, 8), ...[0, 1, 2].map(i => cyl(0.95, 0.95, 1.2, s * 5.6, Y + 0.7, -36 + i * 2.1, i % 2 ? N.turLow : N.rust, 1, 1, 10))])); /* (torpedoes, light guns, depth charges) */
+    fit.push(cyl(0.3, 0.5, 9, 0, Y + 10.5, 0.8, N.turLow, 1, 1, 6), box(6.4, 0.45, 0.45, 0, Y + 12.6, 0.8, N.turLow), [new THREE.SphereGeometry(0.8, 8, 6).translate(0, Y + 15, 0.8), N.red], cyl(1.5, 1.6, 0.6, 0, H.deckY(33) + 0.3, 33, N.turLow, 1, 1, 12), ...both(s => box(0.5, 0.4, 3.6, s * 1.6, H.deckY(35) + 0.25, 35.2, DARK, s * 0.25)));
+    K.funnelTop.set(0, Y + 8.4, -8.6);
   } else {
-    sup.push(...rim(solid([[-3, 3.2], [3, 3.2], [3.4, 1.8], [3.2, -4.6], [-3.2, -4.6], [-3.4, 1.8]], Y - 0.1, [[-2.5, 1.9], [2.5, 1.9], [2.8, 1], [2.8, -4], [-2.8, -4], [-2.8, 1]], Y + 2.5, N.house, N.roof), 0.35), box(4.6, 1.1, 0.25, 0, Y + 1.75, 2.5, GLINT, 0, -0.45), ...both(s => box(0.3, 0.8, 2.6, s * 3.12, Y + 1.6, -0.6, GLASS)), box(4.2, 0.2, 3.2, 0, Y + 2.6, -2.1, N.edge),
-      box(3, 0.7, 3, 0, Y + 0.3, -7.6, N.steel), box(2.2, 0.15, 2.2, 0, Y + 0.7, -7.6, DARK), ...both(s => [...rim([new THREE.CylinderGeometry(0.7, 0.7, 9, 10).rotateX(PI / 2).rotateY(s * 0.04).translate(s * 4, Y + 0.8, -6), N.low], 0.2), cyl(0.6, 0.6, 1, s * 2.4, Y + 0.5, -13.4, DARK, 1, 1, 10)]));
-    fit.push(cyl(0.13, 0.2, 5, 0, Y + 5, -2.8, N.steel, 1, 1, 6), box(3, 0.2, 0.2, 0, Y + 6.4, -2.8, N.steel), cyl(0.5, 0.5, 0.6, 1.4, Y + 3, 0.4, N.white, 1, 1, 10)); rail(-16, 11, 3);
+    sup.push(...block(4, -6.8, 2.3, Y - 0.2, Y + 3.7, 0.84, 1.5, N.house, N.turTop), ...scowl(2.1, 1.6, Y + 2.25, 1.55, 0.6), ...rim(cyl(1, 1.1, 2.6, 0, Y + 1.2, -9.6, N.house, 1.7, 1.7, 14), 0.3), cyl(1.12, 1.05, 0.8, 0, Y + 2.7, -9.6, DARK, 1.7, 1.7, 14), ...both(s => [...rim([new THREE.CylinderGeometry(0.75, 0.75, 6, 10).rotateX(PI / 2).translate(s * 3.6, Y + 0.9, -10), N.turLow], 0.25), rod(0.6, 0.6, 0.1, s * 3.6, Y + 0.9, -6.95, N.red, 10)]), cyl(0.9, 0.9, 1.1, 0, Y + 0.6, -14, N.rust, 1, 1, 10));
+    fit.push(cyl(0.14, 0.22, 5, -1.6, Y + 5.6, -4, DARK, 1, 1, 5), [new THREE.SphereGeometry(0.65, 8, 6).translate(1.5, Y + 4.1, -3.4), N.red]);
   }
-  return Object.assign(K, { hull: merge([H.part]), hullMat: mat, sup: merge(sup), supMat: mat, grey: mat, fit: merge(fit), cap: null, gun: big ? gunhouse() : twinMount(), gunMat: mat, barrels: null, nBarrels: 2, mounts: K.mounts.map(m => Object.assign({}, m, { y: H.deckY(m.z) - 0.05 })) });
+  return Object.assign(K, { hull: merge([H.part]), hullMat: mat, sup: merge(sup), supMat: mat, grey: mat, fit: merge(fit), cap: null, gun: big ? dome(6.3, 4.6, [[-2.3, 1.2, 8.4], [2.3, 1.2, 8.4]]) : dome(3.9, 3.2, [[-1.45, 0.85, 6.4], [1.45, 0.85, 6.4]]), gunMat: mat, barrels: null, nBarrels: 2, mounts: K.mounts.map(m => Object.assign({}, m, { y: H.deckY(m.z) - 0.05 })) });
 }
