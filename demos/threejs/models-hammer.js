@@ -5,7 +5,7 @@
        mats { hull, gun, sup, hit (a part just hit) }, at(k): a gun's height, axis: how high the barrel lies over its turntable, len }
      hammerGun(k): lying along +x, for a mount: 'core' (the cradle; slide: the barrel, which recoils in it), 'main' (four barrels), 'aa', 'light' (a searchlight; lens: its glass)
    Nothing touches: the small guns turn all the way round under the great barrel, which swings 0.6 to either side over them (tests/threejs-hammer.mjs turns them).
-   Carriage and barrel wear a painted skin (art): night camouflage, plates, the barrel's name and rings; the rest worn plating over the parts' own colours. It fights by night: its paint
+   Carriage and barrel wear a painted skin (art): night camouflage, plates, the barrel's rings; the rest worn plating over the parts' own colours. It fights by night: its paint
    gives back a little moonlight of its own (moonlit), so that it can be read; the second picture is what glows (dim red). */
 import * as THREE from 'three';
 import { lin, merge, INK, DARK, GUN, STEEL, box, cyl, rod, axle, rim, skin, facet, shell, paint, both, hash, stout } from './models.js';
@@ -40,9 +40,8 @@ function art() {
   inField(...FIELD.gun, GS, 280, 800, 460, 0, () => {
     x.fillStyle = '#7d8a94'; x.fillRect(-16, -26, 32, 90); for (let i = 0; i < 26; i++) shard((hash(i, 60) - 0.5) * 32, -24 + hash(i, 61) * 86, 7, 2.6, 0.9 + (i % 2) * 1.3, ['#3a454f', '#5a6872', '#2a3038', '#98a4ac'][i % 4]); plates(-16, 16, -26, 64, 4, 7, 1.1);
     for (let z = 13; z < 50; z += 5) { x.fillStyle = 'rgba(14,16,20,0.75)'; x.fillRect(-16, z - 0.35, 32, 0.7); }
-    /* what it has shot down: white rings behind the muzzle; its name along the top, painted by its crew */
+    /* what it has shot down: white rings round its jacket */
     x.fillStyle = '#d8d6ca'; for (const [z, h] of [[-3.4, 0.7], [-2.1, 0.7], [-0.8, 0.7], [0.5, 0.7]]) x.fillRect(-16, z, 32, h); x.fillStyle = '#8e2a1e'; x.fillRect(-16, 2, 32, 1.3);
-    x.fillStyle = '#23282e'; x.fillRect(-5.7, -21.4, 11.4, 15.8); x.save(); x.translate(0, -13.5); /* (the picture's up is towards the muzzle, so this reads upright on the screen) */ x.fillStyle = '#e4e1d3'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '900 2.8px Impact, "Arial Black", sans-serif'; x.fillText('NACHT', 0, -1.8, 10.4); x.fillText('HAMMER', 0, 1.6, 10.4); x.restore();
     soot(0, 60, 18, 12, 0.8); for (let i = 0; i < 26; i++) rust(hash(i, 71) * 30 - 15, hash(i, 72) * 84 - 20, 1.5 + hash(i, 73) * 4, 0.3 + hash(i, 74) * 0.7, 0.45);
   });
   inField(...FIELD.wear, S, 270, 980, 745, 0, () => { x.fillStyle = '#d9dadb'; x.fillRect(-23, -88, 46, 176); plates(-23, 23, -88, 88, 4.6, 6.4, 1.2); for (let i = 0; i < 120; i++) { const a = hash(i, 21) * 44 - 22, b = hash(i, 22) * 170 - 84; if (i % 3) rust(a, b, 1.5 + hash(i, 23) * 5, 0.3 + hash(i, 24) * 0.9, 0.42); else line([[a, b], [a + hash(i, 25) * 2.4 - 1.2, b - hash(i, 26) * 1.6]], 'rgba(255,255,255,0.8)', 0.15); } for (let i = 0; i < 18; i++) soot(hash(i, 31) * 44 - 22, hash(i, 32) * 170 - 85, 3 + hash(i, 33) * 5, 3 + hash(i, 34) * 6, 0.24); });
