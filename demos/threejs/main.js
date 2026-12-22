@@ -562,6 +562,15 @@ function solveRig() {
 const atlas = document.createElement('canvas'); atlas.width = atlas.height = 1024;
 const actx = atlas.getContext('2d', { willReadFrequently: true });
 const atlasTex = new THREE.CanvasTexture(atlas); atlasTex.colorSpace = THREE.SRGBColorSpace; atlasTex.magFilter = THREE.NearestFilter; atlasTex.minFilter = THREE.LinearFilter; atlasTex.generateMipmaps = false;
+/* The atlas is 4 MB, and what is worn of it mostly soldiers and crates of 64 x 64: only the slots in use are sent to the graphics chip, and only when
+   their picture has changed (compared with what was last sent there) */
+const slotSent = new Map(), slotBox = new THREE.Box2(new THREE.Vector2(0, 0), new THREE.Vector2()), slotAt = new THREE.Vector2();
+function sendSlot(sx, sy, s) {
+  const k = sy * 1024 + sx, d = actx.getImageData(sx, sy, s, s).data, px = new Uint32Array(d.buffer); let o = slotSent.get(k);
+  if (o && o.s === s) { let i = 0; const q = o.px; while (i < px.length && q[i] === px[i]) i++; if (i === px.length) return false; } else { if (o) o.tex.dispose(); o = { s, tex: new THREE.DataTexture(null, s, s) }; slotSent.set(k, o); }
+  o.px = px; o.tex.image.data = new Uint8Array(d.buffer); slotBox.max.set(s, s);
+  renderer.copyTextureToTexture(o.tex, atlasTex, slotBox, slotAt.set(sx, 1024 - sy - s)); return true; /* (the texture's rows run from the bottom) */
+}
 const cardMat = new THREE.MeshStandardMaterial({ map: atlasTex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.6, metalness: 0.2 });
 const cardDepth = new THREE.MeshDepthMaterial({ map: atlasTex, alphaTest: 0.5, depthPacking: THREE.RGBADepthPacking });
 const stackMats = [0.62, 0.45, 0.32, 0.24, 0.18].map(k => new THREE.MeshStandardMaterial({ map: atlasTex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.8, metalness: 0.1, color: new THREE.Color(k, k, k * 1.05) }));
@@ -1602,14 +1611,18 @@ function warmUp() {
   for (const [kit, build, keys] of WARM) for (const k of keys) { const K = kit(k); if (!K) continue; g.add(build(K)); for (const v of Object.values(K)) if (v && v.isMaterial) mats.add(v); }
   const one = new THREE.PlaneGeometry(1, 1); one.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12).fill(1), 3));
   for (const m of mats) { const q = new THREE.Mesh(one, m); q.castShadow = q.receiveShadow = true; if (m === cardMat) q.customDepthMaterial = cardDepth; g.add(q); }
-  const wood = new THREE.InstancedMesh(one, M.tree, 1); wood.setMatrixAt(0, new THREE.Matrix4()); wood.setColorAt(0, new THREE.Color(1, 1, 1)); wood.castShadow = wood.receiveShadow = true; g.add(wood, new THREE.Sprite(puffMat));
+  /* (all shadows share one material, whose shader is chosen anew where trees and other things follow each other, by whether that next thing has a texture: so each of these orders once) */
+  const woods = [gunMat, bossDeck, null].map(next => {
+    const w = new THREE.InstancedMesh(one, M.tree, 1); w.setMatrixAt(0, new THREE.Matrix4()); w.setColorAt(0, new THREE.Color(1, 1, 1)); w.castShadow = w.receiveShadow = true; g.add(w);
+    if (next) { const q = new THREE.Mesh(one, next); q.castShadow = true; g.add(q); } return w; });
+  g.add(new THREE.Sprite(puffMat));
   g.traverse(o => { o.visible = true; o.frustumCulled = false; }); g.position.set(X3(info.cam + 112), 5, -info.scroll + view.H * 0.45);
-  playRoot.add(g); draw(); draw(); /* (twice: the first frame's shadows are drawn before the lights are counted, with other shaders) */ playRoot.remove(g); one.dispose(); wood.dispose();
+  playRoot.add(g); draw(); draw(); /* (twice: the first frame's shadows are drawn before the lights are counted, with other shaders) */ playRoot.remove(g); one.dispose(); for (const w of woods) w.dispose();
 }
 function onLevel() {
   info = B.info(); curLevel = info.level; lastScroll = info.scroll; opt.level = curLevel || opt.level;
   if (!KH) { KK = B.K(); KH = kindHeights(KK); }
-  sea.wind = 0; sea.rings.length = 0; auto.wait = 1;
+  sea.wind = 0; sea.rings.length = 0; auto.t = auto.n = 0; auto.wait = 2.5; /* (a level's first moments are slow on any device: they do not count) */
   setLook(info.night); view.H = info.H; solveRig(); resetGround();
   rs = 1989 + curLevel * 77;
 }
@@ -1775,7 +1788,9 @@ function draw() {
     c.grp.rotation.y = -e.hd;
   }
   for (const [id, c] of cards) if (!seen.has(id)) { playRoot.remove(c.grp); cards.delete(id); }
-  if (cards.size || boss3) atlasTex.needsUpdate = true; /* (sent to the graphics chip only when something wears it: 4 MB a time) */
+  lagRec.mark('models');
+  if (cards.size || boss3) for (const e of list) if (cards.has(e.id) || (boss3 && boss3.id === e.id)) sendSlot(e.sx, e.sy, e.s);
+  lagRec.mark('send');
   cvGunsSweep(seen);
   planesSweep(seen); tanksSweep(seen); trainsSweep(seen); boatsSweep(seen); defsSweep(seen); rvsSweep(seen); wrecksFrame();
   if (boss3 && !bossE) { boss3.sink = Math.max(boss3.sink, 0.01); boss3.grp.position.y -= 0.05; if (boss3.grp.position.y < -14) { playRoot.remove(boss3.grp); boss3 = null; } }
@@ -1926,4 +1941,4 @@ else requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { groundWork, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, get boss3() { return boss3; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
+window.__fv3 = { groundWork, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, get boss3() { return boss3; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
