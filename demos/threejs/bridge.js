@@ -47,7 +47,7 @@ splash = function (x, y, size) { B.events.push({ k: 'splash', x, wy: y - world.s
 /* is the ground at (x, wy) water (a plane shot down there splashes, as the game decides it) */
 B.water = (x, wy) => WATER.has(terrainType(Math.floor(x), Math.floor(wy)));
 const realBomb = bomb;
-bomb = function () { const b0 = run.bombs, r = realBomb.apply(this, arguments); if (run.bombs < b0 && player) B.events.push({ k: 'nova', x: player.x, wy: player.y - world.scroll }); return r; };
+bomb = function () { const b0 = run.bombs, shots = world.ebul.map(b => [b.x, b.y - world.scroll]), r = realBomb.apply(this, arguments); if (run.bombs < b0 && player) B.events.push({ k: 'nova', x: player.x, wy: player.y - world.scroll, shots }); return r; }; /* (shots: the bullets it wipes out) */
 
 /* the run */
 B.keys = keys;
@@ -177,6 +177,8 @@ B.info = () => {
     level: S ? S.level : 0, tod: (S && S.timeOfDay) || 'day', night: S ? S.timeOfDay === 'night' : (world.nightF || 0) > 0.5, /* (a level's own time of day: nightF still holds the dark of the level before) */
     results: !!(app.results || app.congrats), score: run.score, lives: run.lives, bombs: run.bombs,
     boss: world.enemies.some(e => e.type === 'boss' && !e.dying),
+    nova: feel.bombFx > 0 ? { k: 64 - feel.bombFx, x: feel.bombX, y: feel.bombY, shake: 10 * 0.88 ** (64 - feel.bombFx) * shakeK() } : null, /* (the Nova: frames since, where on the screen; the shake as in Settings) */
+    storm: world.stormK > 0 ? [world.stormK, world.stormStreaks[0] ? world.stormStreaks[0].d : 1] : null, /* (the Sand Colossus's sandstorm: how thick, which way) */
     p: p ? { x: p.x, y: p.y, dead: !!p.dead, inv: p.inv | 0, out: !!p.out, alt: p.alt === undefined ? 1 : p.alt, deck: !!p.deck, fires: gf - firedAt >= 0 && gf - firedAt < 20 } : null,
   };
 };
@@ -195,6 +197,7 @@ B.plan = () => { const S = run.sortie; return S && S.plan ? { plan: S.plan, plan
 const LAYOUT = { boss: { x: 0, y: 0, s: 512, n: 1, cols: 1 }, big: { x: 512, y: 0, s: 128, n: 16, cols: 4 }, small: { x: 512, y: 512, s: 64, n: 64, cols: 8 } };
 B.LAYOUT = LAYOUT;
 let nid = 0;
+const MODELLED = new Set(['ship', 'fortress']); /* (the bosses that are models in the 3D page) */
 B.drawAtlas = A => {
   const keep = ctx, keepW = W; ctx = A; W = VF.on ? VF.W : W;
   A.setTransform(1, 0, 0, 1, 0, 0); A.clearRect(0, 0, A.canvas.width, A.canvas.height); A.imageSmoothingEnabled = false;
@@ -211,15 +214,15 @@ B.drawAtlas = A => {
       A.translate(sx + s / 2 - Math.round(e.x), sy + s / 2 - Math.round(e.y));
       /* the flagship's turn ("Hard to port"): the game turns its hull art by e.hd round its centre. Here it is drawn straight,
          turned back by the same angle, so the art keeps lying on the 3D hull, and the 3D page turns the hull instead */
-      const hd = boss && e.kind === 'ship' ? e.hd || 0 : 0;
+      const model = boss && MODELLED.has(e.kind), hd = model ? e.hd || 0 : 0;
       if (hd) { A.translate(Math.round(e.x), Math.round(e.y)); A.rotate(-hd); A.translate(-Math.round(e.x), -Math.round(e.y)); }
       /* the flagship's turrets and AA guns are 3D mounts in the 3D page: left out of its art (their places and aims go out in bp) */
       const hid = boss && e.kind === 'ship' ? e.parts.filter(p => (p.k === 'main' || p.k === 'aa') && !p.off) : [];
       for (const p of hid) p.off = true;
-      try { if (boss) drawBoss(e); else drawEnemy(e); } catch (err) { if (B.warn.length < 20) B.warn.push(e.type + ': ' + err.message); }
+      try { if (boss) { if (e.kind !== 'fortress') drawBoss(e); /* (the Sand Colossus is a model whole: no art) */ } else drawEnemy(e); } catch (err) { if (B.warn.length < 20) B.warn.push(e.type + ': ' + err.message); }
       for (const p of hid) p.off = false;
       A.restore();
-      out.push({ id: e.__fv, type: e.type, x: e.x, y: e.y, wy: e.y - world.scroll, sx, sy, s, boss, ground: !!e.ground, surface: !!e.surface, air: boss ? !!e.air && e.phase !== 'parked' && e.phase !== 'spool' : !e.ground && !e.surface, dying: !!e.dying, hw: e.hw, hh: e.hh, hd, onCv: e.type === 'cgun' ? 'gun' : e.type === 'cparked' || e.type === 'cfighter' ? 'deck' : null, cvAir: e.type === 'cfighter' ? e.air || 0 : 0, ga: e.ga || 0, cd: e.cd || 0, hit: e.hit || 0, plane: planeOf(e), h: headOf(e), bank: e.bank || 0, k: e.k || 1, crash: e.crash ? (e.ct || 0) : -1, tank: tankOf(e), hunt: e.hunt ? e.hunt.aim : -1, car: carOf(e), up: !!e.up, ang: e.ang || 0, hdT: e.hd || 0, ta: e.ta === undefined ? e.hd || 0 : e.ta, moving: !!e.moving, turDead: !!e.turDead, rv: RVS.has(e.type) ? e.type : null, bp: boss && e.kind === 'ship' ? e.parts.filter(p => p.k === 'main' || p.k === 'aa').map(p => ({ k: p.k, x: p.bx === undefined ? p.ox : p.bx, y: p.by === undefined ? p.oy : p.by, a: p.ang || 0, dead: !!p.dead, hit: p.hit > 0, off: !!p.off })) : null, core: boss && e.kind === 'ship' ? coreOf(e) : null, men: boss && e.kind === 'ship' && e.crew ? e.crew.map(c => [c.ox, c.oy]) : null, boat: BOATS.has(e.type) ? e.type : null, bh: (e.rv || e.sail) && e.hd !== undefined ? e.hd : PI / 2, dv: e.dive ? { a: e.dive.a, p: e.dive.p, r: e.dive.r, g: e.dive.g } : null, z: planeOf(e) || e.type === 'wing' ? heightOf(e) : 0, evade: e.liftV || 0, tb: e.tb || 0, st: e.st || '', stT: e.stT || 0, mother: !!e.mother, def: defOf(e), gas: e.gas ? e.gas.slice() : null, rc: e.rc ? (Array.isArray(e.rc) ? e.rc.slice() : e.rc) : 0, rot: e.rot || 0, ba: e.ba === undefined ? PI / 2 : e.ba, off: !!(e.off && e.off > 60), empty: !!e.empty, rocket: !!e.rocket });
+      out.push({ id: e.__fv, type: e.type, x: e.x, y: e.y, wy: e.y - world.scroll, sx, sy, s, boss, ground: !!e.ground, surface: !!e.surface, air: boss ? !!e.air && e.phase !== 'parked' && e.phase !== 'spool' : !e.ground && !e.surface, dying: !!e.dying, hw: e.hw, hh: e.hh, hd, onCv: e.type === 'cgun' ? 'gun' : e.type === 'cparked' || e.type === 'cfighter' ? 'deck' : null, cvAir: e.type === 'cfighter' ? e.air || 0 : 0, ga: e.ga || 0, cd: e.cd || 0, hit: e.hit || 0, plane: planeOf(e), h: headOf(e), bank: e.bank || 0, k: e.k || 1, crash: e.crash ? (e.ct || 0) : -1, tank: tankOf(e), hunt: e.hunt ? e.hunt.aim : -1, car: carOf(e), up: !!e.up, ang: e.ang || 0, hdT: e.hd || 0, ta: e.ta === undefined ? e.hd || 0 : e.ta, moving: !!e.moving, turDead: !!e.turDead, rv: RVS.has(e.type) ? e.type : null, kind: boss ? e.kind : null, fort: boss && e.kind === 'fortress' ? fortOf(e) : null, bp: model ? e.parts.filter(p => e.kind === 'fortress' || p.k === 'main' || p.k === 'aa').map(p => ({ k: p.k, x: p.bx === undefined ? p.ox : p.bx, y: p.by === undefined ? p.oy : p.by, a: p.ang || 0, dead: !!p.dead, hit: p.hit > 0, off: !!p.off })) : null, core: boss && e.kind === 'ship' ? coreOf(e) : null, men: boss && e.kind === 'ship' && e.crew ? e.crew.map(c => [c.ox, c.oy]) : null, boat: BOATS.has(e.type) ? e.type : null, bh: (e.rv || e.sail) && e.hd !== undefined ? e.hd : PI / 2, dv: e.dive ? { a: e.dive.a, p: e.dive.p, r: e.dive.r, g: e.dive.g } : null, z: planeOf(e) || e.type === 'wing' ? heightOf(e) : 0, evade: e.liftV || 0, tb: e.tb || 0, st: e.st || '', stT: e.stT || 0, mother: !!e.mother, def: defOf(e), gas: e.gas ? e.gas.slice() : null, rc: e.rc ? (Array.isArray(e.rc) ? e.rc.slice() : e.rc) : 0, rot: e.rot || 0, ba: e.ba === undefined ? PI / 2 : e.ba, off: !!(e.off && e.off > 60), empty: !!e.empty, rocket: !!e.rocket });
     }
   } finally { ctx = keep; W = keepW; }
   return out;
@@ -242,11 +245,15 @@ B.drawOverlay = (A, ox, oy) => {
   const keep = ctx, keepW = W; ctx = A; W = VF.on ? VF.W : W;
   try { A.save(); A.setTransform(1, 0, 0, 1, ox, oy); A.imageSmoothingEnabled = false; overlayFn(); if (app.state === 'over') drawFlyby(); /* (game over: the wreck's orb, the squadron) */ }
   catch (err) { if (B.warn.length < 20) B.warn.push('overlay: ' + err.message); }
-  try { huntMarks(A); } finally { A.restore(); ctx = keep; W = keepW; }
+  try { huntMarks(A); fortMarks(A); } finally { A.restore(); ctx = keep; W = keepW; }
 };
 /* the showroom (main.js ?showroom): the level's boss, spawned by the game's own spawnBoss and drawn by drawBoss into slot (sx, sy, s) of
    the 3D page's atlas, then taken out of the run again (nothing steps it) */
 const coreOf = e => { const c = e.parts.find(p => p.k === 'core'); return c && { dead: !!c.dead, armored: c.armored === undefined ? e.parts.some(p => p.k === 'main' && !p.dead) : !!c.armored, hit: c.hit > 0 }; }; /* (armored: the game works it out once the boss has sailed in) */
+/* the Sand Colossus beyond its guns: how much of its core is left, its last stand; there it fires along the art's sixteen directions (qa), so its turret points that way */
+const fortOf = e => { const c = e.parts.find(p => p.k === 'core'); return { hp: c.dead ? 0 : c.hp / c.maxhp, last: !!e.last, qa: e.last && run.sortie ? dirIdx(c.ang) * TAU / 16 : null }; };
+/* the same for the showroom, from the game's table: nothing of the running game is touched */
+B.fortress = () => ({ id: -1, kind: 'fortress', hd: 0, x: W / 2, wy: 0, fort: { hp: 1, last: false, qa: null }, bp: BOSS.fortress.parts.map(p => ({ k: p.k, x: p.ox, y: p.oy, a: PI / 2, dead: false, hit: false, off: false })) });
 B.bossArt = (A, sx, sy, s) => {
   spawnBoss();
   const e = world.enemies[world.enemies.length - 1]; if (!e || e.type !== 'boss') return null;
@@ -337,6 +344,15 @@ function huntTick() {
   for (let i = 0; i < 3; i++) { const k = kinds[(huntN + i) % 3], sd = Math.random() < 0.7 ? side : -side; if (B.hunt(k, sd) || B.hunt(k, -sd)) { huntN = (huntN + i + 1) % 3; huntAt = gf + rnd(HUNT.gap[0], HUNT.gap[1]) | 0; return; } }
 }
 /* the arrow at the screen's edge while a hunter is still outside */
+/* the Sand Colossus's wind-up in its last stand: the game's aim lines from the three barrel tips (BOSS_LOOKS.fortress draws them with the art) */
+function fortMarks(A) {
+  for (const e of world.enemies) { if (e.type !== 'boss' || e.kind !== 'fortress' || !(e.wind > 0) || !e.last || !run.sortie || e.dying) continue;
+    const p = e.parts.find(q => q.k === 'core'); if (p.dead) continue;
+    const qa = dirIdx(p.ang) * TAU / 16, c = Math.cos(qa), s = Math.sin(qa), f = 1 - e.wind / 25;
+    for (const lat of [-5, 1, 7]) { const ox = e.x + p.ox + c * 40 + s * lat, oy = e.y + p.oy + s * 40 - c * lat, dot = (r, col) => { A.fillStyle = col; A.beginPath(); A.arc(ox, oy, r, 0, TAU); A.fill(); };
+      A.fillStyle = (gf >> 1) & 1 ? '#ff5a3a' : '#ffd08a'; for (let d = 6; d < 240; d += 5) A.fillRect(Math.round(ox + c * d) - 1, Math.round(oy + s * d) - 1, 2, 2);
+      A.globalAlpha = 0.35 + 0.3 * f; dot(3 + f * 3, '#ff6a1a'); A.globalAlpha = 1; dot(1 + f * 2, f > 0.7 && (gf & 2) ? '#ffffff' : '#ffd060'); } }
+}
 function huntMarks(A) {
   if (app.state !== 'play') return;
   const cam = vfCam();

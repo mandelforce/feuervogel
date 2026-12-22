@@ -8,7 +8,7 @@
    The colours are written as they should look on screen, then taken back through the output pass's tone mapping. */
 import * as THREE from 'three';
 
-export const FIELD_W = 225, FIELD_CH = 32, SHORE_MAX = 64, SHIPS = 6, RINGS = 8;
+export const FIELD_W = 225, FIELD_CH = 32, SHORE_MAX = 64, RINGS = 8;
 const hex = h => new THREE.Vector3(...[1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255));
 /* the game's own sea and surf ramps (its darker blues at night) */
 const LOOK = [
@@ -43,8 +43,7 @@ varying vec2 vP; varying vec3 vView;
 uniform float uT, uWind, uNight;
 uniform sampler2D uField, uNoise;
 uniform vec3 uSea, uSurf[2], uGlint, uRip[${RINGS}];
-uniform vec4 uShip[${SHIPS}]; /* x, z, half length, half width */
-uniform vec2 uHead[${SHIPS}]; /* the heading, as long as the wake is strong */
+uniform sampler2D uWake; uniform vec4 uBox; /* the wakes' picture, and where on the water it lies: x, z, width, height */
 /* value noise: a texel of uNoise holds the four corners of its cell, so one read serves (and the blend between them stays exact) */
 vec4 cell(vec2 i){ return texelFetch(uNoise, ivec2(mod(i, 256.)), 0); }
 float vn(vec2 p){ vec2 i = floor(p), f = p - i; f = f*f*(3. - 2.*f); vec4 c = cell(i); return mix(mix(c.x, c.y, f.x), mix(c.z, c.w, f.x), f.y); }
@@ -52,14 +51,8 @@ float fbm(vec2 p){ return vn(p)*.55 + vn(p*2.03+7.1)*.3 + vn(p*4.1+3.7)*.15; }
 /* x: the distance to the shore in game pixels: 0 on land and on enclosed ponds; y: 1 on a stream, 0 on the sea */
 vec2 field(vec2 p){ float x = p.x + 224.; x = x < 0. ? -x : x > 448. ? 896. - x : x; return texture2D(uField, vec2((x*.5 + .5)/${FIELD_W}., (p.y*.5 + .5)/${FIELD_CH * 32}.)).rg * vec2(255.*.5, 1.); }
 float shore(vec2 p){ return field(p).x; }
-/* the ships' wakes: x the bow wave's V, y the churned water astern */
-vec2 wake(vec2 p){ vec2 r = vec2(0.);
-  for (int i = 0; i < ${SHIPS}; i++) { vec4 b = uShip[i]; float g = length(uHead[i]); if (g < .02) continue;
-    vec2 d = p - b.xy, u = uHead[i]/g; float k = max(1., b.z/46.), a = b.z - dot(d, u), s = abs(d.x*u.y - d.y*u.x), st = a - 2.*b.z; if (a < -3. || a > 260.*k || s > 60.*k + b.w) continue;
-    float arm = b.w*smoothstep(0., b.w*2., a) + max(0., a - b.w)*.2/k;
-    r.x = max(r.x, g*exp(-pow((s - arm)/(1.4*k + a*.018), 2.))*smoothstep(-3., 2., a)*exp(-a/(85.*k)));
-    if (st > -5.) r.y = max(r.y, g*exp(-pow(s/(b.w*.75 + max(st, 0.)*.07), 2.))*exp(-max(st, 0.)/(60.*k))); }
-  return r; }
+/* the ships' wakes (wake.js draws them): x the bow wave's arms, y the churned water */
+vec2 wake(vec2 p){ vec2 q = (p - uBox.xy)/uBox.zw; return q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1. ? vec2(0.) : texture2D(uWake, q).rg; }
 /* splashes: x the ring's height, y the foam in the middle */
 vec2 rip(vec2 p){ vec2 r = vec2(0.);
   for (int i = 0; i < ${RINGS}; i++) { vec3 b = uRip[i]; if (b.z < 0.) break; /* (newest first) */ float l = distance(p, b.xy), k = l - b.z*24.;
@@ -141,7 +134,7 @@ function northernSea(night, field) {
     ...THREE.UniformsUtils.merge([THREE.UniformsLib.lights, THREE.UniformsLib.fog]),
     uT: { value: 0 }, uWind: { value: 0 }, uNight: { value: night ? 1 : 0 }, uField: { value: field }, uNoise: { value: noise },
     uSea: { value: hex(L.sea) }, uSurf: { value: L.surf.map(hex) }, uGlint: { value: hex(L.glint) },
-    uShip: { value: Array.from({ length: SHIPS }, () => new THREE.Vector4(0, 0, 1, 1)) }, uHead: { value: Array.from({ length: SHIPS }, () => new THREE.Vector2()) },
+    uWake: { value: null }, uBox: { value: new THREE.Vector4(0, 0, 1, 1) },
     uRip: { value: Array.from({ length: RINGS }, () => new THREE.Vector3(0, 0, -1)) },
   };
   return new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT, fragmentShader: FRAG, lights: true, fog: true });

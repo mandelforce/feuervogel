@@ -18,9 +18,10 @@ const DK = 9, deckY = z => DK + (z > 40 ? ((z - 40) / 76) ** 2 * 3.6 : z < -80 ?
 
 /* ---------- the skin */
 const S = 6, AW = 1024, AH = 1440, FIELD = { side: 480, tur: [840, 168], wear: [848, 890], hot: [1012, 1428], lamp: [988, 1428] };
-let skinArt = null;
-function art() {
-  if (skinArt) return skinArt;
+export const tex = q => { const t = new THREE.CanvasTexture(q); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+/* the painter's tools for a boss's skin (models-colossus.js uses them too): a picture (c, x) and what glows (gc, g, half as fine), w x h pixels; inField(fx, fy, scale, w, h, x0, y0, f)
+   paints one field of it in the model's own units, its origin at (fx, fy), y up */
+export function brushes(AW, AH) {
   const mk = k => { const c = document.createElement('canvas'); c.width = AW * k; c.height = AH * k; const x = c.getContext('2d'); x.scale(k, k); x.lineJoin = x.lineCap = 'round'; return [c, x]; }, [c, x] = mk(1), [gc, g] = mk(0.5);
   const poly = (P, col, q = x) => { q.beginPath(); for (const p of P) q.lineTo(p[0], p[1]); q.closePath(); q.fillStyle = col; q.fill(); }, line = (P, col, w, q = x) => { q.beginPath(); for (const p of P) q.lineTo(p[0], p[1]); q.strokeStyle = col; q.lineWidth = w; q.stroke(); };
   g.fillStyle = '#000'; g.fillRect(0, 0, AW, AH);
@@ -30,6 +31,12 @@ function art() {
     for (let a = x0; a <= x1; a += w) line([[a, z0], [a, z1]], 'rgba(10,14,20,0.42)', 0.16); };
   const rust = (a, b, l, w, k = 0.5) => { const gr = x.createLinearGradient(0, b, 0, b - l); gr.addColorStop(0, `rgba(98,52,30,${k})`); gr.addColorStop(1, 'rgba(98,52,30,0)'); x.fillStyle = gr; x.fillRect(a - w / 2, b - l, w, l); };
   const soot = (a, b, rx, rz, k) => { x.save(); x.translate(a, b); x.scale(rx, rz); const gr = x.createRadialGradient(0, 0, 0, 0, 0, 1); gr.addColorStop(0, `rgba(6,7,10,${k})`); gr.addColorStop(1, 'rgba(6,7,10,0)'); x.fillStyle = gr; x.fillRect(-1, -1, 2, 2); x.restore(); };
+  return { c, x, gc, g, poly, line, inField, plates, rust, soot };
+}
+let skinArt = null;
+function art() {
+  if (skinArt) return skinArt;
+  const { c, x, gc, g, poly, line, inField, plates, rust, soot } = brushes(AW, AH);
   const vein = (P, w = 0.55) => { line(P, '#0b0c10', w * 3.4); line(P, '#3a0d0c', w * 1.7); line(P, '#9c2214', w * 0.6); line(P, 'rgba(255,20,6,0.08)', w * 4.5, g); line(P, 'rgba(230,24,10,0.6)', w * 0.8, g); };
   const BASE = '#4a5661', PALE = '#8796a3', DEEP = '#252d37', MID = '#5f6e7b';
 
@@ -71,7 +78,6 @@ function art() {
     x.fillStyle = '#d8dade'; x.fillRect(-30, -92, 60, 184); plates(-30, 30, -92, 92, 4.6, 6.4, 1.3); for (let i = 0; i < 130; i++) { const a = hash(i, 21) * 58 - 29, b = hash(i, 22) * 180 - 88; if (i % 3) rust(a, b, 1.5 + hash(i, 23) * 5, 0.3 + hash(i, 24) * 0.9, 0.5); else line([[a, b], [a + hash(i, 25) * 2.4 - 1.2, b - hash(i, 26) * 1.6]], 'rgba(255,255,255,0.8)', 0.15); } for (let i = 0; i < 26; i++) soot(hash(i, 31) * 58 - 29, hash(i, 32) * 180 - 90, 3 + hash(i, 33) * 5, 3 + hash(i, 34) * 6, 0.24);
   });
   x.fillStyle = '#7a160c'; x.fillRect(1000, 1416, 24, 24); x.fillStyle = '#8a5a24'; x.fillRect(976, 1416, 24, 24); g.fillStyle = 'rgb(255,30,8)'; g.fillRect(1000, 1416, 24, 24); g.fillStyle = 'rgb(255,176,80)'; g.fillRect(976, 1416, 24, 24);
-  const tex = q => { const t = new THREE.CanvasTexture(q); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
   return skinArt = { map: tex(c), emissiveMap: tex(gc) };
 }
 const skinMat = () => paint({ ...art(), emissive: 0xffffff, emissiveIntensity: 0.8, roughness: 0.6, metalness: 0.3 });

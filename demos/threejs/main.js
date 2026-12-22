@@ -2,17 +2,17 @@
    Not part of the game. The game itself runs in a hidden frame (its own index.html, opened to tests like the lighting demo's copy) and does
    all the playing: the Campaign's levels, their waves, every enemy and boss, scoring, pickups, the next level. bridge.js, run inside it, lets
    this page step it 60 times a second and read it; this page draws what it reads:
-     level 1's sea    the clear water of a northern coast (water.js), a fresh wind over it in the fight with the Iron Leviathan; elsewhere the painted
+     level 1's sea    the clear water of a northern coast (water.js) with the ships' wakes on it (wake.js), a fresh wind over it in the fight with the Iron Leviathan; elsewhere the painted
                       sea under a tinted sheet
      the ground       the game's own chunk canvases on a height field (the level plan's terrain kinds; colour on the older hand-made ground),
                       with the plan's buildings, the older ground's houses and the chunks' trees raised
      the enemies      models built by hand, turned (and rolled, or tilted) as the game moves them; what has no model yet the game's own art
                       (drawEnemy / drawBoss into an atlas) on lit, stacked cards that cast real shadows
-     the boss         the Iron Leviathan (level 1) a model too; other bosses as cards
+     the boss         the Iron Leviathan (level 1) and the Sand Colossus (level 2) models too; other bosses as cards
      shots, bullets   the game's own drawing (an overlay at the flying height), glowing
      the carrier      Enigma level 1's start, the Graf Zeppelin; explosions, smoke, flashes, the Nova from the game's own events
      the models       in the sprites' size and colours: models.js (the style they share, planes, tanks, truck, boats), models-ground.js (road vehicles,
-                      trains, ground defences, the carrier's guns), models-big.js (the carrier), models-leviathan.js (the Iron Leviathan), models-ship.js (the Feuervogel's versions; the painted ones: models-firehawk.js, models-jaeger.js)
+                      trains, ground defences, the carrier's guns), models-big.js (the carrier), models-leviathan.js (the Iron Leviathan), models-colossus.js (the Sand Colossus), models-ship.js (the Feuervogel's versions; the painted ones: models-firehawk.js, models-jaeger.js)
      ships            the submarine's own model and its dive, and every ship going down (sea3d.js); the clouds at the top edge (haze.js)
    The showroom (?showroom, showroom.js): every 3D model so far on a turntable, from these same builders, the game started but not played.
    Coordinates: x across the 448 px world, wy = screen y - scroll (the ground's own rows, down the screen positive). In 3D: X = x - 224, Z = wy. */
@@ -21,12 +21,14 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { makeSea, seaField, SHIPS, RINGS, SEA_LAYER } from './water.js';
+import { makeSea, seaField, RINGS, SEA_LAYER } from './water.js';
+import { makeWakes } from './wake.js';
 import { subKit, subPose, under, underTime, createWrecks, wreckMats } from './sea3d.js';
 import { fighterKit, pfeilKit, heavyKit, bomberKit, sowerKit, tankKit as tankModel, heavyTankKit, drillingKit, buechseKit, truckKit, shipKit } from './models.js';
 import { FORMS, STANDARD } from './models-ship.js';
 import { carrierKit, deckPaint, sailorGeo } from './models-big.js';
 import { leviathanKit, bigTurretKit } from './models-leviathan.js';
+import { colossusKit, colossusGun } from './models-colossus.js';
 import { DEF_KEYS, defModel, mountKit, ftruckKit, acarKit, staffKit, motoKit, locoKit, locoDKit, boxcarKit, ammocarKit, flatcarKit } from './models-ground.js';
 import { createHaze } from './haze.js';
 import { createLand, landGeos } from './land.js';
@@ -135,9 +137,8 @@ const M = {
   wall: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 }),
   tree: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, flatShading: true }),
   hull: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.35, flatShading: true, side: THREE.DoubleSide }),
-  ring: new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.4, 1.6), transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
 };
-const G = { blob: new THREE.IcosahedronGeometry(1, 0), cone: new THREE.ConeGeometry(1, 2.6, 6).translate(0, 0.9, 0), ring: new THREE.RingGeometry(0.85, 1, 48) };
+const G = { blob: new THREE.IcosahedronGeometry(1, 0), cone: new THREE.ConeGeometry(1, 2.6, 6).translate(0, 0.9, 0) };
 for (const g of [G.blob, G.cone]) g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); /* (land.js's trees have parts of their own colour; these are plain) */
 /* the player's ship: one of the Feuervogel's versions (models-ship.js: `key`, or ?ship=), nose at -z, in the sprite's size and place; the engines' flames at its nozzles */
 function playerModel(key = FORMS[qs.get('ship')] ? qs.get('ship') : STANDARD) {
@@ -221,7 +222,7 @@ async function bootGame() {
 /* ================= world state */
 const groundRoot = new THREE.Group(), playRoot = new THREE.Group(); scene.add(groundRoot, playRoot);
 const shoreField = seaField(), sea = { wind: 0, rings: [] }; /* (level 1's sea: the wind 0 .. 1, the rings { x, z, gf } of what fell in) */
-const northOn = () => !!sea.on;
+const northOn = () => !!sea.on, wakes = makeWakes(); /* (the ships' wakes on it: wake.js) */
 let water = null, lvNight = false, curLevel = 0, info = null, lastScroll = 0;
 const view = { camX: W / 2, H: 400 };
 const rig = { D: 400, b: -150, t: 250 };
@@ -233,7 +234,7 @@ function resetGround() {
   for (const k of [...chunks.keys()]) dropChunk(k);
   raw.clear(); job = null;
   for (const o of [...playRoot.children]) playRoot.remove(o);
-  cards.clear(); boss3 = null; clouds.length = 0; rings.length = 0; fire.clear(); smoke.clear();
+  cards.clear(); boss3 = fort3 = null; clouds.length = 0; wakes.clear(); fire.clear(); smoke.clear();
   if (ship) playRoot.add(ship);
   if (carrier3) { carrier3.grp.visible = false; playRoot.add(carrier3.grp); } /* (built once, kept for the next level 1) */
   cvGuns.clear(); planes.clear(); tanks.clear(); trains.clear(); boats.clear(); defs.clear(); rvs.clear(); wrecks.length = 0;
@@ -584,6 +585,65 @@ function leviathanGuns(o, e) {
     for (const [q, mat] of g.meshes) q.material = p.hit && (gf & 2) ? bossHit : mat; });
 }
 
+/* the Sand Colossus: a model of its own (models-colossus.js), nothing of its art drawn: the hull, the running tracks (each at the speed of the ground under it), its guns turned to the
+   game's aim, bright when hit, a stub when shot off; cracks in its armour that glow brighter as its core is worn down. Boulders and scrub under it are crushed. Beaten, it stays as a burnt wreck */
+let fort3 = null, fortKit = null;
+const FRONTS = ['plough', 'beast', 'grille', 'plain'], QF = new URLSearchParams(location.search).get('front'); /* (?front=: another face for it) */
+const fortGuns = {};
+function colossus(e) {
+  const K = fortKit || (fortKit = colossusKit(FRONTS.includes(QF) ? QF : 'plough')), grp = new THREE.Group(), tilt = new THREE.Group(), solidMesh = (g, m, par = tilt) => { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; par.add(q); return q; };
+  const hull = [[solidMesh(K.hull, K.mats.hull), K.mats.hull], [solidMesh(K.sup, K.mats.sup), K.mats.sup]], belts = K.belts.map((g, i) => solidMesh(g, K.mats.belts[i])); grp.add(tilt); playRoot.add(grp);
+  const guns = e.bp.map(p => { const G = fortGuns[p.k] || (fortGuns[p.k] = colossusGun(p.k)), mount = new THREE.Group(), yaw = new THREE.Group(), stub = new THREE.Mesh(stubGeo, stubMat), mat = p.k === 'core' ? K.mats.tur : K.mats.sup;
+    mount.add(yaw); mount.position.set(p.x, K.at(p.k), p.y); solidMesh(G.geo, mat, yaw); stub.scale.setScalar(G.stub); stub.position.set(p.x, K.at(p.k) + 0.4, p.y); stub.visible = false; tilt.add(mount, stub);
+    return { m: { grp: mount, yaw }, stub, meshes: [[yaw.children[0], mat]] }; });
+  return { id: e.id, grp, tilt, hull, belts, guns, K, e, run: [0, 0], last: null, y: null, dead: 0 };
+}
+/* its guns and its cracks; what moves with the ground: fortDrive */
+function colossusGuns(o, e) {
+  const gf = info ? info.gf : 0, F = e.fort, hurt = 1 - F.hp, fl = e.dying && (gf >> 2) & 1;
+  o.e = e; o.K.mats.hull.emissiveIntensity = 0.02 + hurt * 0.6 + (F.last ? 0.35 + 0.3 * Math.sin(gf * 0.16) : 0); o.K.mats.tur.emissiveIntensity = 0.06 + hurt * 0.6 + (F.last ? 0.35 + 0.3 * Math.sin(gf * 0.16) : 0);
+  for (const [q, m] of o.hull) q.material = fl ? o.K.mats.hit : m;
+  e.bp.forEach((p, i) => { const g = o.guns[i], r = g.m.yaw.rotation, a = e.hd - (p.k === 'core' && F.qa !== null ? F.qa : p.a);
+    if (p.k === 'core' && F.qa !== null && g.set) r.y += Math.atan2(Math.sin(a - r.y), Math.cos(a - r.y)) * 0.35; else r.y = a; /* (in its last stand from one of sixteen directions to the next, not in jumps) */ g.set = true;
+    g.m.grp.visible = p.k === 'core' || (!p.dead && !p.off); g.stub.visible = p.dead && p.k !== 'core';
+    for (const [q, m] of g.meshes) q.material = fl || (p.hit && (gf & 2)) ? o.K.mats.hit : m; });
+}
+/* the tracks: how far each has run over the ground since the last frame, forwards */
+function fortBelts(o, dx, dz, hd, dhd) { const f = -dx * Math.sin(hd) + dz * Math.cos(hd); [1, -1].forEach((s, i) => { o.run[i] += f + s * 39 * dhd; o.K.mats.belts[i].map.offset.y = (o.run[i] / o.K.pitch) % 1; }); }
+function fortDrive(o, e) {
+  const c = Math.cos(e.hd), s = Math.sin(e.hd), g = (a, b) => Math.max(hAt(e.x + a * c - b * s, e.wy + a * s + b * c), 0.3), H = [[-40, -46], [40, -46], [-40, 46], [40, 46]].map(q => g(...q)), y = Math.max((H[0] + H[1] + H[2] + H[3]) / 4, g(0, 0) - 1.5);
+  o.y = o.y === null ? y : lerp(o.y, y, 0.08); o.grp.position.set(X3(e.x), o.y, e.wy); o.grp.rotation.y = -e.hd;
+  o.tilt.rotation.x = lerp(o.tilt.rotation.x, clamp(Math.atan2(H[0] + H[1] - H[2] - H[3], 184), -0.06, 0.06), 0.06); o.tilt.rotation.z = lerp(o.tilt.rotation.z, clamp(Math.atan2(H[1] + H[3] - H[0] - H[2], 160), -0.06, 0.06), 0.06);
+  const L = o.last; if (L) fortBelts(o, e.x - L.x, e.wy - L.wy, e.hd, e.hd - L.hd); o.last = { x: e.x, wy: e.wy, hd: e.hd };
+  crushUnder(e, 47, 57);
+  if (e.moving && info.gf % 3 === 0) { const a = rnd(30, 48) * (rnd() < 0.5 ? 1 : -1), b = rnd(-60, -48); smoke.add({ x: X3(e.x + a * c - b * s), y: o.y + 2, z: e.wy + a * s + b * c, vx: rnd(-0.12, 0.12), vy: rnd(0.05, 0.16), vz: rnd(-0.15, 0.05), life: rnd(50, 90), s0: 8, s1: rnd(20, 32), c: sandCol, drag: 0.985 }); }
+}
+const sandCol = f => [0.56, 0.45, 0.28, 0.5 * (1 - f) * Math.min(1, f * 6)], stormCol = k => f => [0.72, 0.56, 0.32, 0.42 * k * Math.sin(Math.PI * f)];
+/* what stands on the ground under a box half w x l about e, turned with it: flattened to rubble, with a puff of dust */
+const crM = new THREE.Matrix4(), crQ = new THREE.Quaternion(), crP = new THREE.Vector3(), crS = new THREE.Vector3();
+function crushUnder(e, w, l) {
+  const c = Math.cos(e.hd), s = Math.sin(e.hd), p0 = -Math.floor(e.wy / CH); let puffs = 4;
+  for (let p = p0 - 2; p <= p0 + 2; p++) { const rec = chunks.get(p); if (!rec || !rec.trees) continue;
+    for (const m of rec.trees.children) { let ch = false; m.userData.trees.forEach((t, i) => { if (t.gone) return; const dx = t.x - e.x, dy = t.y - e.wy; if (Math.abs(dx) > 90 || Math.abs(dy) > 90 || Math.abs(dx * c + dy * s) > w + t.r * 0.7 || Math.abs(dy * c - dx * s) > l + t.r * 0.7) return;
+      t.gone = t.flat = ch = true; m.getMatrixAt(i, crM); crM.decompose(crP, crQ, crS); crP.y = hAt(t.x, t.y) + 0.2; crS.set(crS.x * 0.95, 0.45, crS.z * 0.8); m.setMatrixAt(i, crM.compose(crP, crQ, crS));
+      if (puffs-- > 0) smoke.add({ x: X3(t.x), y: crP.y + 1.5, z: t.y, vx: rnd(-0.3, 0.3), vy: rnd(0.1, 0.3), vz: rnd(-0.3, 0.3), life: rnd(35, 60), s0: 5, s1: rnd(12, 20), c: sandCol, drag: 0.97 }); });
+      if (ch) m.instanceMatrix.needsUpdate = true; } }
+}
+/* beaten: burnt black, its turret knocked askew, the small guns gone, smoking until it has left the screen */
+const fortBurnt = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0x4a423c, roughness: 1, metalness: 0 });
+function fortWreck(o) {
+  if (!o.dead) { o.dead = 1; o.tilt.traverse(q => { if (q.isMesh && q.material !== stubMat) q.material = o.belts.includes(q) ? burntMat : fortBurnt; }); o.guns.forEach((g, i) => { const core = o.e.bp[i].k === 'core'; g.m.grp.visible = core; g.stub.visible = !core; if (core) { g.m.grp.rotation.set(0.1, 0, -0.13); g.m.grp.position.y -= 1.6; } }); o.grp.position.y -= 1.2; }
+  const e = o.e; if (e.wy + info.scroll > view.H + 110) { playRoot.remove(o.grp); fort3 = null; return; }
+  if (o.gf !== info.gf) { o.gf = info.gf; if (info.gf % 4 === 0) smoke.add({ x: X3(e.x) + rnd(-26, 26), y: o.y + rnd(14, 28), z: e.wy + rnd(-36, 30), vx: rnd(-0.05, 0.15), vy: rnd(0.3, 0.55), vz: rnd(-0.05, 0.05), life: rnd(80, 130), s0: 8, s1: rnd(24, 36), c: blackSmoke, drag: 0.988 });
+    if (info.gf % 5 === 0) fire.add({ x: X3(e.x) + rnd(-22, 22), y: o.y + 16, z: e.wy + rnd(-30, 26), vx: 0, vy: rnd(0.15, 0.35), vz: 0, life: rnd(14, 24), s0: 6, s1: 1, c: fireCol, drag: 0.9 }); }
+}
+/* its sandstorm (the game's stormK: how thick; it pushes the ship): sand driven across the whole screen, low clouds and quick streaks */
+let sandN = 0; /* (how many of them there have been: for the test) */
+function stormFrame() {
+  const st = info.storm; if (!st) return; const [k, d] = st;
+  for (let i = 0; i < 3; i++) if (rnd() < 0.35 + k) { sandN++; const quick = i === 2, sx = info.cam + 112 + rnd(-190, 190); smoke.add({ x: X3(sx) - d * 40, y: FLY + rnd(-24, quick ? 6 : -4), z: -info.scroll + rnd(-40, view.H + 20), vx: d * (quick ? rnd(5, 8) : rnd(1.6, 3.2)) * (0.4 + k), vy: rnd(-0.05, 0.08), vz: rnd(-0.1, 0.2), life: quick ? rnd(24, 36) : rnd(50, 80), s0: quick ? 8 : 34, s1: quick ? 14 : rnd(50, 74), c: stormCol(quick ? Math.min(1, k * 1.4) : k), drag: 1 }); }
+}
+
 /* ================= the carrier: Enigma level 1's start, the Graf Zeppelin
    A model of its own (models-big.js) in the game's native carrier units (1 = a pixel at scale 1; u across, v along, bow up at v = -184; the
    centre line at u = -4), on the outlines the game paints it from: the hull, the flight deck of dark steel plates, the island, the sponsons.
@@ -900,7 +960,7 @@ function boatFrame(e) {
   boatHot(o, K, e.hit > 0);
   o.e = e;
   /* on the water: the wake at bow and stern while it moves (the submarine's only where it breaks the surface), the funnel's smoke */
-  const mv = Math.hypot(e.x - o.lx, e.wy - o.lwy) > 0.01 || e.boat === 'sub'; o.lx = e.x; o.lwy = e.wy; if (!opt.paused) o.wk = lerp(o.wk || 0, mv && vis > 0.2 ? 1 : 0, 0.05);
+  const mv = Math.hypot(e.x - o.lx, e.wy - o.lwy) > 0.01 || e.boat === 'sub'; o.lx = e.x; o.lwy = e.wy; o.wet = vis > 0.2;
   if (mv && info.gf % 3 === 0 && vis > 0.2 && !northOn()) { const c = Math.cos(e.bh), sn = Math.sin(e.bh), L = K.len * s / 2;
     for (const [k, sp] of [[0.92, 1], [-1.02, 2.2]]) { const a = rnd(-1, 1) * K.wid * s * 0.3; smoke.add({ x: X3(e.x) + c * L * k - sn * a, y: 0.4, z: e.wy + sn * L * k + c * a, vx: -sn * Math.sign(a) * 0.06, vy: 0.01, vz: c * Math.sign(a) * 0.06, life: rnd(30, 50), s0: 2 * sp * s, s1: 6 * sp * s, c: foamCol, drag: 0.97 }); } }
   if (e.boat === 'sub' && vis <= 0.02 && vis >= 0 && info.gf % 5 === 0) smoke.add({ x: X3(e.x) + Math.cos(e.bh) * 2, y: 0.4, z: e.wy + Math.sin(e.bh) * 2, vx: 0, vy: 0.01, vz: 0, life: 40, s0: 1.2, s1: 3.5, c: foamCol, drag: 0.97 });
@@ -1025,7 +1085,7 @@ function rvsSweep(seen) { for (const [id, o] of rvs) if (!seen.has(id)) { playRo
 
 /* ================= the ship, effects */
 let ship = null, shipBank = 0, lastPX = null, lastPY = null, shipSpeed = 0, shipHeat = 0;
-const rings = [], clouds = [];
+const clouds = [];
 function explodeAt(x, wy, alt, size, ground) {
   const X = X3(x), big = size >= 16, n = Math.round(clamp(size * 1.6, 6, 70)), k = clamp(size / 14, 0.5, 1.6);
   for (let i = 0; i < n; i++) { const a = rnd(0, TAU), b = rnd(-1, 1), s = rnd(0.25, big ? 2.4 : 1.4) * k; fire.add({ x: X, y: alt, z: wy, vx: Math.cos(a) * s, vy: Math.abs(b) * s * 0.8 + 0.2, vz: Math.sin(a) * s, life: rnd(16, big ? 48 : 30), s0: rnd(3, big ? 10 : 6), s1: rnd(6, big ? 20 : 11), c: fireCol, drag: 0.92, air: !ground }); }
@@ -1034,9 +1094,28 @@ function explodeAt(x, wy, alt, size, ground) {
   for (let i = 0; i < n / 3; i++) { const a = rnd(0, TAU), s = rnd(0.1, big ? 1 : 0.5); smoke.add({ x: X, y: alt + 2, z: wy, vx: Math.cos(a) * s, vy: rnd(0.1, 0.5), vz: Math.sin(a) * s, life: rnd(50, big ? 120 : 80), s0: rnd(5, 9), s1: rnd(16, big ? 38 : 24), c: sc, drag: 0.97, rise: 0.004, air: !ground }); }
   if (size >= 8) flash(x, wy, alt, big ? 9000 : 3500, big ? 26 : 14);
 }
-function nova(x, wy) {
-  const m = new THREE.Mesh(G.ring, M.ring.clone()); m.rotation.x = -Math.PI / 2; m.position.set(X3(x), FLY - 4, wy - 60); playRoot.add(m); rings.push({ m, t: 0 });
-  flash(x, wy - 60, FLY, 30000, 40, 0xfff0d0);
+/* the Nova as the game draws it (renderMain): four rings one behind the other race out from the ship's middle, violet and pale by turns, 6 pixels a frame, the next 22 behind; a pale flash over the
+   whole screen, a shake, and every bullet it wipes out bursts into a violet spark. Here the rings glow, and light the air behind them. They stay where on the screen the ship was, as the game's do */
+const novaMat = new THREE.ShaderMaterial({ uniforms: { uK: { value: 0 } }, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+  vertexShader: 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+  fragmentShader: `varying vec2 vP; uniform float uK;
+void main(){ float d = length(vP), al = min(1., (64. - uK)/30.), a = 0.; vec3 c = vec3(0.), V = vec3(.497, .371, 1.), P = vec3(.807, .716, 1.);
+  for (int i = 0; i < 4; i++) { float n = float(i), r = uK*6. - n*22.; if (r <= 0.) continue; float w = 2. - n*.3, e = abs(d - r), k = smoothstep(w + .8, w - .8, e); vec3 q = mod(n, 2.) > .5 ? P : V;
+    bool pale = mod(n, 2.) > .5; c = mix(c, q*(pale ? 1.1 : 1.6), k); a = max(a, k); c += q*exp(-e/6.)*(pale ? .16 : .3)*(1. - k); }
+  float b = uK*6. - d; if (b > 0.) c += V*exp(-b/45.)*.14;
+  gl_FragColor = vec4(c, a)*al; }` });
+const novaMesh = new THREE.Mesh(new THREE.PlaneGeometry(800, 800).rotateX(-Math.PI / 2), novaMat); novaMesh.renderOrder = 10; novaMesh.visible = false; scene.add(novaMesh);
+const blinkMat = new THREE.ShaderMaterial({ uniforms: { uA: { value: 0 } }, transparent: true, depthTest: false, depthWrite: false, vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'uniform float uA; void main(){ gl_FragColor = vec4(.87, .84, 1., uA); }' });
+const blinkMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), blinkMat); blinkMesh.renderOrder = 20; blinkMesh.frustumCulled = false; blinkMesh.visible = false; scene.add(blinkMesh);
+const novaSpark = f => [1.5, 1.1, 3, 1 - f];
+function nova(x, wy, shots) {
+  flash(x, wy, FLY, 7000, 34, 0xb48cff);
+  for (const [bx, bw] of shots.slice(0, 200)) for (let i = 0; i < 3; i++) fire.add({ x: X3(bx), y: FLY, z: bw, vx: i ? rnd(-0.5, 0.5) : 0, vy: 0.1, vz: i ? rnd(-0.6, 0.3) : -0.4, life: rnd(14, 24), s0: i ? 3 : 8, s1: 1, c: novaSpark, drag: 0.94, air: true });
+}
+function novaFrame() {
+  const n = info.nova; novaMesh.visible = !!n; blinkMesh.visible = !!n && n.k < 8; if (!n) return;
+  novaMat.uniforms.uK.value = n.k; novaMesh.position.set(X3(n.x), FLY, n.y - info.scroll); blinkMat.uniforms.uA.value = (8 - n.k) / 14;
+  if (n.shake > 0.5) { camera.position.x += rnd(-0.5, 0.5) * n.shake; camera.position.z += rnd(-0.5, 0.5) * n.shake; camera.updateMatrixWorld(); }
 }
 
 /* ================= a level: the look, then the game's own start */
@@ -1077,7 +1156,7 @@ const WARM = [
   [boatKitFor, K => boatBuild(K).grp, Object.keys(BOAT)], [defKitFor, K => defBuild(K).grp, DEF_KEYS], [rvKitFor, K => rvBuild(K).grp, Object.keys(RVS)]];
 const puffMat = new THREE.SpriteMaterial({ map: cloudTex, transparent: true, depthWrite: false, fog: false }); /* (kept: a shader goes with the last material that uses it) */
 function warmUp() {
-  const g = new THREE.Group(), mats = new Set([...Object.values(M), ...stackMats, cardMat, bossHit, trainHit, propMat, scorchMat, oilMat, stubMat, gunMat, lensMat, lensOff, burntMat, lampMat, ...wreckMats, pedMat]);
+  const g = new THREE.Group(), mats = new Set([...Object.values(M), ...stackMats, cardMat, bossHit, trainHit, propMat, scorchMat, oilMat, stubMat, gunMat, lensMat, lensOff, burntMat, lampMat, novaMat, blinkMat, ...wreckMats, pedMat]);
   for (const [kit, build, keys] of WARM) for (const k of keys) { const K = kit(k); if (!K) continue; g.add(build(K)); for (const v of Object.values(K)) if (v && v.isMaterial) mats.add(v); }
   const one = new THREE.PlaneGeometry(1, 1); one.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12).fill(1), 3));
   for (const m of mats) { const q = new THREE.Mesh(one, m); q.castShadow = q.receiveShadow = true; if (m === cardMat) q.customDepthMaterial = cardDepth; g.add(q); }
@@ -1085,6 +1164,7 @@ function warmUp() {
   const woods = [gunMat, stackMats[0], null].map(next => {
     const w = new THREE.InstancedMesh(one, M.tree, 1); w.setMatrixAt(0, new THREE.Matrix4()); w.setColorAt(0, new THREE.Color(1, 1, 1)); w.castShadow = w.receiveShadow = true; g.add(w);
     if (next) { const q = new THREE.Mesh(one, next); q.castShadow = true; g.add(q); } return w; });
+  if (curLevel === 2) { const o = colossus(B.fortress()); playRoot.remove(o.grp); mats.add(fortBurnt); g.add(o.grp, new THREE.Mesh(one, o.K.mats.hit), new THREE.Mesh(one, fortBurnt)); } /* (its skin takes a moment to paint: not in the middle of the fight) */
   g.add(new THREE.Sprite(puffMat));
   g.traverse(o => { o.visible = true; o.frustumCulled = false; }); g.position.set(X3(info.cam + 112), 5, -info.scroll + view.H * 0.45);
   playRoot.add(g); draw(); draw(); /* (twice: the first frame's shadows are drawn before the lights are counted, with other shaders) */ playRoot.remove(g); one.dispose(); for (const w of woods) w.dispose();
@@ -1102,7 +1182,7 @@ function readEvents() {
   for (const e of ev) {
     if (e.k === 'boom') { if (budget-- <= 0) continue; const g = e.layer === 'g'; explodeAt(e.x, e.wy, g ? Math.max(0.5, hAt(e.x, e.wy)) + 3 : FLY, e.size, g); }
     else if (e.k === 'dmg') groundDamage(e.x, e.wy, e.r);
-    else if (e.k === 'nova') nova(e.x, e.wy);
+    else if (e.k === 'nova') nova(e.x, e.wy, e.shots);
     else if (e.k === 'splash') splashAt(e.x, e.wy, e.size);
     else if (e.k === 'sink') boatSink(e.id);
   }
@@ -1172,9 +1252,9 @@ function step() {
   readEvents();
   sea.wind = clamp(sea.wind + (boss3 && !boss3.sink && !boss3.e.dying ? 1 : -1) / 600, 0, 1); /* (the breeze freshens over 10 s when the Iron Leviathan comes, not for the Shadow Wing, and falls again once it is beaten) */
   if (curLevel === 1) land.step(info.scroll, view.H);
+  stormFrame();
   fire.step(dz); smoke.step(dz);
   for (const f of flashes) if (f.t < f.life) f.t++;
-  for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i]; r.t++; const s = 8 + r.t * 5; r.m.scale.set(s, s, 1); r.m.material.opacity = Math.max(0, 1 - r.t / 34); r.m.position.z += dz; if (r.t > 34) { playRoot.remove(r.m); r.m.material.dispose(); rings.splice(i, 1); } }
   if (opt.clouds && info.gf % 150 === 0 && clouds.length < 9) {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, transparent: true, opacity: lvNight ? 0.14 : 0.34, depthWrite: false, fog: false, color: lvNight ? 0x5a6a8a : 0xffffff }));
     const sz = rnd(140, 240); s.scale.set(sz, sz * 0.62, 1); s.position.set(X3(rnd(-40, W + 40)), FLY + rnd(55, 95), -info.scroll - rnd(150, 400)); s.renderOrder = 9;
@@ -1203,14 +1283,13 @@ function step() {
   }
 }
 
-/* ================= level 1's sea (water.js): the time, the wind, the rings, and the wakes of the carrier, the boss and the nearest boats */
+/* ================= level 1's sea (water.js): the time, the wind, the rings, and the wakes of the carrier, the boss and the boats (wake.js) */
 function seaFrame() {
-  const u = sea.on.mat.uniforms, S = []; u.uT.value = info.gf / 60; u.uWind.value = sea.wind * sea.wind * (3 - 2 * sea.wind);
-  if (carrier3 && carrier3.grp.visible && carrier3.C) { const C = carrier3.C; S.push([X3(C.x + CVM * C.s), C.wy, 185 * C.s, cvHullW(0) * C.s, 0, -1]); }
-  if (boss3 && boss3.e && !boss3.sink) { const e = boss3.e; S.push([X3(e.x), e.wy, boss3.stern.y, boss3.hw, -Math.sin(e.hd), Math.cos(e.hd)]); } /* (its stem points down the screen: the last row of its outline) */
-  const mid = water.position.z;
-  for (const o of [...boats.values()].filter(q => q.wk > 0.02 && !q.sink).sort((a, b) => Math.abs(a.grp.position.z - mid) - Math.abs(b.grp.position.z - mid))) { const K = boatKitFor(o.key), s = o.grp.scale.x; S.push([o.grp.position.x, o.grp.position.z, K.len * s / 2, K.wid * s / 2, Math.cos(o.e.bh) * o.wk, Math.sin(o.e.bh) * o.wk]); }
-  for (let i = 0; i < SHIPS; i++) { const q = S[i]; if (q) u.uShip.value[i].set(q[0], q[1], q[2], q[3]); u.uHead.value[i].set(q ? q[4] : 0, q ? q[5] : 0); }
+  const u = sea.on.mat.uniforms; u.uT.value = info.gf / 60; u.uWind.value = sea.wind * sea.wind * (3 - 2 * sea.wind);
+  if (carrier3 && carrier3.grp.visible && carrier3.C) { const C = carrier3.C; wakes.put('carrier', X3(C.x + CVM * C.s), C.wy, 0, -1, 185 * C.s, cvHullW(0) * C.s, 1, info.gf, { steady: 0.15 }); } /* (at sea long before the level starts) */
+  if (boss3 && boss3.e && !boss3.sink) { const e = boss3.e; wakes.put('boss' + e.id, X3(e.x), e.wy, -Math.sin(e.hd), Math.cos(e.hd), boss3.stern.y, boss3.hw, 1, info.gf, { tip: 0.2 }); } /* (its stem points down the screen; in the fight it goes astern, up the screen) */
+  for (const o of boats.values()) if (o.e && !o.sink && o.gf === info.gf) { const K = boatKitFor(o.key), s = o.grp.scale.x; wakes.put(o.e.id, o.grp.position.x, o.grp.position.z, Math.cos(o.e.bh), Math.sin(o.e.bh), K.len * s / 2, K.wid * s / 2, o.wet ? 1 : 0, info.gf); }
+  wakes.draw(renderer, water.position.x, water.position.z - 20, 400, view.H + 260, info.gf); u.uWake.value = wakes.rt.texture; u.uBox.value.copy(wakes.box);
   for (let i = 0; i < RINGS; i++) { const q = sea.rings[i], a = q ? (info.gf - q.gf) / 60 : -1; u.uRip.value[i].set(q ? q.x : 0, q ? q.z : 0, a > 5 ? -1 : a); }
 }
 
@@ -1218,7 +1297,7 @@ function seaFrame() {
 function draw() {
   const sc = info.scroll, H = view.H;
   view.camX = lerp(view.camX, info.cam + 112, 0.3);
-  placeCam(X3(view.camX), (H - sc) - rig.b, rig.D);
+  placeCam(X3(view.camX), (H - sc) - rig.b, rig.D); novaFrame();
   const cx = X3(view.camX), cz = -sc + H * 0.45;
   sun.target.position.set(cx, 0, cz); sun.position.set(cx - 260, 420, cz - 220); sun.castShadow = opt.shadows;
   scene.fog.near = rig.D + 120; scene.fog.far = rig.D + 1100;
@@ -1231,10 +1310,14 @@ function draw() {
   ovMesh.scale.set(W, 1, ov.height); ovMesh.position.set(0, FLY + 1, -sc + ov.height / 2);
   lagRec.mark('art');
   const seen = new Set();
-  let bossE = null;
+  let bossE = null, fortE = null;
   for (const e of list) {
     seen.add(e.id);
-    if (e.boss && e.bp && e.surface && curLevel === 1) {
+    if (e.kind === 'fortress') {
+      fortE = e; if (!fort3 || fort3.id !== e.id) { if (fort3) playRoot.remove(fort3.grp); fort3 = colossus(e); }
+      colossusGuns(fort3, e); fortDrive(fort3, e); continue;
+    }
+    if (e.boss && e.kind === 'ship' && e.bp && e.surface && curLevel === 1) {
       bossE = e;
       if (!boss3 || boss3.id !== e.id) { if (boss3) playRoot.remove(boss3.grp); boss3 = leviathan(e); }
       if (boss3) {
@@ -1265,6 +1348,7 @@ function draw() {
   cvGunsSweep(seen);
   planesSweep(seen); tanksSweep(seen); trainsSweep(seen); boatsSweep(seen); defsSweep(seen); rvsSweep(seen); wrecksFrame();
   if (boss3 && !bossE) { boss3.sink = Math.max(boss3.sink, 0.01); boss3.grp.position.y -= 0.05; if (boss3.grp.position.y < -14) { playRoot.remove(boss3.grp); boss3 = null; } }
+  if (fort3 && !fortE) { if (fort3.e.dying) fortWreck(fort3); else { playRoot.remove(fort3.grp); fort3 = null; } }
   if (northOn()) seaFrame();
   /* the ship */
   const p = info.p;
@@ -1407,9 +1491,9 @@ function loop(now) {
 function record() { if (lagRec.on) { lagRec.stop(); showFps(); menu.open('lag'); } else { lagRec.start(); fpsEl.hidden = false; if (menu.page) menu.close(); } }
 if (opt.quality !== 'auto' && !SHOWROOM) setQuality({ high: 0, medium: 1, low: 3 }[opt.quality]);
 if (SHOWROOM) import('./showroom.js').then(m => m.default({ THREE, scene, camera, renderer, composer, bloom, stage, sun, hemi, get B() { return B; }, get water() { return water; }, loadEl, loadText, resize,
-  playerModel, FORMS, STANDARD, planeKitFor, tankKitFor, tankBuild, tankHot, trainKitFor, trainBuild, boatKitFor, boatBuild, boatHot, defKitFor, defBuild, defHot, rvKitFor, rvBuild, rvHot, lensMat, lensOff, carrierModel, aaMount, leviathan, setLook, M, atlas, actx, atlasTex, carrierLife, leviathanGuns, CV_DT, playRoot, fire, smoke }));
+  playerModel, FORMS, STANDARD, planeKitFor, tankKitFor, tankBuild, tankHot, trainKitFor, trainBuild, boatKitFor, boatBuild, boatHot, defKitFor, defBuild, defHot, rvKitFor, rvBuild, rvHot, lensMat, lensOff, carrierModel, aaMount, leviathan, setLook, M, atlas, actx, atlasTex, carrierLife, leviathanGuns, colossus, colossusGuns, fortBelts, CV_DT, playRoot, fire, smoke }));
 else requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { groundWork, land, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
+window.__fv3 = { groundWork, land, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };

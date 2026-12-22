@@ -7,6 +7,7 @@
    Serve the folder (python3 -m http.server), then: node tests/threejs-demo.mjs [--verbose]
    Prints only failures and a count of the checks that passed, unless --verbose. */
 import { chromium } from 'playwright';
+import { clipOf } from './threejs-clip.mjs';
 
 const BASE = (process.env.STARFALL_URL || 'http://localhost:8000/').replace(/\/?$/, '/');
 const VERBOSE = process.argv.includes('--verbose');
@@ -311,8 +312,10 @@ const at = await page.evaluate(() => {
 check('only the changed slots of the atlas are sent, and they are right', at.full === 0 && at.small > 0 && at.worn >= 40 && at.seen > 50 && at.bad === 0, at);
 
 /* the Nova */
-const nv = await page.evaluate(() => { const f = window.__fv3, b0 = f.info.bombs; f.B.bomb(); f.step(2); return { b0, b1: f.info.bombs }; });
+const nv = await page.evaluate(() => { const f = window.__fv3, b0 = f.info.bombs; f.step(1); f.draw(); const s = f.ship.position, at = [s.x, s.z + f.info.scroll]; f.B.bomb(); f.step(2); f.draw(); const m = f.novaMesh, out = { b0, b1: f.info.bombs, k: f.info.nova && f.info.nova.k, seen: m.visible, off: Math.hypot(m.position.x - at[0], m.position.z + f.info.scroll - at[1]) };
+  f.step(70); f.draw(); out.after = m.visible; return out; });
 check('the Nova uses a bomb', nv.b1 === nv.b0 - 1, nv);
+check("its rings start at the ship's middle, last as long as the game's and are gone after", nv.seen && nv.k === 2 && nv.off < 1.5 && !nv.after, nv);
 
 /* a death costs a life (god mode off) */
 const hit = await page.evaluate(() => {
@@ -370,23 +373,7 @@ const lg = await page.evaluate(() => {
   return out;
 });
 check("the Leviathan's guns are the carrier's 3D mounts (4 turrets, 4 AA), each turned to the game's aim", lg && lg.guns === 8 && lg.main === 4 && lg.live > 0 && lg.err < 0.01, lg);
-/* no gun of it can touch anything, whichever way it points: turned all the way round, a gun fills a round space, so wide at each height (env); no other
-   part of the ship and no other gun's space may reach into it (the gun's own ring, tub or barbette below it does not count) */
-const clip = await page.evaluate(() => {
-  const o = window.__fv3.boss3, V = o.grp.position.constructor, H = 0.25, out = { bad: [], tight: 99 }, inv = o.grp.matrixWorld.clone().invert(), a = new V(), b = new V(), c = new V(), q = new V();
-  const each = (mesh, M, f, ink) => { const p = mesh.geometry.attributes.position, C = mesh.geometry.attributes.color; for (let i = 0; i < p.count; i += 3) { if (ink && C.getX(i) + C.getY(i) + C.getZ(i) < 0.03) continue; /* (ink: without the outline's shell, which is only seen from its far side) */ a.fromBufferAttribute(p, i).applyMatrix4(M); b.fromBufferAttribute(p, i + 1).applyMatrix4(M); c.fromBufferAttribute(p, i + 2).applyMatrix4(M); const n = Math.min(60, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / 0.5)) || 1; for (let u = 0; u <= n; u++) for (let v = 0; u + v <= n; v++) f(q.set(0, 0, 0).addScaledVector(a, u / n).addScaledVector(b, v / n).addScaledVector(c, 1 - (u + v) / n)); } };
-  o.grp.updateMatrixWorld(true);
-  const G = o.guns.map((g, i) => { const e = o.e.bp[i], env = new Map(); let low = 99; g.m.yaw.traverse(m => { if (m.isMesh) each(m, inv.clone().multiply(m.matrixWorld), p => { const k = Math.floor(p.y / H), r = Math.hypot(p.x - e.x, p.z - e.y); low = Math.min(low, p.y); if (r > (env.get(k) || 0)) env.set(k, r); }, true); }); return { x: e.x, z: e.y, k: e.k, env, low, reach: Math.max(...env.values()) }; });
-  const hit = (n, d) => { out.tight = Math.min(out.tight, d); if (d < 0.4) out.bad.push(n + ' ' + d.toFixed(2)); };
-  const wall = G.map(() => [99, null]), test = (p, main) => G.forEach((g, i) => { if (main === false && g.k === 'main') return; const d = Math.hypot(p.x - g.x, p.z - g.z); if (d > g.reach || d < (g.k === 'main' ? 10 : 8)) return; const r = g.env.get(Math.floor(p.y / H)); if (r !== undefined && d - r < wall[i][0]) wall[i] = [d - r, [p.x, p.y, p.z].map(v => +v.toFixed(1))]; });
-  for (const m of o.grp.children.slice(0, 2)) each(m, inv.clone().multiply(m.matrixWorld), p => test(p), true);
-  /* the petals: shut while a main turret lives, open only once all four are gone, so open they concern the small guns alone */
-  const im = o.petals, t = im.matrixWorld.clone(), f3 = window.__fv3, sf = document.querySelector('iframe').contentWindow.__sf, arm = v => sf(`flagship().parts.find(q => q.k === 'core').armored = ${v}`), was = arm('flagship().parts.find(q => q.k === "core").armored'); out.petals = [];
-  for (const shut of [true, false]) { arm(shut); o.open = -1; f3.draw(); out.petals.push(o.open); for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, t); each(im, t.clone(), p => test(p, shut), true); } }
-  arm(was); o.open = -1; f3.draw();
-  G.forEach((g, i) => { if (wall[i][1]) hit(g.k + ' at ' + g.x + ',' + g.z + ' against ' + wall[i][1], wall[i][0]); for (let j = i + 1; j < G.length; j++) { const h = G[j], D = Math.hypot(h.x - g.x, h.z - g.z); for (const [k, r] of g.env) if (h.env.has(k)) hit(g.k + ' ' + g.z + ' and ' + h.k + ' ' + h.z + ' at height ' + k * H, D - r - h.env.get(k)); } });
-  out.bad = [...new Set(out.bad)].slice(0, 12); out.tight = +out.tight.toFixed(2); out.reach = G.map(g => +g.reach.toFixed(1)); return out;
-});
+const clip = await page.evaluate(clipOf, 'boss3');
 check('its guns can turn all the way round and touch neither each other nor the ship', clip.bad.length === 0 && clip.petals.join() === '0,1', clip);
 check('its deck is raised amidships (deckhouse, bridge, funnel)', lg && lg.top > 20, lg);
 
