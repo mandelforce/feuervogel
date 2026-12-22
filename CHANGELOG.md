@@ -9,6 +9,13 @@
   - **Cheaper blend:** the light is blended in only on the 32 px tiles that got any (about half the screen in a busy fight), and single flames, sparks and debris are capped at 32, 16 and 12 lights (the blast's own glow covers them). Blending costs by the pixel; it was most of the price.
   - **Cost** (`tests/perf.mjs`, a phone-sized window, Campaign stage 1; frame cost avg / p95 in ms, Lighting off → on): this machine 2.2 / 10.5 → 3.2 / 18.0; 4× slower CPU 10.9 / 49.7 → 15.3 / 81.5, slow frames 1.1% → 1.7%; 6× slower 16.8 / 75.5 → 20.2 / 110.8, slow frames 5.4% → 11.3% (there the light switches itself off during the run). The light pass alone is about 0.6 ms a frame on this machine. `tests/perf-baseline.json` is not updated: its numbers are older than this change, and the warnings show the difference.
   - The demo turns the game's own light off in its copy and keeps its presets and compare line.
+- Three.js demo, from the first lag report (a MacBook Air M1 in Safari, all of level 1: 58.6 frames a second, 160 late frames, the time to hand the scene to the graphics chip up from 3 to 8 ms wherever soldiers or crates stood).
+  - **The enemies' atlas** was sent whole (4 MB) in every frame in which anything wore it, 87% of the level's. Now only the slots in use whose picture has changed (16 KB each for most).
+  - **The last shaders** made in play (a frame of 27 ms) are made behind the loading screen.
+  - **AUTO quality** does not count a level's first 2.5 seconds, slow on any device, so they no longer lower it for the whole flight.
+  - **The report** says which quality was flown when, and shows what sending the atlas takes.
+  - **Fix:** the game's new lighting pass drew black blocks over the demo around every light; it is off there (the demo has its own lights).
+  - **Tests:** `tests/threejs-demo.mjs` (72 checks) checks the atlas on the graphics chip against the game's drawing, and that the overlay stays clear.
 - Three.js demo, smoother play and a lag recorder (owner: "performance is much better but there are still some lags, even on the MacBook Air with M1 Chip ... Any way you can record me playing to measure the lags?").
   - **The lag recorder** (Menu, "Lag recorder", or the R key; `record.js`): it times every frame while you play and writes a short report to copy: the frame rate, the late frames, what each took and what was new in it. Nothing is sent anywhere.
   - **Even steps:** the demo counted time against 1/60 s. On a clock of whole milliseconds (Safari's) at 60 frames a second, a third of the frames got no step of the game and a third got two: a constant judder. Now each such frame gets one.

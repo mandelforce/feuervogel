@@ -24,6 +24,9 @@ const B = window.FV3B = { god: false, events: [], warn: [] };
 /* the game no longer draws or steps by itself */
 render = function () {};
 acc = -1e15;
+/* nor lights: its light pass (Settings > Lighting) would darken the overlay's empty ground to black blocks; the 3D page has lights of its own.
+   (Off for this page only: the player's setting is not touched) */
+if (typeof LIGHT !== 'undefined') LIGHT.tooSlow();
 
 /* hooks: what the 3D page shows on its own */
 const realDie = die;

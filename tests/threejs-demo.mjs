@@ -277,6 +277,29 @@ check('one step of the game a frame at 60 a second, on a clock of whole millisec
 check('no model is built in play, and the ground is there in time', sm.models.length === 0 && sm.kit && sm.holes === 0, sm);
 check('the lag recorder reports the frames and the late one', /160 frames|159 frames/.test(sm.text) && /late frames: 1 /.test(sm.text) && /worst frames/.test(sm.text), sm);
 
+/* the overlay (shots, bullets, pickups, the game's own drawing) must stay clear elsewhere: a full-screen pass of the game drawn into it would cover the 3D picture */
+const ovr = await page.evaluate(() => {
+  const f = window.__fv3, c = document.createElement('canvas'); c.width = 448; c.height = 512; const x = c.getContext('2d', { willReadFrequently: true }), out = { most: 0, any: 0 };
+  for (let i = 0; i < 25; i++) { f.step(20); document.querySelector('iframe').contentWindow.__sf('boom(200, 200, 40)'); f.step(3); x.clearRect(0, 0, 448, 512); f.B.drawOverlay(x, 0, 0); const d = x.getImageData(0, 0, 448, 512).data; let n = 0; for (let k = 3; k < d.length; k += 4) if (d[k] > 8) n++; out.most = Math.max(out.most, n / (448 * 512)); out.any += n; }
+  return out;
+});
+check("the overlay leaves the 3D picture clear (no full-screen pass of the game's in it)", ovr.any > 0 && ovr.most < 0.08, ovr);
+
+/* the atlas: only the slots in use and changed are sent to the graphics chip, and what is there is what the game drew */
+const at = await page.evaluate(() => {
+  const f = window.__fv3, gl = f.renderer.getContext(), ts = gl.texSubImage2D, out = { full: 0, small: 0, worn: 0, bad: 0, seen: 0 };
+  gl.texSubImage2D = function (...a) { const q = a[a.length - 1]; if (q && q.width === 1024 && q.height === 1024) out.full++; else if (a.length === 9 && (a[4] === 64 || a[4] === 128)) out.small++; return ts.apply(this, a); };
+  for (let i = 0; i < 400 && out.worn < 40; i++) { f.step(8); f.groundWork(); f.draw(); if (f.cards.size) out.worn++; }
+  delete gl.texSubImage2D;
+  const T = f.renderer.properties.get(f.atlasTex).__webglTexture, fb = gl.createFramebuffer(), old = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, T, 0);
+  for (const c of f.cards.values()) {
+    const s = c.s, a = new Uint8Array(s * s * 4); gl.readPixels(c.sx, 1024 - c.sy - s, s, s, gl.RGBA, gl.UNSIGNED_BYTE, a); const b = f.actx.getImageData(c.sx, c.sy, s, s).data;
+    for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) { const i = (y * s + x) * 4, j = ((s - 1 - y) * s + x) * 4; if (b[i + 3] > 200) out.seen++; if (Math.abs(a[j + 3] - b[i + 3]) > 2 || (b[i + 3] > 200 && Math.abs(a[j] - b[i]) > 2)) out.bad++; }
+  }
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, old); gl.deleteFramebuffer(fb); return out;
+});
+check('only the changed slots of the atlas are sent, and they are right', at.full === 0 && at.small > 0 && at.worn >= 40 && at.seen > 50 && at.bad === 0, at);
+
 /* the Nova */
 const nv = await page.evaluate(() => { const f = window.__fv3, b0 = f.info.bombs; f.B.bomb(); f.step(2); return { b0, b1: f.info.bombs }; });
 check('the Nova uses a bomb', nv.b1 === nv.b0 - 1, nv);
