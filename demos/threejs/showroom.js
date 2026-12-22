@@ -105,7 +105,7 @@ export default function showroom(api) {
     { key: 'acar', group: 'ROAD VEHICLES', name: 'ARMOURED CAR', note: 'The armoured car: a sloped hull, its turret raised, the gun forward.', make: rv('acar') },
     { key: 'staff', group: 'ROAD VEHICLES', name: 'STAFF CAR', note: 'The Kuebel: an open body, its seats low and its windscreen up.', make: rv('staff') },
     { key: 'moto', group: 'ROAD VEHICLES', name: 'MOTORCYCLE AND SIDECAR', note: 'The Gespann: the motorcycle lofted whole, the rider and the sidecar standing up.', make: rv('moto') },
-    { key: 'tank', group: 'TANKS', name: 'TANK', note: 'The light tank, built by hand: running tracks round their wheels, hatches, engine grilles and tools on the hull, a faceted turret with cupola and long gun that turns on its own.', make: tank('tank') },
+    { key: 'tank', group: 'TANKS', name: 'TANK', note: 'The light tank, built by hand: a toy like its sprite, with fat tracks, a small round body with two lamps for eyes, and a big camouflaged dome with a stubby gun that turns on its own.', make: tank('tank') },
     { key: 'htank', group: 'TANKS', name: 'HEAVY TANK', note: 'The heavy tank, hull and turret each lofted from its own art.', make: tank('htank') },
     { key: 'drillG', group: 'TANKS', name: 'DRILLING', note: 'The Enigma Run\'s Drilling, its three barrels the art\'s own.', make: tank('drillG') },
     { key: 'drillS', group: 'TANKS', name: 'DRILLING (SILVER)', note: 'The Drilling in its silver finish.', make: tank('drillS') },

@@ -90,33 +90,33 @@ function belts() { /* the tracks: a belt of links round the wheels, the texture 
   if (!beltTex) { const c = document.createElement('canvas'); c.width = 4; c.height = 16; const x = c.getContext('2d'); x.fillStyle = '#131316'; x.fillRect(0, 0, 4, 16); x.fillStyle = '#3a3b41'; x.fillRect(0, 2, 4, 7); x.fillStyle = '#54565e'; x.fillRect(0, 3, 4, 2);
     beltTex = [0, 0.5].map(o => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.offset.y = o; return t; }); }
   const L = [], arc = (z, y, r, a0, a1, n) => { for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; L.push([z + cos(a) * r, y + sin(a) * r]); } };
-  arc(9.6, 2.35, 2.05, -0.9, PI / 2, 5); arc(-9.6, 2.35, 2.05, PI / 2, PI + 0.9, 5); arc(-7.4, 1.4, 1.35, PI + 0.9, 1.5 * PI, 2); arc(7.4, 1.4, 1.35, -PI / 2, -0.9, 2);
-  const pos = [], uv = [], len = []; let s = 0; for (let i = 0; i <= L.length; i++) { len.push(s); const a = L[i % L.length], b = L[(i + 1) % L.length]; s += hypot(b[0] - a[0], b[1] - a[1]); } const per = round(s / 1.7) / len[L.length];
-  for (const sd of [1, -1]) { const xo = sd * 9, xi = sd * 5.7, q = (a, b, c, d, u) => { const T = sd > 0 ? [a, b, c, a, c, d] : [a, c, b, a, d, c], U = sd > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]; T.forEach((v, i) => { pos.push(...v); uv.push(...u[U[i]]); }); };
+  arc(8.9, 2.9, 2.8, -1, PI / 2, 7); arc(-8.9, 2.9, 2.8, PI / 2, PI + 1, 7); arc(-6.4, 1.9, 1.85, PI + 1, 1.5 * PI, 2); arc(6.4, 1.9, 1.85, -PI / 2, -1, 2);
+  const pos = [], uv = [], len = []; let s = 0; for (let i = 0; i <= L.length; i++) { len.push(s); const a = L[i % L.length], b = L[(i + 1) % L.length]; s += hypot(b[0] - a[0], b[1] - a[1]); } const per = round(s / 2.3) / len[L.length];
+  for (const sd of [1, -1]) { const xo = sd * 9, xi = sd * 4.5, q = (a, b, c, d, u) => { const T = sd > 0 ? [a, b, c, a, c, d] : [a, c, b, a, d, c], U = sd > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]; T.forEach((v, i) => { pos.push(...v); uv.push(...u[U[i]]); }); };
     for (let i = 0; i < L.length; i++) { const a = L[i], b = L[(i + 1) % L.length], v0 = len[i] * per, v1 = len[i + 1] * per; q([xi, a[1], a[0]], [xi, b[1], b[0]], [xo, b[1], b[0]], [xo, a[1], a[0]], [[0, v0], [0, v1], [1, v1], [1, v0]]);
-      const k = 0.88, m = p => [p[0] * k, 2.1 + (p[1] - 2.1) * 0.8], A = m(a), B = m(b); q([xo, a[1], a[0]], [xo, b[1], b[0]], [xo, B[1], B[0]], [xo, A[1], A[0]], [[0, 0.02], [0, 0.02], [0, 0.02], [0, 0.02]]); } }
+      const k = 0.88, m = p => [p[0] * k, 2.9 + (p[1] - 2.9) * 0.78], A = m(a), B = m(b); q([xo, a[1], a[0]], [xo, b[1], b[0]], [xo, B[1], B[0]], [xo, A[1], A[0]], [[0, 0.02], [0, 0.02], [0, 0.02], [0, 0.02]]); } }
   const g = smooth(raw(pos), 0.9); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); return g;
 }
+/* The tank is a toy on purpose, as the game's sprite is: fat dark tracks, a small round body between them, a big domed turret, a stubby gun, two lamps for eyes. */
 export function tankKit() {
-  const S1 = lin(0xb09858), S2 = lin(0xd4c08a), S3 = lin(0x86703e), S4 = lin(0x5c4a26), WOOD = lin(0x7a5630), DECK = 7.2;
-  /* the hull: side profile front to back, across its width; above the tracks a little wider */
-  const prof = (w, P) => skin([-w, w].map(x => P.map(([z, y]) => [x, y, z])), S1, 0.3);
-  const tint = ([g]) => { const p = g.attributes.position.array, n = g.attributes.normal.array, c = g.attributes.color.array; for (let i = 0; i < p.length; i += 9) { const k = n[i + 1] > 0.95 ? (p[i + 2] + p[i + 5] + p[i + 8] > 9 ? S2 : S1) : n[i + 1] > 0.4 ? S2 : n[i + 1] > -0.2 ? S3 : S4; for (let v = 0; v < 9; v++) c[i + v] = k[v % 3]; } return [g, S1]; };
-  const body = [...rim(tint(prof(5.6, [[11.6, 3.4], [8.2, 5.9], [6.4, 6.3], [5.4, DECK], [-10.4, DECK - 0.1], [-11.7, 6], [-11.4, 2.4], [-9, 1.4], [9, 1.4], [11, 2.2]])), 0.45), ...both(s => rim(box(1.3, 0.35, 21.4, s * 6.1, 4.75, -0.2, S1), 0.3))];
-  for (let i = 0; i < 6; i++) body.push(box(3.6, 0.2, 0.42, 2.4, DECK, -9.6 + i * 0.85, DARK), box(3.6, 0.2, 0.42, -2.4, DECK, -9.6 + i * 0.85, DARK)); /* (the engine's grilles) */
-  body.push(box(9.8, 0.12, 0.2, 0, DECK, -4.3, S4), box(0.2, 0.12, 5.4, 0, DECK, -7.3, S4), ...both(s => [box(2.4, 0.3, 1.9, s * 3, 6.4, 7.2, S1, 0, 0.12), box(1.5, 0.35, 0.3, s * 3, 6.55, 8.2, DARK, 0, 0.3), axle(0.75, 0.8, s * 4.6, 6.3, 9.5, S3, 8), box(0.9, 0.7, 0.2, s * 4.6, 6.3, 10.2, lin(0xe8dca0))]),
-    rod(0.7, 0.7, 7.4, 0, 6.2, -12.4, DARK, 10), box(5.8, 0.5, 1.5, 0, 5, 10, GUN, 0, 0.64), ...[-2, 0, 2].map(x => box(0.25, 0.7, 1.7, x, 5.05, 10.05, DARK, 0, 0.64)), /* (the exhaust's place, spare links on the glacis) */
-    box(0.45, 0.45, 7, 6.2, 5.2, 1.6, WOOD), box(1.2, 0.35, 1.3, 6.2, 5.2, 5.5, STEEL), box(1, 1.2, 2, -6.2, 5.5, -7, S3), box(1, 1.2, 2, -6.2, 5.5, -4.7, S3), box(0.35, 0.35, 5, -6.2, 5.1, 2.5, STEEL));
-  body[body.findIndex(q => q[1] === DARK && q[0].type === 'CylinderGeometry')] = axle(0.85, 7, 0, 5.2, -12.2, S4, 10); /* (the exhaust lies across the back) */
-  /* the wheels on the outside of each track */
-  for (const s of [1, -1]) { for (let i = 0; i < 6; i++) { const z = -7 + i * 2.8; body.push(axle(1.32, 0.5, s * 8.95, 1.6, z, DARK, 12), axle(0.95, 0.7, s * 8.95, 1.6, z, S1, 10), axle(0.35, 0.9, s * 8.95, 1.6, z, S4, 6)); } for (const z of [9.6, -9.6]) body.push(axle(1.55, 0.5, s * 8.9, 2.35, z, S3, 10), axle(0.6, 0.8, s * 8.9, 2.35, z, S1, 8)); }
-  /* the turret (its own origin at the ring): a faceted horseshoe, the stowage bin behind, cupola, hatch, mantlet and the long gun */
-  const lo = [[-3.6, 4.9], [3.6, 4.9], [5.6, 2], [5.6, -4], [4, -6.6], [-4, -6.6], [-5.6, -4], [-5.6, 2]], hi = lo.map(([x, z]) => [x * 0.8, z > 3 ? 3.7 : z < -5 ? -6 : z * 0.95]), tur = [cyl(5, 5.2, 0.5, 0, 0.2, -0.8, S4, 1, 1, 18), ...rim(solid(lo, 0.4, hi, 3.7, S1, S2), 0.45), ...rim(box(6.6, 2.2, 2.2, 0, 1.9, -7.5, S3), 0.35)];
-  tur.push(cyl(1.6, 1.8, 1.1, -1.9, 4.2, -3.2, S1), cyl(1.15, 1.15, 0.2, -1.9, 4.8, -3.2, S3, 1, 1, 12), ...Array.from({ length: 6 }, (_, i) => box(0.7, 0.4, 0.3, -1.9 + sin(i * PI / 3) * 1.65, 4.3, -3.2 + cos(i * PI / 3) * 1.65, DARK, i * PI / 3)),
-    box(2, 0.25, 2.2, 2.1, 3.8, -2.6, S1), box(0.25, 0.3, 2.2, 2.1, 3.85, -2.6, S4), cyl(0.55, 0.65, 0.5, 1.5, 3.9, 1.6, S3, 1, 1, 8), box(0.18, 0.1, 5.2, 0, 3.72, 0.4, S3), ...both(s => [0, 1].map(i => rod(0.38, 0.38, 1.2, s * 5, 2.7 + i * 0.1, 1 + i * 0.95, GUN, 6))),
-    box(5.4, 2.5, 1.3, 0, 1.9, 4.8, S3), rod(1.65, 1.4, 2.2, 0, 1.9, 5, S1, 12), ...rim(rod(1.15, 0.95, 7.6, 0, 1.9, 6.6, GUN, 12), 0.25), ...rim(rod(1.45, 1.45, 2.4, 0, 1.9, 13.9, GUN, 12), 0.25), box(3.5, 1, 0.55, 0, 1.9, 15.1, DARK), rod(0.8, 0.8, 0.12, 0, 1.9, 16.5, DARK, 10), rod(0.3, 0.3, 2.2, 1.9, 2.1, 5.3, GUN, 6));
-  const mk = t => new THREE.MeshStandardMaterial({ map: t, roughness: 0.85, metalness: 0.2, envMapIntensity: 0.35 }), hull = belts(), mat = paint({ roughness: 0.75 });
-  return { hull, hullMat: beltTex.map(mk), wheels: merge(body), wheelMat: mat, tur: merge(tur), turMat: mat, gun: null, cupola: null, body: mat, hit: hitMat(), deck: DECK, under: 0, len: 24, guns: [{ x: 0, z0: 5, z1: 16.4, r: 1.15 }] };
+  const S1 = lin(0xae9450), S2 = lin(0xc9b06e), S3 = lin(0x80693a), S4 = lin(0x4f3f22), LAMP = lin(0xfff0b8), ORANGE = lin(0xffa53c), DECK = 7;
+  /* a rounded cross-section (or plan): `n` points round a squarish oval, e the squareness */
+  const oval = (n, a, b, e) => Array.from({ length: n }, (_, k) => { const t = (k + 0.5) / n * 2 * PI, c = cos(t), q = sin(t); return [a * Math.sign(c) * pow(abs(c), e), b * Math.sign(q) * pow(abs(q), e)]; });
+  const spots = (i, k, L) => L.some(([a, b, c, d]) => i >= a && i <= b && k >= c && k <= d); /* (the sprite's brown camouflage: patches of [ring from, to, side from, to]) */
+  /* the body: narrow, its nose and tail rounded down between the tracks */
+  const hr = [[-11.6, 3.6, 4.6, 3.6], [-10.9, 4.4, 3.2, 6.1], [-9.4, 4.9, 1.8, 7], [-3, 5, 1.6, 7.1], [4, 5, 1.6, 7.1], [7.4, 4.9, 1.7, 6.7], [9.8, 4.6, 2, 5.5], [11.3, 4, 2.6, 4.2], [11.9, 3.2, 3, 3.6]];
+  const body = [...rim(skin(hr.map(([z, w, y0, y1]) => oval(16, w, abs(y1 - y0) / 2, 0.55).map(([x, y]) => [x, (y0 + y1) / 2 + y, z])), (i, k) => k > 8 ? S4 : k === 0 || k === 7 || k === 8 ? S3 : spots(i, k, [[4, 4, 1, 2], [5, 6, 5, 6], [1, 2, 4, 6]]) ? S3 : i > 3 ? S2 : S1, 0.95), 0.5)];
+  for (let i = 0; i < 4; i++) body.push(box(5.6, 0.3, 0.6, 0, 7.05, -10 + i * 1.15, S4)); /* (the engine's grille) */
+  body.push(...both(s => [rod(1.4, 1.4, 1.5, s * 2.9, 5.8, 9.2, INK, 14), rod(1.05, 1.05, 0.2, s * 2.9, 5.8, 10.65, LAMP, 14), rod(0.75, 0.6, 1.7, s * 2.9, 4.9, -13, GUN, 10)]), box(3, 0.7, 0.5, 0, 6.35, 8.6, DARK, 0, 0.5)); /* (the lamps, the driver's slit, the exhausts) */
+  /* the wheels: few and big */
+  for (const s of [1, -1]) for (const [z, r] of [[-8.9, 1.9], [-4.5, 1.75], [0, 1.75], [4.5, 1.75], [8.9, 1.9]]) { const y = abs(z) > 8 ? 2.9 : 2.05; body.push(axle(r, 0.5, s * 8.95, y, z, S4, 14), axle(r * 0.66, 0.75, s * 8.95, y, z, S1, 12), axle(r * 0.25, 1, s * 8.95, y, z, S4, 8)); }
+  /* the turret (its own origin at the ring): a big soft dome, the cupola with its lid, the ball of the mount and the short fat gun */
+  const dome = [[0, 0.93], [0.7, 1], [2, 1], [3.2, 0.92], [4.2, 0.76], [4.8, 0.52], [5.05, 0.22]].map(([y, k]) => oval(20, 6 * k, 6.7 * k, 0.86).map(([x, z]) => [x, 0.3 + y, z - 1.6 - (z < 0 ? (1 - k) * 0.4 : 0)]));
+  const tur = [...rim(skin(dome, (i, k) => i === 0 ? S4 : i === 1 ? S3 : spots(i, k, [[2, 4, 0, 1], [3, 4, 2, 2], [2, 3, 18, 19], [2, 4, 8, 10], [4, 4, 11, 12], [3, 5, 14, 15], [2, 2, 13, 15]]) ? S3 : i >= 4 ? S2 : k > 7 && k < 15 ? S2 : S1, 1.2), 0.5), ...rim(cyl(2, 2.2, 1.5, -1.9, 5.1, -3.2, S1, 1, 1, 14), 0.3), cyl(1.35, 1.6, 0.45, -1.9, 6.05, -3.2, S2, 1, 1, 14), box(1.5, 0.3, 0.4, -1.9, 6.35, -3.2, S4), box(1.7, 0.7, 0.3, -1.9, 5.2, -1.15, DARK),
+    cyl(0.6, 0.7, 0.9, 2.5, 5, -3, S4, 1, 1, 10), [new THREE.SphereGeometry(0.75, 10, 6).translate(2.5, 5.6, -3), ORANGE], cyl(0.1, 0.14, 7, 3.9, 6.6, -5.2, DARK, 1, 1, 5), /* (the lamp, the aerial) */
+    ...rim([new THREE.SphereGeometry(2.7, 14, 9).scale(1.1, 0.88, 0.9).translate(0, 2.5, 4.3), S3], 0.4), ...rim(rod(1.5, 1.35, 7.4, 0, 2.5, 5.4, GUN, 14), 0.35), rod(1.62, 1.62, 0.7, 0, 2.5, 8.2, STEEL, 14), ...rim(rod(1.95, 1.95, 2.6, 0, 2.5, 12.6, GUN, 14), 0.35), rod(2.05, 2.05, 0.6, 0, 2.5, 13.3, STEEL, 14), rod(1.2, 1.2, 0.12, 0, 2.5, 15.15, DARK, 12)];
+  const mk = t => new THREE.MeshStandardMaterial({ map: t, roughness: 0.85, metalness: 0.2, envMapIntensity: 0.35 }), hull = belts(), mat = paint({ roughness: 0.7 });
+  return { hull, hullMat: beltTex.map(mk), wheels: merge(body), wheelMat: mat, tur: merge(tur), turMat: mat, gun: null, cupola: null, body: mat, hit: hitMat(), deck: DECK, under: 0, len: 24, guns: [{ x: 0, z0: 5, z1: 15.2, r: 1.5 }] };
 }
 
 /* ---------- the truck */
