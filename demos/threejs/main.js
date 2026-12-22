@@ -2,7 +2,7 @@
    Not part of the game. The game itself runs in a hidden frame (its own index.html, opened to tests like the lighting demo's copy) and does
    all the playing: the Campaign's levels, their waves, every enemy and boss, scoring, pickups, the next level. bridge.js, run inside it, lets
    this page step it 60 times a second and read it; this page draws what it reads:
-     level 1's sea    the clear water of a northern coast (water.js), a fresh wind over it in the fight with the Iron Leviathan; elsewhere the painted
+     level 1's sea    the clear water of a northern coast (water.js) with the ships' wakes on it (wake.js), a fresh wind over it in the fight with the Iron Leviathan; elsewhere the painted
                       sea under a tinted sheet
      the ground       the game's own chunk canvases on a height field (the level plan's terrain kinds; colour on the older hand-made ground),
                       with the plan's buildings, the older ground's houses and the chunks' trees raised
@@ -21,7 +21,8 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { makeSea, seaField, SHIPS, RINGS, SEA_LAYER } from './water.js';
+import { makeSea, seaField, RINGS, SEA_LAYER } from './water.js';
+import { makeWakes } from './wake.js';
 import { subKit, subPose, under, underTime, createWrecks, wreckMats } from './sea3d.js';
 import { fighterKit, pfeilKit, heavyKit, bomberKit, sowerKit, tankKit as tankModel, heavyTankKit, drillingKit, buechseKit, truckKit, shipKit } from './models.js';
 import { FORMS, STANDARD } from './models-ship.js';
@@ -222,7 +223,7 @@ async function bootGame() {
 /* ================= world state */
 const groundRoot = new THREE.Group(), playRoot = new THREE.Group(); scene.add(groundRoot, playRoot);
 const shoreField = seaField(), sea = { wind: 0, rings: [] }; /* (level 1's sea: the wind 0 .. 1, the rings { x, z, gf } of what fell in) */
-const northOn = () => !!sea.on;
+const northOn = () => !!sea.on, wakes = makeWakes(); /* (the ships' wakes on it: wake.js) */
 let water = null, lvNight = false, curLevel = 0, info = null, lastScroll = 0;
 const view = { camX: W / 2, H: 400 };
 const rig = { D: 400, b: -150, t: 250 };
@@ -234,7 +235,7 @@ function resetGround() {
   for (const k of [...chunks.keys()]) dropChunk(k);
   raw.clear(); job = null;
   for (const o of [...playRoot.children]) playRoot.remove(o);
-  cards.clear(); boss3 = fort3 = null; clouds.length = 0; rings.length = 0; fire.clear(); smoke.clear();
+  cards.clear(); boss3 = fort3 = null; clouds.length = 0; rings.length = 0; wakes.clear(); fire.clear(); smoke.clear();
   if (ship) playRoot.add(ship);
   if (carrier3) { carrier3.grp.visible = false; playRoot.add(carrier3.grp); } /* (built once, kept for the next level 1) */
   cvGuns.clear(); planes.clear(); tanks.clear(); trains.clear(); boats.clear(); defs.clear(); rvs.clear(); wrecks.length = 0;
@@ -960,7 +961,7 @@ function boatFrame(e) {
   boatHot(o, K, e.hit > 0);
   o.e = e;
   /* on the water: the wake at bow and stern while it moves (the submarine's only where it breaks the surface), the funnel's smoke */
-  const mv = Math.hypot(e.x - o.lx, e.wy - o.lwy) > 0.01 || e.boat === 'sub'; o.lx = e.x; o.lwy = e.wy; if (!opt.paused) o.wk = lerp(o.wk || 0, mv && vis > 0.2 ? 1 : 0, 0.05);
+  const mv = Math.hypot(e.x - o.lx, e.wy - o.lwy) > 0.01 || e.boat === 'sub'; o.lx = e.x; o.lwy = e.wy; o.wet = vis > 0.2;
   if (mv && info.gf % 3 === 0 && vis > 0.2 && !northOn()) { const c = Math.cos(e.bh), sn = Math.sin(e.bh), L = K.len * s / 2;
     for (const [k, sp] of [[0.92, 1], [-1.02, 2.2]]) { const a = rnd(-1, 1) * K.wid * s * 0.3; smoke.add({ x: X3(e.x) + c * L * k - sn * a, y: 0.4, z: e.wy + sn * L * k + c * a, vx: -sn * Math.sign(a) * 0.06, vy: 0.01, vz: c * Math.sign(a) * 0.06, life: rnd(30, 50), s0: 2 * sp * s, s1: 6 * sp * s, c: foamCol, drag: 0.97 }); } }
   if (e.boat === 'sub' && vis <= 0.02 && vis >= 0 && info.gf % 5 === 0) smoke.add({ x: X3(e.x) + Math.cos(e.bh) * 2, y: 0.4, z: e.wy + Math.sin(e.bh) * 2, vx: 0, vy: 0.01, vz: 0, life: 40, s0: 1.2, s1: 3.5, c: foamCol, drag: 0.97 });
@@ -1265,14 +1266,13 @@ function step() {
   }
 }
 
-/* ================= level 1's sea (water.js): the time, the wind, the rings, and the wakes of the carrier, the boss and the nearest boats */
+/* ================= level 1's sea (water.js): the time, the wind, the rings, and the wakes of the carrier, the boss and the boats (wake.js) */
 function seaFrame() {
-  const u = sea.on.mat.uniforms, S = []; u.uT.value = info.gf / 60; u.uWind.value = sea.wind * sea.wind * (3 - 2 * sea.wind);
-  if (carrier3 && carrier3.grp.visible && carrier3.C) { const C = carrier3.C; S.push([X3(C.x + CVM * C.s), C.wy, 185 * C.s, cvHullW(0) * C.s, 0, -1]); }
-  if (boss3 && boss3.e && !boss3.sink) { const e = boss3.e; S.push([X3(e.x), e.wy, boss3.stern.y, boss3.hw, -Math.sin(e.hd), Math.cos(e.hd)]); } /* (its stem points down the screen: the last row of its outline) */
-  const mid = water.position.z;
-  for (const o of [...boats.values()].filter(q => q.wk > 0.02 && !q.sink).sort((a, b) => Math.abs(a.grp.position.z - mid) - Math.abs(b.grp.position.z - mid))) { const K = boatKitFor(o.key), s = o.grp.scale.x; S.push([o.grp.position.x, o.grp.position.z, K.len * s / 2, K.wid * s / 2, Math.cos(o.e.bh) * o.wk, Math.sin(o.e.bh) * o.wk]); }
-  for (let i = 0; i < SHIPS; i++) { const q = S[i]; if (q) u.uShip.value[i].set(q[0], q[1], q[2], q[3]); u.uHead.value[i].set(q ? q[4] : 0, q ? q[5] : 0); }
+  const u = sea.on.mat.uniforms; u.uT.value = info.gf / 60; u.uWind.value = sea.wind * sea.wind * (3 - 2 * sea.wind);
+  if (carrier3 && carrier3.grp.visible && carrier3.C) { const C = carrier3.C; wakes.put('carrier', X3(C.x + CVM * C.s), C.wy, 0, -1, 185 * C.s, cvHullW(0) * C.s, 1, info.gf, { steady: 0.15 }); } /* (at sea long before the level starts) */
+  if (boss3 && boss3.e && !boss3.sink) { const e = boss3.e; wakes.put('boss' + e.id, X3(e.x), e.wy, -Math.sin(e.hd), Math.cos(e.hd), boss3.stern.y, boss3.hw, 1, info.gf, { tip: 0.2 }); } /* (its stem points down the screen; in the fight it goes astern, up the screen) */
+  for (const o of boats.values()) if (o.e && !o.sink && o.gf === info.gf) { const K = boatKitFor(o.key), s = o.grp.scale.x; wakes.put(o.e.id, o.grp.position.x, o.grp.position.z, Math.cos(o.e.bh), Math.sin(o.e.bh), K.len * s / 2, K.wid * s / 2, o.wet ? 1 : 0, info.gf); }
+  wakes.draw(renderer, water.position.x, water.position.z - 20, 400, view.H + 260, info.gf); u.uWake.value = wakes.rt.texture; u.uBox.value.copy(wakes.box);
   for (let i = 0; i < RINGS; i++) { const q = sea.rings[i], a = q ? (info.gf - q.gf) / 60 : -1; u.uRip.value[i].set(q ? q.x : 0, q ? q.z : 0, a > 5 ? -1 : a); }
 }
 
@@ -1479,4 +1479,4 @@ else requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { groundWork, land, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
+window.__fv3 = { groundWork, land, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };

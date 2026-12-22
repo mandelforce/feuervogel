@@ -559,6 +559,12 @@ node tests/threejs-demo.mjs            # STARFALL_URL for another server or port
 node tests/threejs-colossus.mjs        # STARFALL_URL for another server or port
 ```
 
+`threejs-wake.mjs` (6 checks, about half a minute) checks that demo's wakes on level 1: they stay on the water where they were laid while the ship turns, fade, and lie before the Iron Leviathan's bow when it goes astern.
+
+```bash
+node tests/threejs-wake.mjs            # STARFALL_URL for another server or port
+```
+
 `threejs-hunt.mjs` (7 checks, about 20 seconds) checks that demo's hunting tanks on level 1: they come from the side, from behind and out of a convoy, start outside the picture, never fire without the muzzle's glow first, and stay out of the water and in sight.
 
 ```
