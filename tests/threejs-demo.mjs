@@ -312,8 +312,10 @@ const at = await page.evaluate(() => {
 check('only the changed slots of the atlas are sent, and they are right', at.full === 0 && at.small > 0 && at.worn >= 40 && at.seen > 50 && at.bad === 0, at);
 
 /* the Nova */
-const nv = await page.evaluate(() => { const f = window.__fv3, b0 = f.info.bombs; f.B.bomb(); f.step(2); return { b0, b1: f.info.bombs }; });
+const nv = await page.evaluate(() => { const f = window.__fv3, b0 = f.info.bombs; f.step(1); f.draw(); const s = f.ship.position, at = [s.x, s.z + f.info.scroll]; f.B.bomb(); f.step(2); f.draw(); const m = f.novaMesh, out = { b0, b1: f.info.bombs, k: f.info.nova && f.info.nova.k, seen: m.visible, off: Math.hypot(m.position.x - at[0], m.position.z + f.info.scroll - at[1]) };
+  f.step(70); f.draw(); out.after = m.visible; return out; });
 check('the Nova uses a bomb', nv.b1 === nv.b0 - 1, nv);
+check("its rings start at the ship's middle, last as long as the game's and are gone after", nv.seen && nv.k === 2 && nv.off < 1.5 && !nv.after, nv);
 
 /* a death costs a life (god mode off) */
 const hit = await page.evaluate(() => {

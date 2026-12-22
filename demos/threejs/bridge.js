@@ -47,7 +47,7 @@ splash = function (x, y, size) { B.events.push({ k: 'splash', x, wy: y - world.s
 /* is the ground at (x, wy) water (a plane shot down there splashes, as the game decides it) */
 B.water = (x, wy) => WATER.has(terrainType(Math.floor(x), Math.floor(wy)));
 const realBomb = bomb;
-bomb = function () { const b0 = run.bombs, r = realBomb.apply(this, arguments); if (run.bombs < b0 && player) B.events.push({ k: 'nova', x: player.x, wy: player.y - world.scroll }); return r; };
+bomb = function () { const b0 = run.bombs, shots = world.ebul.map(b => [b.x, b.y - world.scroll]), r = realBomb.apply(this, arguments); if (run.bombs < b0 && player) B.events.push({ k: 'nova', x: player.x, wy: player.y - world.scroll, shots }); return r; }; /* (shots: the bullets it wipes out) */
 
 /* the run */
 B.keys = keys;
@@ -177,6 +177,7 @@ B.info = () => {
     level: S ? S.level : 0, tod: (S && S.timeOfDay) || 'day', night: S ? S.timeOfDay === 'night' : (world.nightF || 0) > 0.5, /* (a level's own time of day: nightF still holds the dark of the level before) */
     results: !!(app.results || app.congrats), score: run.score, lives: run.lives, bombs: run.bombs,
     boss: world.enemies.some(e => e.type === 'boss' && !e.dying),
+    nova: feel.bombFx > 0 ? { k: 64 - feel.bombFx, x: feel.bombX, y: feel.bombY, shake: 10 * 0.88 ** (64 - feel.bombFx) * shakeK() } : null, /* (the Nova: frames since, where on the screen; the shake as in Settings) */
     storm: world.stormK > 0 ? [world.stormK, world.stormStreaks[0] ? world.stormStreaks[0].d : 1] : null, /* (the Sand Colossus's sandstorm: how thick, which way) */
     p: p ? { x: p.x, y: p.y, dead: !!p.dead, inv: p.inv | 0, out: !!p.out, alt: p.alt === undefined ? 1 : p.alt, deck: !!p.deck, fires: gf - firedAt >= 0 && gf - firedAt < 20 } : null,
   };

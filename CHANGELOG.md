@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D (the Three.js demo): the Nova looks like the 2D game's (owner: "needs to come from the center of the player plane and look more like the effect from feuervogel 2D"). Four violet and pale rings race out from the ship's middle, with the game's own timing, size and colours, now glowing; the pale flash and the shake (as set in Settings) are there, and wiped-out bullets burst into violet sparks. Before: one orange ring ahead of the ship.
 - Feuervogel 3D (the Three.js demo), level 1: the ships' wakes lie on the water (owner: "the wake should not be attached to the ship as it is now. When a ship turns the wake also turns in an unrealistic way"; `demos/threejs/wake.js`). Looks only.
   - Each ship leaves a trail of foam where it goes; it stays there, spreads and fades. A turning boat leaves a curve; a sunk one's wake lasts a while; a boat held up on the spot makes none. Every boat has one (before, the nearest four to six).
   - **The Iron Leviathan** backs away from the player in the fight, so its foam now lies before its bow (owner: "needs to be in the other direction as it drives backwards"); while it sails in, bow first, it is astern.

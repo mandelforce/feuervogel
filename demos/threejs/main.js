@@ -137,9 +137,8 @@ const M = {
   wall: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 }),
   tree: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, flatShading: true }),
   hull: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.35, flatShading: true, side: THREE.DoubleSide }),
-  ring: new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.4, 1.6), transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
 };
-const G = { blob: new THREE.IcosahedronGeometry(1, 0), cone: new THREE.ConeGeometry(1, 2.6, 6).translate(0, 0.9, 0), ring: new THREE.RingGeometry(0.85, 1, 48) };
+const G = { blob: new THREE.IcosahedronGeometry(1, 0), cone: new THREE.ConeGeometry(1, 2.6, 6).translate(0, 0.9, 0) };
 for (const g of [G.blob, G.cone]) g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); /* (land.js's trees have parts of their own colour; these are plain) */
 /* the player's ship: one of the Feuervogel's versions (models-ship.js: `key`, or ?ship=), nose at -z, in the sprite's size and place; the engines' flames at its nozzles */
 function playerModel(key = FORMS[qs.get('ship')] ? qs.get('ship') : STANDARD) {
@@ -235,7 +234,7 @@ function resetGround() {
   for (const k of [...chunks.keys()]) dropChunk(k);
   raw.clear(); job = null;
   for (const o of [...playRoot.children]) playRoot.remove(o);
-  cards.clear(); boss3 = fort3 = null; clouds.length = 0; rings.length = 0; wakes.clear(); fire.clear(); smoke.clear();
+  cards.clear(); boss3 = fort3 = null; clouds.length = 0; wakes.clear(); fire.clear(); smoke.clear();
   if (ship) playRoot.add(ship);
   if (carrier3) { carrier3.grp.visible = false; playRoot.add(carrier3.grp); } /* (built once, kept for the next level 1) */
   cvGuns.clear(); planes.clear(); tanks.clear(); trains.clear(); boats.clear(); defs.clear(); rvs.clear(); wrecks.length = 0;
@@ -1086,7 +1085,7 @@ function rvsSweep(seen) { for (const [id, o] of rvs) if (!seen.has(id)) { playRo
 
 /* ================= the ship, effects */
 let ship = null, shipBank = 0, lastPX = null, lastPY = null, shipSpeed = 0, shipHeat = 0;
-const rings = [], clouds = [];
+const clouds = [];
 function explodeAt(x, wy, alt, size, ground) {
   const X = X3(x), big = size >= 16, n = Math.round(clamp(size * 1.6, 6, 70)), k = clamp(size / 14, 0.5, 1.6);
   for (let i = 0; i < n; i++) { const a = rnd(0, TAU), b = rnd(-1, 1), s = rnd(0.25, big ? 2.4 : 1.4) * k; fire.add({ x: X, y: alt, z: wy, vx: Math.cos(a) * s, vy: Math.abs(b) * s * 0.8 + 0.2, vz: Math.sin(a) * s, life: rnd(16, big ? 48 : 30), s0: rnd(3, big ? 10 : 6), s1: rnd(6, big ? 20 : 11), c: fireCol, drag: 0.92, air: !ground }); }
@@ -1095,9 +1094,28 @@ function explodeAt(x, wy, alt, size, ground) {
   for (let i = 0; i < n / 3; i++) { const a = rnd(0, TAU), s = rnd(0.1, big ? 1 : 0.5); smoke.add({ x: X, y: alt + 2, z: wy, vx: Math.cos(a) * s, vy: rnd(0.1, 0.5), vz: Math.sin(a) * s, life: rnd(50, big ? 120 : 80), s0: rnd(5, 9), s1: rnd(16, big ? 38 : 24), c: sc, drag: 0.97, rise: 0.004, air: !ground }); }
   if (size >= 8) flash(x, wy, alt, big ? 9000 : 3500, big ? 26 : 14);
 }
-function nova(x, wy) {
-  const m = new THREE.Mesh(G.ring, M.ring.clone()); m.rotation.x = -Math.PI / 2; m.position.set(X3(x), FLY - 4, wy - 60); playRoot.add(m); rings.push({ m, t: 0 });
-  flash(x, wy - 60, FLY, 30000, 40, 0xfff0d0);
+/* the Nova as the game draws it (renderMain): four rings one behind the other race out from the ship's middle, violet and pale by turns, 6 pixels a frame, the next 22 behind; a pale flash over the
+   whole screen, a shake, and every bullet it wipes out bursts into a violet spark. Here the rings glow, and light the air behind them. They stay where on the screen the ship was, as the game's do */
+const novaMat = new THREE.ShaderMaterial({ uniforms: { uK: { value: 0 } }, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+  vertexShader: 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+  fragmentShader: `varying vec2 vP; uniform float uK;
+void main(){ float d = length(vP), al = min(1., (64. - uK)/30.), a = 0.; vec3 c = vec3(0.), V = vec3(.497, .371, 1.), P = vec3(.807, .716, 1.);
+  for (int i = 0; i < 4; i++) { float n = float(i), r = uK*6. - n*22.; if (r <= 0.) continue; float w = 2. - n*.3, e = abs(d - r), k = smoothstep(w + .8, w - .8, e); vec3 q = mod(n, 2.) > .5 ? P : V;
+    bool pale = mod(n, 2.) > .5; c = mix(c, q*(pale ? 1.1 : 1.6), k); a = max(a, k); c += q*exp(-e/6.)*(pale ? .16 : .3)*(1. - k); }
+  float b = uK*6. - d; if (b > 0.) c += V*exp(-b/45.)*.14;
+  gl_FragColor = vec4(c, a)*al; }` });
+const novaMesh = new THREE.Mesh(new THREE.PlaneGeometry(800, 800).rotateX(-Math.PI / 2), novaMat); novaMesh.renderOrder = 10; novaMesh.visible = false; scene.add(novaMesh);
+const blinkMat = new THREE.ShaderMaterial({ uniforms: { uA: { value: 0 } }, transparent: true, depthTest: false, depthWrite: false, vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'uniform float uA; void main(){ gl_FragColor = vec4(.87, .84, 1., uA); }' });
+const blinkMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), blinkMat); blinkMesh.renderOrder = 20; blinkMesh.frustumCulled = false; blinkMesh.visible = false; scene.add(blinkMesh);
+const novaSpark = f => [1.5, 1.1, 3, 1 - f];
+function nova(x, wy, shots) {
+  flash(x, wy, FLY, 7000, 34, 0xb48cff);
+  for (const [bx, bw] of shots.slice(0, 200)) for (let i = 0; i < 3; i++) fire.add({ x: X3(bx), y: FLY, z: bw, vx: i ? rnd(-0.5, 0.5) : 0, vy: 0.1, vz: i ? rnd(-0.6, 0.3) : -0.4, life: rnd(14, 24), s0: i ? 3 : 8, s1: 1, c: novaSpark, drag: 0.94, air: true });
+}
+function novaFrame() {
+  const n = info.nova; novaMesh.visible = !!n; blinkMesh.visible = !!n && n.k < 8; if (!n) return;
+  novaMat.uniforms.uK.value = n.k; novaMesh.position.set(X3(n.x), FLY, n.y - info.scroll); blinkMat.uniforms.uA.value = (8 - n.k) / 14;
+  if (n.shake > 0.5) { camera.position.x += rnd(-0.5, 0.5) * n.shake; camera.position.z += rnd(-0.5, 0.5) * n.shake; camera.updateMatrixWorld(); }
 }
 
 /* ================= a level: the look, then the game's own start */
@@ -1138,7 +1156,7 @@ const WARM = [
   [boatKitFor, K => boatBuild(K).grp, Object.keys(BOAT)], [defKitFor, K => defBuild(K).grp, DEF_KEYS], [rvKitFor, K => rvBuild(K).grp, Object.keys(RVS)]];
 const puffMat = new THREE.SpriteMaterial({ map: cloudTex, transparent: true, depthWrite: false, fog: false }); /* (kept: a shader goes with the last material that uses it) */
 function warmUp() {
-  const g = new THREE.Group(), mats = new Set([...Object.values(M), ...stackMats, cardMat, bossHit, trainHit, propMat, scorchMat, oilMat, stubMat, gunMat, lensMat, lensOff, burntMat, lampMat, ...wreckMats, pedMat]);
+  const g = new THREE.Group(), mats = new Set([...Object.values(M), ...stackMats, cardMat, bossHit, trainHit, propMat, scorchMat, oilMat, stubMat, gunMat, lensMat, lensOff, burntMat, lampMat, novaMat, blinkMat, ...wreckMats, pedMat]);
   for (const [kit, build, keys] of WARM) for (const k of keys) { const K = kit(k); if (!K) continue; g.add(build(K)); for (const v of Object.values(K)) if (v && v.isMaterial) mats.add(v); }
   const one = new THREE.PlaneGeometry(1, 1); one.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12).fill(1), 3));
   for (const m of mats) { const q = new THREE.Mesh(one, m); q.castShadow = q.receiveShadow = true; if (m === cardMat) q.customDepthMaterial = cardDepth; g.add(q); }
@@ -1164,7 +1182,7 @@ function readEvents() {
   for (const e of ev) {
     if (e.k === 'boom') { if (budget-- <= 0) continue; const g = e.layer === 'g'; explodeAt(e.x, e.wy, g ? Math.max(0.5, hAt(e.x, e.wy)) + 3 : FLY, e.size, g); }
     else if (e.k === 'dmg') groundDamage(e.x, e.wy, e.r);
-    else if (e.k === 'nova') nova(e.x, e.wy);
+    else if (e.k === 'nova') nova(e.x, e.wy, e.shots);
     else if (e.k === 'splash') splashAt(e.x, e.wy, e.size);
     else if (e.k === 'sink') boatSink(e.id);
   }
@@ -1237,7 +1255,6 @@ function step() {
   stormFrame();
   fire.step(dz); smoke.step(dz);
   for (const f of flashes) if (f.t < f.life) f.t++;
-  for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i]; r.t++; const s = 8 + r.t * 5; r.m.scale.set(s, s, 1); r.m.material.opacity = Math.max(0, 1 - r.t / 34); r.m.position.z += dz; if (r.t > 34) { playRoot.remove(r.m); r.m.material.dispose(); rings.splice(i, 1); } }
   if (opt.clouds && info.gf % 150 === 0 && clouds.length < 9) {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, transparent: true, opacity: lvNight ? 0.14 : 0.34, depthWrite: false, fog: false, color: lvNight ? 0x5a6a8a : 0xffffff }));
     const sz = rnd(140, 240); s.scale.set(sz, sz * 0.62, 1); s.position.set(X3(rnd(-40, W + 40)), FLY + rnd(55, 95), -info.scroll - rnd(150, 400)); s.renderOrder = 9;
@@ -1280,7 +1297,7 @@ function seaFrame() {
 function draw() {
   const sc = info.scroll, H = view.H;
   view.camX = lerp(view.camX, info.cam + 112, 0.3);
-  placeCam(X3(view.camX), (H - sc) - rig.b, rig.D);
+  placeCam(X3(view.camX), (H - sc) - rig.b, rig.D); novaFrame();
   const cx = X3(view.camX), cz = -sc + H * 0.45;
   sun.target.position.set(cx, 0, cz); sun.position.set(cx - 260, 420, cz - 220); sun.castShadow = opt.shadows;
   scene.fog.near = rig.D + 120; scene.fog.far = rig.D + 1100;
@@ -1479,4 +1496,4 @@ else requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { groundWork, land, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
+window.__fv3 = { groundWork, land, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
