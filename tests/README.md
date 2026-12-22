@@ -573,6 +573,14 @@ Raven's Wheel with its crows, the burnt keep, the prototype that climbs away.
 node tests/threejs-castle.mjs          # STARFALL_URL for another server or port
 ```
 
+`threejs-wolf.mjs` (22 checks, about a minute and a half) plays level 5 to its boss, the Winter Wolf, and checks the 3D models of its two trains: cars and guns where the game has them, guns that
+touch nothing however they turn and however far the head is thrown back, wheels that turn with its way, the howl and the rockets that leave the rack one by one, the fire it spits, the wrecks;
+and that snow does not glow.
+
+```bash
+node tests/threejs-wolf.mjs            # STARFALL_URL for another server or port
+```
+
 `threejs-wake.mjs` (6 checks, about half a minute) checks that demo's wakes on level 1: they stay on the water where they were laid while the ship turns, fade, and lie before the Iron Leviathan's bow when it goes astern.
 
 ```bash

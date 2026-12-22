@@ -1,6 +1,11 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D: level 5's boss, the Winter Wolf, is a 3D model: two armoured trains, Alpha a grey wolf and Omega a white one. The locomotive is the head: ears laid back, ice-blue eyes that turn red
+  when it is angry, the core burning in its forehead, the snow plough for a lower jaw; the last car ends in a tail. It throws its head back and howls before the Wolf Pack, whose six rockets leave
+  the rack one by one, and spits fire as its core fires. A beaten train stays on its rails as a burnt wreck. The fight is unchanged (`demos/threejs/models-wolf.js`, `tests/threejs-wolf.mjs`; in the
+  showroom: WINTER WOLF).
+- Feuervogel 3D: snow in the sun no longer glows: a white haze lay over most of a winter level by day.
 - Feuervogel 3D: level 4's boss, Ravenhold, is a 3D model, and so is the whole castle round it, which was missing from the 3D page: the moat with its bridges, the curtain walls with the guns on their
   walk, the outer yard, the inner ward and the keep's yard, the gates (a ruin stays where one was), barracks, chapel and armoury, and the Ravens' prototype on its pad. Over the keep an iron raven
   spreads its wings, its beak towards you; the tower carries the core, an eye that follows you, half shut until its armour opens; in the Raven's Wheel the ring round the eye turns with the arms of

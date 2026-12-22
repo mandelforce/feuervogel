@@ -8,11 +8,11 @@
                       with the plan's buildings, the older ground's houses and the chunks' trees raised
      the enemies      models built by hand, turned (and rolled, or tilted) as the game moves them; what has no model yet the game's own art
                       (drawEnemy / drawBoss into an atlas) on lit, stacked cards that cast real shadows
-     the boss         the Iron Leviathan (level 1), the Sand Colossus (level 2) and the Night Hammer (level 3) models too; other bosses as cards
+     the boss         the Iron Leviathan (level 1), the Sand Colossus (level 2), the Night Hammer (level 3), Ravenhold (level 4) and the Winter Wolf (level 5) models too; other bosses as cards
      shots, bullets   the game's own drawing (an overlay at the flying height), glowing
      the carrier      Enigma level 1's start, the Graf Zeppelin; explosions, smoke, flashes, the Nova from the game's own events
      the models       in the sprites' size and colours: models.js (the style they share, planes, tanks, truck, boats), models-ground.js (road vehicles,
-                      trains, ground defences, the carrier's guns), models-big.js (the carrier), models-leviathan.js (the Iron Leviathan), models-colossus.js (the Sand Colossus), models-hammer.js (the Night Hammer), models-castle.js (Ravenhold), models-ship.js (the Feuervogel's versions; the painted ones: models-firehawk.js, models-jaeger.js)
+                      trains, ground defences, the carrier's guns), models-big.js (the carrier), models-leviathan.js (the Iron Leviathan), models-colossus.js (the Sand Colossus), models-hammer.js (the Night Hammer), models-castle.js (Ravenhold), models-wolf.js (the Winter Wolf), models-ship.js (the Feuervogel's versions; the painted ones: models-firehawk.js, models-jaeger.js)
      ships            the submarine's own model and its dive, and every ship going down (sea3d.js); the clouds at the top edge (haze.js)
    The showroom (?showroom, showroom.js): every 3D model so far on a turntable, from these same builders, the game started but not played.
    Coordinates: x across the 448 px world, wy = screen y - scroll (the ground's own rows, down the screen positive). In 3D: X = x - 224, Z = wy. */
@@ -30,6 +30,7 @@ import { carrierKit, deckPaint, sailorGeo } from './models-big.js';
 import { leviathanKit, bigTurretKit } from './models-leviathan.js';
 import { colossusKit, colossusGun } from './models-colossus.js';
 import { hammerKit, hammerGun, moon } from './models-hammer.js';
+import { wolfKit, wolfGun, DECK as WOLF_DECK, headAt } from './models-wolf.js';
 import { castleKit, keepKit, keepGun, gateKit, houseKit, protoKit, bridgeKit, heightAt, FLOOR, ROOF, DRUM, LEAN, TOP, LOOKS, castleLook } from './models-castle.js';
 import { DEF_KEYS, defModel, mountKit, ftruckKit, acarKit, staffKit, motoKit, locoKit, locoDKit, boxcarKit, ammocarKit, flatcarKit } from './models-ground.js';
 import { createHaze } from './haze.js';
@@ -236,7 +237,7 @@ function resetGround() {
   for (const k of [...chunks.keys()]) dropChunk(k);
   raw.clear(); job = null;
   for (const o of [...playRoot.children]) playRoot.remove(o);
-  cards.clear(); boss3 = fort3 = rail3 = castle3 = null; casU.value.set(0, 0, 0); yards.clear(); spotsOff(); clouds.length = 0; wakes.clear(); fire.clear(); smoke.clear();
+  cards.clear(); boss3 = fort3 = rail3 = castle3 = wolf3 = null; casU.value.set(0, 0, 0); yards.clear(); spotsOff(); clouds.length = 0; wakes.clear(); fire.clear(); smoke.clear();
   if (ship) playRoot.add(ship);
   if (carrier3) { carrier3.grp.visible = false; playRoot.add(carrier3.grp); } /* (built once, kept for the next level 1) */
   cvGuns.clear(); planes.clear(); tanks.clear(); trains.clear(); boats.clear(); defs.clear(); rvs.clear(); wrecks.length = 0;
@@ -690,6 +691,70 @@ function hammerWreck(o) {
   if (o.wgf !== info.gf) { o.wgf = info.gf; const z = rnd(-120, 50); if (info.gf % 4 === 0) smoke.add({ x: X3(e.x) + rnd(-22, 22), y: o.y + rnd(12, 24), z: e.wy + z, vx: rnd(-0.05, 0.15), vy: rnd(0.3, 0.55), vz: rnd(-0.05, 0.05), life: rnd(80, 130), s0: 8, s1: rnd(24, 36), c: blackSmoke, drag: 0.988 });
     if (info.gf % 3 === 0) fire.add({ x: X3(e.x) + rnd(-20, 20), y: o.y + 14, z: e.wy + z, vx: 0, vy: rnd(0.15, 0.35), vz: 0, life: rnd(14, 24), s0: 6, s1: 1, c: fireCol, drag: 0.9 }); }
 }
+/* the Winter Wolf: two armoured trains (models-wolf.js), nothing of their art drawn. Every car stands on the rails where the game has it and turns with them; the wheels turn with the way it makes. The
+   core burns in the locomotive's forehead; it throws its head back and howls before the Wolf Pack's rockets, which leave the rack one by one, and spits fire as the core fires. A train that is
+   beaten stays on its rails as a burnt wreck, its cars knocked off them */
+let wolf3 = null; const wolfKits = [], wolfGuns = {}, wM = new THREE.Matrix4(), wP = new THREE.Vector3(), wQ = new THREE.Quaternion(), wS = new THREE.Vector3(), wX = new THREE.Vector3(1, 0, 0);
+function wolf(e) { const grp = new THREE.Group(); playRoot.add(grp); return { id: e.id, grp, e, trains: e.wolf.map(t => wolfTrain3(e, t, grp)), gf: -1 }; }
+function wolfTrain3(e, t, root) {
+  const w = t.white ? 1 : 0, K = wolfKits[w] || (wolfKits[w] = wolfKit(w)), grp = new THREE.Group(), glow = c => new THREE.MeshBasicMaterial({ color: c }); root.add(grp); grp.visible = false;
+  const T = { grp, K, white: w, roll: 0, howl: 0, jerk: 0, cd: 0, dead: 0, coreMat: glow(0xff5522), eyeMat: glow(0x66ccff), jawMat: glow(0x661105), cars: [] }, put = (par, g, m = K.mats.skin) => { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; par.add(q); return q; };
+  t.cars.forEach((_, i) => { const c = { grp: new THREE.Group(), guns: [], y: null, last: null, W: i ? K.wheels.car : K.wheels.loco }; grp.add(c.grp); c.hull = [put(c.grp, i ? K.cars[['main', 'rocket', 'aa'][i - 1]] : K.loco)]; c.wheels = new THREE.InstancedMesh(K.wheel, K.mats.skin, c.W.length); c.wheels.frustumCulled = false; c.grp.add(c.wheels);
+    if (!i) { T.head = new THREE.Group(); T.head.position.set(...headAt); c.grp.add(T.head); c.hull.push(put(T.head, K.head)); T.core = new THREE.Mesh(K.core, T.coreMat); T.head.add(T.core, new THREE.Mesh(K.eyes, T.eyeMat)); c.grp.add(new THREE.Mesh(K.jaw, T.jawMat)); T.rod = put(c.grp, K.rod); }
+    T.cars.push(c); });
+  for (const g of t.guns) { const p = e.bp[g.at], k = p.k === 'main' && g.car === 0 ? 'loco' : p.k, key = k + w, G = wolfGuns[key] || (wolfGuns[key] = wolfGun(k, w)), mount = new THREE.Group(), yaw = new THREE.Group(), stub = new THREE.Mesh(stubGeo, stubMat), c = T.cars[g.car];
+    const o = { at: g.at, k, x: g.x, z: g.z, m: { grp: mount, yaw }, stub, meshes: [put(yaw, G.geo)] }; mount.position.set(g.x, WOLF_DECK + G.rise, g.z); mount.add(yaw); c.grp.add(mount, stub); c.hull.push(put(c.grp, G.base)); c.hull[c.hull.length - 1].position.copy(mount.position); stub.scale.setScalar(G.stub); stub.position.set(g.x, WOLF_DECK + G.rise + 0.9, g.z); stub.visible = false;
+    if (G.lift) { o.lift = new THREE.Group(); o.lift.position.set(G.liftAt[0], G.liftAt[1], 0); const s = new THREE.Group(); s.position.x = -G.liftAt[0]; o.lift.add(s); o.meshes.push(put(s, G.lift)); o.rockets = G.tubes.map(q => { const r = put(s, G.rocket); r.position.set(...q); return r; }); yaw.add(o.lift); T.rack = o; }
+    c.guns.push(o); }
+  return T;
+}
+function wolfFrame(o, e) {
+  const gf = info ? info.gf : 0, dt = o.gf === gf ? 0 : 1, fl = e.dying && (gf >> 2) & 1; o.e = e; o.gf = gf;
+  e.wolf.forEach((t, ti) => { const T = o.trains[ti], K = T.K; T.grp.visible = t.on && !T.gone; if (!t.on || T.gone) return;
+    if (t.dead) { wolfBurn(T); }
+    t.cars.forEach(([x, y, a], i) => { const c = T.cars[i], gx = e.x + x, gy = e.wy + y; if (T.dead && c.last !== null) return; /* (a wreck stays where it was hit) */
+      const h = Math.max(hAt(gx, gy), hAt(gx - 6, gy - 12), hAt(gx + 6, gy + 12), 0.3); c.y = c.y === null ? h : lerp(c.y, h, 0.12); c.grp.position.set(X3(gx), c.y, gy); c.grp.rotation.y = -a;
+      const d = c.last === null || Math.abs(gy - c.last) > 40 ? 0 : gy - c.last; c.last = gy; if (!i) T.roll += d * (T.white ? -1 : 1) / 3.6; c.d = d;
+      c.W.forEach(([wx, wy, wz, r], n) => c.wheels.setMatrixAt(n, wM.compose(wP.set(wx, wy, wz), wQ.setFromAxisAngle(wX, T.roll * 3.6 / r), wS.set(r, r, r)))); c.wheels.instanceMatrix.needsUpdate = true; });
+    if (T.dead) return;
+    T.rod.position.set(0, 3.6 - Math.sin(T.roll) * 1.7, Math.cos(T.roll) * 1.7);
+    const p = e.bp[t.core], hit = p.hit && (gf & 2), hurt = 1 - t.hp, L = T.cars[0].grp, angry = !!t.pack || t.hp < 0.5;
+    /* the howl: the head goes back for the first 70 frames of the Wolf Pack; a shot of the core jerks it */
+    if (dt) { const up = t.pack && t.pack[0] < 74 ? Math.min(1, t.pack[0] / 16) : 0; T.howl = lerp(T.howl, up, 0.16); T.jerk *= 0.86; if (t.ready && t.cd > T.cd + 5) { T.jerk = 1; wolfBreath(T); } T.cd = t.cd; if (t.pack && t.pack[0] > 14 && t.pack[0] < 66 && gf % 3 === 0) wolfBreath(T, 1); }
+    T.head.rotation.x = -0.34 * T.howl - 0.12 * T.jerk + Math.sin(gf * 0.05 + ti * 2) * 0.012;
+    const b = 0.8 + 0.2 * Math.sin(gf * 0.13 + ti) + hurt * 0.4 + T.jerk * 0.8; if (hit) T.coreMat.color.setRGB(3, 3, 3); else T.coreMat.color.setRGB(2.1 * b, 0.42 * b + hurt * 0.25, 0.1 * b);
+    const f = 0.8 + 0.2 * Math.sin(gf * 0.15); if (angry) T.eyeMat.color.setRGB(2.4 * f, 0.3, 0.14); else T.eyeMat.color.setRGB(0.4 * f, 1.35 * f, 2.2 * f); T.jawMat.color.setRGB(0.35 + (T.howl + T.jerk) * 2.2, 0.05 + (T.howl + T.jerk) * 0.6, 0.02 + T.howl * 0.1);
+    for (const c of T.cars) { for (const q of c.hull) q.material = fl ? K.mats.hit : K.mats.skin;
+      for (const g of c.guns) { const q = e.bp[g.at], h = fl || (q.hit && (gf & 2)); g.m.yaw.rotation.y = -q.a - c.grp.rotation.y; g.m.grp.visible = !q.dead && !q.off; g.stub.visible = q.dead; for (const m of g.meshes) m.material = h ? K.mats.hit : K.mats.skin;
+        if (g.k === 'mortar' && t.av && dt && gf % 2 === 0) { g.m.grp.getWorldPosition(wP); fire.add({ x: wP.x, y: wP.y + 7, z: wP.z, vx: 0, vy: 0.1, vz: 0, life: 9, s0: 7, s1: 3, c: () => [1.6, 0.4, 0.2, 0.6] }); } } }
+    if (T.rack) { const r = T.rack, up = t.pack ? 1 : 0; if (dt) r.up = lerp(r.up || 0, up, 0.1); r.lift.rotation.z = (r.up || 0) * 0.85; r.rockets.forEach((q, i) => { q.visible = !t.pack || i >= t.pack[1]; }); }
+    if (!dt) return;
+    /* steam from the funnel, sparks off the wheels, snow thrown up by the plough */
+    if (gf % 4 === 0) { L.localToWorld(wP.copy(K.stack)); smoke.add({ x: wP.x, y: wP.y, z: wP.z, vx: rnd(-0.1, 0.1), vy: rnd(0.2, 0.35), vz: rnd(0.1, 0.3), life: rnd(45, 75), s0: 4, s1: rnd(11, 16), c: smokeCol(lvNight), drag: 0.97 }); }
+    if (gf % 3 === 0) { const c = T.cars[gf % 4], w = c.W[Math.floor(rnd(0, c.W.length))]; c.grp.localToWorld(wP.set(w[0], 0.8, w[2])); fire.add({ x: wP.x, y: wP.y, z: wP.z, vx: rnd(-0.5, 0.5), vy: rnd(0.2, 0.7), vz: rnd(-0.6, 0.6), life: rnd(8, 16), s0: 1.5, s1: 0.4, c: sparkCol, drag: 0.94, rise: -0.05 }); }
+    if (gf % 3 === 1) { const s = rnd() < 0.5 ? 1 : -1; L.localToWorld(wP.set(s * 14, 2, 19)); smoke.add({ x: wP.x, y: wP.y, z: wP.z, vx: s * rnd(0.3, 0.7), vy: rnd(0.15, 0.4), vz: rnd(-0.2, 0.2), life: rnd(22, 40), s0: 3, s1: rnd(7, 11), c: snowCol, drag: 0.95 }); } });
+}
+const snowCol = f => [0.86, 0.91, 0.98, 0.5 * (1 - f)], breathCol = f => [0.8, 0.86, 0.95, 0.4 * (1 - f) * Math.min(1, f * 5)];
+/* out of its mouth: fire as the core fires, frozen breath while it howls */
+function wolfBreath(T, howl) {
+  const L = T.cars[0].grp, a = L.rotation.y; L.localToWorld(wP.set(0, 11, 27)); const dx = Math.sin(a), dz = Math.cos(a);
+  if (howl) { smoke.add({ x: wP.x + rnd(-2, 2), y: wP.y + 4, z: wP.z, vx: dx * rnd(0.6, 1.4) + rnd(-0.5, 0.5), vy: rnd(0.3, 0.7), vz: dz * rnd(0.6, 1.4), life: rnd(30, 50), s0: 4, s1: rnd(12, 18), c: breathCol, drag: 0.95 }); return; }
+  for (let i = 0; i < 12; i++) { const v = rnd(0.8, 2.2), s = rnd(-0.35, 0.35); fire.add({ x: wP.x, y: wP.y, z: wP.z, vx: (dx + s * dz) * v, vy: rnd(-0.05, 0.25), vz: (dz - s * dx) * v, life: rnd(9, 18), s0: rnd(4, 6.5), s1: 1.5, c: fireCol, drag: 0.91 }); }
+}
+/* a train beaten: burnt, its cars knocked askew off the rails, its head hanging */
+function wolfBurn(T) {
+  if (T.dead) return; T.dead = 1; T.grp.traverse(q => { if (q.isMesh && q.material !== stubMat) q.material = fortBurnt; }); T.head.rotation.x = 0.1; T.core.visible = false;
+  T.cars.forEach((c, i) => { const s = (i & 1 ? 1 : -1) * (T.white ? -1 : 1); c.grp.rotation.order = 'YXZ'; c.grp.rotation.y += s * [0.05, 0.1, 0.07, 0.12][i]; c.grp.rotation.z = s * [0.05, 0.1, 0.14, 0.08][i]; c.grp.position.x += s * [0.5, 2, 1.4, 2.4][i]; c.grp.position.y -= 1;
+    c.guns.forEach((g, j) => { const big = g.k === 'main' || g.k === 'loco'; g.m.grp.visible = big; g.stub.visible = !big; if (big) g.m.grp.rotation.set(0.1 * s, 0, 0.09); }); });
+}
+function wolfSmoulder(o) {
+  const live = o.trains.filter(T => T.dead && !T.gone); if (o.wgf === info.gf) return live.length; o.wgf = info.gf;
+  for (const T of live) { if (Math.min(...T.cars.map(c => c.grp.position.z)) - 34 + info.scroll > view.H + 60) { T.gone = true; T.grp.visible = false; continue; }
+    const c = T.cars[Math.floor(rnd(0, 4))].grp.position; if (info.gf % 5 === 0) smoke.add({ x: c.x + rnd(-8, 8), y: c.y + rnd(10, 16), z: c.z + rnd(-16, 16), vx: rnd(-0.05, 0.15), vy: rnd(0.3, 0.5), vz: rnd(-0.05, 0.05), life: rnd(70, 110), s0: 6, s1: rnd(18, 28), c: blackSmoke, drag: 0.988 });
+    if (info.gf % 4 === 0) fire.add({ x: c.x + rnd(-8, 8), y: c.y + 12, z: c.z + rnd(-16, 16), vx: 0, vy: rnd(0.15, 0.35), vz: 0, life: rnd(14, 24), s0: 5, s1: 1, c: fireCol, drag: 0.9 }); }
+  return live.length;
+}
+function wolfWreck(o) { for (const T of o.trains) if (T.grp.visible) wolfBurn(T); if (!wolfSmoulder(o)) { playRoot.remove(o.grp); wolf3 = null; } }
 /* Ravenhold: the whole castle (models-castle.js), nothing of its art drawn: the moat, the walls and the yards stand on the game's ground, which is left out under them (castleHole), and everything that
    drives or stands there stands on their heights (hAt asks castleAt). The keep with its raven, and the tower, whose top is where the game has it (it leans with the view); the core is an eye that
    looks where it aims, half shut until its armour opens; the ring round it turns with the Raven's Wheel, and the crows circle. The gates and the houses are models too and leave a ruin.
@@ -1270,6 +1335,7 @@ function novaFrame() {
 /* ================= a level: the look, then the game's own start */
 function setLook(night) {
   lvNight = night; moon.value = night ? 1 : 0;
+  bloom.threshold = !night && B && B.snowy() ? 1.35 : 0.92; /* (snow in the sun is brighter than white: it must not glow, or half the picture drowns in haze) */
   scene.background = new THREE.Color(night ? 0x05070d : 0x9db8d0);
   scene.fog = new THREE.Fog(night ? 0x05070d : 0xa8bfd4, 900, 1700);
   if (scene.environment) scene.environment.dispose();
@@ -1315,6 +1381,7 @@ function warmUp() {
     if (next) { const q = new THREE.Mesh(one, next); q.castShadow = true; g.add(q); } return w; });
   if (curLevel === 2) { const o = colossus(B.fortress()); playRoot.remove(o.grp); mats.add(fortBurnt); g.add(o.grp, new THREE.Mesh(one, o.K.mats.hit), new THREE.Mesh(one, fortBurnt)); } /* (its skin takes a moment to paint: not in the middle of the fight) */
   if (curLevel === 3) { const o = hammer(B.hammer()); playRoot.remove(o.grp); g.add(o.grp, new THREE.Mesh(one, o.K.mats.hit), new THREE.Mesh(one, fortBurnt), new THREE.Mesh(one, lensRed)); spotPut(0, new THREE.Vector3(X3(info.cam + 112), 20, -info.scroll + 100), X3(info.cam + 112), -info.scroll + 200, 22, false); }
+  if (curLevel === 5) { const e = B.wolf(), o = wolf(e); wolfFrame(o, e); playRoot.remove(o.grp); o.grp.position.set(0, 0, 0); g.add(o.grp, new THREE.Mesh(one, o.trains[0].K.mats.hit), new THREE.Mesh(one, fortBurnt)); }
   if (curLevel === 4) { const e = B.castle(), o = castle(e); castleGuns(o, e); playRoot.remove(o.grp, o.keep, o.crows); for (const k of ['gate', 'proto', 'rbarracks', 'barracks', 'chapel', 'armoury', 'rarmoury']) { const K = yardKits[k] || (yardKits[k] = yardKit(k)), q = new THREE.Group(); solid3(K, o.M2, q); g.add(q); } o.crows.count = 1; o.keep.position.set(0, 0, 0); g.add(o.grp, o.keep, o.crows, new THREE.Mesh(one, o.M2.hitS), new THREE.Mesh(one, o.M2.hitI), new THREE.Mesh(one, fortBurnt)); }
   g.add(new THREE.Sprite(puffMat));
   g.traverse(o => { o.visible = true; o.frustumCulled = false; }); g.position.set(X3(info.cam + 112), 5, -info.scroll + view.H * 0.45);
@@ -1461,7 +1528,7 @@ function draw() {
   ovMesh.scale.set(W, 1, ov.height); ovMesh.position.set(0, FLY + 1, -sc + ov.height / 2);
   lagRec.mark('art');
   const seen = new Set();
-  let bossE = null, fortE = null, railE = null, casE = null;
+  let bossE = null, fortE = null, railE = null, casE = null, wolfE = null;
   for (const e of list) {
     seen.add(e.id);
     if (e.kind === 'fortress') {
@@ -1471,6 +1538,10 @@ function draw() {
     if (e.kind === 'railgun') {
       railE = e; if (!rail3 || rail3.id !== e.id) { if (rail3) playRoot.remove(rail3.grp); rail3 = hammer(e); }
       hammerDrive(rail3, e); hammerGuns(rail3, e); continue;
+    }
+    if (e.kind === 'train') {
+      wolfE = e; if (!wolf3 || wolf3.id !== e.id) { if (wolf3) playRoot.remove(wolf3.grp); wolf3 = wolf(e); }
+      wolfFrame(wolf3, e); wolfSmoulder(wolf3); continue;
     }
     if (e.kind === 'castle' && e.cas.gate !== undefined) {
       casE = e; if (!castle3 || castle3.id !== e.id) { if (castle3) playRoot.remove(castle3.grp, castle3.keep, castle3.crows); castle3 = castle(e); }
@@ -1510,6 +1581,7 @@ function draw() {
   if (boss3 && !bossE) { boss3.sink = Math.max(boss3.sink, 0.01); boss3.grp.position.y -= 0.05; if (boss3.grp.position.y < -14) { playRoot.remove(boss3.grp); boss3 = null; } }
   if (fort3 && !fortE) { if (fort3.e.dying) fortWreck(fort3); else { playRoot.remove(fort3.grp); fort3 = null; } }
   if (rail3 && !railE) { if (rail3.e.dying) hammerWreck(rail3); else { playRoot.remove(rail3.grp); rail3 = null; } }
+  if (wolf3 && !wolfE) { if (wolf3.e.dying) wolfWreck(wolf3); else { playRoot.remove(wolf3.grp); wolf3 = null; } }
   if (castle3) { castleClear(castle3); yardSweep(seen); if (!casE) castleWreck(castle3); }
   spotsFrame(list);
   if (northOn()) seaFrame();
@@ -1654,9 +1726,9 @@ function loop(now) {
 function record() { if (lagRec.on) { lagRec.stop(); showFps(); menu.open('lag'); } else { lagRec.start(); fpsEl.hidden = false; if (menu.page) menu.close(); } }
 if (opt.quality !== 'auto' && !SHOWROOM) setQuality({ high: 0, medium: 1, low: 3 }[opt.quality]);
 if (SHOWROOM) import('./showroom.js').then(m => m.default({ THREE, scene, camera, renderer, composer, bloom, stage, sun, hemi, get B() { return B; }, get water() { return water; }, loadEl, loadText, resize,
-  playerModel, FORMS, STANDARD, planeKitFor, tankKitFor, tankBuild, tankHot, trainKitFor, trainBuild, boatKitFor, boatBuild, boatHot, defKitFor, defBuild, defHot, rvKitFor, rvBuild, rvHot, lensMat, lensOff, carrierModel, aaMount, leviathan, setLook, M, atlas, actx, atlasTex, carrierLife, leviathanGuns, colossus, colossusGuns, fortBelts, hammer, hammerGuns, hammerDrive, castle, castleGuns, CV_DT, playRoot, fire, smoke }));
+  playerModel, FORMS, STANDARD, planeKitFor, tankKitFor, tankBuild, tankHot, trainKitFor, trainBuild, boatKitFor, boatBuild, boatHot, defKitFor, defBuild, defHot, rvKitFor, rvBuild, rvHot, lensMat, lensOff, carrierModel, aaMount, leviathan, setLook, M, atlas, actx, atlasTex, carrierLife, leviathanGuns, colossus, colossusGuns, fortBelts, hammer, hammerGuns, hammerDrive, castle, castleGuns, wolf, wolfFrame, CV_DT, playRoot, fire, smoke }));
 else requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { groundWork, land, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
+window.__fv3 = { groundWork, land, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
