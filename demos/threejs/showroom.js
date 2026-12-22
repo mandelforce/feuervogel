@@ -91,64 +91,63 @@ export default function showroom(api) {
     } };
   };
   const ITEMS = [
-    { key: 'feuervogel', group: 'THE PLAYER', name: 'FEUERVOGEL', note: 'The standard Feuervogel, lofted from the game\'s own 37 x 38 sprite: the wings thicken away from their outline, the hull and the canopy rise over the spine, the twin flames burn under the tail where the game draws them.',
-      make: () => { const g = api.playerModel(); shadows(g.userData.body); const fl = g.userData.flames; return { obj: g, lift: 0.35, anim: (t, f) => { g.userData.body.rotation.z = Math.sin(t * 0.9) * 0.35; for (const [i, c] of fl.entries()) c.scale.set(1, 1, 0.8 + 0.3 * Math.abs(Math.sin(f * 0.7 + i * 1.7))); } }; } },
-    { key: 'fighter', group: 'PLANES', name: 'FIGHTER', note: 'The enemy fighter, lofted from its nose-south sprite, its propeller turning where the game draws it. In the demo it turns to the game\'s heading and rolls into its turns.', make: plane('fighter') },
+    ...Object.keys(api.FORMS).map(k => ({ key: k === api.STANDARD ? 'feuervogel' : 'ship-' + k, group: api.FORMS[k].trial ? 'FEUERVOGEL TRIALS' : 'THE PLAYER', name: api.FORMS[k].name, note: api.FORMS[k].note,
+      make: () => { const g = api.playerModel(k); shadows(g.userData.body); const fl = g.userData.flames; return { obj: g, lift: 0.35, anim: (t, f) => { g.userData.body.rotation.z = Math.sin(t * 0.9) * 0.35; if (g.userData.pose) g.userData.pose({ turn: -Math.sin(t * 0.9), speed: Math.sin(t * 0.55), heat: Math.max(0, Math.sin(t * 0.4)), t: f }); for (const [i, c] of fl.entries()) c.scale.set(1, 1, 0.8 + 0.3 * Math.abs(Math.sin(f * 0.7 + i * 1.7))); } }; } })),
+    { key: 'fighter', group: 'PLANES', name: 'FIGHTER', note: 'The enemy fighter, built by hand in the sprite\'s size and colours: camouflaged wings, a framed canopy, guns, a spinner. In the demo it turns to the game\'s heading and rolls into its turns.', make: plane('fighter') },
     { key: 'fighterL', group: 'PLANES', name: 'FIGHTER LEADER', note: 'The leader of a fighter flight: the fighter in its leader\'s colours.', make: plane('fighterL') },
-    { key: 'pfeil', group: 'PLANES', name: 'PFEIL', note: 'The Pfeil, lofted from its nose-south sprite (the Kolibri flies the same art).', make: plane('pfeil') },
-    { key: 'pfeilL', group: 'PLANES', name: 'PFEIL LEADER', note: 'The Pfeil flight\'s leader, in its leader\'s colours.', make: plane('pfeilL') },
-    { key: 'heavy', group: 'PLANES', name: 'HEAVY FIGHTER', note: 'The twin-engined heavy fighter: engine nacelles raised on the wings, a propeller on each.', make: plane('heavy') },
-    { key: 'bomber', group: 'PLANES', name: 'BOMBER', note: 'The four-engined bomber, a nacelle and a propeller for each engine. In the demo it banks with the game\'s own bank.', make: plane('bomber') },
-    { key: 'sower', group: 'PLANES', name: 'SOWER', note: 'The Sower, lofted from its own art. In the demo it banks with the game\'s own bank.', make: plane('sower') },
-    { key: 'truck', group: 'ROAD VEHICLES', name: 'TRUCK', note: 'The Blitz: its load bed under an arched canvas, the cab and the bonnet, lofted from the Enigma Run\'s art; the art\'s wheels made round, the body riding above them on a dark chassis.', make: rv('truck') },
-    { key: 'ftruck', group: 'ROAD VEHICLES', name: 'FUEL TRUCK', note: 'The tanker: a rounded fuel tank behind the same cab.', make: rv('ftruck') },
-    { key: 'acar', group: 'ROAD VEHICLES', name: 'ARMOURED CAR', note: 'The armoured car: a sloped hull, its turret raised, the gun forward.', make: rv('acar') },
-    { key: 'staff', group: 'ROAD VEHICLES', name: 'STAFF CAR', note: 'The Kuebel: an open body, its seats low and its windscreen up.', make: rv('staff') },
-    { key: 'moto', group: 'ROAD VEHICLES', name: 'MOTORCYCLE AND SIDECAR', note: 'The Gespann: the motorcycle lofted whole, the rider and the sidecar standing up.', make: rv('moto') },
-    { key: 'tank', group: 'TANKS', name: 'TANK', note: 'The light tank: a bevelled hull (its tracks swap frames as the game\'s do) and a domed turret that turns on its own.', make: tank('tank') },
-    { key: 'htank', group: 'TANKS', name: 'HEAVY TANK', note: 'The heavy tank, hull and turret each lofted from its own art.', make: tank('htank') },
-    { key: 'drillG', group: 'TANKS', name: 'DRILLING', note: 'The Enigma Run\'s Drilling, its three barrels the art\'s own.', make: tank('drillG') },
+    { key: 'pfeil', group: 'PLANES', name: 'PFEIL', note: 'The Pfeil, built by hand: long and slim, a propeller at either end, a cross-shaped tail (the Kolibri flies the same model).', make: plane('pfeil') },
+    { key: 'pfeilL', group: 'PLANES', name: 'PFEIL LEADER', note: 'The Pfeil flight\'s leader, with its yellow bands.', make: plane('pfeilL') },
+    { key: 'heavy', group: 'PLANES', name: 'HEAVY FIGHTER', note: 'The heavy fighter, built by hand: two long engines, a slim body with a glazed cockpit between them, a twin tail.', make: plane('heavy') },
+    { key: 'bomber', group: 'PLANES', name: 'BOMBER', note: 'The four-engined bomber, built by hand: a glazed nose, a gun turret on its back, a twin tail. In the demo it banks with the game\'s own bank.', make: plane('bomber') },
+    { key: 'sower', group: 'PLANES', name: 'SOWER', note: 'The Sower, built by hand: a big twin-engined bomber in splinter camouflage under a long glazed roof. It flies the player\'s way, so its nose points up the screen. In the demo it banks with the game\'s own bank.', make: plane('sower') },
+    { key: 'truck', group: 'ROAD VEHICLES', name: 'TRUCK', note: 'The Blitz, built by hand: a canvas over its hoops on a wooden bed, the cab with its split windscreen, the bonnet, grille and lamps, the body riding above its wheels.', make: rv('truck') },
+    { key: 'ftruck', group: 'ROAD VEHICLES', name: 'FUEL TRUCK', note: 'The tanker, built by hand: a riveted fuel tank with its hatches and hazard marks behind the truck\'s cab.', make: rv('ftruck') },
+    { key: 'acar', group: 'ROAD VEHICLES', name: 'ARMOURED CAR', note: 'The armoured car, built by hand: sloped plates on four big wheels, a small turret with a stout gun.', make: rv('acar') },
+    { key: 'staff', group: 'ROAD VEHICLES', name: 'STAFF CAR', note: 'The Kuebel, built by hand: an open car with its seats, windscreen, spare wheel and driver.', make: rv('staff') },
+    { key: 'moto', group: 'ROAD VEHICLES', name: 'MOTORCYCLE AND SIDECAR', note: 'The Gespann, built by hand: the motorcycle with its rider, the sidecar with its gunner.', make: rv('moto') },
+    { key: 'tank', group: 'TANKS', name: 'TANK', note: 'The light tank, built by hand: crisp plates on a toy\'s proportions, as its sprite is drawn: broad tracks, a compact hull with two lamps, and a big camouflaged turret with a short stout gun that turns on its own.', make: tank('tank') },
+    { key: 'htank', group: 'TANKS', name: 'HEAVY TANK', note: 'The heavy tank, built by hand: broad and pale grey, a thick gun with a double muzzle brake, spare links on its front.', make: tank('htank') },
+    { key: 'drillG', group: 'TANKS', name: 'DRILLING', note: 'The Enigma Run\'s Drilling, built by hand: low and wide, skirts over its tracks, three guns side by side in one collar.', make: tank('drillG') },
     { key: 'drillS', group: 'TANKS', name: 'DRILLING (SILVER)', note: 'The Drilling in its silver finish.', make: tank('drillS') },
-    { key: 'buechseD', group: 'TANKS', name: 'BUECHSE', note: 'The Enigma Run\'s Buechse: its long gun a real barrel with a muzzle brake.', make: tank('buechseD') },
+    { key: 'buechseD', group: 'TANKS', name: 'BUECHSE', note: 'The Enigma Run\'s Buechse, built by hand: narrow and long, a small turret with the range finder\'s arms out to both sides, and a very long gun.', make: tank('buechseD') },
     { key: 'buechseN', group: 'TANKS', name: 'BUECHSE (SILVER)', note: 'The Buechse in its silver finish.', make: tank('buechseN') },
-    { key: 'loco', group: 'TRAINS', name: 'STEAM LOCOMOTIVE', note: 'The steam engine, lofted from its own art: the coal tender, the cab, the round boiler with its domes and tall stack, the cowcatcher, big driving wheels. In the demo its stack smokes while it runs.', make: train('loco') },
-    { key: 'locoD', group: 'TRAINS', name: 'ARMOURED DIESEL', note: 'The armoured diesel engine: its hood bevelled at the edges, its gun boxes raised.', make: train('locoD') },
-    { key: 'boxcar', group: 'TRAINS', name: 'BOXCAR', note: 'The boxcar, a wooden van with a curved roof, on its underframe and wheels.', make: train('boxcar') },
-    { key: 'ammocar', group: 'TRAINS', name: 'AMMUNITION CAR', note: 'Level 5\'s explosives car: the red van with its yellow and black band and the warning diamond on its roof.', make: train('ammocar') },
-    { key: 'flatcar', group: 'TRAINS', name: 'FLAK CAR', note: 'The flatcar with its flak gun in a ring of sandbags; the gun (the game\'s own art, its barrels made round and raised) turns to the game\'s aim.', make: train('flatcar') },
+    { key: 'loco', group: 'TRAINS', name: 'STEAM LOCOMOTIVE', note: 'The steam engine, built by hand: tender, cab, a banded boiler with its domes and tall stack, big driving wheels. In the demo its stack smokes while it runs.', make: train('loco') },
+    { key: 'locoD', group: 'TRAINS', name: 'ARMOURED DIESEL', note: 'The armoured diesel engine, built by hand: sloped armour, grilles, gun boxes.', make: train('locoD') },
+    { key: 'boxcar', group: 'TRAINS', name: 'BOXCAR', note: 'The boxcar, built by hand: a van with ribs, sliding doors and a curved roof.', make: train('boxcar') },
+    { key: 'ammocar', group: 'TRAINS', name: 'AMMUNITION CAR', note: 'Level 5\'s explosives car, built by hand: the red van with its yellow and black band and the warning diamond on its roof.', make: train('ammocar') },
+    { key: 'flatcar', group: 'TRAINS', name: 'FLAK CAR', note: 'The flatcar, built by hand, with its flak gun in a ring of sandbags; the gun turns to the game\'s aim.', make: train('flatcar') },
     { key: 'tankcar', group: 'TRAINS', name: 'TANK CAR', note: 'The flatcar carrying a tank: the 3D tank on its deck, its turret turning.', make: train('tankcar') },
-    { key: 'pt', group: 'BOATS', name: 'PT BOAT', note: 'The PT boat, lofted from its own art: the hull rising to the bow, its cabin, the twin gun on the foredeck (the game\'s gun art, its barrels round), turning to the game\'s aim.', sea: true, make: boat('pt') },
-    { key: 'destroyer', group: 'BOATS', name: 'DESTROYER', note: 'The destroyer: the raised forecastle, the deckhouse and bridge, the oval funnel (smoking in the demo), a mast, and its two twin guns fore and aft, each turning on its own.', sea: true, make: boat('destroyer') },
-    { key: 'sub', group: 'BOATS', name: 'SUBMARINE', note: 'The submarine, surfaced: the low round hull, the conning tower with its periscope, the deck gun. In the demo it dives and surfaces as the game\'s does.', sea: true, make: boat('sub') },
-    { key: 'flak1', group: 'GROUND DEFENCES', name: 'FLAK GUN', note: 'The flak gun in its ring of sandbags: the pit lofted from its own art (the bags stand up, the floor stays low), the gun\'s barrels round and raised to the sky, turning to the game\'s aim.', make: def('flak') },
-    { key: 'flak2', group: 'GROUND DEFENCES', name: 'FLAK GUN (2 BARRELS)', note: 'The two-barrel flak gun, its own gun art on the same pit.', make: def('flak2') },
+    { key: 'pt', group: 'BOATS', name: 'PT BOAT', note: 'The PT boat, built by hand: a stout, grim little boat: a dark steel deck, a plated wheelhouse with lit windows, railings, torpedoes, and a small armoured turret with one gun, turning to the game\'s aim.', sea: true, make: boat('pt') },
+    { key: 'destroyer', group: 'BOATS', name: 'DESTROYER', note: 'The destroyer, built by hand: stout and grim: dark steel decks with some rust, a stepped bridge with lit windows, a sooty funnel (smoking in the demo), torpedoes, railings, and two big plated turrets with short stout guns, each turning on its own.', sea: true, make: boat('destroyer') },
+    { key: 'sub', group: 'BOATS', name: 'SUBMARINE', note: 'The submarine, surfaced, built by hand: a low round hull with a dark steel deck, the tower with its open bridge and periscope, the deck gun. In the demo it dives and surfaces as the game\'s does.', sea: true, make: boat('sub') },
+    { key: 'flak1', group: 'GROUND DEFENCES', name: 'FLAK GUN', note: 'The flak gun, built by hand, in its ring of sandbags, turning to the game\'s aim.', make: def('flak') },
+    { key: 'flak2', group: 'GROUND DEFENCES', name: 'FLAK GUN (2 BARRELS)', note: 'The two-barrel flak gun on the same pit.', make: def('flak2') },
     { key: 'flak4', group: 'GROUND DEFENCES', name: 'FLAK GUN (4 BARRELS)', note: 'The four-barrel flak gun.', make: def('flak4') },
     { key: 'flakZ', group: 'GROUND DEFENCES', name: 'TWIN FLAK', note: 'The Enigma Run\'s twin flak (it flies both the 2 and the 4 barrel guns): a light twin mount in a sandbag pit with its ammunition crates.', make: def('flakZ') },
     { key: 'bunker', group: 'GROUND DEFENCES', name: 'BUNKER', note: 'The concrete bunker, its gun turning on the roof.', make: def('bunker') },
     { key: 'aatower', group: 'GROUND DEFENCES', name: 'AA FORT', note: 'The four-gun AA fort: the concrete tower the game raises 14 px, its command hub, and a twin gun in each corner pit, each turning on its own.', make: def('aatower') },
     { key: 'fortgun', group: 'GROUND DEFENCES', name: 'ARMOURED CUPOLA', note: 'The armoured gun cupola: a riveted concrete ring, a steel dome and one heavy barrel that recoils when it fires.', make: def('fortgun') },
-    { key: 'sam', group: 'GROUND DEFENCES', name: 'MISSILE SITE', note: 'The missile site: its pad and the three-rail launcher (the game\'s own art, one missile gone after a launch) on its turntable.', make: def('sam') },
-    { key: 'arty', group: 'GROUND DEFENCES', name: 'ARTILLERY', note: 'The artillery piece in its sandbagged pit, its long barrel behind a shield, as the game draws it.', make: def('arty') },
+    { key: 'sam', group: 'GROUND DEFENCES', name: 'MISSILE SITE', note: 'The missile site, built by hand: its pad and the three-rail launcher (one missile gone after a launch) on its turntable.', make: def('sam') },
+    { key: 'arty', group: 'GROUND DEFENCES', name: 'ARTILLERY', note: 'The artillery piece, built by hand: a long barrel behind a shield in a sandbagged pit.', make: def('arty') },
     { key: 'popup', group: 'GROUND DEFENCES', name: 'POP-UP TURRET', note: 'The pop-up turret: its doors slide open, the turret rises out of the ground and shows its guns, then sinks again.', make: def('popup') },
     { key: 'search', group: 'GROUND DEFENCES', name: 'SEARCHLIGHT', note: 'The searchlight: a lamp on a yoke turning to the game\'s beam. At night it shines, a cone of light sweeping the sky.', make: def('search') },
     { key: 'radar', group: 'GROUND DEFENCES', name: 'RADAR', note: 'The radar: a concrete base and a mast, its antenna turning as the game\'s does.', make: def('radar') },
     { key: 'flak', group: 'THE CARRIER', name: 'ANTI-AIRCRAFT GUNS', note: 'The carrier\'s three kinds of gun: the twin open deck mount behind its shield (the game\'s deck guns), the island\'s enclosed 10.5 cm twin turret and the single 2 cm gun of the AA tubs.',
       make: () => { const g = new THREE.Group(), ms = []; for (const [k, x] of [['heavy', -20], ['turret', 0], ['light', 16]]) { const m = api.aaMount(k); m.grp.position.x = x; m.yaw.rotation.y = Math.PI / 2; g.add(m.grp); ms.push(m); }
         return { obj: g, anim: t => { ms.forEach((m, i) => { m.yaw.rotation.y = Math.PI / 2 + Math.sin(t * 0.7 + i) * 0.8; m.pitch.rotation.z = 0.5 + Math.sin(t * 0.45 + i * 2) * 0.3; }); } }; } },
-    { key: 'carrier', group: 'THE CARRIER', name: 'GRAF ZEPPELIN', note: 'Enigma level 1\'s carrier, lofted from the outlines the game paints it from, with heights and side detail from the ship\'s plans: scuttles, boat bays, the red boot topping, the island with its domed funnel, mast and directors, 14 guns that turn and the game\'s six deck guns. The deck is the game\'s own.', sea: true,
+    { key: 'carrier', group: 'THE CARRIER', name: 'GRAF ZEPPELIN', note: 'Enigma level 1\'s carrier, built by hand on the outlines the game paints it from: a flight deck of dark steel plates, elevators, catapults, the raven\'s mark, the island with its bridge, funnel, mast and directors, 14 guns that turn and the game\'s six deck guns. Its planes and crew are the game\'s own, as models.', sea: true,
       make: () => {
-        if (!api.B.drawCarrier(api.cvx, api.CV_CW, api.CV_CH)) return null;
-        const s = api.B.carrier().s; api.cvTex.repeat.set(s, s); api.cvTex.offset.set((1 - s) / 2, (1 - s) / 2); api.cvTex.needsUpdate = true;
-        const C = api.carrierModel(); api.playRoot.remove(C.grp); C.grp.visible = true;
+        const L = api.B.carrierLive(); if (!L) return null;
+        const C = api.carrierModel(); api.playRoot.remove(C.grp); C.grp.visible = true; api.carrierLife(C, L);
         const guns = api.B.CV.GUNS.map(([u, v]) => { const m = api.aaMount('heavy'); m.grp.position.set(u, api.CV_DT - 2, v); m.yaw.rotation.y = u > 0 ? 0 : Math.PI; C.grp.add(m.grp); return m; });
         const all = [...C.mounts, ...guns], base = all.map(m => m.yaw.rotation.y);
         return { obj: C.grp, anim: t => all.forEach((m, i) => { m.yaw.rotation.y = base[i] + Math.sin(t * 0.4 + i * 0.7) * 0.7; }) };
       } },
-    { key: 'leviathan', group: 'BOSSES', name: 'IRON LEVIATHAN', note: 'Level 1\'s boss, the battleship: a 3D hull lofted from the outline of its own art, the game\'s live drawing of it as its deck, raised amidships as a destroyer\'s: the deckhouse, the bridge on it, the funnel, the inner turrets on barbettes. Its four main turrets and four AA guns are the carrier\'s own 3D mounts. In the demo it turns hard to port, hull and deck together.', sea: true,
+    { key: 'leviathan', group: 'BOSSES', name: 'IRON LEVIATHAN', note: 'Level 1\'s boss: a battleship built like a sea monster. A beast\'s head at the bow, a tower of six storeys, four triple turrets, and a reactor under eight petals of armour that open once the turrets are gone.', sea: true,
       make: () => {
         const a = api.B.bossArt(api.actx, 0, 0, 512); if (!a) return null; api.atlasTex.needsUpdate = true;
-        const L = api.leviathan(a); if (!L) return null; api.playRoot.remove(L.grp);
-        return { obj: L.grp, anim: t => { L.grp.position.y = Math.sin(t * 0.8) * 0.3; L.grp.rotation.z = Math.sin(t * 0.55) * 0.01; (L.guns || []).forEach((g, i) => { g.m.yaw.rotation.y = -Math.PI / 2 + Math.sin(t * 0.4 + i * 0.9) * 0.8 + (a.bp[i].y < 0 ? Math.PI : 0); }); } };
+        const L = api.leviathan(a); if (!L) return null; api.playRoot.remove(L.grp); api.leviathanGuns(L, a);
+        return { obj: L.grp, anim: t => { a.core.armored = Math.sin(t * 0.5) < 0; api.leviathanGuns(L, a); L.grp.position.y = Math.sin(t * 0.8) * 0.3; L.grp.rotation.z = Math.sin(t * 0.55) * 0.01; (L.guns || []).forEach((g, i) => { g.m.yaw.rotation.y = -Math.PI / 2 + Math.sin(t * 0.4 + i * 0.9) * 0.8 + (a.bp[i].y < 0 ? Math.PI : 0); }); } };
       } },
   ];
 
