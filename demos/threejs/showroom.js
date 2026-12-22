@@ -159,6 +159,11 @@ export default function showroom(api) {
         const e = api.B.hammer(), o = api.hammer(e); api.playRoot.remove(o.grp);
         return { obj: o.grp, anim: t => { const c = t % 7; e.bp.forEach((p, i) => { p.a = Math.PI / 2 + Math.sin(t * 0.35 + i * 1.1) * (p.k === 'core' ? 0.35 : 1.2); }); e.rail.heat = c > 3 && c < 5.5 ? (c - 3) / 2.5 : 0; api.hammerGuns(o, e); o.core.slide.position.x = c > 5.5 ? -9 * Math.exp(-(c - 5.5) * 3) : -e.rail.heat; } };
       } },
+    { key: 'castle', group: 'BOSSES', name: 'RAVENHOLD', note: 'Level 4\'s boss: a castle. An iron raven spreads its wings over the keep, its beak over the gate. The tower carries the core: an eye that follows you, half shut until its guns are gone. In play the whole castle is here: moat, walls, gates, yards, and the Ravens\' prototype on its pad behind the keep.',
+      make: () => {
+        const e = api.B.castle(), o = api.castle(e); api.playRoot.remove(o.grp, o.keep, o.crows); o.keep.position.set(0, 0, 0); e.cas.t = [0, 0]; e.cas.th = 5; /* (seen from the side, its tower stands upright, as tall as it looks in play) */
+        return { obj: o.keep, anim: t => { const c = t % 14; e.bp.forEach((p, i) => { p.a = Math.PI / 2 + Math.sin(t * 0.35 + i * 1.1) * (p.k === 'core' ? 0.9 : 1.2); }); e.cas.open = c > 5; e.cas.wheel = c > 9 ? [200, 1, (c - 9) * 1.2] : null; api.castleGuns(o, e); } };
+      } },
   ];
 
   /* ---------- the list */
