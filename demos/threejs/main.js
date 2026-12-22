@@ -24,7 +24,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { makeSea, seaField, SHIPS, RINGS, SEA_LAYER } from './water.js';
 import { subKit, subPose, under, underTime, createWrecks, wreckMats } from './sea3d.js';
 import { fighterKit, pfeilKit, heavyKit, bomberKit, sowerKit, tankKit as tankModel, heavyTankKit, drillingKit, buechseKit, truckKit, shipKit } from './models.js';
-import { FORMS } from './models-ship.js';
+import { FORMS, STANDARD } from './models-ship.js';
 import { leviathanKit, bigTurretKit, carrierKit, deckPaint, sailorGeo } from './models-big.js';
 import { DEF_KEYS, defModel, mountKit, ftruckKit, acarKit, staffKit, motoKit, locoKit, locoDKit, boxcarKit, ammocarKit, flatcarKit } from './models-ground.js';
 import { createHaze } from './haze.js';
@@ -139,11 +139,12 @@ const M = {
 const G = { blob: new THREE.IcosahedronGeometry(1, 0), cone: new THREE.ConeGeometry(1, 2.6, 6).translate(0, 0.9, 0), ring: new THREE.RingGeometry(0.85, 1, 48) };
 for (const g of [G.blob, G.cone]) g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); /* (land.js's trees have parts of their own colour; these are plain) */
 /* the player's ship: one of the Feuervogel's versions (models-ship.js: `key`, or ?ship=), nose at -z, in the sprite's size and place; the engines' flames at its nozzles */
-function playerModel(key = FORMS[qs.get('ship')] ? qs.get('ship') : 'blade') {
+function playerModel(key = FORMS[qs.get('ship')] ? qs.get('ship') : STANDARD) {
   const g = new THREE.Group(), body = new THREE.Group(), K = FORMS[key].make(B.shipSprite()), mesh = new THREE.Mesh(K.geo, K.mat); g.add(body);
   mesh.castShadow = true; mesh.receiveShadow = false; body.add(mesh); if (K.eyes) body.add(new THREE.Mesh(K.eyes, K.eyeMat)); if (K.glow) body.add(new THREE.Mesh(K.glow, K.glowMat));
   const fl = K.flames.map(([x, y, z, k]) => { const c = new THREE.Mesh(new THREE.ConeGeometry(1.1 * k, 7 * k, 8).rotateX(Math.PI / 2).translate(0, 0, 3.5 * k), M.flame); c.position.set(x, y, z); body.add(c); return c; });
-  g.userData = { body, flames: fl };
+  const moving = (K.moving || []).map(({ geo, at, ...o }) => { const m = new THREE.Mesh(geo, K.mat); m.position.set(...at); m.userData = o; m.castShadow = true; body.add(m); return m; });
+  g.userData = { body, flames: fl, moving, pose: K.pose && (s => K.pose(moving, K.mat, s)) };
   return g;
 }
 
@@ -1018,7 +1019,7 @@ function rvFrame(e) {
 function rvsSweep(seen) { for (const [id, o] of rvs) if (!seen.has(id)) { playRoot.remove(o.grp); rvs.delete(id); } }
 
 /* ================= the ship, effects */
-let ship = null, shipBank = 0, lastPX = null;
+let ship = null, shipBank = 0, lastPX = null, lastPY = null, shipSpeed = 0, shipHeat = 0;
 const rings = [], clouds = [];
 function explodeAt(x, wy, alt, size, ground) {
   const X = X3(x), big = size >= 16, n = Math.round(clamp(size * 1.6, 6, 70)), k = clamp(size / 14, 0.5, 1.6);
@@ -1265,6 +1266,8 @@ function draw() {
   if (!ship) { ship = playerModel(); playRoot.add(ship); }
   if (p) {
     const wy = p.y - sc, dx = lastPX === null ? 0 : p.x - lastPX; lastPX = p.x; shipBank = lerp(shipBank, clamp(dx / 2.2, -1, 1), 0.15);
+    shipSpeed = lerp(shipSpeed, clamp((lastPY === null ? 0 : lastPY - p.y) / 2.2, -1, 1), 0.12); lastPY = p.y; shipHeat = lerp(shipHeat, p.fires ? 1 : 0, 0.05);
+    if (ship.userData.pose) ship.userData.pose({ turn: shipBank, speed: shipSpeed, heat: shipHeat, t: info.gf });
     const lowY = CV ? CV_DT * CV.s + 2.5 : FLY; /* (on the carrier's deck, then climbing away as the game's altitude rises) */
     ship.position.set(X3(p.x), lerp(lowY, FLY, p.alt) + Math.sin(info.gf * 0.05) * 0.5 * p.alt, wy);
     ship.userData.body.rotation.set(0, -shipBank * 0.15, -shipBank * 0.6, 'YXZ');
@@ -1399,7 +1402,7 @@ function loop(now) {
 function record() { if (lagRec.on) { lagRec.stop(); showFps(); menu.open('lag'); } else { lagRec.start(); fpsEl.hidden = false; if (menu.page) menu.close(); } }
 if (opt.quality !== 'auto' && !SHOWROOM) setQuality({ high: 0, medium: 1, low: 3 }[opt.quality]);
 if (SHOWROOM) import('./showroom.js').then(m => m.default({ THREE, scene, camera, renderer, composer, bloom, stage, sun, hemi, get B() { return B; }, get water() { return water; }, loadEl, loadText, resize,
-  playerModel, FORMS, planeKitFor, tankKitFor, tankBuild, tankHot, trainKitFor, trainBuild, boatKitFor, boatBuild, boatHot, defKitFor, defBuild, defHot, rvKitFor, rvBuild, rvHot, lensMat, lensOff, carrierModel, aaMount, leviathan, setLook, M, atlas, actx, atlasTex, carrierLife, leviathanGuns, CV_DT, playRoot, fire, smoke }));
+  playerModel, FORMS, STANDARD, planeKitFor, tankKitFor, tankBuild, tankHot, trainKitFor, trainBuild, boatKitFor, boatBuild, boatHot, defKitFor, defBuild, defHot, rvKitFor, rvBuild, rvHot, lensMat, lensOff, carrierModel, aaMount, leviathan, setLook, M, atlas, actx, atlasTex, carrierLife, leviathanGuns, CV_DT, playRoot, fire, smoke }));
 else requestAnimationFrame(loop);
 bootGame();
 

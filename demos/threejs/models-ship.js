@@ -1,7 +1,8 @@
 /* Three.js demo: the player's Feuervogel (used by main.js), in several versions, nose at -z as the game draws it, each about as large as the sprite.
      FORMS[key]: { name, note, make(sprite) } -> a kit { geo, mat, eyes, eyeMat, glow, glowMat, flames: [[x, y, z, size]...] } (eyes and glow: parts that shine)
-   'blade' is the standard one; 'sprite' the one before it, raised from the game's own pixel art, kept on purpose (owner: "an interesting in-between step
-   that we might need"); 'feather', 'panzer', 'jet', 'ember' and the second round (MIX) are trial versions. Fly any of them with ?ship=<key>; all stand in the showroom. */
+       (and, if it moves: moving: [{ geo, at, side, i }], pose(meshes, mat, state): models-jaeger.js)
+   STANDARD is the one flown: Jaeger ("an evolution of the original feuervogel", the owner). Kept on purpose: 'blade', the standard before it, and 'sprite', raised from the
+   game's own pixel art ("an interesting in-between step that we might need"). The rest are trials. Fly any with ?ship=<key>; all stand in the showroom. */
 import * as THREE from 'three';
 import { lin, merge, INK, DARK, GUN, STEEL, WHITE, GLASS, GLINT, box, rod, rim, skin, paint, both, face, tube, foil, foilTop, fin, canopy } from './models.js';
 import { FIREHAWKS } from './models-firehawk.js';
@@ -217,8 +218,10 @@ function spriteKit(sp) {
   return { geo, mat: new THREE.MeshStandardMaterial({ map: tex, roughness: 0.42, metalness: 0.15, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.12, envMapIntensity: 0.8 }), flames: [[-2.5, -0.2, 13, 1], [3.5, -0.2, 14, 1]] }; /* (the flames where the game draws them) */
 }
 
+export const STANDARD = 'jaeger2';
 export const FORMS = {
-  blade: { name: 'FEUERVOGEL', make: bladeKit, note: "The standard Feuervogel, built by hand in the sprite's size and colours: a plated violet body with a teal spine, a long head with red eyes, wings that end in blades, the two white guns, a forked tail with the engines between." },
+  jaeger2: JAEGER2, /* (models-jaeger.js) */
+  blade: { name: 'FEUERVOGEL (PLATES)', make: bladeKit, note: "The standard Feuervogel before Jaeger, built by hand in the sprite's size and colours: a plated violet body with a teal spine, a long head with red eyes, wings that end in blades, the two white guns, a forked tail with the engines between." },
   sprite: { name: 'FEUERVOGEL (PIXEL ART)', make: spriteKit, note: "The Feuervogel before it was rebuilt: the game's own 37 x 38 sprite raised into 3D, its wings thickening away from their outline, the hull and the head rising over the spine. Kept as the step between the 2D game and the new model." },
   feather: { name: 'FEATHER', trial: true, make: featherKit, note: 'The living bird, nearest to the pixel art: slender, a small head on a long neck, two rows of overlapping feathers.' },
   panzer: { name: 'PANZER', trial: true, make: panzerKit, note: 'Stout and armoured, at home among the tanks: bolted plates, short thick wings, two guns a side, two big engines.' },
@@ -234,5 +237,4 @@ export const FORMS = {
   birdjet: { name: 'MIX 2: BIRD BODY, JET ENGINES', trial: true, make: () => mixKit(MIX.birdjet), note: 'The feathered bird with intakes, engines and fins, broad blades on crooked wings, canards of feathers.' },
   firehawk: { name: 'MIX 3: FIREHAWK', trial: true, make: () => mixKit(MIX.firehawk), note: "Both at once: a bird's head and tail fan, a cockpit and intakes, feathered crooked wings with glowing edges." },
   ...FIREHAWKS, /* (with a painted skin: models-firehawk.js) */
-  jaeger2: JAEGER2, /* (models-jaeger.js) */
 };

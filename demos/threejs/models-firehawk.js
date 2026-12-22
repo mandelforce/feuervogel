@@ -102,11 +102,14 @@ function paintSkin(o, G) {
   return E0.done();
 }
 
-/* the parts as one mesh in its painted skin */
-function wear(parts, T) {
+/* parts as one geometry that wears the painted skin, turned nose to -z; at: a point [x, y, z] it is to turn about */
+function dress(parts, at) {
   /* one skin for all: a painted part takes the picture from above, any other a white spot of it */
   const uv = []; for (let i = 0; i < parts.length; i++) { let [g, c] = parts[i]; if (g.index) { g = g.toNonIndexed(); parts[i] = [g, c]; } const p = g.attributes.position.array; for (let v = 0; v < p.length; v += 3) if (c === PAINT) uv.push(0.5 - p[v] / SPAN, 0.5 + p[v + 2] / SPAN); else uv.push(0.002, 0.002); }
-  const geo = merge(parts); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.rotateY(PI);
+  const geo = merge(parts); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); if (at) geo.translate(-at[0], -at[1], -at[2]); return geo.rotateY(PI);
+}
+function wear(parts, T) {
+  const geo = dress(parts);
   for (const [t, col] of [[T.map, '#fff'], [T.glow, '#1c1c1c']]) { const q = t.image.getContext('2d'); q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'source-over'; q.globalAlpha = 1; q.fillStyle = col; q.fillRect(0, t.image.height - 14, 14, 14); }
   return { geo, mat: paint({ map: T.map, emissive: 0xffffff, emissiveMap: T.glow, emissiveIntensity: 1, roughness: 0.52, metalness: 0.12, envMapIntensity: 0.6 }) };
 }
@@ -145,7 +148,7 @@ const FIRE = {
   jaeger: { front: [[0, 9], [2.4, 7.4], [5, 5.2], [9, 1.8], [13, -2], [17.3, -6.4]], back: [[0, -11.4], [4, -9.4], [9, -8.8], [13, -9.2], [17.3, -10]], fingers: [[7, 2.2, 1.7], [10.4, 2.6, 1.7], [13.8, 2.6, 1.7]], sharp: 1, hull: [3.5, 0, 12.4, 2.7], thick: 1.2, arch: 0.5, droop: -0.6, pods: [[8.6, -3.4, 3.8, 0.85], [17.3, -10, -3.6, 0.55]], head: [8.4, 17, 2], eye: [1.35, 12.9, 1.5], needle: true, canopy: [8.4, 1.15], canard: [[1.8, 12.6, 9.4, 0.5, 0.7], [4, 11, 8.8, 0.4, 0.9], [6.2, 9, 7.8, 0.2, 1]], intake: [3.8, 4.8, 1.55], fin: [5, 5.4, -6.4, 0.4], engines: [3.6, 0.3, -14.4, 1.6], edge: 1.1, edge0: 3.4, skin: 'panels', ember: 0.7 },
   nachtjet: { front: [[0, 14], [1.6, 12.6], [4, 9.4], [8, 5], [12, 0.8], [17.3, -5]], back: [[0, -9], [4, -8.6], [9, -8], [13, -7.6], [17.3, -7]], fingers: [[2.9, 5.4, 2.9], [8.7, 5.4, 2.9], [14.4, 4.4, 2.8]], sharp: 1, hull: [4.4, 1.4, 11, 2.7], thick: 1.3, arch: 0.4, droop: 0.2, bars: [8.4, 1.6, -5.2, 1.7], head: [9, 16.8, 2], eye: [1.35, 12.7, 1.5], needle: true, canopy: [7.8, 1.2], intake: [3.6, 2.6, 1.3], engines: [2.9, 0.2, -12.6, 1.4], edge: 1.2, edge0: 2.6, skin: 'panels', ember: 1 },
 };
-export { PAINT, VIO, TEAL, clamp, mix, hex, rgb, ramp, tone, shapeOf, capeGeo, easel, wear };
+export { PAINT, VIO, TEAL, clamp, mix, hex, rgb, ramp, tone, shapeOf, capeGeo, easel, dress, wear };
 export const FIREHAWKS = Object.fromEntries(Object.entries({
   urvogel: ['FIREHAWK 1: URVOGEL', 'The original Feuervogel, painted large: its cape of a body, ragged feather fingers with bright tips, crystal edge, white and black bars, crooked tail.'],
   glut: ['FIREHAWK 2: GLUT', 'The original outline on fire: more and longer feathers, a crest, embers glowing between the ribs and under the feathers.'],

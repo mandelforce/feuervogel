@@ -240,6 +240,15 @@ const sh = await page.evaluate(() => {
 });
 check('the ship is the Feuervogel built by hand, its two engines burning', sh.tris > 1000 && sh.flames === 2, sh);
 check('the ship banks in a turn', Math.abs(sh.roll) > 0.2, sh);
+/* it moves its wings (models-jaeger.js: pose): right of the screen is side 1, a feather's rotation.y times its side is how far it is spread; its embers glow up while it fires */
+const wings = await page.evaluate(() => {
+  const f = window.__fv3, U = f.ship.userData, M = U.moving, outer = s => M.find(m => m.userData.side === s && m.userData.i === 3), front = s => M.find(m => m.userData.side === s && m.userData.i === undefined), read = () => ({ L: +(outer(-1).rotation.y * -1).toFixed(3), R: +outer(1).rotation.y.toFixed(3), fL: +front(-1).rotation.x.toFixed(3), fR: +front(1).rotation.x.toFixed(3), glow: +U.body.children[0].material.emissiveIntensity.toFixed(2) });
+  const go = (dx, dy, n = 25) => { for (let i = 0; i < n; i++) { f.B.nudge(dx, dy); f.step(1); f.draw(); } return read(); }, out = { n: M.length };
+  go(0, 0, 40); f.B.nudge(0, 100); go(0, 0, 60); out.rest = read(); out.fires = f.info.p.fires; out.ahead = go(0, -3); go(0, 0, 40); out.back = go(0, 3); f.B.nudge(-90, 0); go(0, 0, 60); out.right = go(3, 0); return out;
+});
+check('its feathers fold when it dashes ahead and spread when it falls back', wings.n === 10 && Math.abs(wings.rest.L) < 0.03 && wings.ahead.L < -0.05 && wings.ahead.R < -0.05 && wings.back.L > 0.08 && wings.back.R > 0.08, wings);
+check('in a turn to the right the right wing folds, the left one spreads, and the front wings tilt against each other', wings.right.R < -0.04 && wings.right.L > 0.06 && wings.right.fR < -0.2 && wings.right.fL > 0.2, wings);
+check('its embers glow up while it fires', wings.fires === true && wings.rest.glow > 1.4, wings);
 
 /* level 1's sea (water.js): on, knowing the shore, calm before the boss, a ring where something falls in; the menu's painted sea and back; a night version */
 const sea = await page.evaluate(() => {
@@ -428,7 +437,7 @@ const room = await page.evaluate(async () => {
   R.show(0); await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
   return { items: out, calls: R.renderer.info.render.calls, loading: document.getElementById('loading').style.display, warn: window.__fv3.B.warn.slice() };
 });
-const roomKeys = ['feuervogel', 'ship-sprite', 'ship-feather', 'ship-panzer', 'ship-jet', 'ship-ember', 'ship-falcon', 'ship-eagle', 'ship-phoenix', 'ship-swallow', 'ship-hawk', 'ship-shrike', 'ship-jetbird', 'ship-birdjet', 'ship-firehawk', 'ship-urvogel', 'ship-glut', 'ship-kriegsvogel', 'ship-sturm', 'ship-jaeger', 'ship-nachtjet', 'ship-jaeger2', 'fighter', 'fighterL', 'pfeil', 'pfeilL', 'heavy', 'bomber', 'sower', 'tank', 'htank', 'drillG', 'drillS', 'buechseD', 'buechseN', 'loco', 'locoD', 'boxcar', 'ammocar', 'flatcar', 'tankcar', 'truck', 'ftruck', 'acar', 'staff', 'moto', 'pt', 'destroyer', 'sub', 'flak1', 'flak2', 'flak4', 'flakZ', 'bunker', 'aatower', 'fortgun', 'sam', 'arty', 'popup', 'search', 'radar', 'flak', 'carrier', 'leviathan'];
+const roomKeys = ['feuervogel', 'ship-blade', 'ship-sprite', 'ship-feather', 'ship-panzer', 'ship-jet', 'ship-ember', 'ship-falcon', 'ship-eagle', 'ship-phoenix', 'ship-swallow', 'ship-hawk', 'ship-shrike', 'ship-jetbird', 'ship-birdjet', 'ship-firehawk', 'ship-urvogel', 'ship-glut', 'ship-kriegsvogel', 'ship-sturm', 'ship-jaeger', 'ship-nachtjet', 'fighter', 'fighterL', 'pfeil', 'pfeilL', 'heavy', 'bomber', 'sower', 'tank', 'htank', 'drillG', 'drillS', 'buechseD', 'buechseN', 'loco', 'locoD', 'boxcar', 'ammocar', 'flatcar', 'tankcar', 'truck', 'ftruck', 'acar', 'staff', 'moto', 'pt', 'destroyer', 'sub', 'flak1', 'flak2', 'flak4', 'flakZ', 'bunker', 'aatower', 'fortgun', 'sam', 'arty', 'popup', 'search', 'radar', 'flak', 'carrier', 'leviathan'];
 /* the models built by hand (models.js): as large as the sprites they replace (so what is hit is what is seen), nose and gun forward, sound geometry */
 const hm = await page.evaluate(async () => {
   const f = window.__fv3, B = f.B, out = {}, art = s => { const d = s.c.getContext('2d').getImageData(0, 0, s.w, s.h).data; let l = s.w, r = -1, t = s.h, b = -1; for (let j = 0; j < s.h; j++) for (let i = 0; i < s.w; i++) if (d[(j * s.w + i) * 4 + 3] >= 128) { l = Math.min(l, i); r = Math.max(r, i); t = Math.min(t, j); b = Math.max(b, j); } return [r - l + 1, b - t + 1]; };
@@ -438,9 +447,9 @@ const hm = await page.evaluate(async () => {
   for (const k of ['ftruck', 'acar', 'staff', 'moto']) L[k] = [f.rvKitFor(k), B.rvSprite(k)];
   for (const k of ['loco', 'locoD', 'boxcar', 'ammocar', 'flatcar']) L[k] = [f.trainKitFor(k), B.trainSprite(k)];
   for (const k of ['flak', 'flak2', 'flak4', 'flakZ', 'bunker', 'aatower', 'fortgun', 'arty']) L[k] = [{ geo: f.defKitFor(k).base }, B.defSprites(k).base];
-  const ships = await import(new URL('models-ship.js', location.href).href); for (const k of Object.keys(ships.FORMS)) if (ships.FORMS[k].trial) L['ship-' + k] = [ships.FORMS[k].make(), B.shipSprite()];
-  L.feuervogel = [ships.FORMS.blade.make(), B.shipSprite()];
-  for (const k in L) { const [K, s] = L[k], a = art(s), gs = [K.geo, K.hull, K.hullMat && K.hullMat.length ? K.wheels : null, K.body, K.tyres, K.sup, K.fit, K.tur, K.gun].filter(g => g && g.attributes), lo = [9e9, 9e9], hi = [-9e9, -9e9]; let bad = 0, tris = 0;
+  const ships = await import(new URL('models-ship.js', location.href).href); for (const k of Object.keys(ships.FORMS)) if (k !== 'sprite' && k !== ships.STANDARD) L['ship-' + k] = [ships.FORMS[k].make(), B.shipSprite()];
+  L.feuervogel = [ships.FORMS[ships.STANDARD].make(), B.shipSprite()];
+  for (const k in L) { const [K, s] = L[k], a = art(s), gs = [K.geo, K.hull, K.hullMat && K.hullMat.length ? K.wheels : null, K.body, K.tyres, K.sup, K.fit, K.tur, K.gun, ...(K.moving || []).map(m => m.geo.clone().translate(...m.at))].filter(g => g && g.attributes), lo = [9e9, 9e9], hi = [-9e9, -9e9]; let bad = 0, tris = 0;
     for (const g of gs) { tris += g.attributes.position.count / 3; for (const n of ['position', 'normal']) for (const v of g.attributes[n].array) if (!isFinite(v)) bad++; if (g === K.tur || g === K.gun) continue; g.computeBoundingBox(); const q = g.boundingBox; lo[0] = Math.min(lo[0], q.min.x); hi[0] = Math.max(hi[0], q.max.x); lo[1] = Math.min(lo[1], q.min.z); hi[1] = Math.max(hi[1], q.max.z); }
     out[k] = { w: +(hi[0] - lo[0]).toFixed(1), l: +(hi[1] - lo[1]).toFixed(1), art: a, bad, tris }; }
   return out;

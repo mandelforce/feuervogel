@@ -1,10 +1,11 @@
 /* Three.js demo: Jaeger Mk II, the Feuervogel grown into a jet (used by models-ship.js), nose at +z here, turned at the end. Its tools: models-firehawk.js.
    From the original: the crooked tail of two uneven blades with the flames between them, the wing that ends in separate feathers (steel blades here), the
    white bar beside the black one (flush guns, only the muzzles show), the crystal edge and spine, the pale head, red eyes, black beak, violet to teal.
+   It moves (pose): the feathers fan out when it slows and fold when it speeds up, the front wings tilt as it steers, the embers glow up while it fires.
    New: a flat body with a narrow waist, a falcon's bent wing, dark armour whose gaps glow, brightest at the engines. */
 import * as THREE from 'three';
 import { lin, merge, GUN, STEEL, DARK, GLASS, box, rod, rim, skin, both, canopy, hash } from './models.js';
-import { PAINT, VIO, TEAL, clamp, mix, hex, rgb, ramp, tone, shapeOf, capeGeo, easel, wear } from './models-firehawk.js';
+import { PAINT, VIO, TEAL, clamp, mix, hex, rgb, ramp, tone, shapeOf, capeGeo, easel, dress, wear } from './models-firehawk.js';
 
 const { PI, min, max, abs } = Math, SMOKE = lin(0x6e3410);
 const O = {
@@ -76,16 +77,25 @@ function jaeger2() {
   parts.push(...rim(P(HEAD.map(([z, w, h]) => { const y = headY(z); return [[0.3, 1], [-0.3, 1], [-0.86, 0.45], [-1, -0.1], [-0.55, -0.8], [0.55, -0.8], [1, -0.1], [0.86, 0.45]].map(([a, b]) => [a * w, y + b * h, z]); })), 0.3));
   const C = canopy(2.1, 6.4, 1.15, 1.5, 3.3, [-0.3, 0.35]); C[0][1] = SMOKE; C[1][1] = lin(0xf0a040); parts.push(...rim(C[0], 0.2), ...C.slice(1));
   for (const L of TAIL) parts.push(...rim(P(L.map(([a, z, w, h, y]) => [[w, 0], [0, h], [-w, 0], [0, -h * 0.6]].map(([p, q]) => [-a + p, y + q, z]))), 0.3));
+  const moving = [], hinge = (list, at, o) => moving.push({ geo: dress(list, at), at: [-at[0], at[1], -at[2]], ...o }); /* (o: side, 1 = the screen's right; i: which feather, none = a front wing) */
   for (const s of [1, -1]) {
-    BLADES.forEach((B, i) => parts.push(...rim(P(BT.map(t => { const [a, z, w] = bladeAt(B, t), y = G.arch(min(a, G.X)) - 0.05 - i * 0.16 - t * 0.35; return [[w, 0], [0, 0.42 * (1 - t * 0.7)], [-w, 0], [0, -0.3]].map(([p, q]) => [s * a + p, y + q, z]); })), 0.24)));
+    BLADES.forEach((B, i) => hinge(rim(P(BT.map(t => { const [a, z, w] = bladeAt(B, t), y = G.arch(min(a, G.X)) - 0.05 - i * 0.16 - t * 0.35; return [[w, 0], [0, 0.42 * (1 - t * 0.7)], [-w, 0], [0, -0.3]].map(([p, q]) => [s * a + p, y + q, z]); })), 0.24), [s * B[0][0], G.arch(B[0][0]), B[0][1]], { side: -s, i }));
     const [bx, z0, z1, w] = O.bars; for (const [a, h] of [[bx + w / 2, 0.3], [bx - w / 2, 0.16]]) parts.push(...rim(P(Array.from({ length: 5 }, (_, i) => { const z = mix(z0, z1, i / 4), y = G.top(a, z); return [[1, -0.6], [1, h * 0.7], [0.7, h], [-0.7, h], [-1, h * 0.7], [-1, -0.6]].map(([p, q]) => [s * a + p * w / 2, y + q, z]); })), 0.12));
     parts.push(rod(0.4, 0.36, 2.1, s * (bx + w / 2), G.top(bx, z0) - 0.15, z0 - 0.3, GUN, 10), rod(0.46, 0.46, 0.45, s * (bx + w / 2), G.top(bx, z0) - 0.15, z0 + 1.5, STEEL, 10), rod(0.3, 0.28, 1.6, s * (bx - w / 2), G.top(bx, z0) - 0.2, z0 - 0.3, GUN, 10));
     /* intakes: slanted boxes at the shoulders, their mouths dark */
     parts.push(...rim(P([[7.6, 0.75, 0.75], [6.4, 0.95, 0.95], [2.4, 0.9, 0.9], [-1.6, 0.3, 0.3]].map(([z, a, h], i) => [[a, -0.4], [a, h], [-a, h], [-a, -0.4]].map(([p, q]) => [s * (3.15 + (i === 0 ? 0.05 : 0)) + p, 1 + q, z - p * s * 0.7]))), 0.22), box(1.2, 0.8, 0.12, s * 3.2, 1.25, 7.66, DARK, s * 0.6));
     /* the small front wings, dark with a crystal edge */
-    { const [g] = skin([[1.5, 10.3, 7.7, 0.3], [4.4, 8.1, 6.6, 0.22], [6.5, 6, 5.5, 0.05]].map(([a, f, b, t]) => [[f, 0], [f - 0.5, t * 0.8], [(f + b) / 2, t], [b, 0], [(f + b) / 2, -t]].map(([z, q]) => [s * a, 1 + a * 0.14 + q, z])), (i, k) => lin(k === 0 || k === 4 ? 0x4ccfae : k === 1 ? 0x17605c : 0x0d3a3c), 0.4); parts.push(...rim([g, null], 0.22)); }
+    { const [g] = skin([[1.5, 10.3, 7.7, 0.3], [4.4, 8.1, 6.6, 0.22], [6.5, 6, 5.5, 0.05]].map(([a, f, b, t]) => [[f, 0], [f - 0.5, t * 0.8], [(f + b) / 2, t], [b, 0], [(f + b) / 2, -t]].map(([z, q]) => [s * a, 1 + a * 0.14 + q, z])), (i, k) => lin(k === 0 || k === 4 ? 0x4ccfae : k === 1 ? 0x17605c : 0x0d3a3c), 0.4); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); hinge(rim([g, null], 0.22), [s * 1.5, 1.2, 8.8], { side: -s }); }
     parts.push(rod(0.13, 0.05, 1, s * 6.4, 1.9, 5.8, STEEL, 6), rod(E[3] * 0.86, E[3] * 1.05, 2.2, s * E[0], E[1], E[2], GUN, 14), rod(E[3], E[3] * 0.9, 0.5, s * E[0], E[1], E[2] - 0.35, STEEL, 14), rod(E[3] * 0.72, E[3] * 0.72, 0.1, s * E[0], E[1], E[2] - 0.42, lin(0xffb060), 14));
   }
-  return { ...wear(parts, paintJaeger(G)), eyes: merge(both(s => box(1.05, 0.2, 0.26, s * 1.16, headY(12.95) + 1.02, 12.98, PAINT, s * 0.68))).rotateY(PI), eyeMat: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 0.2, 0.04) }), flames: [[-E[0], E[1], -E[2] + 0.4, E[3]], [E[0], E[1], -E[2] + 0.4, E[3]]] };
+  return { ...wear(parts, paintJaeger(G)), moving, pose, eyes: merge(both(s => box(1.05, 0.2, 0.26, s * 1.16, headY(12.95) + 1.02, 12.98, PAINT, s * 0.68))).rotateY(PI), eyeMat: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 0.2, 0.04) }), flames: [[-E[0], E[1], -E[2] + 0.4, E[3]], [E[0], E[1], -E[2] + 0.4, E[3]]] };
 }
-export const JAEGER2 = { name: 'JAEGER MK II', note: "The Feuervogel grown into a jet: a falcon's bent wings that end in steel feathers, the crooked tail, flush guns, a hooked beak, fire between its armour plates.", trial: true, make: jaeger2 };
+/* its moving parts (meshes with their entry of `moving` as userData) at a moment: turn (-1 left .. 1 right), speed (-1 falling back .. 1 dashing ahead), heat (0..1, how long the
+   guns have fired), t (frames). The wing inside a turn folds, the other one spreads; the outer feathers move the most */
+function pose(meshes, mat, { turn = 0, speed = 0, heat = 0, t = 0 }) {
+  for (const m of meshes) { const { side, i } = m.userData;
+    if (i === undefined) m.rotation.x = clamp(speed * 0.35 - turn * side * 0.65, -0.75, 0.75);
+    else { const fan = clamp(-speed * 0.8 - turn * side * 0.7, -1, 1); m.rotation.y = side * fan * (fan > 0 ? 0.4 : 0.24) * (i + 1) / 4; m.rotation.x = Math.sin(t * 0.21 + i * 0.9) * 0.018 + max(0, fan) * 0.05 * (i + 1) / 4; } }
+  mat.emissiveIntensity = 0.8 + heat * (1.5 + Math.sin(t * 0.5) * 0.2);
+}
+export const JAEGER2 = { name: 'FEUERVOGEL: JAEGER', note: "The standard Feuervogel, grown into a jet: a falcon's bent wings that end in steel feathers, the crooked tail, flush guns, a hooked beak, fire between its armour plates.", make: jaeger2 };
