@@ -240,6 +240,20 @@ const sh = await page.evaluate(() => {
 check('the ship is the standard Feuervogel, from its sprite', sh.tex && sh.tex[0] === sh.sprite[0] && sh.tex[1] === sh.sprite[1] && sh.tris > 1000, sh);
 check('the ship banks in a turn', Math.abs(sh.roll) > 0.2, sh);
 
+/* level 1's sea (water.js): on, knowing the shore, calm before the boss, a ring where something falls in; the menu's painted sea and back; a night version */
+const sea = await page.evaluate(() => {
+  const f = window.__fv3, out = { north: !!f.water.material.uniforms, wind: f.sea.wind }, W = 225, d = f.shoreField.image.data, R = f.shoreField.image.height; let wet = 0, dry = 0, bad = 0;
+  for (const [p, c] of f.chunks) { const r0 = ((-p * 32) % R + R) % R; for (let j = 2; j < 30; j += 3) for (let i = 2; i < W - 2; i += 3) { const v = d[(r0 + j) * W + i]; if (v > 8) { wet++; if (c.h[j * W + i] > 0.5) bad++; } else if (!v) dry++; } }
+  Object.assign(out, { wet, dry, bad });
+  const n0 = f.sea.rings.length ? f.sea.rings[0].gf : -1; document.querySelector('iframe').contentWindow.__sf('splash(100, 100, 8)'); f.step(1); f.draw(); out.ring = f.sea.rings[0].gf > n0 && f.water.material.uniforms.uRip.value[0].z >= 0;
+  f.opt.water = 'painted'; f.makeWater(false); f.draw(); out.painted = !f.water.material.uniforms; f.opt.water = 'north'; f.makeWater(true); f.draw(); out.night = f.water.material.uniforms.uNight.value; f.makeWater(false); f.draw(); out.back = !!f.water.material.uniforms;
+  return out;
+});
+check('level 1 has the northern sea, a light breeze over it', sea.north && sea.wind === 0, sea);
+check('the sea knows the shore: land, water, and no water distance on high ground', sea.wet > 100 && sea.dry > 100 && sea.bad <= (sea.wet + sea.dry) * 0.005, sea);
+check('a splash makes a ring on it', sea.ring, sea);
+check('the painted sea can be chosen, and the northern one again, also at night', sea.painted && sea.night === 1 && sea.back, sea);
+
 /* the Nova */
 const nv = await page.evaluate(() => { const f = window.__fv3, b0 = f.info.bombs; f.B.bomb(); f.step(2); return { b0, b1: f.info.bombs }; });
 check('the Nova uses a bomb', nv.b1 === nv.b0 - 1, nv);
@@ -269,6 +283,8 @@ const boss = await page.evaluate(() => {
 });
 check("level 1's boss arrives", boss.boss && boss.level === 1, boss);
 check('the Iron Leviathan gets its 3D hull', boss.boss3, boss);
+const wind = await page.evaluate(() => { const f = window.__fv3, w0 = f.sea.wind; f.step(300); f.draw(); const w1 = f.sea.wind; f.step(320); f.draw(); return { w0, w1, w2: f.sea.wind, u: f.water.material.uniforms.uWind.value }; });
+check('the wind rises for the Iron Leviathan', wind.w0 < 0.2 && wind.w1 > 0.4 && wind.w1 < 0.7 && wind.w2 === 1 && wind.u === 1, wind);
 
 /* its "Hard to port" turn: the 3D hull turns with the game's heading, and its deck art stays straight in the atlas (it lies on the hull, not across it) */
 const turn = await page.evaluate(() => {
