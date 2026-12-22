@@ -12,7 +12,7 @@
      shots, bullets   the game's own drawing (an overlay at the flying height), glowing
      the carrier      Enigma level 1's start, the Graf Zeppelin; explosions, smoke, flashes, the Nova from the game's own events
      the models       in the sprites' size and colours: models.js (the style they share, planes, tanks, truck, boats), models-ground.js (road vehicles,
-                      trains, ground defences, the carrier's guns), models-big.js (the Feuervogel, the carrier, the Iron Leviathan)
+                      trains, ground defences, the carrier's guns), models-big.js (the carrier, the Iron Leviathan), models-ship.js (the Feuervogel's versions)
      ships            the submarine's own model and its dive, and every ship going down (sea3d.js); the clouds at the top edge (haze.js)
    The showroom (?showroom, showroom.js): every 3D model so far on a turntable, from these same builders, the game started but not played.
    Coordinates: x across the 448 px world, wy = screen y - scroll (the ground's own rows, down the screen positive). In 3D: X = x - 224, Z = wy. */
@@ -24,7 +24,8 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { makeSea, seaField, SHIPS, RINGS, SEA_LAYER } from './water.js';
 import { subKit, subPose, under, underTime, createWrecks, wreckMats } from './sea3d.js';
 import { fighterKit, pfeilKit, heavyKit, bomberKit, sowerKit, tankKit as tankModel, heavyTankKit, drillingKit, buechseKit, truckKit, shipKit } from './models.js';
-import { feuervogelKit, leviathanKit, bigTurretKit, carrierKit, deckPaint, sailorGeo } from './models-big.js';
+import { FORMS } from './models-ship.js';
+import { leviathanKit, bigTurretKit, carrierKit, deckPaint, sailorGeo } from './models-big.js';
 import { DEF_KEYS, defModel, mountKit, ftruckKit, acarKit, staffKit, motoKit, locoKit, locoDKit, boxcarKit, ammocarKit, flatcarKit } from './models-ground.js';
 import { createHaze } from './haze.js';
 import { createLand, landGeos } from './land.js';
@@ -137,11 +138,11 @@ const M = {
 };
 const G = { blob: new THREE.IcosahedronGeometry(1, 0), cone: new THREE.ConeGeometry(1, 2.6, 6).translate(0, 0.9, 0), ring: new THREE.RingGeometry(0.85, 1, 48) };
 for (const g of [G.blob, G.cone]) g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); /* (land.js's trees have parts of their own colour; these are plain) */
-/* the player's ship: the standard Feuervogel, a model of its own (models-big.js), nose at -z, in the sprite's size and place; the engines' flames at its nozzles */
-function playerModel() {
-  const g = new THREE.Group(), body = new THREE.Group(), K = feuervogelKit(), mesh = new THREE.Mesh(K.geo, K.mat); g.add(body);
-  mesh.castShadow = true; mesh.receiveShadow = false; body.add(mesh, new THREE.Mesh(K.eyes, K.eyeMat));
-  const fl = [-3, 3].map(x => { const c = new THREE.Mesh(new THREE.ConeGeometry(1.1, 7, 8).rotateX(Math.PI / 2).translate(0, 0, 3.5), M.flame); c.position.set(x, -0.5, 13.4); body.add(c); return c; });
+/* the player's ship: one of the Feuervogel's versions (models-ship.js: `key`, or ?ship=), nose at -z, in the sprite's size and place; the engines' flames at its nozzles */
+function playerModel(key = FORMS[qs.get('ship')] ? qs.get('ship') : 'blade') {
+  const g = new THREE.Group(), body = new THREE.Group(), K = FORMS[key].make(B.shipSprite()), mesh = new THREE.Mesh(K.geo, K.mat); g.add(body);
+  mesh.castShadow = true; mesh.receiveShadow = false; body.add(mesh); if (K.eyes) body.add(new THREE.Mesh(K.eyes, K.eyeMat)); if (K.glow) body.add(new THREE.Mesh(K.glow, K.glowMat));
+  const fl = K.flames.map(([x, y, z, k]) => { const c = new THREE.Mesh(new THREE.ConeGeometry(1.1 * k, 7 * k, 8).rotateX(Math.PI / 2).translate(0, 0, 3.5 * k), M.flame); c.position.set(x, y, z); body.add(c); return c; });
   g.userData = { body, flames: fl };
   return g;
 }
@@ -1398,7 +1399,7 @@ function loop(now) {
 function record() { if (lagRec.on) { lagRec.stop(); showFps(); menu.open('lag'); } else { lagRec.start(); fpsEl.hidden = false; if (menu.page) menu.close(); } }
 if (opt.quality !== 'auto' && !SHOWROOM) setQuality({ high: 0, medium: 1, low: 3 }[opt.quality]);
 if (SHOWROOM) import('./showroom.js').then(m => m.default({ THREE, scene, camera, renderer, composer, bloom, stage, sun, hemi, get B() { return B; }, get water() { return water; }, loadEl, loadText, resize,
-  playerModel, planeKitFor, tankKitFor, tankBuild, tankHot, trainKitFor, trainBuild, boatKitFor, boatBuild, boatHot, defKitFor, defBuild, defHot, rvKitFor, rvBuild, rvHot, lensMat, lensOff, carrierModel, aaMount, leviathan, setLook, M, atlas, actx, atlasTex, carrierLife, leviathanGuns, CV_DT, playRoot, fire, smoke }));
+  playerModel, FORMS, planeKitFor, tankKitFor, tankBuild, tankHot, trainKitFor, trainBuild, boatKitFor, boatBuild, boatHot, defKitFor, defBuild, defHot, rvKitFor, rvBuild, rvHot, lensMat, lensOff, carrierModel, aaMount, leviathan, setLook, M, atlas, actx, atlasTex, carrierLife, leviathanGuns, CV_DT, playRoot, fire, smoke }));
 else requestAnimationFrame(loop);
 bootGame();
 

@@ -91,8 +91,8 @@ export default function showroom(api) {
     } };
   };
   const ITEMS = [
-    { key: 'feuervogel', group: 'THE PLAYER', name: 'FEUERVOGEL', note: 'The standard Feuervogel, built by hand in the sprite\'s size and colours: a plated violet body with a teal spine, a long head with red eyes, wings that end in blades, the two white guns, a forked tail with the engines between.',
-      make: () => { const g = api.playerModel(); shadows(g.userData.body); const fl = g.userData.flames; return { obj: g, lift: 0.35, anim: (t, f) => { g.userData.body.rotation.z = Math.sin(t * 0.9) * 0.35; for (const [i, c] of fl.entries()) c.scale.set(1, 1, 0.8 + 0.3 * Math.abs(Math.sin(f * 0.7 + i * 1.7))); } }; } },
+    ...Object.keys(api.FORMS).map(k => ({ key: k === 'blade' ? 'feuervogel' : 'ship-' + k, group: 'THE PLAYER', name: api.FORMS[k].name, note: api.FORMS[k].note,
+      make: () => { const g = api.playerModel(k); shadows(g.userData.body); const fl = g.userData.flames; return { obj: g, lift: 0.35, anim: (t, f) => { g.userData.body.rotation.z = Math.sin(t * 0.9) * 0.35; for (const [i, c] of fl.entries()) c.scale.set(1, 1, 0.8 + 0.3 * Math.abs(Math.sin(f * 0.7 + i * 1.7))); } }; } })),
     { key: 'fighter', group: 'PLANES', name: 'FIGHTER', note: 'The enemy fighter, built by hand in the sprite\'s size and colours: camouflaged wings, a framed canopy, guns, a spinner. In the demo it turns to the game\'s heading and rolls into its turns.', make: plane('fighter') },
     { key: 'fighterL', group: 'PLANES', name: 'FIGHTER LEADER', note: 'The leader of a fighter flight: the fighter in its leader\'s colours.', make: plane('fighterL') },
     { key: 'pfeil', group: 'PLANES', name: 'PFEIL', note: 'The Pfeil, built by hand: long and slim, a propeller at either end, a cross-shaped tail (the Kolibri flies the same model).', make: plane('pfeil') },

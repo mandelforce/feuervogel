@@ -1,38 +1,12 @@
-/* Three.js demo: the player's Feuervogel and the two capital ships built by hand (used by main.js), in the Feuervogel 3D style, from the parts of
-   models.js (its header describes the style). The Feuervogel flies nose at -z, as the game draws it; the carrier's bow lies at -z in the game's own
+/* Three.js demo: the two capital ships built by hand (used by main.js; the player's Feuervogel: models-ship.js), in the Feuervogel 3D style, from the parts of
+   models.js (its header describes the style). The carrier's bow lies at -z in the game's own
    carrier units (u across, v along), the Iron Leviathan's at +z. */
 import * as THREE from 'three';
-import { lin, merge, INK, DARK, GLASS, GLINT, WHITE, GUN, STEEL, raw, box, cyl, rod, axle, rim, skin, solid, facet, shell, paint, hitMat, both, face, tube, foil, foilTop, fin, hatch, N, PLATE, SEAM, hash, shipHull, shipRail, turret, block, windows } from './models.js';
+import { lin, merge, INK, DARK, GLASS, WHITE, GUN, STEEL, raw, box, cyl, rod, axle, rim, skin, solid, facet, shell, paint, hitMat, both, face, tube, hatch, N, PLATE, SEAM, hash, shipHull, shipRail, turret, block, windows } from './models.js';
 
 const { PI, sin, cos, sqrt, abs, max, min, round, floor, hypot } = Math, YEL = lin(0xd8b020), RED = lin(0xa83028);
 const at = (L, x, y, z, ry = 0) => L.map(([g, c]) => [g.rotateY(ry).translate(x, y, z), c]);
 const sphere = (r, x, y, z, c, sy = 1, sz = 1) => [new THREE.SphereGeometry(r, 14, 6, 0, 2 * PI, 0, PI / 2).scale(1, sy, sz).translate(x, y, z), c];
-
-/* ================= the Feuervogel: a bird of plates: a segmented purple body with a glowing spine, green wings that end in blades, the two white
-   guns on them, a long head with red eyes, two tail prongs with the engines between */
-export function feuervogelKit() {
-  const P = [0x5638a4, 0x8466dc, 0x36246e, 0xb49cf4].map(lin), T = [0x1f9684, 0x4ccfae, 0x135a54, 0xa4f4d8, 0x0d3836].map(lin), BONE = lin(0xe6e2d6), n = 12, parts = [];
-  parts.push(...rim(tube([[-12.6, 1.6, 1.3, 0.1], [-10, 2.7, 2], [-6.6, 3.5, 2.5], [-3, 4, 2.8], [1, 4.3, 3], [4.6, 4.2, 2.9], [7.8, 3.4, 2.5], [9.8, 2.4, 2, 0.1]], 0, 0, (i, k) => { const u = face(k, n); return u < -0.3 ? P[2] : u > 0.8 ? P[i % 2 ? 1 : 0] : u > 0.3 ? P[i % 2 ? 0 : 1] : P[i % 2 ? 2 : 0]; }, n, 0.5), 0.4));
-  /* (the plates' edges, the spine) */
-  for (const [z, w, h] of [[-6.6, 3.5, 2.5], [-3, 4, 2.8], [1, 4.3, 3], [4.6, 4.2, 2.9]]) parts.push(tube([[z - 0.7, w * 0.99, h * 0.99], [z + 0.25, w + 0.4, h + 0.35]], 0, 0, (i, k) => face(k, n) > 0.75 ? P[3] : P[2], n, 0.4));
-  parts.push(...rim(fin(0, [[-9.6, 1.6], [-6, 3.6], [-1, 4], [5, 3.9], [8.6, 2.3]], 0.42, (i, k) => k === 0 || k > 3 ? T[2] : T[1]), 0.22), box(0.5, 0.2, 9, 0, 4, 1.6, T[3], 0, 0.02));
-  /* the head: a neck, cheeks, a beak; brows over the eyes */
-  parts.push(...rim(tube([[8.8, 2.2, 1.9, 0.1], [11, 2.5, 2.1, 0.3], [13.2, 2.75, 2.15, 0.35], [15, 2.2, 1.7, 0.2], [16.8, 1.1, 0.95, 0], [18, 0.25, 0.3, -0.2]], 0, 0, (i, k) => { const u = face(k, n); return i > 3 ? (u > 0 ? DARK : INK) : u < -0.3 ? P[2] : u > 0.75 ? P[3] : i === 2 ? P[3] : P[1]; }, n, 0.5), 0.35),
-    ...both(s => [box(0.7, 0.5, 3, s * 1.75, 2, 13, P[2], s * -0.22, 0.1), box(0.8, 0.5, 1, s * 1.15, 2.2, 11.4, lin(0xffc860)), ...rim(fin(s * 2.4, [[12, 0.4], [10.6, 1.8], [7.6, 2.9], [9.4, 0.4]], 0.25, P[1]), 0.2)]));
-  const WS = [[2.6, 8.8, -5.6, 1.9, 0], [6, 8.5, -5.4, 1.6, 0.35], [9.6, 6.6, -5.2, 1.25, 0.6], [12.8, 3.9, -5.4, 0.95, 0.7], [15.4, 0.4, -6.2, 0.65, 0.6], [17, -2.8, -7, 0.35, 0.45]];
-  for (const s of [1, -1]) {
-    parts.push(...rim(foil(WS, s, (i, k) => k > 3 ? T[4] : k === 0 ? T[i % 2 ? 3 : 1] : i === 0 ? (k === 1 ? P[1] : k === 2 ? P[0] : P[2]) : k === 1 ? (i === 1 ? P[0] : T[1]) : k === 2 ? T[0] : T[2]), 0.42));
-    /* the blades along its trailing edge, each overlapping the next; ribs over the wing */
-    [[4.8, -4.6, -8.6, 1.3], [7.4, -4.4, -11.2, 1.4], [10, -4.4, -9.8, 1.35], [12.4, -4.6, -12, 1.4], [14.6, -5, -9.6, 1.2], [16.5, -4.6, -8.6, 0.9]].forEach(([x, z0, z1, w], i) => { const y = foilTop(WS, min(x, 16)) - 0.35 - (i % 2) * 0.12, zm = z0 + (z1 - z0) * 0.55; parts.push(...rim(skin([[z0 + 1.2, w * 0.7, 0.3], [zm, w, 0.34], [z1, 0.12, 0.08]].map(([z, a, b]) => [[s * x + a, y, z], [s * x, y + b, z], [s * x - a, y, z], [s * x, y - b, z]]), (j, k) => k > 1 ? T[4] : j ? T[k ? 1 : 3] : T[k ? 0 : 2], 0.3), 0.26)); });
-    for (const x of [5.6, 12.6, 14.8]) { const a = foilTop(WS, x); parts.push(box(0.35, 0.3, x < 6 ? 9 : 5.4, s * x, a + 0.02, x < 6 ? 1.2 : x < 13 ? -1 : -3, x < 6 ? P[2] : T[2], s * -0.1, 0.03)); }
-    /* the gun: a white barrel in its dark cradle */
-    const gy = foilTop(WS, 9.6) + 0.55; parts.push(...rim(box(2.1, 1.3, 8.2, s * 8.6, gy - 0.1, -0.2, DARK), 0.22), ...rim(skin([[-3.6, 0.8], [-2.8, 1], [3.6, 1], [4.4, 0.75]].map(([z, k]) => [[1, -0.5], [1, 0.5], [0.55, 0.95], [-0.55, 0.95], [-1, 0.5], [-1, -0.5]].map(([x, y]) => [s * 10.2 + x * k, gy + y * k + 0.1, z])), (i, k) => i === 1 ? BONE : lin(0xa8a4b4), 0.3), 0.22), rod(0.55, 0.5, 1.6, s * 10.2, gy + 0.1, 4.2, GUN, 10), rod(0.7, 0.7, 0.5, s * 10.2, gy + 0.1, 5.4, STEEL, 10), box(2.3, 0.3, 0.6, s * 9.8, gy + 1, -1.6, P[2]));
-    /* the tail: a prong each side, an engine's nozzle beside it */
-    parts.push(...rim(skin([[1.6, -8.4, 1.5, 1.5], [3, -12, 1.35, 1.2], [4.8, -15, 0.95, 0.8], [6.4, -18, 0.15, 0.15]].map(([x, z, w, h]) => [[w, 0], [w * 0.45, h], [-w * 0.45, h], [-w, 0], [0, -h]].map(([a, b]) => [s * x + a, 0.2 + b, z])), (i, k) => k === 1 ? P[3] : k > 2 ? P[2] : P[i % 2], 0.4), 0.3), rod(0.95, 1.25, 2.6, s * 3, -0.5, -13.4, GUN, 10), rod(0.7, 0.7, 0.1, s * 3, -0.5, -13.5, lin(0xffb060), 10));
-  }
-  const eyes = merge(both(s => box(0.75, 0.75, 1.3, s * 2.45, 1.25, 13.3, WHITE))).rotateY(PI);
-  return { geo: merge(parts).rotateY(PI), mat: paint({ roughness: 0.5, metalness: 0.2, envMapIntensity: 0.7, emissive: 0x4a34a0, emissiveIntensity: 0.16 }), eyes, eyeMat: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 0.35, 0.18) }) };
-}
 
 /* ================= the Iron Leviathan: { hull, sup (its upperworks), mat, core (the reactor's dome, its own mesh), guns' heights (at) }, bow at +z */
 const LV = [[-116, 17], [-113, 20], [-102, 30], [-92, 33.4], [-76, 36], [-40, 36.6], [34, 36.2], [54, 33.6], [70, 29.6], [84, 24], [98, 16], [108, 8], [116, 0.3]];
