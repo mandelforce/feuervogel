@@ -32,7 +32,7 @@ The workflow (`.github/workflows/smoke.yml`) runs its checks as parallel jobs, a
 | `demos/threejs/` | the 3D version's quick test (`threejs-ui.mjs`) |
 | `index.html` | unit tests, embedded copies, and the smoke, layout, Enigma Run, Fortress Run, jitter, Retro Run, Vogelfrei and quick 3D tests |
 | `tools/citygen.js`, `tools/sortie-compose.js` | the same, plus the city generator, the composer and the Daily Sortie test |
-| A CI test's own file | that test |
+| A CI test's own file | that test (for `threejs-demo.mjs`, the quick 3D test) |
 | The workflow, or a file no rule knows | everything |
 
 Every check, with the full 3D test (`threejs-demo.mjs`) and the performance check, runs nightly on `main` if it changed that day, and by hand: Actions > Smoke test > Run workflow, on any branch. Merging to `main` starts no run of its own. The `smoke` job at the end passes when no check failed (the performance check apart). To see what a change would run:

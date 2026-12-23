@@ -43,8 +43,7 @@ const RULES = [
   [/^tests\/golden\.json$/, ['smoke', 'enigma']],
   [/^tests\/(enigma|fixed-seed)\.mjs$/, ['enigma']],
   [/^tests\/(layout|daily|fortress|jitter|retro|vogelfrei)\.mjs$/, m => [m[1]]],
-  [/^tests\/threejs-ui\.mjs$/, ['ui3d']],
-  [/^tests\/threejs-(demo|clip)\.mjs$/, ['full3d']],
+  [/^tests\/threejs-(ui|demo|clip)\.mjs$/, ['ui3d']], // most 3D work edits threejs-demo.mjs: the full test stays nightly all the same
   [/^tests\/perf(\.js|\.mjs|-baseline\.json)$/, ['perf']],
   /* nothing CI checks: documents, settings, the Worker's own workflow, tools and tests run by hand */
   [/\.md$|^(docs|licenses|\.claude|demos\/lighting)\/|^(LICENSE|\.gitignore|og-image\.png|schema\.sql|wrangler\.toml)$/, []],
