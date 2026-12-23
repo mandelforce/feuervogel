@@ -9,7 +9,7 @@
      the enemies      models built by hand, turned (and rolled, or tilted) as the game moves them; what has no model yet the game's own art
                       (drawEnemy / drawBoss into an atlas) on lit, stacked cards that cast real shadows
      the boss         the Iron Leviathan (level 1), the Sand Colossus (level 2), the Night Hammer (level 3), Ravenhold (level 4) and the Winter Wolf (level 5) models too; other bosses as cards
-     shots, bullets   models (models-shots.js), a few draws for all; pickups and marks the game's own drawing (an overlay at the flying height)
+     shots, bullets   models (models-shots.js), a few draws for all; so are pickups and the bosses' beams; marks the game's own drawing (an overlay at the flying height)
      the carrier      Enigma level 1's start, the Graf Zeppelin; explosions, smoke, flashes, the Nova from the game's own events
      the models       in the sprites' size and colours: models.js (the style they share, planes, tanks, truck, boats), models-ground.js (road vehicles,
                       trains, ground defences, the carrier's guns), models-big.js (the carrier), models-leviathan.js (the Iron Leviathan), models-colossus.js (the Sand Colossus), models-hammer.js (the Night Hammer), models-castle.js (Ravenhold), models-wolf.js (the Winter Wolf), models-moth.js (The Moth), models-raven.js and models-raven-orb.js (the Raven Prototype and its other look), models-skyfort.js (the Black Fortress), models-wing.js (the Shadow Wing's six ships), models-small.js (weapon pods, missiles, drones, star shells), models-talon.js (the player's Talons), models-troop.js (the soldiers), models-ship.js (the Feuervogel's versions; the painted ones: models-firehawk.js, models-jaeger.js)
@@ -61,6 +61,9 @@ const X3 = x => x - W / 2;
 /* ================= options */
 const qs = new URLSearchParams(location.search);
 const SHOWROOM = qs.has('showroom'); /* (the showroom: every 3D model so far on a turntable, showroom.js; no game played) */
+/* what is remembered on this device (a browser may forbid it) */
+function kept(k) { try { return localStorage.getItem('fv3.' + k); } catch { return null; } }
+function keep(k, v) { try { localStorage.setItem('fv3.' + k, v); } catch { /* (then for this visit only) */ } }
 const opt = {
   level: clamp(parseInt(qs.get('level') || '1', 10) || 1, 1, 6),
   tex: qs.get('tex') === 'smooth' ? 'smooth' : 'pixel',
@@ -70,6 +73,7 @@ const opt = {
   loop: qs.get('loop') === '2' ? 1 : 0, /* (?loop=2: the Campaign's second loop, where The Moth flies) */
   raven: qs.get('raven') === 'steel' ? 'steel' : 'orb', /* (?raven=steel: the Raven Prototype's other look, bare steel without the caught power orbs) */
   god: qs.get('god') === '1', sound: qs.get('sound') !== '0', paused: false, fast: false, fps: qs.get('fps') === '1',
+  letters: qs.has('letters') ? qs.get('letters') === '1' : kept('letters') === '1', /* (a letter in each weapon ball in place of the small weapon: for who cannot tell the colours apart, or on a small screen; remembered) */
 };
 
 /* ================= the lag recorder (record.js): Menu, Lag recorder, or the R key */
@@ -96,7 +100,7 @@ const camera = new THREE.PerspectiveCamera(FOV, 0.625, 20, 3000);
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: 4 }));
 composer.addPass(new RenderPass(scene, camera));
 /* the balance of the effects: only what is brighter than BLOOM.at glows. White paint in full light and a hit (models.js, HIT) stay below it; fire, sparks, flames and a shot's bright core are above.
-   `overlay`: the pickups', the marks' and the charge ring's; `day`, `night`: how much of the sun the shots take and how much they shine by themselves; `beam`: the great laser and the lightning, by day and by night; the point lights' powers are given where a blast is made */
+   `overlay`: the marks' and the charge ring's; `day`, `night`: how much of the sun the shots take and how much they shine by themselves; `beam`: the great laser and the lightning, by day and by night; the point lights' powers are given where a blast is made */
 const BLOOM = { strength: 0.35, radius: 0.45, at: 1, snow: 1.35 }, GAIN = { overlay: 0.95, day: [0.5, 0.36], night: [1, 0.62], beam: [1, 1.35] };
 const bloom = new UnrealBloomPass(new THREE.Vector2(2, 2), BLOOM.strength, BLOOM.radius, BLOOM.at);
 composer.addPass(bloom);
@@ -1461,10 +1465,10 @@ ovMesh.renderOrder = 8; ovMesh.frustumCulled = false; scene.add(ovMesh);
    is what is seen. Drawn after smoke and fire, the enemy's last of all, so that nothing hides a bullet; they shine by their own paint, alike by day and by night, and stay below what blooms */
 const SHOTS = 640, STRANDS = 1400, shotMat = ownLight(1), shotLight = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
 shotMat.transparent = true; shotMat.fog = false; let shots3 = null;
-const FOE_KINDS = ['orb', 'big', 'shell', 'flak', 'rocket', 'salvo', 'mega', 'mine', 'bomb', 'mortar', 'lamp'];
+const FOE_KINDS = ['orb', 'big', 'shell', 'flak', 'rocket', 'salvo', 'mega', 'mine', 'bomb', 'mortar', 'lamp'], ITEM_KINDS = ['medal', 'gem', 'spark', 'S', 'L', 'H', 'A', 'nova', ...['in', 'abc'].flatMap(q => [...'SLHA'].map(w => q + w))], ITEM_LOW = 8, HALO3 = { S: [0.08, 0.32, 0.26], L: [0.15, 0.3, 0.04], H: [0.34, 0.09, 0.21], A: [0.06, 0.15, 0.42], nova: [0.2, 0.12, 0.45], gem: [0.15, 0.1, 0.34] };
 function shotBuild() {
   const grp = new THREE.Group(), parts = {}, K = shotKits();
-  for (const [k, q] of Object.entries(K)) { const n = k === 'strand' || k === 'glow' ? STRANDS : k === 'mega' || k === 'column' || k === 'hoop' ? 64 : SHOTS, m = new THREE.InstancedMesh(q.geo, q.light ? shotLight : shotMat, n); m.setColorAt(0, shC.setRGB(1, 1, 1)); m.count = 0; m.visible = false; m.frustumCulled = false; m.renderOrder = FOE_KINDS.includes(k) ? 8.3 : q.light ? 7.8 : 7.9; grp.add(m); parts[k] = m; }
+  for (const [k, q] of Object.entries(K)) { const n = k === 'strand' || k === 'glow' ? STRANDS : k === 'mega' || k === 'column' ? 64 : SHOTS, m = new THREE.InstancedMesh(q.geo, q.light ? shotLight : shotMat, n); m.setColorAt(0, shC.setRGB(1, 1, 1)); m.count = 0; m.visible = false; m.frustumCulled = false; m.renderOrder = ITEM_KINDS.includes(k) ? 7.7 : k === 'halo' ? 7.6 : FOE_KINDS.includes(k) ? 8.3 : q.light ? 7.8 : 7.9; grp.add(m); parts[k] = m; }
   return { grp, parts, K };
 }
 const shM = new THREE.Matrix4(), shQ = new THREE.Quaternion(), shE = new THREE.Euler(0, 0, 0, 'YXZ'), shP = new THREE.Vector3(), shS = new THREE.Vector3(), shC = new THREE.Color(), WHITE3 = [1, 1, 1], arcCols = new Map();
@@ -1502,6 +1506,33 @@ function shotsPose(S, L, px, pz, Y) {
     shotPut(S, 'glow', X, Y - 0.5, Z, up, w + 6, len, [0.23 * B3.f + 0.05, 0.13 * B3.f + 0.03, 0.6 * B3.f + 0.1]);
     shotPut(S, 'column', X, Y, Z - 5, up, w, len - 5, [0.08 * G, 0.62 * G, 0.43 * G], 0, 0, w * 0.5); shotPut(S, 'column', X, Y + w * 0.12, Z, up, w * 0.5, len, [0.85 * G, G, 0.94 * G], 0, 0, w * 0.4);
     for (let i = 0; i < 40; i++) { const d = 14 + i * 24 + (B3.gf * 5) % 24; if (d > len) break; shotPut(S, 'hoop', X, Y, Z - d, up, w * 1.35, w, [0.55 * G, G, 0.85 * G], 0, 0, w * 0.7); } }
+  /* what is picked up: ITEM_LOW under the shots, so that a bullet over it is seen */
+  for (const [k, x, y, t, w] of L.items) {
+    const X = px(x), Z = pz(y), low = Y - ITEM_LOW, id = k === 'weapon' ? w : k, up = -Math.PI / 2, tilt = Math.sin(t * 0.07) * 0.16;
+    if (HALO3[id]) shotPut(S, 'halo', X, low - 1, Z, up, (k === 'gem' ? 26 : 34) + 3 * Math.sin(t * 0.2), 34 + 3 * Math.sin(t * 0.2), HALO3[id]);
+    if (k === 'medal') shotPut(S, k, X, low + 2, Z, Math.PI / 2, 9.2, 9.2, WHITE3, 0, t * Math.PI / 16);
+    else if (k === 'gem') shotPut(S, k, X, low + 1, Z, t * 0.06, 11, 11, WHITE3, 0.25);
+    else if (k === 'spark') shotPut(S, k, X, low + 3, Z, t * 0.08, 5, 5);
+    else shotPut(S, id, X, low, Z, Math.PI / 2, 18, 18, WHITE3, tilt, Math.cos(t * 0.05) * 0.12);
+    if (k === 'weapon') { /* (the weapon swings a little, never so far that its outline is lost) */
+      if (opt.letters) shotPut(S, 'abc' + w, X, low + 4.4, Z, Math.PI / 2, 14, 14, WHITE3, tilt); else shotPut(S, 'in' + w, X, low + 4.4, Z, up + Math.sin(t * 0.045) * 0.3, 14.5, 14.5, WHITE3, 0, Math.sin(t * 0.09) * 0.25);
+      shotPut(S, 'glass', X, low + 1.7, Z, Math.PI / 2, 18, 18);
+    }
+    if (k === 'nova') { const q = (t / 32) % 1; shotPut(S, 'hoop', X, low + 4.7 - q * q * 3.6, Z, Math.PI / 2, 4 + q * 9, 4 + q * 9, [0.8, 0.7, 1], Math.PI / 2); } /* (a ring runs out over it, as the blast does) */
+  }
+  /* the bosses' beams. The fire laser: columns one in another, dark red to pale yellow, flames licking off both edges, light racing along it; the lances: thin and cyan. They lie so that a bullet beside them stays on top */
+  for (const q of L.beams) {
+    if (q.env <= 0.02) continue; const X = px(q.x), Z = pz(q.y), c = Math.cos(q.a), s = Math.sin(q.a), w = q.w, gf = L.gf, at = (d, off = 0) => [X + c * d - s * off, Z + s * d + c * off];
+    if (q.k === 'lance') { const v = Math.max(0.3, q.env), Q = Y - 1; shotPut(S, 'glow', X, Q - 1, Z, q.a, 10 * v, q.l, [0.03, 0.22 * v, 0.45 * v]); shotPut(S, 'column', X, Q, Z, q.a, 4 * v, q.l, [0.1 * G, 0.68 * G, G]); shotPut(S, 'column', X, Q + 1.2, Z, q.a, 1.7 * v, q.l, [G, G, G]);
+      for (let i = 0; i < 24; i++) { const d = i * 30 + (gf * 6) % 30; if (d > q.l) break; const [a, b] = at(d); shotPut(S, 'hoop', a, Q, b, q.a, 7 * v, 7 * v, [0.35 * G, 0.86 * G, G]); } continue; }
+    const F0 = 28, Q = Y - 6;
+    shotPut(S, 'glow', X + c * F0, Q - 1, Z + s * F0, q.a, w + 9, Math.max(1, q.l - F0), [0.2 * q.env, 0.05 * q.env, 0.02 * q.env]);
+    [[w + 4, 0.44, [0.4, 0.02, 0.01]], [w, 0.5, [1, 0.15, 0.01]], [w * 0.68, 0.76, [1, 0.42, 0.03]], [w * 0.34, 1.6, [1, 0.88, 0.46]]].forEach(([v, h, col], i) => { const C3 = col.map(n => n * G), hh = v * h; shotPut(S, 'flare', X + c * 6, Q + i * 0.5, Z + s * 6, q.a, v, F0 - 6, C3, 0, 0, hh); if (q.l > F0) shotPut(S, 'column', X + c * F0, Q + i * 0.5, Z + s * F0, q.a, v, q.l - F0, C3, 0, 0, hh); });
+    for (let k = 0; k < 58; k++) { const d = 14 + k * 12 + (gf * 3) % 12; if (d > q.l) break; const n = Math.sin(k * 2.3 + gf * 0.7) * Math.sin(k * 0.9 - gf * 0.4), sd = k & 1 ? 1 : -1, r = Math.min(1, d / F0) * w / 2, [a, b] = at(d, sd * r); shotPut(S, 'jet', a, Q + 1, b, q.a + Math.PI + sd * 0.45, 7, (8 + Math.abs(n) * 14) * q.env, n > 0.3 ? [1.2, 0.8, 0.2] : [1.1, 0.35, 0.06]); }
+    for (let i = 0; i < 24; i++) { const d = F0 + i * 30 + (gf * 6) % 30; if (d > q.l) break; const [a, b] = at(d); shotPut(S, 'hoop', a, Q, b, q.a, w * 0.6, w * 1.6, [G, 0.92 * G, 0.62 * G], 0, 0, w * 0.98); }
+    if (q.clash) { const [mx, my, R] = q.clash, x0 = px(mx), z0 = pz(my); shotPut(S, 'halo', x0, Y + 9, z0, 0, R * 5, R * 5, [0.5, 0.36, 0.95]); [[1, 0, [1, 0.62, 0.1]], [0.75, 0.42, [1, 0.88, 0.5]], [0.45, 0.8, [1, 1, 1]]].forEach(([v, h, col]) => shotPut(S, 'lamp', x0, Y + R * h, z0, 0, R * 2 * v, R * 2 * v, col.map(n => n * G)));
+      for (let j = 0; j < 4; j++) { let a = 0, b = 0; for (let k = 0; k < 5; k++) { const da = (j < 2 ? -1 : 1) * rnd(5, 9), db = rnd(-6, 6); shotPut(S, 'strand', x0 + a, Y + 3, z0 + b, Math.atan2(db, da), 1.3, Math.hypot(da, db), [0.8 * G, 0.7 * G, G]); a += da; b += db; } } }
+  }
   shotSend(S);
 }
 const shotGain = () => { const [c, k] = lvNight ? GAIN.night : GAIN.day; shotMat.color.setScalar(c); shotMat.emissiveIntensity = k; };
@@ -2044,7 +2075,7 @@ const menu = createMenu(stage, {
       { id: 'level', label: 'Level', value: String(opt.level), act: () => 'level' }, { id: 'picture', label: 'Picture', act: () => 'picture' }, { id: 'how', label: 'How to play', act: () => 'how' }, { id: 'lag', label: 'Lag recorder', value: lagRec.on ? 'REC' : '', act: () => 'lag' }, null,
       { id: 'restart', label: 'Restart level', danger: true, act: () => { startLevel(opt.level); } }, { id: 'showroom', label: 'Quit to showroom', danger: true, act: () => { location.search = '?showroom'; } }] },
     level: { title: 'Level', rows: () => Object.keys(LEVEL_NAMES).map(n => ({ id: 'l' + n, label: n + ' ' + LEVEL_NAMES[n], primary: +n === opt.level, act: () => { startLevel(+n); } })).concat([null, { id: 'loop', label: 'Second loop', value: opt.loop ? 'ON' : 'OFF', on: !!opt.loop, act: () => { opt.loop = opt.loop ? 0 : 1; } }]) },
-    picture: { title: 'Picture', rows: () => [{ id: 'ground', label: 'Ground', value: opt.tex.toUpperCase(), act: setTex }, flag('bloom', 'Bloom', 'bloom'), flag('shadows', 'Shadows', 'shadows'), flag('clouds', 'Clouds', 'clouds'), { id: 'water', label: 'Level 1 sea', value: opt.water === 'north' ? 'NORTHERN' : 'PAINTED', act: () => { opt.water = opt.water === 'north' ? 'painted' : 'north'; makeWater(lvNight); } }, flag('fps', 'FPS', 'fps', showFps), { id: 'quality', label: 'Quality', value: opt.quality.toUpperCase(), act: () => { const L = ['auto', 'high', 'medium', 'low']; opt.quality = L[(L.indexOf(opt.quality) + 1) % 4]; auto.held = false; auto.from = -1; setQuality(['auto', 'high'].includes(opt.quality) ? 0 : opt.quality === 'medium' ? 1 : 3); } }, flag('god', 'Immortal', 'god')] },
+    picture: { title: 'Picture', rows: () => [{ id: 'ground', label: 'Ground', value: opt.tex.toUpperCase(), act: setTex }, flag('bloom', 'Bloom', 'bloom'), flag('shadows', 'Shadows', 'shadows'), flag('clouds', 'Clouds', 'clouds'), flag('letters', 'Pickup letters', 'letters', () => { keep('letters', opt.letters ? '1' : '0'); still = 0; }), { id: 'water', label: 'Level 1 sea', value: opt.water === 'north' ? 'NORTHERN' : 'PAINTED', act: () => { opt.water = opt.water === 'north' ? 'painted' : 'north'; makeWater(lvNight); } }, flag('fps', 'FPS', 'fps', showFps), { id: 'quality', label: 'Quality', value: opt.quality.toUpperCase(), act: () => { const L = ['auto', 'high', 'medium', 'low']; opt.quality = L[(L.indexOf(opt.quality) + 1) % 4]; auto.held = false; auto.from = -1; setQuality(['auto', 'high'].includes(opt.quality) ? 0 : opt.quality === 'medium' ? 1 : 3); } }, flag('god', 'Immortal', 'god')] },
     lag: { title: 'Lag recorder', get html() { return lagRec.on ? '<p>Recording. Play on where it lags, then come back here and stop.</p>' : lagRec.text ? '<p>Copy this and send it. It holds the frame times and your browser and graphics chip, nothing else.</p><textarea id="lagText" readonly aria-label="Lag report" rows="9"></textarea>' : '<p>It times every frame while you play. Play for a minute or two where it lags, then stop: it writes a short report to send.</p>'; },
       shown() { const t = document.getElementById('lagText'); if (t) t.value = lagRec.text; },
       rows: () => [...(!lagRec.on && lagRec.text ? [{ id: 'copy', label: 'Copy report', primary: true, act: copyReport }] : []), { id: 'rec', label: lagRec.on ? 'Stop and show the report' : lagRec.text ? 'Record again' : 'Start recording', primary: lagRec.on || !lagRec.text, act: () => { if (lagRec.on) { lagRec.stop(); showFps(); } else record(); } }] },

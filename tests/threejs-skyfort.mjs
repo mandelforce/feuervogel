@@ -67,6 +67,27 @@ const last = await page.evaluate(() => {
 check('with its last engine gone the great orb turns violet', last.turned, last);
 check('its lances unfold under the wing tips', last.pods === 2 && !last.in && last.out.every(v => v > 0.95) && last.at.every(([x, z]) => Math.abs(Math.abs(x) - 92) < 0.1 && Math.abs(z - 6) < 1), last);
 
+/* its beams: the fire laser and the lances are models where the game's hits are, only their warnings are painted */
+const beams = await page.evaluate(() => {
+  const f = window.__fv3, sf = window.sf, out = {}, n = k => f.shots3.parts[k].count, B = "const e = world.enemies.find(e => e.type === 'boss'), c = e.parts.find(p => p.k === 'core');";
+  const at = (k, i) => { const e = f.shots3.parts[k].instanceMatrix.array, o = i * 16; return [e[o + 12] + 224, e[o + 14] + f.info.scroll, Math.atan2(e[o + 10], e[o + 8]), Math.hypot(e[o], e[o + 1], e[o + 2])]; };
+  const x = f.ov.getContext('2d', { willReadFrequently: true }), ink = (X, Y, a, r) => { let c = 0; for (let d = 60; d < 150; d += 3) for (let q = -r; q <= r; q++) if (x.getImageData(Math.round(X + Math.cos(a) * d - Math.sin(a) * q), Math.round(Y + Math.sin(a) * d + Math.cos(a) * q), 1, 1).data[3] > 8) c++; return c; };
+  const clean = () => sf(`(() => { ${B} world.ebul.length = world.shots.length = world.items.length = world.parts.length = 0; world.enemies = [e]; beam = null; player.charge = 0; player.x = e.x + 100; player.y = H - 30; e.fl = e.ln = null; c.dead = false; e.dying = 0; })()`), core = () => sf(`(() => { ${B} return [e.x + c.ox, e.y + c.oy]; })()`);
+  clean(); f.draw(); out.none = n('column'); out.bare = ink(...core(), 1.4, 6);
+  clean(); sf(`(() => { ${B} e.fl = { ph: 'charge', t: 80, a: 1.4, who: player }; })()`); f.draw(); out.charge = [n('column'), ink(...core(), 1.4, 2)];
+  clean(); sf(`(() => { ${B} e.fl = { ph: 'fire', t: 36, a: 1.4, who: player }; })()`); f.draw(); { const [X, Y] = core(), q = at('column', 1); out.fire = { n: n('column'), off: Math.abs((q[0] - X) * Math.sin(1.4) - (q[1] - Y) * Math.cos(1.4)), a: q[2], w: q[3], ink: ink(X, Y, 1.4, 6), flames: n('jet') }; }
+  sf(`(() => { ${B} e.fl.clash = { y: c.oy + e.y + 120, t: 30 }; })()`); f.draw(); out.clash = [n('lamp'), n('strand')];
+  clean(); sf(`(() => { ${B} for (const p of e.parts) if (p.k === 'lance') { p.off = false; p.dead = false; } e.ln = { ph: 'charge', t: 60, cx: player.x }; })()`); f.draw(); out.warn = n('column');
+  sf(`(() => { ${B} e.ln = { ph: 'fire', t: 95, cx: player.x }; })()`); f.draw();
+  const L = sf(`(() => { ${B} const E = lanceEnds(e, e.ln); return e.parts.filter(p => p.k === 'lance').map(p => { const x = e.x + p.ox, y = e.y + p.oy; return [x, y, Math.atan2(H + 40 - y, E[p.ox < 0 ? '-1' : '1'] - x)]; }); })()`);
+  out.lance = { n: n('column'), off: L.map(([X, Y, a], i) => { const q = at('column', i * 2); return [Math.abs(q[0] - X), Math.abs(q[1] - Y - 8), Math.abs(q[2] - a)].map(v => +v.toFixed(3)); }), ink: L.map(([X, Y, a]) => ink(X, Y + 8, a, 2)) };
+  sf(`(() => { ${B} e.parts.find(p => p.k === 'lance').dead = true; })()`); f.draw(); out.one = n('column'); clean(); f.draw(); out.gone = n('column'); out.said = f.B.warn.slice(); return out;
+});
+check('as it charges there is no beam, and its aim is painted', beams.none === 0 && beams.charge[0] === 0 && beams.charge[1] > 20 && beams.warn === 0, beams);
+check('the fire laser is a model, along the line and as wide as the game has it, with flames, no longer painted', beams.fire.n === 4 && beams.fire.off < 0.01 && Math.abs(beams.fire.a - 1.4) < 0.001 && Math.abs(beams.fire.w - 22) < 0.1 && beams.fire.flames > 10 && beams.fire.ink === 0, [beams.bare, beams.fire]);
+check('where it meets the player\'s there is a ball of light with lightning', beams.clash[0] >= 3 && beams.clash[1] === 20, beams.clash);
+check('the lances are models along the game\'s lines, no longer painted; a dead one has none', beams.lance.n === 4 && beams.lance.off.every(q => q.every(v => v < 0.01)) && beams.lance.ink.every(v => v === 0) && beams.one === 2 && beams.gone === 0 && !beams.said.length, beams);
+
 const end = await page.evaluate(() => {
   const f = window.__fv3, o = f.sky3, b = window.boss, V = o.grp.position.constructor, X = () => o.halves.map(h => { const v = h.h.getWorldPosition(new V()); return [+(v.x - o.grp.position.x).toFixed(1), +(v.y - o.gy).toFixed(1)]; }), out = {};
   window.hold = false; b.dying = 340; window.go(60); out.whole = !o.halves[0].torn.visible; window.go(200, () => b.split > 60); out.torn = o.halves.every(h => h.torn.visible); out.a = X(); window.go(200, () => b.split > 170); out.b = X(); window.go(200, () => b.dead); window.go(12); out.c = X(); out.wreck = f.sky3 === o && o.dead === 1; out.lit = [o.eyes, o.core.q, o.great.q, ...o.engines.map(q => q.f)].some(q => q.visible);

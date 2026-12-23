@@ -1,10 +1,15 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D: the pickups and the boss's beams are 3D models too (owner: "make the pickups and boss beams 3D too"). A weapon lies in small in a glass ball of its colour: a fan of crystals
+  (Scatter), one long blade (Lance), a pair of missiles (Seekers), a lightning bolt (Arc), told apart by outline as well as by colour. Who prefers letters switches them on: Menu, Picture, Pickup letters
+  (remembered; `?letters=1`). The Nova is a violet ball with a ring running out over it; the ace's gem is cut, medals are gold coins that turn, sparks small gold stars. They lie a little lower than the shots, so a bullet over one is always seen.
+  The Black Fortress's fire laser has flames licking off both edges and light racing along it, with a ball of light where it meets yours; its lances are thin and cyan. The beams run exactly where the game's hits are;
+  their warnings while they charge stay the game's own drawing. The Night Hammer's rocket salvo (second loop) uses the rocket model. In the showroom under SHOTS. Tests: `tests/threejs-shots.mjs`, `tests/threejs-skyfort.mjs`.
 - Feuervogel 3D: everything fired is a 3D model (owner: "new 3D versions of all bullets and shots"; `demos/threejs/models-shots.js`). The enemy's: hot orange balls, brass shells, flak, finned rockets with a flame,
   the great shot with its burning heart, spiked mines, bombs, mortar shells. Yours: the Lance's green blades, the Scatter's crystals, the Seekers' missiles and laser bolts, the Talons' bolts, the Arc's lightning
   and the great laser with rings racing up it. They have the 2D game's sizes, places and colours and a dark outline, look alike by day and by night, and lie over smoke and fire, so none is hidden. Danger marks on the
-  ground and pickups stay the game's own drawing. In the showroom under SHOTS. Test: `tests/threejs-shots.mjs`.
+  ground stay the game's own drawing. In the showroom under SHOTS. Test: `tests/threejs-shots.mjs`.
 - Feuervogel 3D: the effects are balanced anew (owner: "too bright"). A vehicle that is hit lights up warm in its own paint instead of turning into a white lamp; an explosion is an orange fireball with
   sparks, not a white flash over half the screen (a big one adds a third of the light it did); bullets no longer glare, and on night levels the pale ring round each is gone but for a trace. Only fire, sparks
   and a shot's core still glow. The values stand together in `demos/threejs/main.js` (`BLOOM`, `GAIN`) and `models.js` (`HIT`). The 2D game's own lighting is not touched.
