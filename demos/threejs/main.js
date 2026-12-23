@@ -1510,9 +1510,11 @@ const ovMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2
 ovMesh.renderOrder = 8; ovMesh.frustumCulled = false; scene.add(ovMesh);
 /* the ship's heart, the only spot a bullet can hit: the game's dot, over everything. Teal, so it belongs to the ship (owner's choice), not the game's red: beside the glowing orange bullets a red one passed for one of them */
 const heart = (() => {
-  const c = document.createElement('canvas'), n = 9; c.width = c.height = n; const g = c.getContext('2d');
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const r = Math.hypot(x - 4, y - 4); if (r < 4.3) { g.fillStyle = r < 1.5 ? '#ffffff' : r < 3.3 ? '#19e0c8' : '#0a1030'; g.fillRect(x, y, 1, 1); } }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+  /* smooth, as the ship is: a white middle as wide as the spot that is hit, a teal glow, a soft dark edge that sets it off from the hull */
+  const c = document.createElement('canvas'), n = 128; c.width = c.height = n; const g = c.getContext('2d'), q = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
+  for (const [at, col] of [[0, '#ffffff'], [0.26, '#ffffff'], [0.42, '#5ff5e2'], [0.62, '#19e0c8'], [0.76, 'rgba(10,40,70,0.75)'], [1, 'rgba(10,16,48,0)']]) q.addColorStop(at, col);
+  g.fillStyle = q; g.fillRect(0, 0, n, n);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false }));
   m.renderOrder = 12; m.frustumCulled = false; m.visible = false; scene.add(m); return m;
 })();
@@ -2002,7 +2004,7 @@ function draw() {
     engineLight.position.set(X3(p.x), FLY - 4, wy + 14); engineLight.intensity = lvNight && ship.visible ? 900 : 0;
   } else ship.visible = false;
   heart.visible = !!p && !p.dead && !p.out && p.alt >= 1 && info.state === 'play' && !info.results;
-  if (heart.visible) { heart.position.set(X3(p.x), FLY + 1, p.y - sc); heart.material.opacity = 0.8 + 0.2 * Math.sin(info.gf * 0.25); }
+  if (heart.visible) { heart.position.set(X3(p.x), FLY + 1, p.y - sc); heart.material.opacity = 0.94 + 0.06 * Math.sin(info.gf * 0.25); }
   talonsFrame(p, sc);
   for (const f of flashes) { const k = f.t >= f.life ? 0 : 1 - f.t / f.life; f.l.intensity = f.i0 * k * k * (lvNight ? 1.6 : 1); }
   fire.write(); smoke.write();
