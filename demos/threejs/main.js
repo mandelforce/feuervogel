@@ -1070,6 +1070,7 @@ function smallsSweep(seen) {
 }
 /* the soldiers (models-troop.js): all of them in a few draws, one for each part (instanced). A man's legs go with the way he makes, so his feet keep to the ground; those on the march keep step; a frightened one runs with
    his arms in the air; a gun's crew hand it its shells, quicker just before it fires; one who gives up waves a white flag. Shot, he falls over; thrown by a blast, he tumbles; out of a plane, he hangs under his parachute */
+const MAN = +qs.get('men') || 0.65; /* (a man's size against his model: beside the houses the model's own is a giant's; ?men= tries another) */
 const TROOPS = 96, troopMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, emissive: 0xffffff, emissiveIntensity: 0 }), troopMen = new Map(), troopFell = new Map(); let troop3 = null;
 troopMat.onBeforeCompile = q => { q.fragmentShader = q.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= vColor.rgb;'); }; troopMat.customProgramCacheKey = () => 'troop';
 const tM = new THREE.Matrix4(), tP = new THREE.Matrix4(), tQ = new THREE.Matrix4(), tE = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -1081,7 +1082,7 @@ function troopBuild() {
 /* one man into the parts: place, turn (yaw), lean (forward), roll, his legs' and arms' swing, what is in his arms; c: turned about his middle, not his feet */
 function troopPut(T, { x, y, z, yaw = 0, lean = 0, roll = 0, legs = 0, splay = 0, arms = 'rifle', swing = 0, flag, c = 0 }) {
   const P = T.parts, put = (k, m) => { const q = P[k]; if (q.count < q.instanceMatrix.count) q.setMatrixAt(q.count++, m); }, sub = (a, b, d, rx, rz = 0) => tQ.copy(tM).multiply(tP.makeRotationFromEuler(tE.set(rx, 0, rz)).setPosition(a, b, d));
-  tM.makeRotationFromEuler(tE.set(lean, yaw, roll)).setPosition(x, y, z); if (c) tM.multiply(tP.makeTranslation(0, -c, 0));
+  tM.makeRotationFromEuler(tE.set(lean, yaw, roll)).setPosition(x, y, z); tM.multiply(tP.makeScale(MAN, MAN, MAN)); if (c) tM.multiply(tP.makeTranslation(0, -c, 0));
   put('man', tM); put('leg', sub(HIP[0], HIP[1], 0, legs, splay)); put('leg', sub(-HIP[0], HIP[1], 0, -legs, -splay)); put(arms, sub(0, SHOULDER, 0, swing)); if (flag !== undefined) put('flag', sub(4.2, SHOULDER + 1.5, 0.6, 0.35, flag));
 }
 const troopClear = T => { for (const q of Object.values(T.parts)) q.count = 0; }, troopSend = T => { for (const q of Object.values(T.parts)) { q.visible = q.count > 0; if (q.visible) q.instanceMatrix.needsUpdate = true; } };
@@ -1091,7 +1092,7 @@ function troopsFrame() {
   for (const e of L.men) {
     seen.add(e.id); let o = troopMen.get(e.id); if (!o) troopMen.set(e.id, o = { x: e.x, wy: e.wy, h: e.h, way: e.id * 1.7, y: ground(e.x, e.wy), gf });
     const n = clamp(gf - o.gf, 0, 8), d = Math.hypot(e.x - o.x, e.wy - o.wy), dh = Math.atan2(Math.sin(e.h - o.h), Math.cos(e.h - o.h)), t = gf + e.id * 23, run = e.k === 'run', go = run || e.k === 'walk' || e.k === 'march'; o.gf = gf; o.x = e.x; o.wy = e.wy;
-    if (d < 12) o.way += d * (run ? 0.42 : 0.5); o.h += dh * (1 - 0.75 ** n); o.y = lerp(o.y, ground(e.x, e.wy), 1 - 0.6 ** n);
+    if (d < 12) o.way += d * (run ? 0.42 : 0.5) / MAN; o.h += dh * (1 - 0.75 ** n); o.y = lerp(o.y, ground(e.x, e.wy), 1 - 0.6 ** n);
     const w = e.k === 'march' ? gf * 0.11 : o.way, legs = go ? Math.sin(w) * (run ? 1 : 0.75) : 0, m = { x: X3(e.x), y: o.y + (go ? Math.abs(Math.cos(w)) * 0.4 : 0), z: e.wy + 1, yaw: Math.PI / 2 - o.h, legs, splay: go ? 0 : 0.2, lean: run ? 0.28 : go ? 0.1 : 0 };
     if (e.k === 'flag') Object.assign(m, { arms: 'up', swing: 0, yaw: 0, flag: Math.sin(t * 0.16) * 0.5 });
     else if (run) Object.assign(m, { arms: 'up', swing: Math.sin(w * 2) * 0.45, roll: Math.sin(w) * 0.12 });
@@ -1105,7 +1106,7 @@ function troopsFrame() {
   for (const q of L.thrown) troopPut(T, { x: X3(q.x), y: ground(q.x, q.wy) + 4 + q.z, z: q.wy, yaw: q.id * 2.1, lean: q.a, roll: q.a * 0.3, legs: 0.7, splay: 0.4, arms: 'up', c: 4.5 });
   for (const c of L.chutes) { /* down from the height the planes fly at; the man swings under his canopy */
     const g = ground(c.x, c.wy), y = lerp(FLY - 8, g, c.f), a = Math.sin(c.t * 0.05 + c.ph) * 0.22, x = X3(c.x), yaw = c.ph; troopPut(T, { x, y, z: c.wy, yaw, roll: a, legs: Math.sin(c.t * (c.torn ? 0.6 : 0.08)) * (c.torn ? 0.9 : 0.3), splay: 0.15, arms: 'up' });
-    const q = T.parts[c.torn ? 'torn' : 'canopy']; if (q.count < TROOPS) q.setMatrixAt(q.count++, tM.makeRotationFromEuler(tE.set(0, yaw, a)).setPosition(x, y, c.wy).multiply(tP.makeTranslation(0, 14, 0))); }
+    const q = T.parts[c.torn ? 'torn' : 'canopy']; if (q.count < TROOPS) q.setMatrixAt(q.count++, tM.makeRotationFromEuler(tE.set(0, yaw, a)).setPosition(x, y, c.wy).multiply(tP.makeScale(MAN, MAN, MAN)).multiply(tP.makeTranslation(0, 14, 0))); }
   const fell = new Set();
   for (const d of L.dead) { fell.add(d.id); if (!troopFell.has(d.id)) troopFell.set(d.id, gf); const f = clamp((gf - troopFell.get(d.id)) / 9, 0, 1); troopPut(T, { x: X3(d.x), y: ground(d.x, d.wy) + 1.1 * f, z: d.wy, yaw: d.a, lean: -Math.PI / 2 * f * f, legs: 0.25 + d.pv * 0.15, splay: 0.35, arms: 'up', c: 4 * f }); }
   for (const id of troopFell.keys()) if (!fell.has(id)) troopFell.delete(id);

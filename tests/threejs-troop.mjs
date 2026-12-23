@@ -17,10 +17,10 @@ const r = await page.evaluate(() => {
   const P = () => f.troop3.parts, clean = () => sf("world.enemies.length = 0; world.parts = world.parts.filter(q => q.kind !== 'thrown'); world.decals.length = 0; chutes.length = 0; world.ebul.length = 0; world.shots.length = 0; 0");
   /* a field where a man can stand still: he is set each time, so the game's own rules do not move him */
   const put = (x, y, o) => { const e = sf(`(e => { world.enemies.push(e); return e; })(G('troop', ${x}, ${y} - world.scroll, { hd: 0, scared: 0 }))`); Object.assign(e, o); return e; };
-  const at = (k, i) => { const m = P()[k], a = m.instanceMatrix.array, j = i * 16; return { x: a[j + 12], y: a[j + 13], z: a[j + 14], fx: a[j + 8], fz: a[j + 10], up: a[j + 5], ly: a[j + 9] }; }, counts = () => Object.fromEntries(Object.entries(P()).filter(([, m]) => m.count).map(([k, m]) => [k, m.count]));
+  const at = (k, i) => { const m = P()[k], a = m.instanceMatrix.array, j = i * 16, s = Math.hypot(a[j], a[j + 1], a[j + 2]); return { x: a[j + 12], y: a[j + 13], z: a[j + 14], s, fx: a[j + 8] / s, fz: a[j + 10] / s, up: a[j + 5] / s, ly: a[j + 9] / s }; }, counts = () => Object.fromEntries(Object.entries(P()).filter(([, m]) => m.count).map(([k, m]) => [k, m.count]));
   clean(); f.draw(); out.none = counts(); const c = sf('W / 2');
   /* where he is, which way */
-  const a = put(c, 100, { hd: 0, idle: 999 }), b = put(c + 30, 130, { hd: Math.PI / 2, idle: 999 }); f.draw(); out.off = [[a, 0], [b, 1]].map(([e, i]) => Math.hypot(at('man', i).x + 224 - e.wx, at('man', i).z - 1 - e.wy)); out.face = [[at('man', 0).fx, at('man', 0).fz], [at('man', 1).fx, at('man', 1).fz]].map(v => v.map(q => +q.toFixed(2))); out.idleArms = counts();
+  const a = put(c, 100, { hd: 0, idle: 999 }), b = put(c + 30, 130, { hd: Math.PI / 2, idle: 999 }); f.draw(); out.off = [[a, 0], [b, 1]].map(([e, i]) => Math.hypot(at('man', i).x + 224 - e.wx, at('man', i).z - 1 - e.wy)); out.face = [[at('man', 0).fx, at('man', 0).fz], [at('man', 1).fx, at('man', 1).fz]].map(v => v.map(q => +q.toFixed(2))); out.idleArms = counts(); { const g = P().man.geometry; g.computeBoundingBox(); out.wide = +((g.boundingBox.max.x - g.boundingBox.min.x) * at('man', 0).s).toFixed(1); }
   /* strides: walked by hand along x, a pixel a frame's third */
   const rest = [at('leg', 0).ly, at('leg', 1).ly]; let far = 0, opp = 0; b.dead = true; a.idle = 0; for (let i = 0; i < 60; i++) { a.wx += 0.32; f.info.gf++; a.idle = 0; sf('world.enemies.splice(1); 0'); f.draw(); const l = at('leg', 0).ly, q = at('leg', 1).ly; far = Math.max(far, Math.abs(l - q)); if (Math.abs(l - q) > 0.5) opp += Math.sign(l) !== Math.sign(q) ? 1 : 0; } out.rest = Math.abs(rest[0] - rest[1]); out.far = +far.toFixed(2); out.opp = opp;
   /* what each does, what he has in his arms */
@@ -38,13 +38,14 @@ const r = await page.evaluate(() => {
 const none = o => Object.keys(o).length === 0;
 check('no soldiers, nothing drawn', none(r.none) && none(r.left) && r.men === 0 && !r.warn.length, r);
 check('each stands where the game has him', Math.max(...r.off) < 0.01, r);
+check('he is small beside a house: four to five pixels across the shoulders', r.wide > 3.4 && r.wide < 5, r);
 check('and faces his way', r.face[0][0] > 0.99 && r.face[1][1] > 0.99, r);
 check('his legs stride, one against the other, and rest when he does', r.rest < 0.05 && r.far > 1 && r.opp > 20, r);
 check('what he has in his arms goes with what he does', JSON.stringify(r.kinds) === JSON.stringify({ walk: 'rifle', march: 'rifle', run: 'up', flag: 'up+flag', crate: 'crate', hose: 'hose', gun: 'load' }), r);
 check('men on the march keep step', r.step === 1, r);
 check('a blast throws them into the air', r.thrown.join() === '4,4' && r.high > 5, r);
 check('and the dead lie on the ground', r.dead[0] >= 1 && r.dead[0] === r.dead[1] && r.lies < 0.1, r);
-check('a parachutist hangs under his canopy, down from the planes to the ground', r.chute[0] === 1 && r.chute[1] > 11 && r.chute[2] < 4 && r.fell > 15 && r.torn === 1, r);
+check('a parachutist hangs under his canopy, down from the planes to the ground', r.chute[0] === 1 && r.chute[1] > 7 && r.chute[2] < 4 && r.fell > 15 && r.torn === 1, r);
 check('a crowd costs a few draws, no pictures, and no more than there is room for', r.crowd.man === 96 && r.draws <= 4 && r.cards === 0, r);
 check('no page errors', errors.length === 0, errors.slice(0, 5));
 await browser.close();
