@@ -1,0 +1,42 @@
+/* The Three.js demo (demos/threejs/), the new landscape on level 2's pass (?land=: landform.js, canyon.js), flown from before the pass to its fort.
+   Checks: without ?land= the plan is the game's own; with it the ground is built from the field, coarser than the old one; the guns of the side valleys stand in their pits; what drives over the gorge
+   stands on its bridges; no vehicle stands in rock; the viaduct's middle span falls when the game's does; a blast burns the plants; no page errors.
+   Serve the folder (python3 -m http.server), then: node tests/threejs-canyon.mjs [--verbose] */
+import { chromium } from 'playwright';
+
+const BASE = (process.env.STARFALL_URL || 'http://localhost:8000/').replace(/\/?$/, '/'), VERBOSE = process.argv.includes('--verbose');
+let pass = 0, fail = 0;
+const check = (name, ok, info) => { if (ok) { pass++; if (VERBOSE) console.log('ok   ' + name + '  ' + JSON.stringify(info)); } else { fail++; console.log('FAIL ' + name + '  ' + JSON.stringify(info)); } };
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), errors = [];
+async function open(q) {
+  const page = await browser.newPage({ viewport: { width: 240, height: 420 } }); page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/leaderboard|workers\.dev|Failed to load resource|net::ERR/i.test(m.text())) errors.push(m.text()); });
+  await page.goto(BASE + 'demos/threejs/?level=2&god=1&sound=0&clouds=0&quality=low&at=3040' + q);
+  await page.waitForFunction(() => { const f = window.__fv3; return f && f.info && f.info.state === 'play' && document.getElementById('loading').style.display === 'none'; }, null, { timeout: 90000 }); await page.evaluate(() => { window.__fv3.opt.paused = true; }); return page;
+}
+const tris = () => { const f = window.__fv3; let n = 0, m = 0; for (const c of f.chunks.values()) { n += c.ter.geometry.index.count / 3; m++; } return Math.round(n / m); };
+const old = await open(''), a = await old.evaluate(`(() => { const S = document.querySelector('iframe').contentWindow.__sf('run.sortie.plan'); return { land: !!S.land3, own: S.slots.filter(s => s.land).length, tris: (${tris})(), canyon: !!window.__fv3.canyon }; })()`); await old.close();
+check('without ?land= the plan and the ground are as they were', !a.land && !a.own && !a.canyon, a);
+const page = await open('&land=red');
+const r = await page.evaluate(() => {
+  const f = window.__fv3, sf = document.querySelector('iframe').contentWindow.__sf, P = sf('run.sortie.plan'), y0 = sf('run.sortie.planY0'), K = f.B.K(), mine = P.slots.filter(s => s.land), got = new Set(), o = { want: mine.length, rock: [], deck: {}, low: 99, steps: 0, spans: [] };
+  while (f.info.scroll < 3960 && o.steps < 5000 && f.info.state === 'play') {
+    sf('player.x = W / 2; world.ebul.length = 0; 0'); f.step(1); f.groundWork(); f.groundWork(); o.steps++; if (o.steps % 10) continue;
+    if (f.info.boss) sf("world.enemies = world.enemies.filter(e => e.type !== 'boss'); 0");
+    for (const e of world()) { const k = P.K[Math.round(y0 - e.y) * P.W + Math.round(e.x)]; if (e.t === 'flak') for (const s of mine) if (Math.hypot(s.x - e.x, y0 - s.y - e.y) < 4) got.add(s.id);
+      if (!['troop', 'flak', 'bridge'].includes(e.t) && (k === K.CLIFF || k === K.RAVINE)) o.rock.push(e.t);
+      if ((k === K.BRIDGE || k === K.RBRIDGE) && f.canyon.over(e.y) && e.y > -f.info.scroll) { const h = f.hAt(e.x, e.y); o.deck[e.t] = (o.deck[e.t] || 0) + 1; o.low = Math.min(o.low, h); } }
+    const c = [...f.chunks.values()].find(q => q.span); if (c && !o.spans.length) { f.draw(); o.spans.push(c.span.visible); sf("bridgeDown.add('via0'); 0"); f.draw(); o.spans.push(c.span.visible); sf("bridgeDown.delete('via0'); 0"); }
+  }
+  function world() { return sf('world.enemies.filter(e => e.wy !== undefined && e.ground).map(e => ({ t: e.type, x: e.wx, y: e.wy }))'); }
+  o.guns = got.size; o.tris = Math.min(...[...f.chunks.values()].map(q => q.ter.geometry.index.count / 3)); const c = [...f.chunks.values()].find(q => q.plants && q.plants.list.length); const t = c.plants.list[0]; sf(`worldDamage(${t.x}, ${t.y}, 12); 0`); f.step(1); o.burnt = !!t.gone; f.draw(); o.draws = f.renderer.info.render.calls; o.scroll = Math.round(f.info.scroll); return o;
+});
+check('the new ground takes fewer triangles than the old', r.tris < a.tris * 0.3, { now: r.tris, before: a.tris });
+check('every gun of the side valleys stands in its pit', r.guns === r.want && r.want === 4, r);
+check('no vehicle stands in the rock or the gorge', r.rock.length === 0, r);
+check('what crosses the gorge stands on a bridge', Object.keys(r.deck).length > 0 && r.low > 2.2, r);
+check('the viaduct loses its middle span when it is shot down', r.spans.join() === 'true,false', r);
+check('a blast burns the plants', r.burnt, r);
+check('no page errors', errors.length === 0, errors.slice(0, 5));
+await browser.close();
+console.log(fail ? `${fail} FAILED, ${pass} passed` : `all ${pass} passed`);
+process.exit(fail ? 1 : 0);

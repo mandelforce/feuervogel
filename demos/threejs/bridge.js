@@ -10,6 +10,7 @@
      FV3B.dive(kind)         planes that dive from high above ('peel', 'side', 'rear'); FV3B.divers() lists them
      FV3B.fleet(kind, side)  level 1's ships under way in formation ('line', 'wedge', 'chase', 'escort'); FV3B.fleets() lists the ships that steer
      FV3B.traffic            the traffic: vehicles that brake, give way, pass over each other or crash (TRAFFIC, every level); FV3B.clipList() names any that overlap
+     FV3B.reshape        what the 3D page does to a level's plan before the game reads it (landform.js); FV3B.jump(scroll) flies on to a place along the level
      FV3B.events         what happened since the last read: explosions (boom), ground damage, the Nova, splashes, a boat sunk (sink)
    The game's own drawing is switched off (render does nothing): the 3D page draws. Saves stay in memory (sandboxStore, as the lighting demo).
    The game's file is not changed. */
@@ -62,7 +63,7 @@ B.start = (level, loops) => { /* (loops: 1 for the Campaign's second loop, with 
 B.step = () => {
   if (app.state !== 'play' && app.state !== 'over') return app.state;
   if (app.paused) { app.paused = false; app.blurPaused = false; }
-  update(); if (B.auto) { huntTick(); diveTick(); sailTick(); } trafficTick(); acc = -1e15;
+  update(); landGuns(); if (B.auto) { huntTick(); diveTick(); sailTick(); } trafficTick(); acc = -1e15;
   return app.state;
 };
 /* Enter, a click or a tap while the game waits for one: the results, the congratulations, the continue countdown, game over. False: it was not waiting */
@@ -84,6 +85,20 @@ B.sound = on => { muted = !on; if (on) audio(); if (master) master.gain.value = 
 B.audioOn = k => settings[k] !== false;
 B.setAudio = (k, on) => { settings[k] = on; saveSettings(); applyVolumes(); };
 B.K = () => CityGen.K;
+/* the 3D page may change a level's plan before the game reads it (landform.js): B.reshape(S, plan, K), set before a level starts. The 2D game never comes here */
+{ const build = sortiePlanBuild; sortiePlanBuild = S => { const P = build(S); if (P && B.reshape) B.reshape(S, P, CityGen.K); return P; }; }
+/* on to a place along the level (the scroll in px), as the game's own bossJump does it: for a trial flight (?at=) and the tests */
+B.jump = sc => {
+  world.enemies.length = 0; world.ebul.length = 0; world.carrier = null; world.scroll = sc; world.chunks = new Map(); world.chunkInfo = new Map(); world.chunkJobs = []; world.genP = -Math.floor((-sc + H) / CH) - 2;
+  for (let i = 0; i < 6000; i++) { ensureChunks(); if (!world.chunkJobs.length && world.genP >= Math.ceil((sc + 420) / CH)) break; }
+};
+/* the guns of the new landscape (landform.js: slots marked `land`): each stands in its pit for certain, as level 1's do (the game's planGuns), whatever the director picks */
+function landGuns() {
+  const S = run.sortie, P = S && S.plan; if (!P || !P.land3 || S.planFor !== world.stageBaseP) return; const wy = -34 - world.scroll, used = S.slotUsed || (S.slotUsed = new Set());
+  for (let i = 0; i < P.slots.length; i++) { const sl = P.slots[i]; if (!sl.land || used.has(i)) continue; const y = S.planY0 - sl.y; if (y < wy - 48 || y > wy + 12) continue; used.add(i); if (placeOK(sl.x, y, 10)) makeFlak(sl.x, y); }
+}
+/* a viaduct shot down (its number in the plan) */
+B.spanDown = i => bridgeDown.has('via' + i);
 /* the in-game UI (hud.js): the game's pixel font and its two icons, and all the HUD, the messages and the screens over the game show, read from the
    game's state as drawHUDBody, drawBossBar and renderMain read it. A boss's name is worked out by drawBossBar's own line, cut from its source */
 B.uiArt = () => ({ font: FONT, life: SPR.life, nova: SPR.novaIcon });

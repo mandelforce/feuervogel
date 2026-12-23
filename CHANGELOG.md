@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D: a proof of land made for 3D, off by default: a red canyon in level 2 with a deep gorge, a viaduct, an oasis and guns in side valleys. `demos/threejs/?level=2&at=3040&land=red` (or `pale`, `dusk`). The 2D game is unchanged. The plan for all six levels is in `docs/3d-levels-plan.md`.
 - Feuervogel 3D: the soldiers are 3D models, made to be read when tiny (riflemen and machine gunners in blotched camouflage and steel helmets, the gunners with belts of brass cartridges): they march in step, run from a blast with their arms in the air, hand shells to the guns, carry crates, fight fires and wave a white flag. Men
   thrown by a blast, the dead and the parachutists, whom the 3D version did not show at all, are there too. All of them together take a few draws, where each took three before.
 - Feuervogel 3D: the Talons, the escort drones, are there to be seen: until now only their shots were. Each is a small steel claw with crystal edges round a violet gem, in the ship's look. One picked up swoops in

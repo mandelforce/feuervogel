@@ -1,0 +1,186 @@
+/* Feuervogel 3D: the canyon land (a proof on level 2's pass), drawn from landform.js's field.
+     ground     one mesh a chunk on a coarse net. Its shader works out the step, the rock face, its layers of colour, the bright edge and the dark outline per pixel from
+                the field, so every edge is sharp however coarse the net; the game's painted ground shows only where it says something (pits, wire, the fort)
+     props      one mesh a chunk: rails and sleepers, boulders, rock needles, bushes, palms, the arch (vertex colours, the models' plates and dark outlines)
+     bridges    the stone viaduct and the track's girder bridge over the gorge, and the river far below
+     light      a low warm sun on this stretch, blended in and out along the level
+   c: what main.js lends { W, XPAD, CH, clamp, wall (material), B() } */
+import * as THREE from 'three';
+import { fieldOf, heightOf, inLand, vn, h2, UP, DOWN, RISER, DROP, TOP, RIVER } from './landform.js';
+
+const TAU = Math.PI * 2, lin = h => new THREE.Color(h).toArray();
+/* the looks: rock layers from the bottom up, the sand (light, shade), what lies on the steps, the light */
+export const CANYON_LOOKS = {
+  red:  { rock: [0x7a2f1f, 0xb5512c, 0xd98a4e, 0x9c3d24, 0xe3a566, 0xc2602f, 0x8a3520, 0xefc084], sand: [0xe6c48e, 0xc99d62], step: [0xb8663a, 0xcb8550], ink: 0x2a1418, river: 0x0f7f86, bush: 0x7d8a3a, sun: [0xffcf96, 2.9, -330, 265, -150], sky: [0xbcd0ff, 0x8a4c30, 0.95] },
+  pale: { rock: [0x5f4a38, 0x957852, 0xb39766, 0x755a3e, 0xbfa676, 0x9a7e56, 0x664e38, 0xc4b084], sand: [0xc9b07c, 0xa68956], step: [0x9c8258, 0xb0956a], ink: 0x2b2019, river: 0x15719c, bush: 0x62743c, sun: [0xfff0d4, 2.35, -270, 360, -190], sky: [0xc4d8ff, 0x7a6248, 0.95] },
+  dusk: { rock: [0x4a2620, 0x7e3d2c, 0xb5643c, 0x5c2e24, 0xd48c54, 0x964a30, 0x522a22, 0xe8ac70], sand: [0xc29468, 0x946444], step: [0x9a5a3e, 0xb87850], ink: 0x1c1012, river: 0x1f6f88, bush: 0x5a6844, sun: [0xff9c50, 3.0, -390, 185, -110], sky: [0x7f9ae0, 0x50301e, 0.8] },
+};
+
+/* a small tiling noise picture: three sizes of it in r, g, b */
+function noiseTex() {
+  const N = 128, d = new Uint8Array(N * N * 4), tile = (x, y, f, s) => { const X = x / N * f, Y = y / N * f, i = Math.floor(X), j = Math.floor(Y), u = X - i, v = Y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), q = (p, r) => h2(p % f, r % f, s); return (q(i, j) * (1 - a) + q(i + 1, j) * a) * (1 - b) + (q(i, j + 1) * (1 - a) + q(i + 1, j + 1) * a) * b; };
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const o = (y * N + x) * 4; d[o] = 255 * tile(x, y, 8, 1); d[o + 1] = 255 * (tile(x, y, 16, 2) * 0.65 + tile(x, y, 32, 3) * 0.35); d[o + 2] = 255 * tile(x, y, 64, 4); d[o + 3] = 255; }
+  const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+}
+const glf = v => { const s = v.toFixed(4); return s; }, vec = h => 'vec3(' + lin(h).map(glf).join(',') + ')', arr = (n, a) => `const float ${n}[${a.length}]=float[${a.length}](${a.map(glf).join(',')});`;
+
+export function createCanyon(c, lookName) {
+  const { W, XPAD, CH, clamp } = c, LOOK = CANYON_LOOKS[lookName] || CANYON_LOOKS.red, X3 = x => x - W / 2, noise = noiseTex(), uT = { value: 0 };
+  let D = null, F = null, planY0 = 0, plan = null, last = null;
+
+  /* ================= the ground's material: the standard one (sun, shadows, blasts' light), its colour and normal from the field */
+  const HEAD = `varying vec4 vF; varying vec4 vR; varying vec2 vXZ;\n`;
+  function groundMat(tex) {
+    const m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.94, metalness: 0, envMapIntensity: 0.35 });
+    m.onBeforeCompile = s => {
+      s.uniforms.uN = { value: noise };
+      s.vertexShader = 'attribute vec4 aF; attribute vec4 aR;\n' + HEAD + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vF = aF; vR = aR; vXZ = position.xz;');
+      s.fragmentShader = HEAD + `uniform sampler2D uN;
+${arr('UP', UP)} ${arr('DN', DOWN)}
+const vec3 ROCK[8]=vec3[8](${LOOK.rock.map(vec).join(',')});
+vec3 gN; float gP;
+vec3 layers(float h, float wob){ float t = (h + 44. + wob) * .23; int i = int(mod(floor(t), 8.)); float e = fract(t); vec3 k = ROCK[i]; return k * (e < .12 ? .74 : 1.); }
+vec3 ground(vec3 painted){
+  vec3 n1 = texture2D(uN, vXZ / 230.).rgb, n2 = texture2D(uN, vXZ / 61.).rgb;
+  float f = vF.x, g = max(length(vF.yz), .004), a = abs(f), up = step(0., f), R = mix(${glf(DROP)}, ${glf(RISER)}, up), fr, h, slope = 0.; int i = int(min(floor(a), ${glf(UP.length - 2)}));
+  fr = a - float(i); if (f < 0.) i = min(i, ${DOWN.length - 2});
+  float h0 = f < 0. ? DN[i] : UP[i], h1 = f < 0. ? DN[i + 1] : UP[i + 1], t = clamp(fr / R, 0., 1.); h = mix(h0, h1, t);
+  bool open = a < .012, face = !open && fr < R; vec3 col;
+  float lip = (fr - R) / g, toe = (1. - fr) / g;                     /* px past the edge of this step; px to the foot of the next */
+  gN = vec3(0., 1., 0.);
+  /* the open sand: broad dunes with a crisp crest, a shade lighter and darker */
+  float w = vXZ.y * .021 + vXZ.x * .008 + n1.r * 2.1, q = fract(w), dune = smoothstep(0., .62, q) * (1. - smoothstep(.62, 1., q));
+  vec3 sand = mix(${vec(LOOK.sand[1])}, ${vec(LOOK.sand[0])}, .3 + .7 * dune); sand *= .97 + .06 * step(.55, n2.g); 
+  if (open || f > 0. && i == 0 && face && fr < .03) {
+    float foot = vR.z; sand *= mix(.66, 1., smoothstep(0., 7., foot + (n2.g - .5) * 5.));
+    { float d = mix(-.06, .13, smoothstep(.56, .7, q)) * smoothstep(0., .12, q) * (1. - smoothstep(.85, 1., q)); gN = normalize(vec3(d * .4, 1., d)); }
+    /* the track: packed earth, two ruts */
+    float r = abs(vR.x) + (n2.b - .5) * 1.4; vec3 dirt = ${vec(LOOK.sand[1])} * .74; col = mix(sand, dirt, 1. - smoothstep(4.6, 5.4, r)); col = mix(col, dirt * .62, (1. - smoothstep(.55, .95, abs(abs(vR.x) - 2.7))) * .8);
+    /* the railway's bed */
+    r = abs(vR.y) + (n2.b - .5) * 1.2; col = mix(col, ${vec(LOOK.ink)} * 1.6, 1. - smoothstep(6.6, 7.2, r)); col = mix(col, vec3(.27, .235, .205) * (.8 + .5 * n2.b), 1. - smoothstep(5.8, 6.2, r));
+    /* the oasis: a dark bank, a meadow, a pool */
+    float gr = vR.w; vec3 grass = mix(vec3(.13, .24, .045), vec3(.22, .36, .07), step(.5, n2.g)); col = mix(col, grass * .5, smoothstep(.02, .1, gr)); col = mix(col, grass, smoothstep(.3, .42, gr)); col = mix(col, vec3(.75, .62, .36), smoothstep(1.02, 1.1, gr)); col = mix(col, vec3(.02, .3, .33), smoothstep(1.3, 1.38, gr)); col = mix(col, vec3(.05, .5, .5), smoothstep(1.7, 1.78, gr));
+    if (gr > .1) gN = vec3(0., 1., 0.);
+  } else if (face) {
+    /* the rock face: its layers, streaks down it, darker to its foot */
+    float s = (h1 - h0) / R * g; s = min(s, 2.2); gN = normalize(vec3(-sign(f) * s * vF.y / g * sign(h1 - h0) * 1., 1., -sign(f) * s * vF.z / g * sign(h1 - h0)));
+    if (f < 0.) gN = normalize(vec3(s * vF.y / g * -1., 1., s * vF.z / g * -1.));
+    col = layers(h, (n1.g - .5) * 5.) * (.86 + .28 * step(.5, n2.b)); col *= mix(.62, 1., smoothstep(0., .45, f < 0. ? 1. - t : t));
+    if (f > 0. && lip > -1.25) col = ${vec(LOOK.ink)}; if (f < 0. && fr / g < 1.25) col = ${vec(LOOK.ink)};
+  } else {
+    /* a step's top: worn rock, sand blown over it, a crack here and there, the bright bevel along its edge */
+    vec3 top = mix(${vec(LOOK.step[0])}, ${vec(LOOK.step[1])}, fract(float(i) * .5 + .25) + (f < 0. ? -.3 : 0.)); col = mix(top, sand, smoothstep(.5, .54, n1.g) * .75); col *= .93 + .14 * step(.5, n2.g);
+    float cr = abs(n1.r - .5) + abs(n2.g - .5) * .16; col *= 1. - .42 * (1. - smoothstep(.006, .012, cr));
+    if (f > 0.) { col = mix(col, min(top * 1.5 + .06, vec3(1.)), 1. - smoothstep(1.1, 1.7, lip)); col *= mix(.6, 1., smoothstep(0., 5., toe)); }
+    else { col = mix(col, min(top * 1.35, vec3(1.)), 1. - smoothstep(.9, 1.4, toe)); col *= mix(.55, 1., smoothstep(0., 4., lip)); }
+  }
+  col *= mix(vec3(1.), vec3(.44, .3, .1), smoothstep(0., 14., 2. - h));   /* deep in the gorge it is dark, and a warm brown: the sky's blue on red rock would turn it violet */
+  gP = smoothstep(.25, .75, vF.w); gN = normalize(mix(gN, vec3(0., 1., 0.), gP)); return mix(col, painted, gP);
+}
+` + s.fragmentShader.replace('#include <map_fragment>', 'diffuseColor.rgb = ground(texture2D(map, vMapUv).rgb);')
+        .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize((viewMatrix * vec4(gN, 0.)).xyz); vec3 nonPerturbedNormal = normal;');
+    };
+    m.customProgramCacheKey = () => 'canyon-' + lookName; return m;
+  }
+
+  /* ================= the field, read at a place of the world (x across, wy down the screen) */
+  const rowOf = wy => (planY0 - wy - F.y0) / 2;
+  function at(a, x, wy) { if (x < 0) x = -x; if (x > W) x = 2 * W - x; const i = clamp(x / 2, 0, F.w - 1.001), j = clamp(rowOf(wy), 0, F.h - 1.001), I = i | 0, J = j | 0, u = i - I, v = j - J, o = J * F.w + I; return (a[o] * (1 - u) + a[o + 1] * u) * (1 - v) + (a[o + F.w] * (1 - u) + a[o + F.w + 1] * u) * v; }
+  const DECK = 2.8;
+  function start(PL) { plan = PL && PL.plan; D = plan && plan.land3; F = null; last = null; if (!D) return; planY0 = PL.planY0; F = fieldOf(plan, c.K()); }
+  const chunkIn = p => !!F && inRows(planY0 + p * CH) && inRows(planY0 + p * CH - CH + 1), inRows = y => y >= D.y0 && y <= D.y1;
+  /* the heights the vehicles, houses and blasts stand on: main.js's net of a chunk (2 px), h: the older look's, which the ends of the stretch fade into */
+  function heights(p, h, GW) {
+    const out = new Float32Array(h.length), wy0 = -p * CH;
+    for (let j = 0; j <= 32; j++) { const wy = wy0 + j * 2, k = inLand(D, planY0 - wy); for (let i = 0; i < GW; i++) { const x = Math.min(W - 1, i * 2), f = at(F.f, x, wy), deck = f < 0 && (Math.abs(at(F.road, x, wy)) < 6.5 || Math.abs(at(F.rail, x, wy)) < 11); out[j * GW + i] = (deck ? DECK : heightOf(f)) * k + h[j * GW + i] * (1 - k); } }
+    return out;
+  }
+  /* the net's columns: S px apart over the world, 16 beyond its edges (mirrored land, seen at most in a corner of the picture) */
+  const columns = S => { const L = []; for (let x = -XPAD; x < 0; x += 16) L.push(x); for (let x = 0; x <= W; x += S) L.push(x); for (let x = W + 16; x <= W + XPAD; x += 16) L.push(x); return L; };
+  function groundGeo(p, old, GW) {
+    const wy0 = -p * CH, near = D.ravine && planY0 - wy0 > D.ravine.y0 - 50 && planY0 - wy0 - CH < D.ravine.y1 + 50, S = near ? 2 : 4, xs = columns(S), ni = xs.length, nj = CH / S + 1, N = ni * nj, pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), uv = new Float32Array(N * 2), aF = new Float32Array(N * 4), aR = new Float32Array(N * 4), idx = N > 65535 ? new Uint32Array((ni - 1) * (nj - 1) * 6) : new Uint16Array((ni - 1) * (nj - 1) * 6);
+    for (let j = 0; j < nj; j++) { const wy = wy0 + j * S, k = inLand(D, planY0 - wy); for (let i = 0; i < ni; i++) {
+      const x = xs[i], q = j * ni + i, m = x < 0 ? -x : x > W ? 2 * W - x : x, sg = x < 0 || x > W ? -1 : 1, f = at(F.f, m, wy), oh = old[clamp(Math.round((wy - wy0) / 2), 0, 32) * GW + clamp(Math.round(m / 2), 0, GW - 1)];
+      pos[q * 3] = X3(x); pos[q * 3 + 1] = heightOf(f) * k + oh * (1 - k); pos[q * 3 + 2] = wy; nor[q * 3 + 1] = 1; uv[q * 2] = x / W; uv[q * 2 + 1] = 1 - (j * S) / CH;
+      aF[q * 4] = f; aF[q * 4 + 1] = sg * (at(F.f, m + 2, wy) - at(F.f, m - 2, wy)) / 4; aF[q * 4 + 2] = (at(F.f, m, wy + 2) - at(F.f, m, wy - 2)) / 4; aF[q * 4 + 3] = at(F.paint, m, wy);
+      aR[q * 4] = at(F.road, m, wy); aR[q * 4 + 1] = at(F.rail, m, wy); aR[q * 4 + 2] = Math.min(40, at(F.foot, m, wy)); aR[q * 4 + 3] = at(F.green, m, wy); } }
+    if (S === 2) for (const j of [0, nj - 1]) for (let i = 1; i < ni - 1; i++) if (xs[i] % 4) { const q = j * ni + i; pos[q * 3 + 1] = (pos[q * 3 - 2] + pos[q * 3 + 4]) / 2; } /* (its edge fits the coarser net beside it) */
+    let o = 0; for (let j = 0; j < nj - 1; j++) for (let i = 0; i < ni - 1; i++) { const a = j * ni + i, b = a + 1, d = a + ni, e = d + 1; if (Math.abs(pos[a * 3 + 1] - pos[e * 3 + 1]) < Math.abs(pos[b * 3 + 1] - pos[d * 3 + 1])) { idx.set([a, d, e, a, e, b], o); } else idx.set([a, d, b, b, d, e], o); o += 6; }
+    const g = new THREE.BufferGeometry(); for (const [n, a, s] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['aF', aF, 4], ['aR', aR, 4]]) g.setAttribute(n, new THREE.BufferAttribute(a, s)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingSphere(); return g;
+  }
+
+  /* ================= props: everything small on a chunk in one mesh, plate by plate */
+  const INK = lin(LOOK.ink), LAY = LOOK.rock.map(lin), layer = (h, wob = 0) => LAY[((Math.floor((h + 44 + wob) * 0.23) % 8) + 8) % 8], BUSH = lin(LOOK.bush), mul = (k, f) => [k[0] * f, k[1] * f, k[2] * f];
+  class Plates { constructor() { this.p = []; this.c = []; }
+    get n() { return this.p.length; }
+    tri(a, b, d, k) { this.p.push(...a, ...b, ...d); this.c.push(...k, ...k, ...k); }
+    quad(a, b, d, e, k) { this.tri(a, b, d, k); this.tri(a, d, e, k); }
+    /* a box between two corners; its top a little lighter */
+    box(x0, y0, z0, x1, y1, z1, k, top = mul(k, 1.25)) { const P = (x, y, z) => [x, y, z]; this.quad(P(x0, y1, z1), P(x1, y1, z1), P(x1, y1, z0), P(x0, y1, z0), top); this.quad(P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1), k); this.quad(P(x1, y0, z1), P(x1, y0, z0), P(x1, y1, z0), P(x1, y1, z1), k); this.quad(P(x1, y0, z0), P(x0, y0, z0), P(x0, y1, z0), P(x1, y1, z0), k); this.quad(P(x0, y0, z0), P(x0, y0, z1), P(x0, y1, z1), P(x0, y1, z0), k); }
+    /* rings of [height, radius, colour] round (x, z), n sides, uneven by `u`; the top closed; ink: a dark skirt at the foot */
+    turn(x, z, rings, n, seed, u = 0.18, sx = 1) { const pt = (r, i) => { const a = -(i % n) * TAU / n + seed, k = r[1] * (1 + u * Math.sin((i % n) * 2.7 + seed * 9)); return [x + Math.cos(a) * k * sx, r[0], z + Math.sin(a) * k]; }; for (let j = 0; j + 1 < rings.length; j++) for (let i = 0; i < n; i++) this.quad(pt(rings[j], i), pt(rings[j], i + 1), pt(rings[j + 1], i + 1), pt(rings[j + 1], i), rings[j + 1][2]); const t = rings[rings.length - 1]; for (let i = 0; i < n; i++) this.tri(pt(t, i), pt(t, i + 1), [x, t[0] + (t[3] || 0), z], t[2]); }
+    geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.computeVertexNormals(); return g; } }
+  const boulder = (T, x, wy, y, r, s) => T.turn(X3(x), wy, [[y - 1, r * 1.22, INK], [y + 0.25, r * 1.2, INK], [y + 0.3, r, mul(layer(y + s * 9), 0.8)], [y + r * 0.8, r * 0.86, mul(layer(y + s * 9), 1)], [y + r * 1.15, r * 0.45, mul(layer(y + s * 9 + 3), 1.2)]], 6, s * 6);
+  /* a rock needle: hard layers stand out, soft ones are worn back, a flat cap on top */
+  const needle = (T, x, wy, y, ht, r, s) => { const R = [[y - 1, r * 1.5, INK], [y + 0.3, r * 1.45, INK], [y + 0.4, r * 1.2, layer(y)]], n = Math.max(3, Math.round(ht / 2.6)); for (let i = 1; i < n; i++) { const h = y + ht * i / n; R.push([h, r * (i % 2 ? 0.72 : 0.98) * (1 - 0.25 * i / n), layer(h)]); } R.push([y + ht - 1.6, r * 1.12, INK], [y + ht, r * 1.02, mul(LAY[7], 1)]); T.turn(X3(x), wy, R, 7, s * 6, 0.12); };
+  const bush = (T, x, wy, y, r, s) => { T.turn(X3(x), wy, [[y - 0.5, r * 1.15, mul(INK, 1)], [y + 0.3, r * 1.1, mul(BUSH, 0.45)], [y + r * 0.7, r * 0.8, mul(BUSH, 0.8)], [y + r * 1.05, r * 0.35, mul(BUSH, 1.25)]], 6, s * 6, 0.3); };
+  const palm = (T, x, wy, y, r, s) => { const X = X3(x), ht = 6.5 + s * 4, lx = (s - 0.5) * 3, G = [0.1, 0.27, 0.05], tx = X + lx, tz = wy + (0.5 - s) * 2, ty = y + ht; T.turn(X + lx / 2, wy, [[y - 0.5, 0.8, INK], [ty, 0.45, [0.3, 0.17, 0.08]]], 4, 0, 0);
+    for (let i = 0; i < 7; i++) { const a = i * TAU / 7 + s * 6, ca = Math.cos(a), sa = Math.sin(a), L = r * (1.55 + 0.3 * ((i * 5) % 3)), wd = r * 0.34, m = [tx + ca * L * 0.5, ty + 1.1, tz + sa * L * 0.5], e = [tx + ca * L, ty - 1.6, tz + sa * L], l = [m[0] - sa * wd, ty + 0.4, m[2] + ca * wd], q = [m[0] + sa * wd, ty + 0.4, m[2] - ca * wd], o = [tx, ty + 0.9, tz], k = mul(G, 0.85 + 0.5 * (i % 2));
+      T.tri(o, l, m, k); T.tri(l, e, m, k); T.tri(o, m, q, mul(k, 1.5)); T.tri(m, e, q, mul(k, 1.5)); } };
+  /* a natural arch: a bow of layered rock on two feet, across x (seen from above: a bridge of stone with its long shadow) */
+  function arch(T, A) {
+    const n = 16, TOPC = lin(LOOK.step[1]), sec = i => { const t = i / n, a = Math.PI * t, s = Math.sin(a), w = 11.5 - 4.8 * s, th = 7 - 2.2 * s, y = -2 + s ** 0.6 * (A.top - th + 2), x = X3(A.x) + 5 * Math.sin(t * 3.1 - 0.4), z = planY0 - A.y - Math.cos(a) * A.half; return { x, z, y, w, th }; };
+    const P = (q, u, h, o = 0) => [q.x + u * q.w + Math.sign(u) * o, q.y + h * q.th, q.z];
+    for (let i = 0; i < n; i++) { const a = sec(i), b = sec(i + 1), y = (a.y + b.y) / 2 + 3, k = layer(y), t = mul(TOPC, 1.15);
+      T.quad(P(a, -0.62, 1), P(b, -0.62, 1), P(b, 0.62, 1), P(a, 0.62, 1), i % 5 === 3 ? mul(t, 0.8) : t); /* the walkway on top */
+      T.quad(P(a, 0.62, 1), P(b, 0.62, 1), P(b, 1, 0.55), P(a, 1, 0.55), mul(k, 0.95)); T.quad(P(b, -0.62, 1), P(a, -0.62, 1), P(a, -1, 0.55), P(b, -1, 0.55), mul(k, 1.3)); /* its bevelled shoulders */
+      T.quad(P(a, 1, 0.55), P(b, 1, 0.55), P(b, 0.8, 0), P(a, 0.8, 0), mul(k, 0.6)); T.quad(P(b, -1, 0.55), P(a, -1, 0.55), P(a, -0.8, 0), P(b, -0.8, 0), mul(k, 0.8));
+      T.quad(P(a, 1, 0.3, 1.3), P(b, 1, 0.3, 1.3), P(b, -1, 0.3, 1.3), P(a, -1, 0.3, 1.3), INK); } } /* (its outline: a dark strip a little wider, under it) */
+
+  function props(p, rec) {
+    const wy0 = -p * CH, T = new Plates(), plants = [], hAt = (x, wy) => heightOf(at(F.f, x, wy)), inn = wy => inLand(D, planY0 - wy) > 0.6, clear = (x, wy, r) => Math.abs(at(F.road, x, wy)) > r + 8 && Math.abs(at(F.rail, x, wy)) > r + 11 && at(F.paint, x, wy) < 0.05 && at(F.green, x, wy) < 0.05;
+    /* the railway: sleepers and two rails (over the gorge the viaduct carries them) */
+    for (let l = 2; l < CH; l += 4) { const wy = wy0 + l, x = X3(224 - (at(F.rail, 224, wy))), y = 2.35, z = wy; if (Math.abs(x) > 300) continue; T.box(x - 4.6, y - 0.6, z - 0.75, x + 4.6, y + 0.35, z + 0.75, [0.085, 0.05, 0.032], [0.15, 0.09, 0.055]); for (const s of [-3, 3]) { T.box(x + s - 0.85, y, z - 2, x + s + 0.85, y + 0.5, z + 2, INK, INK); T.box(x + s - 0.4, y + 0.4, z - 2, x + s + 0.4, y + 0.95, z + 2, [0.24, 0.24, 0.27], [0.62, 0.62, 0.66]); } }
+    for (const t of plan.trees) { const wy = planY0 - t.y; if (wy < wy0 || wy >= wy0 + CH || !inn(wy)) continue; const s = h2(t.x, t.y, 3), n0 = T.n, r = t.palm ? 3.1 + s * 0.9 : 1.7 + s * 0.8, y = hAt(t.x, wy); if (t.palm) palm(T, t.x, wy, y, r, s); else bush(T, t.x, wy, y, r, s); plants.push({ x: t.x, y: wy, r, h: y, bush: !t.palm, a: n0, b: T.n }); }
+    for (let l = 3; l < CH; l += 7) for (let x = 4; x < W; x += 7) {
+      const s = h2(x, wy0 + l, 31), s2 = h2(wy0 + l, x, 32), X = x + s * 5 - 2, wy = wy0 + l + s2 * 5 - 2; if (wy < wy0 || wy >= wy0 + CH || !inn(wy)) continue; const f = at(F.f, X, wy), foot = at(F.foot, X, wy), y = heightOf(f);
+      if (Math.abs(f) < 0.01) { if (foot < 13 && foot > 2.5 && s < 0.3 && clear(X, wy, 3)) boulder(T, X, wy, y, 1.1 + 2.4 * s2 * s2, s2); else if (s2 > 0.975 && clear(X, wy, 3)) { const n0 = T.n; bush(T, X, wy, y, 1.6 + s, s); plants.push({ x: X, y: wy, r: 2, h: y, bush: true, a: n0, b: T.n }); } }
+      else if (f > 0.7) { const e = f - Math.floor(f); if (e > 0.62 && s < 0.1 && y < 22) needle(T, X, wy, y, Math.min(TOP - y, 5 + 8 * s2), 1.7 + 1.5 * s2, s2); else if (e > 0.5 && s > 0.93) boulder(T, X, wy, y, 0.9 + 1.5 * s2, s); }
+      else if (f < -3.72 && f > -3.99 && s < 0.5) palm(T, X, wy, y, 2.6, s2);
+    }
+    for (const A of D.arches) { const wy = planY0 - A.y; if (wy >= wy0 && wy < wy0 + CH) arch(T, A); }
+    if (D.ravine) { const mid = planY0 - (D.ravine.y0 + D.ravine.y1) / 2; if (mid >= wy0 && mid < wy0 + CH) bridges(T, mid, rec); }
+    if (!T.n) return; const m = new THREE.Mesh(T.geo(), c.wall); m.castShadow = m.receiveShadow = true; rec.grp.add(m); rec.plants = { m, list: plants };
+  }
+
+  /* ================= over the gorge */
+  function bridges(T, mid, rec) {
+    const L = (D.ravine.y1 - D.ravine.y0) / 2 + 5, z0 = mid - L, z1 = mid + L, y = 2.2, xr = X3(224 - at(F.rail, 224, mid)), xt = X3(224 - at(F.road, 224, mid)), ST = lin(0xb99a70), S2 = lin(0x8a6c4c), IRON = lin(0x57483c), PL = lin(0x7a5434);
+    /* the viaduct: tall piers with cutwaters, a deck, parapets with coping stones */
+    const pier = z => { T.turn(xr, z, [[-46, 11.5, INK], [-34, 10.5, S2], [-20, 9, ST], [-6, 8.4, S2], [y - 2.4, 10.5, ST]], 8, TAU / 16, 0, 1.15); };
+    const n0 = T.n; const D2 = new Plates(), deck = (P, a, b) => { P.box(xr - 11.2, y - 3.2, a, xr + 11.2, y - 0.4, b, INK, INK); P.box(xr - 10, y - 2.6, a, xr + 10, y + 0.1, b, S2, mul(ST, 0.72)); for (const s of [-1, 1]) { P.box(xr + s * 9.6 - 1.4, y - 1, a, xr + s * 9.6 + 1.4, y + 2.4, b, INK, INK); for (let z = a; z < b - 0.5; z += 4.5) P.box(xr + s * 9.6 - 1, y, z + 0.3, xr + s * 9.6 + 1, y + 2.9, Math.min(b, z + 4.1), ST, mul(ST, 1.3)); } };
+    pier(mid - 11); pier(mid + 11); deck(T, z0, mid - 11); deck(T, mid + 11, z1);
+    for (const s of [-1, 1]) for (const z of [z0, z1]) { T.box(xr + s * 11 - 3.2, -6, z - 3.2, xr + s * 11 + 3.2, y + 5, z + 3.2, INK, INK); T.box(xr + s * 11 - 2.6, -6, z - 2.6, xr + s * 11 + 2.6, y + 5.6, z + 2.6, ST, mul(ST, 1.35)); }
+    /* its middle span is a mesh of its own: the game can bring it down */
+    deck(D2, mid - 11, mid + 11); const span = new THREE.Mesh(D2.geo(), c.wall); span.castShadow = span.receiveShadow = true; rec.grp.add(span); rec.span = span;
+    /* the track's bridge: planks between two girders */
+    T.box(xt - 6.4, y - 2, z0, xt + 6.4, y - 0.5, z1, INK, INK); for (let z = z0; z < z1; z += 3) T.box(xt - 5.4, y - 1, z + 0.25, xt + 5.4, y + 0.25, z + 2.75, PL, mul(PL, 1.1 + 0.5 * h2(z | 0, 7))); for (const s of [-1, 1]) { T.box(xt + s * 6.2 - 0.9, y - 2, z0, xt + s * 6.2 + 0.9, y + 2.2, z1, INK, INK); T.box(xt + s * 6.2 - 0.5, y, z0, xt + s * 6.2 + 0.5, y + 2.7, z1, IRON, mul(IRON, 2)); for (let z = z0 + 3; z < z1; z += 9) T.box(xt + s * 6.2 - 1.1, y - 2, z - 0.7, xt + s * 6.2 + 1.1, y + 3.2, z + 0.7, IRON, mul(IRON, 2.6)); }
+    /* the river */
+    const g = new THREE.PlaneGeometry(W + 2 * XPAD, 190).rotateX(-Math.PI / 2), r = new THREE.Mesh(g, riverMat); r.position.set(0, RIVER, mid); r.renderOrder = 1; rec.grp.add(r);
+  }
+  const riverMat = new THREE.MeshStandardMaterial({ color: LOOK.river, roughness: 0.35, metalness: 0, envMapIntensity: 0.3, emissive: LOOK.river, emissiveIntensity: 0.22 });
+  riverMat.onBeforeCompile = s => { s.uniforms.uN = { value: noise }; s.uniforms.uT = uT; s.vertexShader = 'varying vec2 vXZ;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vXZ = position.xz;'); s.fragmentShader = 'varying vec2 vXZ; uniform sampler2D uN; uniform float uT;\n' + s.fragmentShader.replace('#include <map_fragment>', 'float a = texture2D(uN, vec2(vXZ.x / 210. - uT * .09, vXZ.y / 44.)).g, b = texture2D(uN, vec2(vXZ.x / 150. - uT * .14, vXZ.y / 17. + .4)).b; diffuseColor.rgb *= .75 + .45 * step(.5, a); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.55, .85, .82), step(.8, b) * step(.52, a));'); };
+  riverMat.customProgramCacheKey = () => 'canyonRiver';
+
+  /* a blast: the plants in it burn away. Gives back whether any did */
+  function burn(rec, x, wy, r) { const P = rec.plants; if (!P) return; const a = P.m.geometry.attributes.position; let any = false; for (const t of P.list) if (!t.gone && Math.hypot(t.x - x, t.y - wy) < r + 4) { t.gone = any = true; for (let i = t.a; i < t.b; i++) a.array[i] = i % 3 === 1 ? -60 : a.array[i]; } if (any) a.needsUpdate = true; }
+  /* the light at a place along the level: k 0 .. 1 */
+  function light(wy, sun, hemi, base) {
+    const k = F ? inLand({ y0: D.y0 - 160, y1: D.y1 + 160, fade: 220 }, planY0 - wy) : 0; if (last !== null && Math.abs(k - last) < 0.002) return k; last = k; const S = LOOK.sun, H = LOOK.sky;
+    sun.color.set(base.sun).lerp(new THREE.Color(S[0]), k); sun.intensity = base.power + (S[1] - base.power) * k; hemi.color.set(base.sky).lerp(new THREE.Color(H[0]), k); hemi.groundColor.set(base.ground).lerp(new THREE.Color(H[1]), k); hemi.intensity = base.amb + (H[2] - base.amb) * k; return k;
+  }
+  const sunAt = k => [-260 + (LOOK.sun[2] + 260) * k, 420 + (LOOK.sun[3] - 420) * k, -220 + (LOOK.sun[4] + 220) * k];
+  return { start, chunkIn, heights, groundGeo, groundMat, props, burn, light, sunAt, uT, get field() { return F; }, get land() { return D; }, over: wy => F && inRows(planY0 - wy),
+    /* is the gorge in the picture (world rows a .. b)? The painted levels' water sheet would lie over it */
+    gorgeIn: (a, b) => !!(F && D.ravine && planY0 - a >= D.ravine.y0 - 40 && planY0 - b <= D.ravine.y1 + 40) };
+}
