@@ -53,9 +53,9 @@ bomb = function () { const b0 = run.bombs, shots = world.ebul.map(b => [b.x, b.y
 B.keys = keys;
 /* the Enigma Run's own sprites (PNGs) come in a moment after a level's start: true once they are in use */
 B.artReady = () => ENIG_ART.on;
-B.start = level => {
+B.start = (level, loops) => { /* (loops: 1 for the Campaign's second loop, with The Moth) */
   if (app.booting) finishBoot();
-  settings.diff = 1; VF.level = level; vfSetup(); startEnigma(level, false);
+  settings.diff = 1; VF.level = level; vfSetup(); startEnigma(level, false, loops || 0);
   acc = -1e15; app.paused = false; B.events.length = 0;
 };
 B.step = () => {
@@ -174,7 +174,7 @@ B.info = () => {
   const S = run.sortie, p = player;
   return {
     gf, state: app.state, W, H, scroll: world.scroll, cam: VF.on ? vfCam() : 0,
-    level: S ? S.level : 0, tod: (S && S.timeOfDay) || 'day', night: S ? S.timeOfDay === 'night' : (world.nightF || 0) > 0.5, /* (a level's own time of day: nightF still holds the dark of the level before) */
+    level: S ? S.level : 0, loops: run.loops | 0, tod: (S && S.timeOfDay) || 'day', night: S ? S.timeOfDay === 'night' : (world.nightF || 0) > 0.5, /* (a level's own time of day: nightF still holds the dark of the level before) */
     results: !!(app.results || app.congrats), score: run.score, lives: run.lives, bombs: run.bombs,
     boss: world.enemies.some(e => e.type === 'boss' && !e.dying),
     nova: feel.bombFx > 0 ? { k: 64 - feel.bombFx, x: feel.bombX, y: feel.bombY, shake: 10 * 0.88 ** (64 - feel.bombFx) * shakeK() } : null, /* (the Nova: frames since, where on the screen; the shake as in Settings) */
@@ -197,7 +197,7 @@ B.plan = () => { const S = run.sortie; return S && S.plan ? { plan: S.plan, plan
 const LAYOUT = { boss: { x: 0, y: 0, s: 512, n: 1, cols: 1 }, big: { x: 512, y: 0, s: 128, n: 16, cols: 4 }, small: { x: 512, y: 512, s: 64, n: 64, cols: 8 } };
 B.LAYOUT = LAYOUT;
 let nid = 0;
-const MODELLED = new Set(['ship', 'fortress', 'railgun', 'castle', 'train']); /* (the bosses that are models in the 3D page) */
+const MODELLED = new Set(['ship', 'fortress', 'railgun', 'castle', 'train', 'skyfort']); /* (the bosses that are models in the 3D page) */
 B.drawAtlas = A => {
   const keep = ctx, keepW = W; ctx = A; W = VF.on ? VF.W : W;
   A.setTransform(1, 0, 0, 1, 0, 0); A.clearRect(0, 0, A.canvas.width, A.canvas.height); A.imageSmoothingEnabled = false;
@@ -219,10 +219,10 @@ B.drawAtlas = A => {
       /* the flagship's turrets and AA guns are 3D mounts in the 3D page: left out of its art (their places and aims go out in bp) */
       const hid = boss && e.kind === 'ship' ? e.parts.filter(p => (p.k === 'main' || p.k === 'aa') && !p.off) : [];
       for (const p of hid) p.off = true;
-      try { if (boss) { if (e.kind !== 'fortress' && e.kind !== 'railgun' && e.kind !== 'castle' && e.kind !== 'train') drawBoss(e); /* (the Sand Colossus, the Night Hammer, Ravenhold and the Winter Wolf are models whole: no art) */ } else drawEnemy(e); } catch (err) { if (B.warn.length < 20) B.warn.push(e.type + ': ' + err.message); }
+      try { if (boss) { if (!MODELLED.has(e.kind) || e.kind === 'ship') drawBoss(e); /* (every other modelled boss is a model whole: no art) */ } else if (!RAVENS.has(e.type) && e.type !== 'wing') drawEnemy(e); /* (the Ravens' prototypes and the Shadow Wing are models whole too) */ } catch (err) { if (B.warn.length < 20) B.warn.push(e.type + ': ' + err.message); }
       for (const p of hid) p.off = false;
       A.restore();
-      out.push({ id: e.__fv, type: e.type, x: e.x, y: e.y, wy: e.y - world.scroll, sx, sy, s, boss, ground: !!e.ground, surface: !!e.surface, air: boss ? !!e.air && e.phase !== 'parked' && e.phase !== 'spool' : !e.ground && !e.surface, dying: !!e.dying, hw: e.hw, hh: e.hh, hd, onCv: e.type === 'cgun' ? 'gun' : e.type === 'cparked' || e.type === 'cfighter' ? 'deck' : null, cvAir: e.type === 'cfighter' ? e.air || 0 : 0, ga: e.ga || 0, cd: e.cd || 0, hit: e.hit || 0, plane: planeOf(e), h: headOf(e), bank: e.bank || 0, k: e.k || 1, crash: e.crash ? (e.ct || 0) : -1, tank: tankOf(e), hunt: e.hunt ? e.hunt.aim : -1, car: carOf(e), up: !!e.up, ang: e.ang || 0, hdT: e.hd || 0, ta: e.ta === undefined ? e.hd || 0 : e.ta, moving: !!e.moving, turDead: !!e.turDead, rv: RVS.has(e.type) ? e.type : null, kind: boss ? e.kind : null, fort: boss && e.kind === 'fortress' ? fortOf(e) : null, rail: boss && e.kind === 'railgun' ? railOf(e) : null, cas: boss && e.kind === 'castle' ? castleOf(e) : null, wolf: boss && e.kind === 'train' ? wolfOf(e) : null, esc: e.escape || 0, yard: e.type === 'cgate' ? 'gate' : e.type === 'proto' && !isMoth(e) ? 'proto' : e.type === 'bldg' && HOUSES.has(e.bk) ? e.bk : null, lit: e.type === 'flare' && !e.dead && e.r > 1 ? [e.r, e.caught > 0] : null, bp: model ? e.parts.filter(p => e.kind !== 'ship' || p.k === 'main' || p.k === 'aa').map(p => ({ k: p.mortar ? 'mortar' : p.k, x: p.bx === undefined ? p.ox : p.bx, y: p.by === undefined ? p.oy : p.by, a: p.ang || 0, dead: !!p.dead, hit: p.hit > 0, off: !!p.off })) : null, core: boss && e.kind === 'ship' ? coreOf(e) : null, men: boss && e.kind === 'ship' && e.crew ? e.crew.map(c => [c.ox, c.oy]) : null, boat: BOATS.has(e.type) ? e.type : null, bh: (e.rv || e.sail) && e.hd !== undefined ? e.hd : PI / 2, dv: e.dive ? { a: e.dive.a, p: e.dive.p, r: e.dive.r, g: e.dive.g } : null, z: planeOf(e) || e.type === 'wing' ? heightOf(e) : 0, evade: e.liftV || 0, tb: e.tb || 0, st: e.st || '', stT: e.stT || 0, mother: !!e.mother, def: defOf(e), gas: e.gas ? e.gas.slice() : null, rc: e.rc ? (Array.isArray(e.rc) ? e.rc.slice() : e.rc) : 0, rot: e.rot || 0, ba: e.ba === undefined ? PI / 2 : e.ba, off: !!(e.off && e.off > 60), empty: !!e.empty, rocket: !!e.rocket });
+      out.push({ id: e.__fv, type: e.type, x: e.x, y: e.y, wy: e.y - world.scroll, sx, sy, s, boss, ground: !!e.ground, surface: !!e.surface, air: boss ? !!e.air && e.phase !== 'parked' && e.phase !== 'spool' : !e.ground && !e.surface, dying: !!e.dying, hw: e.hw, hh: e.hh, hd, onCv: e.type === 'cgun' ? 'gun' : e.type === 'cparked' || e.type === 'cfighter' ? 'deck' : null, cvAir: e.type === 'cfighter' ? e.air || 0 : 0, ga: e.ga || 0, cd: e.cd || 0, hit: e.hit || 0, plane: planeOf(e), h: headOf(e), bank: e.bank || 0, k: e.k || 1, crash: e.crash ? (e.ct || 0) : -1, tank: tankOf(e), hunt: e.hunt ? e.hunt.aim : -1, car: carOf(e), up: !!e.up, ang: e.ang || 0, hdT: e.hd || 0, ta: e.ta === undefined ? e.hd || 0 : e.ta, moving: !!e.moving, turDead: !!e.turDead, rv: RVS.has(e.type) ? e.type : null, kind: boss ? e.kind : null, fort: boss && e.kind === 'fortress' ? fortOf(e) : null, rail: boss && e.kind === 'railgun' ? railOf(e) : null, cas: boss && e.kind === 'castle' ? castleOf(e) : null, wolf: boss && e.kind === 'train' ? wolfOf(e) : null, sky: boss && e.kind === 'skyfort' ? skyOf(e) : null, esc: e.escape || 0, raven: RAVENS.has(e.type) ? ravenOf(e) : null, wing: e.type === 'wing' ? wingOf(e) : null, yard: e.type === 'cgate' ? 'gate'  : e.type === 'bldg' && HOUSES.has(e.bk) ? e.bk : null, lit: e.type === 'flare' && !e.dead && e.r > 1 ? [e.r, e.caught > 0] : null, bp: model ? e.parts.filter(p => e.kind !== 'ship' || p.k === 'main' || p.k === 'aa').map(p => ({ k: p.mortar ? 'mortar' : p.k, x: p.box !== undefined ? p.box : p.bx === undefined ? p.ox : p.bx, y: p.boy !== undefined ? p.boy : p.by === undefined ? p.oy : p.by, a: p.ang || 0, dead: !!p.dead, hit: p.hit > 0, off: !!p.off })) : null, core: boss && e.kind === 'ship' ? coreOf(e) : null, men: boss && e.kind === 'ship' && e.crew ? e.crew.map(c => [c.ox, c.oy]) : null, boat: BOATS.has(e.type) ? e.type : null, bh: (e.rv || e.sail) && e.hd !== undefined ? e.hd : PI / 2, dv: e.dive ? { a: e.dive.a, p: e.dive.p, r: e.dive.r, g: e.dive.g } : null, z: planeOf(e) || e.type === 'wing' ? heightOf(e) : 0, evade: e.liftV || 0, tb: e.tb || 0, st: e.st || '', stT: e.stT || 0, mother: !!e.mother, def: defOf(e), gas: e.gas ? e.gas.slice() : null, rc: e.rc ? (Array.isArray(e.rc) ? e.rc.slice() : e.rc) : 0, rot: e.rot || 0, ba: e.ba === undefined ? PI / 2 : e.ba, off: !!(e.off && e.off > 60), empty: !!e.empty, rocket: !!e.rocket });
     }
   } finally { ctx = keep; W = keepW; }
   return out;
@@ -236,7 +236,6 @@ try {
   const m0 = src.indexOf("for (const it of world.items) if (it.kind === 'M' || it.kind === 'A') drawMedal(it);");
   if (a < 0 || b0 < 0 || m0 < 0) throw new Error('renderMain has changed: the overlay cut is not found');
   let body = src.slice(m0, a) + src.slice(a, b0 + "for (const it of world.items) if (it.kind !== 'M' && it.kind !== 'A') drawItem(it);".length);
-  body = body.replace('drawVeil();', '');
   for (const f of ['drawStorm(); drawGust2();', 'drawP2();', 'drawPlayer();', "drawParts('a');", 'drawHitbox();', 'drawHiClouds();', 'drawDust();']) body = body.split(f).join('');
   overlayFn = eval('(function () {' + body + '\n})');
 } catch (err) { B.warn.push('overlay: ' + err.message); }
@@ -245,7 +244,7 @@ B.drawOverlay = (A, ox, oy) => {
   const keep = ctx, keepW = W; ctx = A; W = VF.on ? VF.W : W;
   try { A.save(); A.setTransform(1, 0, 0, 1, ox, oy); A.imageSmoothingEnabled = false; overlayFn(); if (app.state === 'over') drawFlyby(); /* (game over: the wreck's orb, the squadron) */ }
   catch (err) { if (B.warn.length < 20) B.warn.push('overlay: ' + err.message); }
-  try { huntMarks(A); fortMarks(A); hammerMarks(A); } finally { A.restore(); ctx = keep; W = keepW; }
+  try { huntMarks(A); fortMarks(A); hammerMarks(A); skyMarks(A); for (const e of world.enemies) if (e.type === 'protoDuel' && isMoth(e) && !e.dead && !e.dying) drawDustTell(e); /* (the Moth's warning: the rings and the cones' dotted edges) */ } finally { A.restore(); ctx = keep; W = keepW; }
 };
 /* the showroom (main.js ?showroom): the level's boss, spawned by the game's own spawnBoss and drawn by drawBoss into slot (sx, sy, s) of
    the 3D page's atlas, then taken out of the run again (nothing steps it) */
@@ -256,6 +255,12 @@ const fortOf = e => { const c = e.parts.find(p => p.k === 'core'); return { hp: 
    searchlights' pools on the screen: [x, y, has it caught the ship], null while off (the game lights them one after the other as the fight starts) */
 const railOf = e => { const c = e.parts.find(p => p.k === 'core'); return { hp: c.dead ? 0 : c.hp / c.maxhp, heat: c.dead ? 0 : e.hb ? Math.min(1, e.hb.t / 120) : e.chargeT > 0 ? 1 - e.chargeT / 75 : 0, blow: !!e.hb, lock: e.lock ? e.lock.t : -1,
   spots: e.parts.filter(p => p.k === 'light').map(p => p.dead || e.dying || p.sx === undefined || e.lightT === undefined || e.lightT <= (p.ox < 0 ? 1 : 25) ? null : [p.sx, p.sy - world.scroll, p.caught > 0]) }; };
+/* the Black Fortress: its phase (parked, spool, lift, fight) and how long it has been in it, its size on the screen (up: 0 on the pad, 1 in the air), its lean, how far its bay is open (by the bay's own clock),
+   what its core does (charge 0 to 1, fire, stunned), how long it has been dying and since when it is in two */
+const skyOf = e => { const c = e.parts.find(p => p.k === 'core'), b = e.parts.find(p => p.k === 'bay'), T = Math.round(Math.max(270, 330 - run.loop * 30) * fireSlow()), F = e.fl, s = (e.scale || 1) / skySmall(); return { ph: e.phase || 'fight', pt: e.pt || 0, size: (e.scale || 1) * (e.sag || 1), up: Math.max(0, (s - 0.72) / 0.28), tilt: e.tilt || 0,
+  bay: b.dead || e.phase !== 'fight' ? 0 : Math.max(b.cd < 24 ? 1 - b.cd / 24 : 0, b.cd > T - 40 ? (b.cd - T + 40) / 40 : 0), hp: c.dead ? 0 : c.hp / c.maxhp, hit: c.hit > 0, charge: F && F.ph === 'charge' ? F.t / FL_CHARGE : 0, fire: !!F && F.ph === 'fire', aim: F && F.a !== undefined ? F.a : PI / 2, stun: e.stun > 0, lance: e.ln ? e.ln.ph : '', die: e.dying ? 340 - e.dying : -1, split: e.split === undefined ? -1 : e.split }; };
+B.sky = () => ({ id: -1, kind: 'skyfort', hd: 0, x: W / 2, wy: 0, dying: false, sky: { ph: 'fight', pt: 0, size: 1, up: 1, tilt: 0, bay: 0, hp: 1, hit: false, charge: 0, fire: false, aim: PI / 2, stun: false, lance: '', die: -1, split: -1 },
+  bp: [...BOSS.skyfort.parts, { k: 'lance', ox: -LANCE.podX, oy: LANCE.podY }, { k: 'lance', ox: LANCE.podX, oy: LANCE.podY }].map(p => ({ k: p.k, x: p.ox, y: p.oy, a: PI / 2, dead: false, hit: false, off: p.k === 'lance' })) });
 B.hammer = () => ({ id: -1, kind: 'railgun', hd: 0, x: W / 2, wy: 0, rail: { hp: 1, heat: 0, blow: false, lock: -1, spots: [null, null] }, bp: BOSS.railgun.parts.map(p => ({ k: p.k, x: p.ox, y: p.oy, a: PI / 2, dead: false, hit: false, off: false })) });
 /* the Winter Wolf: its two trains, for each its four cars, the locomotive first ([x, y from the boss's middle, the way it is turned]), its guns (at: the part's number, the car it stands on, where in the car's own
    frame), how much of its core is left, that core's countdown to its next shot (it fires as this jumps up), its Wolf Pack (pack: its frames, the rockets gone) and its avalanche mortar winding up (av) */
@@ -263,6 +268,24 @@ const wolfTrain = (e, t, ti) => { const f = t.flip ? -1 : 1, vcs = YARD_CARS.map
   return { on: !!t.on, dead: !!t.dead, white: !!t.flip, ready: !!t.ready, core, hp: c.dead ? 0 : c.hp / c.maxhp, cd: c.cd, pack: t.pack ? [t.pack.t, t.pack.n] : null, av: !!t.av, cars: vcs.map(v => { const P = yardPose(t, t.y + v); return [P.x - e.x, t.y + v - e.y, P.a + (t.flip ? PI : 0)]; }),
     guns: e.parts.flatMap((p, i) => { if (p.tr !== ti || p.k === 'core') return []; const n = vcs.reduce((b, o, j) => Math.abs(o - p.ly) < Math.abs(vcs[b] - p.ly) ? j : b, 0); return [{ at: i, car: n, x: f * p.lx, z: f * (p.ly - vcs[n]) }]; }) }; };
 const wolfOf = e => e.trains ? e.trains.map((t, i) => wolfTrain(e, t, i)) : [];
+/* the Ravens' prototypes: which hull (moth: The Moth), where (pad, fly: past from behind, duel), its phase, its engines (flare: 0 to 1 through a lunge; blink: just before it),
+   mouth: 0 to 1 as it winds up its nose's salvo or a rocket and just after, by the game's own clock; how much of it is left, whether it is breaking off, the frames of its fall; the dust: 0 at rest, up to 1 as the rings warn, 2 while they spray. The dust itself: [x, world y, age], and how long a puff lasts */
+/* the Shadow Wing: which of its six ships; whether it is still coming in or leaves; what it winds up (tell: 0 to 1, the guns that will fire and their colour) or fires; which guns fired in the last frames (kicks: [the
+   muzzle, frames ago]); where the ship is, seen from it; how long it has been dying */
+const wingOf = e => { const v = e.v === undefined ? 0 : e.v, V = WING_V[v], name = V.seq[e.si || 0], t = player && !player.dead ? player : { x: e.x, y: e.y + 100 }; if (e.__k) e.__k = e.__k.filter(k => gf - k[1] < 14);
+  return { v, mt: e.mt || 0, y: e.y, leave: !!e.leaving, name, fire: e.ph === 2, st: e.st || 0, tell: e.ph === 1 ? Math.min(1, e.st / WING_TELL[name]) : 0, col: WING_COL[name], at: e.ph === 1 ? wingGuns(V, name).map(String) : [], kicks: (e.__k || []).map(k => [k[0], gf - k[1]]), aim: Math.atan2(t.y - e.y - 1, t.x - e.x), hp: Math.max(0, e.hp / e.maxhp), die: e.dying ? 90 - e.dying : -1 }; };
+{ const real = wingShot; wingShot = function (e, m) { (e.__k || (e.__k = [])).push([String(m), gf]); return real.apply(this, arguments); }; }
+B.WING_V = WING_V;
+B.wing = v => ({ id: -1, x: W / 2, wy: 0, hit: 0, wing: { v, mt: 99, y: 70, leave: false, name: 'burst', fire: false, st: 0, tell: 0, col: '#ffd24a', at: [], kicks: [], aim: PI / 2, hp: 1, die: -1 } });
+const RAVENS = new Set(['proto', 'protoFly', 'protoDuel']);
+const mouthOf = e => { if (e.type !== 'protoDuel' || !e.t2 || e.t2 < 110 || e.dying || e.flee) return 0; const k = e.t2 - 110, at = (P, t) => { const q = ((k - t) % P + P) % P; return q < 14 ? 1 : q > P - 26 ? (q - P + 26) / 26 : 0; };
+  return Math.max(at(Math.round(210 * fireSlow() * (e.weak ? 1.5 : 1)), 120), e.ph >= 1 && !e.castle && !e.weak ? at(Math.round(300 * fireSlow()), 200) : 0, e.flare > 0.3 ? 1 : 0); };
+const ravenOf = e => { const d = e.dd; return { mouth: isMoth(e) ? 0 : mouthOf(e), moth: isMoth(e), at: e.type === 'proto' ? 'pad' : e.type === 'protoFly' ? 'fly' : 'duel', t: e.t2 || 0, ph: e.ph || 0, flare: e.flare || 0, blink: !!e.blink, weak: !!e.weak || (e.type === 'proto' && e.dmg > 0), hp: e.maxhp ? Math.max(0, e.hp / e.maxhp) : 1, flee: !!e.flee, die: e.dying ? 90 - e.dying : -1, dust: !d || d.s === 'wait' ? 0 : d.s === 'tel' ? 1 - d.t / DUST.tel : 2 }; };
+B.dust = () => (world.dust || []).map(d => [d.x, d.y - world.scroll, d.age]); B.DUST = { life: DUST.life, ring: DUST.ring };
+B.moth = () => ({ id: -1, x: W / 2, wy: 0, hit: 0, esc: 0, raven: { moth: true, at: 'duel', t: 999, ph: 0, flare: 0, blink: false, weak: false, hp: 1, flee: false, die: -1, dust: 0 } });
+B.loops = () => run.loops | 0;
+B.raven = () => { const e = B.moth(); e.raven.moth = false; e.raven.mouth = 0; return e; };
+for (const k of ['spawnProtoDuel', 'spawnProtoFly']) { const real = eval(k), f = function () { const had = new Set(world.enemies), r = real.apply(this, arguments); for (const e of world.enemies) if (!had.has(e) && RAVENS.has(e.type)) e.x = AX(e.x); return r; }; if (k === 'spawnProtoDuel') spawnProtoDuel = f; else spawnProtoFly = f; } /* (into the middle of the wide world) */
 B.snowy = () => !!(run.sortie && run.sortie.climate === 'winter');
 B.wolf = () => { const e = { x: W / 2, y: H / 2, parts: [] }, e0 = { x: W / 2, y: H / 2, maxhp: 1, parts: BOSS.train.parts.map(p => Object.assign({ maxhp: p.hp }, p)) }; e.parts = e0.parts; yardInit(e); e.trains.forEach((t, i) => { t.on = true; t.x = W / 2 + (i ? 22 : -22); t.y = H / 2 + 73; });
   return { id: -1, kind: 'train', x: e.x, wy: 0, hd: 0, wolf: wolfOf(e), bp: e.parts.map(p => ({ k: p.mortar ? 'mortar' : p.k, x: 0, y: 0, a: PI / 2, dead: false, hit: false, off: false })) }; };
@@ -373,6 +396,11 @@ function fortMarks(A) {
     for (const lat of [-5, 1, 7]) { const ox = e.x + p.ox + c * 40 + s * lat, oy = e.y + p.oy + s * 40 - c * lat, dot = (r, col) => { A.fillStyle = col; A.beginPath(); A.arc(ox, oy, r, 0, TAU); A.fill(); };
       A.fillStyle = (gf >> 1) & 1 ? '#ff5a3a' : '#ffd08a'; for (let d = 6; d < 240; d += 5) A.fillRect(Math.round(ox + c * d) - 1, Math.round(oy + s * d) - 1, 2, 2);
       A.globalAlpha = 0.35 + 0.3 * f; dot(3 + f * 3, '#ff6a1a'); A.globalAlpha = 1; dot(1 + f * 2, f > 0.7 && (gf & 2) ? '#ffffff' : '#ffd060'); } }
+}
+/* the Black Fortress's beams, as the game draws them: the fire laser with its ring and warning line, the lances (their pods are models) */
+function skyMarks(A) {
+  for (const e of world.enemies) { if (e.type !== 'boss' || e.kind !== 'skyfort' || e.dying || e.phase !== 'fight') continue;
+    A.save(); try { drawSkyLaser(e); if (e.ln && e.parts.some(p => p.k === 'lance' && !p.off)) { const pod = drawLancePod; drawLancePod = () => {}; try { drawSkyLance(e); } finally { drawLancePod = pod; } } } finally { A.restore(); } }
 }
 /* the Night Hammer winding up its shell: the game's aim line from the muzzle (BOSS_LOOKS.railgun draws it with the art); in the first loop its rockets and their red areas */
 function hammerMarks(A) {

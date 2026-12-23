@@ -1,6 +1,19 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D: the Shadow Wing, the mini boss in the middle of every level, is a 3D model, a different ship on each level as in the game: bare grey, DUST, NIGHT, IRON, FROST and EMBER. A flying wing with
+  narrow red eyes; every gun sits where its shots start, glows before it fires and kicks back; it dives in from above, climbs away when its time is up, and shot down it falls burning and leaves a wreck. All six are in the
+  showroom.
+- Feuervogel 3D: the Black Fortress, level 6's boss, is a 3D model, twice the size of the Raven Prototype it was built after: near-black steel, a blood-red wing edge, feathers of steel and crystal, a great
+  caught orb on its back that feeds four engines. It stands on its wheels on the landing pad, lifts off and folds them. An engine shot out goes dark with its orb, and the ship leans to that side; the beak
+  opens round the violet core as it charges the fire laser; with the last engine gone the great orb turns violet. Beaten, it breaks along the keel and both halves fall burning. In the showroom too.
+- Feuervogel 3D: the Raven Prototype, the ship on Ravenhold's pad that comes back in level 6 before the Black Fortress, is a detailed 3D model: a German heavy bomber that runs on power orbs the Ravens
+  caught. A great orb sits in iron claws on its back, conduits glow from it to the engines, crystal feathers stand between the steel ones, and its glazed nose opens its mandibles to fire. It leaves its
+  steps and fuel cart behind when it takes off. An earlier look, bare steel without orbs, stays: `?raven=steel`. Both are in the showroom.
+- Feuervogel 3D: The Moth, the Ravens' second prototype, is a 3D model: a bomber built like a death's-head moth, with a skull on its back, feathered feelers, beating wings and four engines under them.
+  The gold-ringed eyespots open and glow as it winds up its dust. It dives in from above, banks, turns about to break off, and shot down it falls burning and leaves a wreck. The first prototype is a
+  model in the air too. New in the showroom, and in the menu (Level, "Second loop", or `?loop=2`): the Campaign's second loop, where The Moth flies in levels 4, 5 and 6.
+- Feuervogel 3D: the Moth's dust and the dirty view after a hit were not drawn; now they are. The Ravens' duel is fought over the middle of the wide world, not at its left edge.
 - Feuervogel 3D: level 5's boss, the Winter Wolf, is a 3D model: two armoured trains, Alpha a grey wolf and Omega a white one. The locomotive is the head: ears laid back, ice-blue eyes that turn red
   when it is angry, the core burning in its forehead, the snow plough for a lower jaw; the last car ends in a tail. It throws its head back and howls before the Wolf Pack, whose six rockets leave
   the rack one by one, and spits fire as its core fires. A beaten train stays on its rails as a burnt wreck. The fight is unchanged (`demos/threejs/models-wolf.js`, `tests/threejs-wolf.mjs`; in the
