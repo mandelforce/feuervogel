@@ -1,7 +1,7 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
-- Feuervogel 3D: the soldiers are 3D models, made to be read when tiny: they march in step, run from a blast with their arms in the air, hand shells to the guns, carry crates, fight fires and wave a white flag. Men
+- Feuervogel 3D: the soldiers are 3D models, made to be read when tiny (riflemen and machine gunners in blotched camouflage and steel helmets, the gunners with belts of brass cartridges): they march in step, run from a blast with their arms in the air, hand shells to the guns, carry crates, fight fires and wave a white flag. Men
   thrown by a blast, the dead and the parachutists, whom the 3D version did not show at all, are there too. All of them together take a few draws, where each took three before.
 - Feuervogel 3D: the Talons, the escort drones, are there to be seen: until now only their shots were. Each is a small steel claw with crystal edges round a violet gem, in the ship's look. One picked up swoops in
   from above and docks; they fly just above the wing, follow its roll, spread and fold their claws and snap them with every shot. The Talon to pick up is the same model.

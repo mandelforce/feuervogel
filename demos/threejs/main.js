@@ -248,7 +248,7 @@ function resetGround() {
   for (const k of [...chunks.keys()]) dropChunk(k);
   raw.clear(); job = null;
   for (const o of [...playRoot.children]) playRoot.remove(o);
-  cards.clear(); boss3 = fort3 = rail3 = castle3 = wolf3 = sky3 = null; casU.value.set(0, 0, 0); yards.clear(); ravens.clear(); swings.clear(); smalls.clear(); talons.length = 0; talonItems.clear(); troopMen.clear(); troopFell.clear(); docks.length = 0; dustP.clear(); spotsOff(); clouds.length = 0; wakes.clear(); fire.clear(); smoke.clear();
+  cards.clear(); boss3 = fort3 = rail3 = castle3 = wolf3 = sky3 = null; casU.value.set(0, 0, 0); yards.clear(); ravens.clear(); swings.clear(); smalls.clear(); talons.length = 0; talonItems.clear(); troopMen.clear(); troopFell.clear(); troopKind.clear(); docks.length = 0; dustP.clear(); spotsOff(); clouds.length = 0; wakes.clear(); fire.clear(); smoke.clear();
   if (ship) playRoot.add(ship);
   if (carrier3) { carrier3.grp.visible = false; playRoot.add(carrier3.grp); } /* (built once, kept for the next level 1) */
   cvGuns.clear(); planes.clear(); tanks.clear(); trains.clear(); boats.clear(); defs.clear(); rvs.clear(); wrecks.length = 0;
@@ -1074,27 +1074,35 @@ const MAN = +qs.get('men') || 0.65; /* (a man's size against his model: beside t
 const TROOPS = 96, troopMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, emissive: 0xffffff, emissiveIntensity: 0 }), troopMen = new Map(), troopFell = new Map(); let troop3 = null;
 troopMat.onBeforeCompile = q => { q.fragmentShader = q.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= vColor.rgb;'); }; troopMat.customProgramCacheKey = () => 'troop';
 const tM = new THREE.Matrix4(), tP = new THREE.Matrix4(), tQ = new THREE.Matrix4(), tE = new THREE.Euler(0, 0, 0, 'YXZ');
-const TROOP_LOOK = TROOP_LOOKS.includes(qs.get('troops')) ? qs.get('troops') : 'allied'; /* (?troops=: the trials for the Raven clan's men) */
+const TROOP_LOOK = TROOP_LOOKS.includes(qs.get('troops')) ? qs.get('troops') : 'axis'; /* (?troops=allied: the other side's green) */
 function troopBuild(look = TROOP_LOOK) {
   const grp = new THREE.Group(), parts = {};
   for (const [k, g] of Object.entries(troopKit(look))) { const m = new THREE.InstancedMesh(g, troopMat, k === 'leg' ? TROOPS * 2 : TROOPS); m.count = 0; m.visible = false; m.castShadow = true; m.frustumCulled = false; grp.add(m); parts[k] = m; }
   return { grp, parts };
 }
 /* one man into the parts: place, turn (yaw), lean (forward), roll, his legs' and arms' swing, what is in his arms; c: turned about his middle, not his feet */
-function troopPut(T, { x, y, z, yaw = 0, lean = 0, roll = 0, legs = 0, splay = 0, arms = 'rifle', swing = 0, flag, c = 0 }) {
+function troopPut(T, { x, y, z, yaw = 0, lean = 0, roll = 0, legs = 0, splay = 0, arms = 'rifle', swing = 0, flag, c = 0, mg = false }) {
+  if (T.parts.man.count + (T.parts.man2 ? T.parts.man2.count : 0) >= TROOPS) return;
   const P = T.parts, put = (k, m) => { const q = P[k]; if (q.count < q.instanceMatrix.count) q.setMatrixAt(q.count++, m); }, sub = (a, b, d, rx, rz = 0) => tQ.copy(tM).multiply(tP.makeRotationFromEuler(tE.set(rx, 0, rz)).setPosition(a, b, d));
   tM.makeRotationFromEuler(tE.set(lean, yaw, roll)).setPosition(x, y, z); tM.multiply(tP.makeScale(MAN, MAN, MAN)); if (c) tM.multiply(tP.makeTranslation(0, -c, 0));
-  put('man', tM); put('leg', sub(HIP[0], HIP[1], 0, legs, splay)); put('leg', sub(-HIP[0], HIP[1], 0, -legs, -splay)); put(arms, sub(0, SHOULDER, 0, swing)); if (flag !== undefined) put('flag', sub(4.2, SHOULDER + 1.5, 0.6, 0.35, flag));
+  put(mg && P.man2 ? 'man2' : 'man', tM); put('leg', sub(HIP[0], HIP[1], 0, legs, splay)); put('leg', sub(-HIP[0], HIP[1], 0, -legs, -splay)); put(mg && P.mg && arms === 'rifle' ? 'mg' : arms, sub(0, SHOULDER, 0, swing)); if (flag !== undefined) put('flag', sub(4.2, SHOULDER + 1.5, 0.6, 0.35, flag));
 }
 const troopClear = T => { for (const q of Object.values(T.parts)) q.count = 0; }, troopSend = T => { for (const q of Object.values(T.parts)) { q.visible = q.count > 0; if (q.visible) q.instanceMatrix.needsUpdate = true; } };
+/* which of them are machine gunners: every other one. A man stays what he is: thrown, dead or landed he is a new thing to the game, so he takes over from the one who has just gone from there */
+const troopKind = new Map();
+function troopKinds(lists) {
+  const all = lists.flat(), here = new Set(all.map(e => e.id)), gone = [...troopKind].filter(([id]) => !here.has(id));
+  for (const e of all) { let k = troopKind.get(e.id); if (!k) { let b = -1, bd = 20; gone.forEach(([, g], i) => { const d = g ? Math.hypot(g.x - e.x, g.wy - e.wy) : 99; if (d < bd) { bd = d; b = i; } }); k = { mg: b < 0 ? e.id % 2 === 0 : gone[b][1].mg }; if (b >= 0) gone[b][1] = null; troopKind.set(e.id, k); } k.x = e.x; k.wy = e.wy; e.mg = k.mg; }
+  for (const id of troopKind.keys()) if (!here.has(id)) troopKind.delete(id);
+}
 function troopsFrame() {
   const L = B.troops(), gf = info.gf, T = troop3 || (troop3 = troopBuild()), seen = new Set(); if (T.grp.parent !== playRoot) playRoot.add(T.grp);
-  troopClear(T); troopMat.emissiveIntensity = lvNight ? 0.5 : 0.12; const ground = (x, wy) => Math.max(hAt(x, wy), 0.3);
+  troopKinds([L.men, L.thrown, L.chutes, L.dead]); troopClear(T); troopMat.emissiveIntensity = lvNight ? 0.5 : 0.12; const ground = (x, wy) => Math.max(hAt(x, wy), 0.3);
   for (const e of L.men) {
     seen.add(e.id); let o = troopMen.get(e.id); if (!o) troopMen.set(e.id, o = { x: e.x, wy: e.wy, h: e.h, way: e.id * 1.7, y: ground(e.x, e.wy), gf });
     const n = clamp(gf - o.gf, 0, 8), d = Math.hypot(e.x - o.x, e.wy - o.wy), dh = Math.atan2(Math.sin(e.h - o.h), Math.cos(e.h - o.h)), t = gf + e.id * 23, run = e.k === 'run', go = run || e.k === 'walk' || e.k === 'march'; o.gf = gf; o.x = e.x; o.wy = e.wy;
     if (d < 12) o.way += d * (run ? 0.42 : 0.5) / MAN; o.h += dh * (1 - 0.75 ** n); o.y = lerp(o.y, ground(e.x, e.wy), 1 - 0.6 ** n);
-    const w = e.k === 'march' ? gf * 0.11 : o.way, legs = go ? Math.sin(w) * (run ? 1 : 0.75) : 0, m = { x: X3(e.x), y: o.y + (go ? Math.abs(Math.cos(w)) * 0.4 : 0), z: e.wy + 1, yaw: Math.PI / 2 - o.h, legs, splay: go ? 0 : 0.2, lean: run ? 0.28 : go ? 0.1 : 0 };
+    const w = e.k === 'march' ? gf * 0.11 : o.way, legs = go ? Math.sin(w) * (run ? 1 : 0.75) : 0, m = { mg: e.mg, x: X3(e.x), y: o.y + (go ? Math.abs(Math.cos(w)) * 0.4 : 0), z: e.wy + 1, yaw: Math.PI / 2 - o.h, legs, splay: go ? 0 : 0.2, lean: run ? 0.28 : go ? 0.1 : 0 };
     if (e.k === 'flag') Object.assign(m, { arms: 'up', swing: 0, yaw: 0, flag: Math.sin(t * 0.16) * 0.5 });
     else if (run) Object.assign(m, { arms: 'up', swing: Math.sin(w * 2) * 0.45, roll: Math.sin(w) * 0.12 });
     else if (e.crate) Object.assign(m, { arms: 'crate', lean: -0.08 });
@@ -1104,12 +1112,12 @@ function troopsFrame() {
     troopPut(T, m);
   }
   for (const id of troopMen.keys()) if (!seen.has(id)) troopMen.delete(id);
-  for (const q of L.thrown) troopPut(T, { x: X3(q.x), y: ground(q.x, q.wy) + 4 + q.z, z: q.wy, yaw: q.id * 2.1, lean: q.a, roll: q.a * 0.3, legs: 0.7, splay: 0.4, arms: 'up', c: 4.5 });
+  for (const q of L.thrown) troopPut(T, { mg: q.mg, x: X3(q.x), y: ground(q.x, q.wy) + 4 + q.z, z: q.wy, yaw: q.id * 2.1, lean: q.a, roll: q.a * 0.3, legs: 0.7, splay: 0.4, arms: 'up', c: 4.5 });
   for (const c of L.chutes) { /* down from the height the planes fly at; the man swings under his canopy */
-    const g = ground(c.x, c.wy), y = lerp(FLY - 8, g, c.f), a = Math.sin(c.t * 0.05 + c.ph) * 0.22, x = X3(c.x), yaw = c.ph; troopPut(T, { x, y, z: c.wy, yaw, roll: a, legs: Math.sin(c.t * (c.torn ? 0.6 : 0.08)) * (c.torn ? 0.9 : 0.3), splay: 0.15, arms: 'up' });
+    const g = ground(c.x, c.wy), y = lerp(FLY - 8, g, c.f), a = Math.sin(c.t * 0.05 + c.ph) * 0.22, x = X3(c.x), yaw = c.ph; troopPut(T, { mg: c.mg, x, y, z: c.wy, yaw, roll: a, legs: Math.sin(c.t * (c.torn ? 0.6 : 0.08)) * (c.torn ? 0.9 : 0.3), splay: 0.15, arms: 'up' });
     const q = T.parts[c.torn ? 'torn' : 'canopy']; if (q.count < TROOPS) q.setMatrixAt(q.count++, tM.makeRotationFromEuler(tE.set(0, yaw, a)).setPosition(x, y, c.wy).multiply(tP.makeScale(MAN, MAN, MAN)).multiply(tP.makeTranslation(0, 14, 0))); }
   const fell = new Set();
-  for (const d of L.dead) { fell.add(d.id); if (!troopFell.has(d.id)) troopFell.set(d.id, gf); const f = clamp((gf - troopFell.get(d.id)) / 9, 0, 1); troopPut(T, { x: X3(d.x), y: ground(d.x, d.wy) + 1.1 * f, z: d.wy, yaw: d.a, lean: -Math.PI / 2 * f * f, legs: 0.25 + d.pv * 0.15, splay: 0.35, arms: 'up', c: 4 * f }); }
+  for (const d of L.dead) { fell.add(d.id); if (!troopFell.has(d.id)) troopFell.set(d.id, gf); const f = clamp((gf - troopFell.get(d.id)) / 9, 0, 1); troopPut(T, { mg: d.mg, x: X3(d.x), y: ground(d.x, d.wy) + 1.1 * f, z: d.wy, yaw: d.a, lean: -Math.PI / 2 * f * f, legs: 0.25 + d.pv * 0.15, splay: 0.35, arms: 'up', c: 4 * f }); }
   for (const id of troopFell.keys()) if (!fell.has(id)) troopFell.delete(id);
   troopSend(T);
 }
@@ -1684,7 +1692,7 @@ function startLevel(n) {
 const WARM = [
   [planeKitFor, K => { const g = new THREE.Group(); g.add(new THREE.Mesh(K.geo, K.mat)); if (K.pg) g.add(new THREE.Mesh(K.pg, propMat)); return g; }, ['fighter', 'fighterL', 'pfeil', 'pfeilL', 'heavy', 'bomber', 'sower']],
   [tankKitFor, K => tankBuild(K).grp, ['tank', 'htank', 'drillG', 'drillS', 'buechseD', 'buechseN']], [trainKitFor, K => trainBuild(K).grp, ['loco', 'locoD', 'boxcar', 'ammocar', 'flatcar', 'tankcar']],
-  [boatKitFor, K => boatBuild(K).grp, Object.keys(BOAT)], [defKitFor, K => defBuild(K).grp, DEF_KEYS], [rvKitFor, K => rvBuild(K).grp, Object.keys(RVS)], [smallKitFor, K => smallBuild(K).grp, Object.keys(SMALL)], [() => 1, () => talonBuild().grp, ['talon']], [() => 1, () => { const T = troopBuild(); troopPut(T, { x: 0, y: 0, z: 0 }); troopSend(T); return T.grp; }, ['troop']]];
+  [boatKitFor, K => boatBuild(K).grp, Object.keys(BOAT)], [defKitFor, K => defBuild(K).grp, DEF_KEYS], [rvKitFor, K => rvBuild(K).grp, Object.keys(RVS)], [smallKitFor, K => smallBuild(K).grp, Object.keys(SMALL)], [() => 1, () => talonBuild().grp, ['talon']], [() => 1, () => { const T = troopBuild(); troopPut(T, { x: 0, y: 0, z: 0 }); troopPut(T, { x: 0, y: 0, z: 0, mg: true }); troopSend(T); return T.grp; }, ['troop']]];
 const puffMat = new THREE.SpriteMaterial({ map: cloudTex, transparent: true, depthWrite: false, fog: false }); /* (kept: a shader goes with the last material that uses it) */
 function warmUp() {
   const g = new THREE.Group(), mats = new Set([...Object.values(M), ...stackMats, cardMat, bossHit, trainHit, propMat, scorchMat, oilMat, stubMat, gunMat, lensMat, lensOff, burntMat, lampMat, novaMat, blinkMat, ...wreckMats, pedMat]);
