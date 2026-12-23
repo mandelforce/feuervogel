@@ -43,7 +43,7 @@ import { castleKit, keepKit, keepGun, gateKit, houseKit, bridgeKit, heightAt, FL
 import { DEF_KEYS, defModel, mountKit, ftruckKit, acarKit, staffKit, motoKit, locoKit, locoDKit, boxcarKit, ammocarKit, flatcarKit } from './models-ground.js';
 import { createHaze } from './haze.js';
 import { createLand, landGeos } from './land.js';
-import { createCanyon, CANYON_LOOKS } from './canyon.js';
+import { createCanyon, CANYON_LOOKS, STYLES } from './canyon.js';
 import { reshape } from './landform.js';
 import { createHud } from './hud.js';
 import { createMenu, gameStyle } from './menu.js';
@@ -68,7 +68,7 @@ const opt = {
   water: qs.get('water') === 'painted' ? 'painted' : 'north', /* (level 1's sea: water.js, or the painted one under a tinted sheet, as every other level has) */
   quality: ['high', 'medium', 'low'].includes(qs.get('quality')) ? qs.get('quality') : 'auto',
   bloom: qs.get('bloom') !== '0', shadows: qs.get('shadows') !== '0', clouds: qs.get('clouds') !== '0',
-  land: qs.get('land') in CANYON_LOOKS ? qs.get('land') : null, /* (?land=red, pale or dusk: the new landscape, a proof on level 2's pass: landform.js, canyon.js) */
+  land: qs.get('land') in CANYON_LOOKS || qs.get('land') === 'journey' ? qs.get('land') : null, style: STYLES.includes(qs.get('style')) ? qs.get('style') : 'relief', /* (?land=journey: five kinds of land one after the other; ?style= how it is drawn) */ /* (?land=red, pale or dusk: the new landscape, a proof on level 2's pass: landform.js, canyon.js) */
   at: Math.max(0, parseInt(qs.get('at') || '0', 10) || 0), /* (?at=3000: start that far along the level) */
   loop: qs.get('loop') === '2' ? 1 : 0, /* (?loop=2: the Campaign's second loop, where The Moth flies) */
   raven: qs.get('raven') === 'steel' ? 'steel' : 'orb', /* (?raven=steel: the Raven Prototype's other look, bare steel without the caught power orbs) */
@@ -412,7 +412,7 @@ function chunkBuildings(p, px) {
 /* level 1's countryside (land.js): trees, hedges, deco, hills, and what the fight leaves on the ground */
 const land = createLand({ W, CH, hash, vnoise, clamp, rnd, hAt, smoke, wall: M.wall, tree: M.tree, chunks, root: () => playRoot, B: () => B, K: () => KK, gf: () => info ? info.gf : 0 });
 /* the new landscape (?land=) */
-const canyon = opt.land ? createCanyon({ W, XPAD, CH, clamp, wall: M.canyon, K: () => KK }, opt.land) : null;
+const canyon = opt.land ? createCanyon({ W, XPAD, CH, clamp, wall: M.canyon, K: () => KK }, opt.land === 'journey' ? 'red' : opt.land, opt.style) : null;
 /* trees: the chunk's own list of the trees it painted, and more where it shows wood with no tree listed (level 1's: land.js) */
 function treesMesh(p, px, c) {
   const wy0 = -p * CH, list = [], occ = new Set(), key = (x, y) => (x >> 3) + ',' + (y >> 3);
@@ -1693,7 +1693,7 @@ function startLevel(n) {
   opt.level = n; opt.paused = false; menu.close(true); hud.reset();
   loadEl.style.display = 'flex'; loadText.textContent = 'BUILDING LEVEL ' + n;
   /* a frame for the message first: building a level's ground holds the page for a moment */
-  setTimeout(() => requestAnimationFrame(() => setTimeout(() => { B.god = opt.god; if (canyon) B.reshape = reshape; B.start(n, opt.loop); if (opt.at) { B.jump(opt.at); opt.at = 0; } onLevel(); keepChunks(99);
+  setTimeout(() => requestAnimationFrame(() => setTimeout(() => { B.god = opt.god; if (canyon) B.reshape = (S, P, K) => reshape(S, P, K, opt.land === 'journey'); B.start(n, opt.loop); if (opt.at) { B.jump(opt.at); opt.at = 0; } onLevel(); keepChunks(99);
     /* (the game's sprites first: a model is made from them, once) */
     const t0 = performance.now(), go = () => { if (opt.level !== n) return; const ok = B.artReady(); if (!ok && performance.now() - t0 < 5000) { setTimeout(go, 20); return; } if (ok) warmUp(); loadEl.style.display = 'none'; }; go(); }, 0)), 30);
 }

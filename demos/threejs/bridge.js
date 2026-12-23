@@ -96,6 +96,7 @@ B.jump = sc => {
 function landGuns() {
   const S = run.sortie, P = S && S.plan; if (!P || !P.land3 || S.planFor !== world.stageBaseP) return; const wy = -34 - world.scroll, used = S.slotUsed || (S.slotUsed = new Set());
   for (let i = 0; i < P.slots.length; i++) { const sl = P.slots[i]; if (!sl.land || used.has(i)) continue; const y = S.planY0 - sl.y; if (y < wy - 48 || y > wy + 12) continue; used.add(i); if (placeOK(sl.x, y, 10)) makeFlak(sl.x, y); }
+  for (const q of P.land3.tanks || []) { if (q.done) continue; const y = S.planY0 - q.y; if (y < wy - 48 || y > wy + 12) continue; q.done = true; if (!placeOK(q.x, y, 2)) continue; if (q.t === 'flak') makeFlak(q.x, y); else world.enemies.push(G(q.t, q.x, y, tankStats({ road: false, hd: PI / 2, v: 0, summit: true }))); } /* (a company waiting on a summit) */
 }
 /* a viaduct shot down (its number in the plan) */
 B.spanDown = i => bridgeDown.has('via' + i);

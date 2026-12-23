@@ -8,9 +8,9 @@ const BASE = (process.env.STARFALL_URL || 'http://localhost:8000/').replace(/\/?
 let pass = 0, fail = 0;
 const check = (name, ok, info) => { if (ok) { pass++; if (VERBOSE) console.log('ok   ' + name + '  ' + JSON.stringify(info)); } else { fail++; console.log('FAIL ' + name + '  ' + JSON.stringify(info)); } };
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), errors = [];
-async function open(q) {
+async function open(q, from = 3040) {
   const page = await browser.newPage({ viewport: { width: 240, height: 420 } }); page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/leaderboard|workers\.dev|Failed to load resource|net::ERR/i.test(m.text())) errors.push(m.text()); });
-  await page.goto(BASE + 'demos/threejs/?level=2&god=1&sound=0&clouds=0&quality=low&at=3040' + q);
+  await page.goto(BASE + 'demos/threejs/?level=2&god=1&sound=0&clouds=0&quality=low&at=' + from + q);
   await page.waitForFunction(() => { const f = window.__fv3; return f && f.info && f.info.state === 'play' && document.getElementById('loading').style.display === 'none'; }, null, { timeout: 90000 }); await page.evaluate(() => { window.__fv3.opt.paused = true; }); return page;
 }
 const tris = () => { const f = window.__fv3; let n = 0, m = 0; for (const c of f.chunks.values()) { n += c.ter.geometry.index.count / 3; m++; } return Math.round(n / m); };
@@ -36,6 +36,16 @@ check('no vehicle stands in the rock or the gorge', r.rock.length === 0, r);
 check('what crosses the gorge stands on a bridge', Object.keys(r.deck).length > 0 && r.low > 2.2, r);
 check('the viaduct loses its middle span when it is shot down', r.spans.join() === 'true,false', r);
 check('a blast burns the plants', r.burnt, r);
+await page.close();
+/* the journey, in each style: its shader builds and draws, the companies on the summits are there and stay up there */
+for (const style of ['relief', 'arcade', 'film', 'poster']) {
+  const pg = await open('&land=journey&style=' + style, 2780); const full = style === 'relief';
+  const j = await pg.evaluate(full => { const f = window.__fv3, sf = document.querySelector('iframe').contentWindow.__sf, P = sf('run.sortie.plan'), y0 = sf('run.sortie.planY0'), T = P.land3.tanks, got = new Set(), o = { want: T.length, steps: 0, low: 99 };
+    while (full && f.info.scroll < 3150 && o.steps < 3000 && f.info.state === 'play') { sf('player.x = W / 2; world.ebul.length = 0; 0'); f.step(1); f.groundWork(); f.groundWork(); o.steps++; if (o.steps % 10) continue;
+      for (const e of sf('world.enemies.filter(e => e.wy !== undefined && e.ground).map(e => ({ t: e.type, x: e.wx, y: e.wy }))')) T.forEach((q, i) => { if (q.t === e.t && Math.hypot(q.x - e.x, y0 - q.y - e.y) < 3 && e.y > -f.info.scroll) { got.add(i); o.low = Math.min(o.low, f.hAt(e.x, e.y)); } }); }
+    for (let i = 0; i < 60; i++) f.groundWork(); f.draw(); o.got = got.size; o.draws = f.renderer.info.render.calls; o.bad = f.renderer.info.programs.filter(p => p.diagnostics && !p.diagnostics.runnable).length; return o; }, full);
+  if (full) check('the tank companies stand on their summits', j.got === j.want && j.want >= 6 && j.low > 20, j); check(`the journey draws in the style ${style}`, j.bad === 0 && j.draws > 20, j); await pg.close();
+}
 check('no page errors', errors.length === 0, errors.slice(0, 5));
 await browser.close();
 console.log(fail ? `${fail} FAILED, ${pass} passed` : `all ${pass} passed`);

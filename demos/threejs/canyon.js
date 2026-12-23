@@ -24,7 +24,11 @@ function noiseTex() {
 }
 const glf = v => { const s = v.toFixed(4); return s; }, vec = h => 'vec3(' + lin(h).map(glf).join(',') + ')', arr = (n, a) => `const float ${n}[${a.length}]=float[${a.length}](${a.map(glf).join(',')});`;
 
-export function createCanyon(c, lookName) {
+/* the styles the same land can be drawn in (?style=): relief, inked edges on lit stone; arcade, drawn in the game's own pixels with few tones; film, painted without a line, cool shadows; poster, flat colours and shaded bands */
+export const STYLES = ['relief', 'arcade', 'film', 'poster'];
+
+export function createCanyon(c, lookName, styleName = 'relief') {
+  const STYLE = Math.max(0, STYLES.indexOf(styleName)), uScene = { value: new THREE.Vector4() }, uRow = { value: 0 };
   const { W, XPAD, CH, clamp } = c, LOOK = CANYON_LOOKS[lookName] || CANYON_LOOKS.red, X3 = x => x - W / 2, noise = noiseTex(), uT = { value: 0 };
   let D = null, F = null, planY0 = 0, plan = null, last = null;
 
@@ -33,61 +37,103 @@ export function createCanyon(c, lookName) {
   function groundMat(tex) {
     const m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.94, metalness: 0, envMapIntensity: 0.35 });
     m.onBeforeCompile = s => {
-      s.uniforms.uN = { value: noise };
+      s.uniforms.uN = { value: noise }; s.uniforms.uT = uT; s.uniforms.uScene = uScene; s.uniforms.uRow = uRow;
       s.vertexShader = 'attribute vec4 aF; attribute vec4 aR;\n' + HEAD + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vF = aF; vR = aR; vXZ = position.xz;');
-      s.fragmentShader = HEAD + `uniform sampler2D uN;
+      s.fragmentShader = HEAD + `uniform sampler2D uN; uniform vec4 uScene; uniform float uRow, uT;
+#define STYLE ${STYLE}
 ${arr('UP', UP)} ${arr('DN', DOWN)}
 const vec3 ROCK[8]=vec3[8](${LOOK.rock.map(vec).join(',')});
-vec3 gN; float gP;
-vec3 layers(float h, float wob){ float t = (h + 44. + wob) * .23; int i = int(mod(floor(t), 8.)); float e = fract(t); vec3 k = ROCK[i]; return k * (e < .12 ? .74 : 1.); }
+vec3 gN; float gP; int gK; /* gK: 0 red rock, 1 salt, 2 the mountain, 3 basalt */
+float rnd2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+/* the middle of the six-sided cell round p (s px across), and how far p is from its edge */
+vec3 hexAt(vec2 p, float s){ vec2 r = vec2(1., 1.7320508) * s, h = r * .5, a = mod(p, r) - h, b = mod(p - h, r) - h, g = dot(a, a) < dot(b, b) ? a : b; vec2 q = abs(g); return vec3(p - g, s * .5 - max(q.x, dot(q, vec2(.5, .8660254)))); }
+vec3 tint(vec3 k){ float l = dot(k, vec3(.35, .55, .1));
+  if (gK == 1) return mix(vec3(.62, .47, .29), vec3(.95, .84, .62), smoothstep(.03, .4, l));
+  if (gK == 2) return mix(k, l * vec3(1.75, 1.2, .55), .72);
+  if (gK == 3) return l * vec3(.62, .60, .48) + .008;
+  return k; }
+vec3 layers(float h, float wob){ float t = (h + 74. + wob) * .23; int i = int(mod(floor(t), 8.)); float e = fract(t); vec3 k = tint(ROCK[i]); if (STYLE == 3) return mix(tint(ROCK[0]), tint(ROCK[4]), .5 + .5 * sin(floor(t * .5) * 2.1)); return STYLE == 2 ? mix(k, tint(ROCK[int(mod(floor(t) + 1., 8.))]), smoothstep(.55, 1., e)) : k * (e < .12 ? .74 : 1.); }
 vec3 ground(vec3 painted){
-  vec3 n1 = texture2D(uN, vXZ / 230.).rgb, n2 = texture2D(uN, vXZ / 61.).rgb;
-  float f = vF.x, g = max(length(vF.yz), .004), a = abs(f), up = step(0., f), R = mix(${glf(DROP)}, ${glf(RISER)}, up), fr, h, slope = 0.; int i = int(min(floor(a), ${glf(UP.length - 2)}));
-  fr = a - float(i); if (f < 0.) i = min(i, ${DOWN.length - 2});
-  float h0 = f < 0. ? DN[i] : UP[i], h1 = f < 0. ? DN[i + 1] : UP[i + 1], t = clamp(fr / R, 0., 1.); h = mix(h0, h1, t);
+  vec2 XZ = vXZ; vec4 A = vF, B = vR; if (STYLE == 1) { XZ = floor(vXZ * .5) * 2. + 1.; vec2 o = XZ - vXZ; A.x += dot(vF.yz, o); if (vF.x > .012) A.x = max(A.x, .013); if (vF.x < -.012) A.x = min(A.x, -.013); if (abs(vF.x) <= .012) A.x = 0.; B.x += o.x; B.y += o.x; }
+  vec3 n1 = texture2D(uN, XZ / 230.).rgb, n2 = texture2D(uN, XZ / 61.).rgb; float row = uRow - XZ.y + (n1.r - .5) * 44.;
+  gK = uScene.w <= 0. ? 0 : row < uScene.x ? 1 : row < uScene.y ? 2 : row < uScene.z ? 0 : row < uScene.w ? 3 : 0;
+  vec3 INKC = STYLE == 2 ? tint(ROCK[0]) * .55 : STYLE == 3 ? vec3(.05, .035, .06) * vec3(1., .9, .6) : ${vec(LOOK.ink)}; float inkW = STYLE == 1 ? 2.1 : STYLE == 2 ? .5 : STYLE == 3 ? .01 : 1.25;
+  float f = A.x, g = max(length(A.yz), .004), a = abs(f);
+  if (gK == 3 && f > .012) { vec3 hx = hexAt(XZ, 7.); float fc = f + dot(A.yz, hx.xy - XZ) + (rnd2(floor(hx.xy)) - .5) * .5; f = max(fc, .02); a = f; } /* (columns: every one has one height) */
+  float up = step(0., f), R = mix(${glf(DROP)}, ${glf(RISER)}, up), fr, h, slope = 0.; int i = int(floor(a)); i = f < 0. ? min(i, ${DOWN.length - 2}) : min(i, ${UP.length - 2});
+  fr = a - float(i); float h0 = f < 0. ? DN[i] : UP[i], h1 = f < 0. ? DN[i + 1] : UP[i + 1], t = clamp(fr / R, 0., 1.); h = mix(h0, h1, t);
   bool open = a < .012, face = !open && fr < R; vec3 col;
   float lip = (fr - R) / g, toe = (1. - fr) / g;                     /* px past the edge of this step; px to the foot of the next */
   gN = vec3(0., 1., 0.);
   /* the open sand: broad dunes with a crisp crest, a shade lighter and darker */
-  float w = vXZ.y * .021 + vXZ.x * .008 + n1.r * 2.1, q = fract(w), dune = smoothstep(0., .62, q) * (1. - smoothstep(.62, 1., q));
-  vec3 sand = mix(${vec(LOOK.sand[1])}, ${vec(LOOK.sand[0])}, .3 + .7 * dune); sand *= .97 + .06 * step(.55, n2.g); 
+  float w = XZ.y * .021 + XZ.x * .008 + n1.r * 2.1, q = fract(w), dune = smoothstep(0., .62, q) * (1. - smoothstep(.62, 1., q));
+  vec3 s0 = ${vec(LOOK.sand[0])}, s1 = ${vec(LOOK.sand[1])}; if (gK == 1) { s0 = vec3(.80, .71, .43); s1 = vec3(.61, .52, .29); } else if (gK == 2) { s0 = vec3(.70, .50, .24); s1 = vec3(.50, .33, .145); } else if (gK == 3) { s0 = vec3(.43, .37, .20); s1 = vec3(.27, .235, .13); }
+  vec3 sand = STYLE == 3 ? s0 * (.92 + .16 * step(.42, dune)) : STYLE == 2 ? mix(s1, s0, .25 + .75 * smoothstep(.1, .9, dune * .7 + n1.g * .5)) : mix(s1, s0, .3 + .7 * dune); if (STYLE < 2) sand *= .97 + .06 * step(.55, n2.g);
+  if (gK == 1) { vec3 c = hexAt(XZ + (n2.rg - .5) * 9., 26.); if (open) sand *= mix(1., .8, 1. - smoothstep(.5, 1.1, c.z)); sand *= .96 + .07 * rnd2(floor(c.xy)); } /* the salt cracks into plates */
+  if (gK == 3 && open) { vec3 c = hexAt(XZ, 7.); float on = smoothstep(16., 5., B.z + (n1.g - .5) * 14.); sand = mix(sand, vec3(.15, .14, .085) * (.8 + .5 * rnd2(floor(c.xy))) * mix(.45, 1., smoothstep(.3, .9, c.z)), step(.5, on)); } /* paved with broken columns at the foot */
   if (open || f > 0. && i == 0 && face && fr < .03) {
-    float foot = vR.z; sand *= mix(.66, 1., smoothstep(0., 7., foot + (n2.g - .5) * 5.));
-    { float d = mix(-.06, .13, smoothstep(.56, .7, q)) * smoothstep(0., .12, q) * (1. - smoothstep(.85, 1., q)); gN = normalize(vec3(d * .4, 1., d)); }
+    float foot = B.z; sand *= mix(.66, 1., smoothstep(0., 7., foot + (n2.g - .5) * 5.));
+    if (gK != 1 && STYLE != 3) { float d = mix(-.06, .13, smoothstep(.56, .7, q)) * smoothstep(0., .12, q) * (1. - smoothstep(.85, 1., q)); gN = normalize(vec3(d * .4, 1., d)); }
     /* the track: packed earth, two ruts */
-    float r = abs(vR.x) + (n2.b - .5) * 1.4; vec3 dirt = ${vec(LOOK.sand[1])} * .74; col = mix(sand, dirt, 1. - smoothstep(4.6, 5.4, r)); col = mix(col, dirt * .62, (1. - smoothstep(.55, .95, abs(abs(vR.x) - 2.7))) * .8);
+    float r = abs(B.x) + (n2.b - .5) * 1.4; vec3 dirt = s1 * .74; col = mix(sand, dirt, 1. - smoothstep(4.6, 5.4, r)); col = mix(col, dirt * .62, (1. - smoothstep(.55, .95, abs(abs(B.x) - 2.7))) * .8);
     /* the railway's bed */
-    r = abs(vR.y) + (n2.b - .5) * 1.2; col = mix(col, ${vec(LOOK.ink)} * 1.6, 1. - smoothstep(6.6, 7.2, r)); col = mix(col, vec3(.27, .235, .205) * (.8 + .5 * n2.b), 1. - smoothstep(5.8, 6.2, r));
+    r = abs(B.y) + (n2.b - .5) * 1.2; col = mix(col, ${vec(LOOK.ink)} * 1.6, 1. - smoothstep(6.6, 7.2, r)); col = mix(col, vec3(.27, .235, .205) * (.8 + .5 * n2.b), 1. - smoothstep(5.8, 6.2, r));
     /* the oasis: a dark bank, a meadow, a pool */
-    float gr = vR.w; vec3 grass = mix(vec3(.13, .24, .045), vec3(.22, .36, .07), step(.5, n2.g)); col = mix(col, grass * .5, smoothstep(.02, .1, gr)); col = mix(col, grass, smoothstep(.3, .42, gr)); col = mix(col, vec3(.75, .62, .36), smoothstep(1.02, 1.1, gr)); col = mix(col, vec3(.02, .3, .33), smoothstep(1.3, 1.38, gr)); col = mix(col, vec3(.05, .5, .5), smoothstep(1.7, 1.78, gr));
+    float gr = B.w; vec3 grass = mix(vec3(.13, .24, .045), vec3(.22, .36, .07), step(.5, n2.g)); col = mix(col, grass * .5, smoothstep(.02, .1, gr)); col = mix(col, grass, smoothstep(.3, .42, gr)); col = mix(col, vec3(.75, .62, .36), smoothstep(1.02, 1.1, gr)); col = mix(col, vec3(.02, .3, .33), smoothstep(1.3, 1.38, gr)); col = mix(col, vec3(.05, .5, .5), smoothstep(1.7, 1.78, gr));
     if (gr > .1) gN = vec3(0., 1., 0.);
+  } else if (gK == 3 && f > 0.) {
+    /* basalt: the tops of the columns, each a shade of its own, the higher the lighter; where the next one north stands higher its fluted side shows */
+    vec3 hx = hexAt(XZ, 7.), nx = hexAt(XZ + vec2(0., -4.4), 7.); float fn = A.x + dot(A.yz, nx.xy - XZ) + (rnd2(floor(nx.xy)) - .5) * .5, lv = floor(f * 2.4), ln = floor(max(fn, .02) * 2.4), id = rnd2(floor(hx.xy) + 3.);
+    vec3 base = vec3(.135, .13, .078); col = base * (.75 + .34 * lv / 2. + .35 * id); if (id > .86) col = mix(col, s0 * .8, .45); /* (sand lies on some) */
+    col *= mix(.35, 1., smoothstep(.25, STYLE == 2 ? 1.6 : .85, hx.z)); if (hx.z > .85 && hx.z < 1.7 && XZ.x < hx.x) col *= 1.35;
+    if (ln > lv) { float u = (XZ.x - nx.x) / 3.5; col = base * (u < -.33 ? .95 : u < .33 ? .55 : .28) * (STYLE == 3 ? 1.3 : 1.); }
   } else if (face) {
     /* the rock face: its layers, streaks down it, darker to its foot */
-    float s = (h1 - h0) / R * g; s = min(s, 2.2); gN = normalize(vec3(-sign(f) * s * vF.y / g * sign(h1 - h0) * 1., 1., -sign(f) * s * vF.z / g * sign(h1 - h0)));
-    if (f < 0.) gN = normalize(vec3(s * vF.y / g * -1., 1., s * vF.z / g * -1.));
-    col = layers(h, (n1.g - .5) * 5.) * (.86 + .28 * step(.5, n2.b)); col *= mix(.62, 1., smoothstep(0., .45, f < 0. ? 1. - t : t));
-    if (f > 0. && lip > -1.25) col = ${vec(LOOK.ink)}; if (f < 0. && fr / g < 1.25) col = ${vec(LOOK.ink)};
+    float s = (h1 - h0) / R * g; s = min(s, 2.2); gN = normalize(vec3(-sign(f) * s * A.y / g * sign(h1 - h0) * 1., 1., -sign(f) * s * A.z / g * sign(h1 - h0)));
+    if (f < 0.) gN = normalize(vec3(s * A.y / g * -1., 1., s * A.z / g * -1.));
+    if (STYLE == 1) { vec3 k = hexAt(XZ + (n1.rg - .5) * 20., 11.); float r = rnd2(floor(k.xy)); gN = normalize(gN + vec3(r - .5, 0., rnd2(floor(k.xy) + 9.) - .5) * 2.2); } /* (hewn: every facet turned its own way) */
+    col = layers(h, STYLE == 3 ? 0. : (n1.g - .5) * 5.); if (STYLE < 2) col *= .86 + .28 * step(.5, n2.b); if (STYLE == 2) col *= .82 + .36 * smoothstep(.3, .7, texture2D(uN, vec2(dot(XZ, vec2(-A.z, A.y) / g) / 40., h / 160.)).g);
+    float ft = f < 0. ? 1. - t : t; col *= STYLE == 3 ? mix(.42, 1.15, ft) : mix(.62, 1., smoothstep(0., .45, ft));
+    if (gK == 1) col *= .8 + .3 * step(.45, texture2D(uN, vec2(dot(XZ, vec2(-A.z, A.y) / g) / 22., .3)).b); /* (dripstone) */
+    if (f > 0. && lip > -inkW) col = INKC; if (f < 0. && fr / g < inkW) col = INKC;
   } else {
     /* a step's top: worn rock, sand blown over it, a crack here and there, the bright bevel along its edge */
-    vec3 top = mix(${vec(LOOK.step[0])}, ${vec(LOOK.step[1])}, fract(float(i) * .5 + .25) + (f < 0. ? -.3 : 0.)); col = mix(top, sand, smoothstep(.5, .54, n1.g) * .75); col *= .93 + .14 * step(.5, n2.g);
-    float cr = abs(n1.r - .5) + abs(n2.g - .5) * .16; col *= 1. - .42 * (1. - smoothstep(.006, .012, cr));
-    if (f > 0.) { col = mix(col, min(top * 1.5 + .06, vec3(1.)), 1. - smoothstep(1.1, 1.7, lip)); col *= mix(.6, 1., smoothstep(0., 5., toe)); }
+    vec3 top = tint(mix(${vec(LOOK.step[0])}, ${vec(LOOK.step[1])}, fract(float(i) * .5 + .25) + (f < 0. ? -.3 : 0.))); if (STYLE == 3) top = tint(mix(ROCK[2], ROCK[7], float(i) * .28)); col = STYLE == 3 ? top : mix(top, sand, STYLE == 2 ? smoothstep(.35, .7, n1.g) * .7 : smoothstep(.5, .54, n1.g) * .75); if (STYLE < 2) col *= .93 + .14 * step(.5, n2.g);
+    float cr = abs(n1.r - .5) + abs(n2.g - .5) * .16; if (STYLE < 2 && gK != 1) col *= 1. - .42 * (1. - smoothstep(.006, .012, cr));
+    if (gK == 1 && f > 0.) { /* a salt terrace: a white rim, behind it a pool, deeper away from the rim */
+      float pool = smoothstep(2.2, 3., lip + (n2.g - .5) * 1.4) * smoothstep(.8, 1.8, toe) * step(.34, n1.b * .5 + n1.g * .6); vec3 wat = mix(vec3(.30, .74, .70), vec3(.03, .42, .50), smoothstep(2., 12., lip)); wat *= .93 + .14 * step(.55, texture2D(uN, XZ / vec2(70., 23.)).b);
+      col = mix(vec3(.90, .79, .57), wat, pool); }
+    else if (f > 0.) { col = mix(col, min(top * 1.5 + .06, vec3(1.)), 1. - smoothstep(1.1, 1.7, lip)); col *= mix(.6, 1., smoothstep(0., 5., toe)); }
     else { col = mix(col, min(top * 1.35, vec3(1.)), 1. - smoothstep(.9, 1.4, toe)); col *= mix(.55, 1., smoothstep(0., 4., lip)); }
   }
-  col *= mix(vec3(1.), vec3(.44, .3, .1), smoothstep(0., 14., 2. - h));   /* deep in the gorge it is dark, and a warm brown: the sky's blue on red rock would turn it violet */
-  gP = smoothstep(.25, .75, vF.w); gN = normalize(mix(gN, vec3(0., 1., 0.), gP)); return mix(col, painted, gP);
+  if (gK == 2 || gK == 1) { float d = smoothstep(4., 74., 2. - h); col = mix(col * mix(1., .8, d), STYLE == 3 ? vec3(.62, .44, .25) : vec3(.36, .40, .27), d * (STYLE == 3 ? .85 : .68));
+    float m = texture2D(uN, vec2(XZ.x / 340. + uT * .006, XZ.y / 190.)).r * .65 + texture2D(uN, vec2(XZ.x / 120. + uT * .014, XZ.y / 74. + .3)).r * .35; m = STYLE == 3 ? step(.5, m) * .8 : STYLE == 1 ? step(.5, m) * .55 + step(.6, m) * .25 : smoothstep(.42, .7, m); col = mix(col, vec3(.80, .78, .46), m * smoothstep(16., 46., 2. - h) * .85); gN = normalize(mix(gN, vec3(0., 1., 0.), d)); } /* far down beside the mountain the air is thick */
+  else col *= mix(vec3(1.), vec3(.44, .3, .1), smoothstep(0., 14., 2. - h));   /* deep in the gorge it is dark, and a warm brown: the sky's blue on red rock would turn it violet */
+  gP = smoothstep(.25, .75, A.w); gN = normalize(mix(gN, vec3(0., 1., 0.), gP)); 
+  if (gK == 1 || gK == 3) painted = mix(painted, sand, smoothstep(.13, .06, distance(normalize(painted + .001), normalize(vec3(.72, .47, .2))))); /* (the painted things' own patch of yellow sand takes the scene's) */
+  return mix(col, painted, gP);
 }
 ` + s.fragmentShader.replace('#include <map_fragment>', 'diffuseColor.rgb = ground(texture2D(map, vMapUv).rgb);')
-        .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize((viewMatrix * vec4(gN, 0.)).xyz); vec3 nonPerturbedNormal = normal;');
+        .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize((viewMatrix * vec4(gN, 0.)).xyz); vec3 nonPerturbedNormal = normal;')
+        .replace('#include <opaque_fragment>', `#include <opaque_fragment>
+#if STYLE == 1
+{ vec2 P = floor(vXZ * .5); float b = mod(P.x + P.y, 2.) * .5 + mod(P.y, 2.) * .25; vec3 c = sqrt(max(gl_FragColor.rgb, 0.)); float l = max(max(c.r, c.g), c.b) + .001, q = floor(l * 6. + .38 + b * .34) / 6.; c *= max(q, .1) / l; float m = dot(c, vec3(.33)); c = mix(vec3(m), c, 1.3); gl_FragColor.rgb = max(c * c, 0.); } /* (six tones and a checker of two pixels between them) */
+#elif STYLE == 2
+{ vec3 c = gl_FragColor.rgb; vec2 u = vXZ + (texture2D(uN, vXZ / 47.).rg - .5) * 26.; float br = texture2D(uN, vec2(u.x / 95., u.y / 24.)).g * .6 + texture2D(uN, vec2(u.x / 30., u.y / 60.)).r * .4; c *= mix(.92, .72, step(.02, abs(vF.x))) + mix(.15, .54, step(.02, abs(vF.x))) * smoothstep(.3, .7, br);
+  float l = dot(c, vec3(.3, .55, .15)); c = mix(vec3(l), c, 1.28); c = mix(c * vec3(.45, .92, 1.0) + vec3(0., .012, .02), c * vec3(1.2, 1.03, .74), smoothstep(.04, .34, l)); gl_FragColor.rgb = max(c, 0.); } /* (brush strokes; warm light, cool green shade) */
+#elif STYLE == 3
+{ vec3 c = gl_FragColor.rgb; float l = sqrt(dot(c, vec3(.3, .55, .15))) + .001, q = (floor(l * 5.) + smoothstep(.0, .12, fract(l * 5.))) / 5. + .02; q = min(q, .80 + .02 * smoothstep(.9, 1.1, l)); vec3 k = c * pow(q / l, 2.);
+  float m = dot(k, vec3(.3, .55, .15)); k = mix(vec3(m), k, 1.65); k = mix(vec3(.018, .06, .07), k, smoothstep(.0, .16, m)); gl_FragColor.rgb = max(k, 0.); } /* (five flat tones, the darkest a deep green blue) */
+#endif`);
     };
-    m.customProgramCacheKey = () => 'canyon-' + lookName; return m;
+    m.customProgramCacheKey = () => 'canyon-' + lookName + STYLE; return m;
   }
 
   /* ================= the field, read at a place of the world (x across, wy down the screen) */
   const rowOf = wy => (planY0 - wy - F.y0) / 2;
   function at(a, x, wy) { if (x < 0) x = -x; if (x > W) x = 2 * W - x; const i = clamp(x / 2, 0, F.w - 1.001), j = clamp(rowOf(wy), 0, F.h - 1.001), I = i | 0, J = j | 0, u = i - I, v = j - J, o = J * F.w + I; return (a[o] * (1 - u) + a[o + 1] * u) * (1 - v) + (a[o + F.w] * (1 - u) + a[o + F.w + 1] * u) * v; }
   const DECK = 2.8;
-  function start(PL) { plan = PL && PL.plan; D = plan && plan.land3; F = null; last = null; if (!D) return; planY0 = PL.planY0; F = fieldOf(plan, c.K()); }
+  function start(PL) { plan = PL && PL.plan; D = plan && plan.land3; F = null; last = null; if (!D) return; planY0 = PL.planY0; uRow.value = planY0; if (D.scenes) uScene.value.set(...D.scenes); else uScene.value.set(0, 0, 0, 0); F = fieldOf(plan, c.K()); }
   const chunkIn = p => !!F && inRows(planY0 + p * CH) && inRows(planY0 + p * CH - CH + 1), inRows = y => y >= D.y0 && y <= D.y1;
   /* the heights the vehicles, houses and blasts stand on: main.js's net of a chunk (2 px), h: the older look's, which the ends of the stretch fade into */
   function heights(p, h, GW) {
@@ -98,7 +144,7 @@ vec3 ground(vec3 painted){
   /* the net's columns: S px apart over the world, 16 beyond its edges (mirrored land, seen at most in a corner of the picture) */
   const columns = S => { const L = []; for (let x = -XPAD; x < 0; x += 16) L.push(x); for (let x = 0; x <= W; x += S) L.push(x); for (let x = W + 16; x <= W + XPAD; x += 16) L.push(x); return L; };
   function groundGeo(p, old, GW) {
-    const wy0 = -p * CH, near = D.ravine && planY0 - wy0 > D.ravine.y0 - 50 && planY0 - wy0 - CH < D.ravine.y1 + 50, S = near ? 2 : 4, xs = columns(S), ni = xs.length, nj = CH / S + 1, N = ni * nj, pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), uv = new Float32Array(N * 2), aF = new Float32Array(N * 4), aR = new Float32Array(N * 4), idx = N > 65535 ? new Uint32Array((ni - 1) * (nj - 1) * 6) : new Uint16Array((ni - 1) * (nj - 1) * 6);
+    const wy0 = -p * CH, row = planY0 - wy0, near = D.scenes && row > D.scenes[0] - 20 && row - CH < D.scenes[1] || D.ravine && planY0 - wy0 > D.ravine.y0 - 50 && planY0 - wy0 - CH < D.ravine.y1 + 50, S = near ? 2 : 4, xs = columns(S), ni = xs.length, nj = CH / S + 1, N = ni * nj, pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), uv = new Float32Array(N * 2), aF = new Float32Array(N * 4), aR = new Float32Array(N * 4), idx = N > 65535 ? new Uint32Array((ni - 1) * (nj - 1) * 6) : new Uint16Array((ni - 1) * (nj - 1) * 6);
     for (let j = 0; j < nj; j++) { const wy = wy0 + j * S, k = inLand(D, planY0 - wy); for (let i = 0; i < ni; i++) {
       const x = xs[i], q = j * ni + i, m = x < 0 ? -x : x > W ? 2 * W - x : x, sg = x < 0 || x > W ? -1 : 1, f = at(F.f, m, wy), oh = old[clamp(Math.round((wy - wy0) / 2), 0, 32) * GW + clamp(Math.round(m / 2), 0, GW - 1)];
       pos[q * 3] = X3(x); pos[q * 3 + 1] = heightOf(f) * k + oh * (1 - k); pos[q * 3 + 2] = wy; nor[q * 3 + 1] = 1; uv[q * 2] = x / W; uv[q * 2 + 1] = 1 - (j * S) / CH;
@@ -120,9 +166,12 @@ vec3 ground(vec3 painted){
     /* rings of [height, radius, colour] round (x, z), n sides, uneven by `u`; the top closed; ink: a dark skirt at the foot */
     turn(x, z, rings, n, seed, u = 0.18, sx = 1) { const pt = (r, i) => { const a = -(i % n) * TAU / n + seed, k = r[1] * (1 + u * Math.sin((i % n) * 2.7 + seed * 9)); return [x + Math.cos(a) * k * sx, r[0], z + Math.sin(a) * k]; }; for (let j = 0; j + 1 < rings.length; j++) for (let i = 0; i < n; i++) this.quad(pt(rings[j], i), pt(rings[j], i + 1), pt(rings[j + 1], i + 1), pt(rings[j + 1], i), rings[j + 1][2]); const t = rings[rings.length - 1]; for (let i = 0; i < n; i++) this.tri(pt(t, i), pt(t, i + 1), [x, t[0] + (t[3] || 0), z], t[2]); }
     geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.computeVertexNormals(); return g; } }
-  const boulder = (T, x, wy, y, r, s) => T.turn(X3(x), wy, [[y - 1, r * 1.22, INK], [y + 0.25, r * 1.2, INK], [y + 0.3, r, mul(layer(y + s * 9), 0.8)], [y + r * 0.8, r * 0.86, mul(layer(y + s * 9), 1)], [y + r * 1.15, r * 0.45, mul(layer(y + s * 9 + 3), 1.2)]], 6, s * 6);
+  /* the scene a row lies in (0 red rock, 1 salt, 2 the mountain, 3 basalt), and its colour for a stone */
+  const sceneAt = wy => { const r = planY0 - wy, S = D && D.scenes; return !S ? 0 : r < S[0] ? 1 : r < S[1] ? 2 : r < S[2] ? 0 : r < S[3] ? 3 : 0; };
+  const stone = (h, wy, wob) => { const k = layer(h, wob), l = k[0] * 0.35 + k[1] * 0.55 + k[2] * 0.1, q = sceneAt(wy); return q === 1 ? [0.5 + l, 0.45 + l * 0.9, 0.36 + l * 0.7] : q === 2 ? [l * 1.7, l * 1.2, l * 0.6] : q === 3 ? [l * 0.5, l * 0.58, l * 0.56] : k; };
+  const boulder = (T, x, wy, y, r, s) => T.turn(X3(x), wy, [[y - 1, r * 1.22, INK], [y + 0.25, r * 1.2, INK], [y + 0.3, r, mul(stone(y + s * 9, wy), 0.8)], [y + r * 0.8, r * 0.86, mul(stone(y + s * 9, wy), 1)], [y + r * 1.15, r * 0.45, mul(stone(y + s * 9 + 3, wy), 1.2)]], 6, s * 6);
   /* a rock needle: hard layers stand out, soft ones are worn back, a flat cap on top */
-  const needle = (T, x, wy, y, ht, r, s) => { const R = [[y - 1, r * 1.5, INK], [y + 0.3, r * 1.45, INK], [y + 0.4, r * 1.2, layer(y)]], n = Math.max(3, Math.round(ht / 2.6)); for (let i = 1; i < n; i++) { const h = y + ht * i / n; R.push([h, r * (i % 2 ? 0.72 : 0.98) * (1 - 0.25 * i / n), layer(h)]); } R.push([y + ht - 1.6, r * 1.12, INK], [y + ht, r * 1.02, mul(LAY[7], 1)]); T.turn(X3(x), wy, R, 7, s * 6, 0.12); };
+  const needle = (T, x, wy, y, ht, r, s) => { const R = [[y - 1, r * 1.5, INK], [y + 0.3, r * 1.45, INK], [y + 0.4, r * 1.2, stone(y, wy)]], n = Math.max(3, Math.round(ht / 2.6)); for (let i = 1; i < n; i++) { const h = y + ht * i / n; R.push([h, r * (i % 2 ? 0.72 : 0.98) * (1 - 0.25 * i / n), stone(h, wy)]); } R.push([y + ht - 1.6, r * 1.12, INK], [y + ht, r * 1.02, stone(9, wy)]); T.turn(X3(x), wy, R, 7, s * 6, 0.12); };
   const bush = (T, x, wy, y, r, s) => { T.turn(X3(x), wy, [[y - 0.5, r * 1.15, mul(INK, 1)], [y + 0.3, r * 1.1, mul(BUSH, 0.45)], [y + r * 0.7, r * 0.8, mul(BUSH, 0.8)], [y + r * 1.05, r * 0.35, mul(BUSH, 1.25)]], 6, s * 6, 0.3); };
   const palm = (T, x, wy, y, r, s) => { const X = X3(x), ht = 6.5 + s * 4, lx = (s - 0.5) * 3, G = [0.1, 0.27, 0.05], tx = X + lx, tz = wy + (0.5 - s) * 2, ty = y + ht; T.turn(X + lx / 2, wy, [[y - 0.5, 0.8, INK], [ty, 0.45, [0.3, 0.17, 0.08]]], 4, 0, 0);
     for (let i = 0; i < 7; i++) { const a = i * TAU / 7 + s * 6, ca = Math.cos(a), sa = Math.sin(a), L = r * (1.55 + 0.3 * ((i * 5) % 3)), wd = r * 0.34, m = [tx + ca * L * 0.5, ty + 1.1, tz + sa * L * 0.5], e = [tx + ca * L, ty - 1.6, tz + sa * L], l = [m[0] - sa * wd, ty + 0.4, m[2] + ca * wd], q = [m[0] + sa * wd, ty + 0.4, m[2] - ca * wd], o = [tx, ty + 0.9, tz], k = mul(G, 0.85 + 0.5 * (i % 2));
@@ -145,8 +194,10 @@ vec3 ground(vec3 painted){
     for (let l = 3; l < CH; l += 7) for (let x = 4; x < W; x += 7) {
       const s = h2(x, wy0 + l, 31), s2 = h2(wy0 + l, x, 32), X = x + s * 5 - 2, wy = wy0 + l + s2 * 5 - 2; if (wy < wy0 || wy >= wy0 + CH || !inn(wy)) continue; const f = at(F.f, X, wy), foot = at(F.foot, X, wy), y = heightOf(f);
       if (Math.abs(f) < 0.01) { if (foot < 13 && foot > 2.5 && s < 0.3 && clear(X, wy, 3)) boulder(T, X, wy, y, 1.1 + 2.4 * s2 * s2, s2); else if (s2 > 0.975 && clear(X, wy, 3)) { const n0 = T.n; bush(T, X, wy, y, 1.6 + s, s); plants.push({ x: X, y: wy, r: 2, h: y, bush: true, a: n0, b: T.n }); } }
+      else if (f > 0.7 && (sceneAt(wy) === 1 || sceneAt(wy) === 3)) { /* (pools and columns: nothing stands on them) */ }
+      else if (f > 0.7 && D.kind && D.summits.some(q => Math.hypot(q.x - X, q.y - planY0 + wy) < q.r + 6)) { /* (the summits belong to the tanks) */ }
       else if (f > 0.7) { const e = f - Math.floor(f); if (e > 0.62 && s < 0.1 && y < 22) needle(T, X, wy, y, Math.min(TOP - y, 5 + 8 * s2), 1.7 + 1.5 * s2, s2); else if (e > 0.5 && s > 0.93) boulder(T, X, wy, y, 0.9 + 1.5 * s2, s); }
-      else if (f < -3.72 && f > -3.99 && s < 0.5) palm(T, X, wy, y, 2.6, s2);
+      else if (f < -3.72 && sceneAt(wy) !== 2 && sceneAt(wy) !== 1 && f > -3.99 && s < 0.5) palm(T, X, wy, y, 2.6, s2);
     }
     for (const A of D.arches) { const wy = planY0 - A.y; if (wy >= wy0 && wy < wy0 + CH) arch(T, A); }
     if (D.ravine) { const mid = planY0 - (D.ravine.y0 + D.ravine.y1) / 2; if (mid >= wy0 && mid < wy0 + CH) bridges(T, mid, rec); }
@@ -181,6 +232,6 @@ vec3 ground(vec3 painted){
   }
   const sunAt = k => [-260 + (LOOK.sun[2] + 260) * k, 420 + (LOOK.sun[3] - 420) * k, -220 + (LOOK.sun[4] + 220) * k];
   return { start, chunkIn, heights, groundGeo, groundMat, props, burn, light, sunAt, uT, get field() { return F; }, get land() { return D; }, over: wy => F && inRows(planY0 - wy),
-    /* is the gorge in the picture (world rows a .. b)? The painted levels' water sheet would lie over it */
-    gorgeIn: (a, b) => !!(F && D.ravine && planY0 - a >= D.ravine.y0 - 40 && planY0 - b <= D.ravine.y1 + 40) };
+    /* is the gorge (on the journey: any of it) in the picture (world rows a .. b)? The painted levels' water sheet would lie over it */
+    gorgeIn: (a, b) => { if (!F) return false; const [lo, hi] = D.scenes ? [D.y0, D.y1] : D.ravine ? [D.ravine.y0 - 40, D.ravine.y1 + 40] : [1, 0]; return hi > lo && planY0 - a >= lo && planY0 - b <= hi; } };
 }
