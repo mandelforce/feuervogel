@@ -417,6 +417,8 @@ node tests/compose.mjs --kit desert --verbose   # one kit, with example sequence
 node tests/compose.mjs --shard 2/4     # as CI runs it
 ```
 
+A kit's median plan time over its limit fails the test, except on GitHub Actions, where it is a yellow warning (the runners' speed varies too much).
+
 ## Daily Sortie test (runs in CI, blocking)
 
 `daily.mjs` checks the Daily Sortie in the game (`docs/daily-sortie-plan.md`, section 8; since build 1.2.6.45 also the twists, section 8 of the test and plan 11.10: the draw, and each of the seven twists on its own day and off on a day without it): with the test link `?daily=YYYY-MM-DD` START flies that day's composed level (the composer's segments, the kit level's boss, not ranked), `&kit` and `&sub` force a kit and a sub-seed, and without the link START is the Campaign; the plan is the one Node makes from the composer's output and the ground types are the plan's; one sortie per kit flown to its end in two pages with different `Math.random` gives the same spawns, score and end, the boss dies, the Shadow Wing comes, every planned encounter runs to its end, and the run ends at the title; it never counts (board, best, loops, play data); a run saved mid-flight goes on exactly in a fresh page, and a record of another composer version is not resumed; and Campaign levels flown afterwards in the same page play as in a fresh page. About a minute:
