@@ -1,6 +1,8 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D: the laser's charge shows on the ship itself, no longer as a flashing white ring round it. The orb in its middle, which powers the ship and its weapons, sends its light out along the ship's teal lines to
+  the beak, the wing tips and the tail as its halo grows; ready, it flares once, softly, and breathes slowly; overheated, the lines are dark and the orb is dim (`demos/threejs/main.js`, chargeLit). The 2D game keeps its ring.
 - Feuervogel 3D: ground targets are hit where they are seen. The shots fly above the ground and the view leans, so a tank or bunker showed 15 to 18 px (top of the screen) to 5 px (bottom) below the spot the shots tested,
   and shots straight through it could miss. Shots, seekers, laser and Arc now meet it where the camera shows it, a ground boss's guns too (`demos/threejs/main.js`, AIM and seenAt). The 2D game is unchanged.
 - Feuervogel 3D: the ship's hit dot is back, the one spot where a bullet hurts: a smooth teal light with a white middle, in the ship's own colours, on top of everything. Test for both: `tests/threejs-aim.mjs`.

@@ -1,6 +1,6 @@
 /* The Three.js demo (demos/threejs/): the player's aim and the ship's heart (main.js: AIM, seenAt, heart).
    Checks: ground targets are hit where they are seen (the middle of the 3D model as the camera shows it, carried up to the height of the shots), all over the screen, by shots, seekers, laser and Arc, and not at the
-   flat game's old spot above it; planes are hit where they were; a boss's guns likewise; the dot shows the one spot where a bullet hurts, on top of the ship, and goes with it.
+   flat game's old spot above it; planes are hit where they were; a boss's guns likewise; the laser's charge is shown on the ship (chargeLit), not as a ring round it; the dot shows the one spot where a bullet hurts, on top of the ship, and goes with it.
    Serve the folder (python3 -m http.server), then: node tests/threejs-aim.mjs [--verbose] */
 import { chromium } from 'playwright';
 
@@ -53,12 +53,16 @@ const h = await p3.evaluate(() => {
   const f = window.__fv3, sf = window.sf, out = {};
   /* the heart */
   sf('player.inv = 0; world.enemies.length = 0; world.ebul.length = 0; 0'); f.step(1); f.draw(); const p = f.info.p, a = window.onPlane(f.heart.position); out.dot = [f.heart.visible, Math.hypot(a[0] - p.x, a[1] - p.y), f.heart.material.depthTest];
+  /* the laser's charge, on the ship */
+  const at = (c, over) => { sf(`player.charge = ${c}; overheatT = ${over || 0}; 0`); f.info.p = f.B.info().p; f.draw(); return [f.chargeU.value.z, f.chargeU.value.w, f.chargeDim.value, f.halo.visible ? f.halo.scale.x : 0, f.heart.scale.x]; };
+  out.charge = [at(0), at(50), at(100), at(0, 90)]; sf('player.charge = 0; overheatT = 0; 0'); f.step(1);
   /* the boss, a ground one: each gun is hit where the camera shows it */
   sf("world.enemies.length = 0; spawnBoss(); 0"); for (let i = 0; i < 1500 && !sf("world.enemies.some(e => e.type === 'boss' && e.y > 60)"); i++) f.step(1); f.draw(); f.draw();
   const L = [f.fort3, f.rail3].find(Boolean); out.boss = L ? sf("window.bb = world.enemies.find(e => e.type === 'boss'); bb.parts.map(p => fvSeen(bb, bb.x + p.ox, bb.y + p.oy, p))").map((w, i) => { const s = window.onPlane(L.guns[i].m.grp.getWorldPosition(L.grp.position.clone())); return Math.hypot(s[0] - w[0], s[1] - w[1]); }) : [];
   f.B.god = f.opt.god = false; sf("player.inv = 0; player.dead = false; world.enemies.length = 0; world.ebul.length = 0; run.shield = 0; 0"); const lives = f.info.lives; sf('eshot(player.x, player.y, 0, 0); 0'); f.step(2); f.draw(); out.gone = [f.info.p.dead, f.heart.visible, lives]; return out;
 });
 check('the dot marks the ship\'s heart, over everything', h.dot[0] && h.dot[1] < 0.6 && h.dot[2] === false, h.dot);
+{ const [none, half, full, over] = h.charge; check('the laser\'s charge runs out from the orb: none, half way, ready and brightest; overheated, the lines are dark; the orb itself keeps its size', none.join() === '0,0,0,0,1' && half[0] === 0.5 && half[2] === 1 && full[0] === 1 && full[1] > half[1] && full[3] > half[3] && half[3] > 0 && over[1] === 0 && over[2] === 1 && over[3] === 0 && h.charge.every(q => q[4] === 1), h.charge); }
 check('a boss\'s guns are hit where they are seen, within 3 px', h.boss.length > 2 && h.boss.every(d => d < 3), h.boss);
 check('a bullet there hits; the dot goes with the ship', h.gone[0] && !h.gone[1], h.gone);
 check('no page errors', errors.length === 0, errors.slice(0, 5));

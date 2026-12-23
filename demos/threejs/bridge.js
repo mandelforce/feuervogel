@@ -197,6 +197,7 @@ B.info = () => {
     storm: world.stormK > 0 ? [world.stormK, world.stormStreaks[0] ? world.stormStreaks[0].d : 1] : null, /* (the Sand Colossus's sandstorm: how thick, which way) */
     p: p ? { x: p.x, y: p.y, dead: !!p.dead, inv: p.inv | 0, out: !!p.out, alt: p.alt === undefined ? 1 : p.alt, deck: !!p.deck, fires: gf - firedAt >= 0 && gf - firedAt < 20,
       /* its Talons (the escort drones), left one first; dcd: the frames to their next shot; bonus: a third one was just picked up */
+      charge: !beam && overheatT === 0 && p.charge > 8 ? Math.min(1, p.charge / 100) : 0, laser: beam ? 'fire' : overheatT > 0 ? 'over' : '', /* (the laser: charge 1 = ready) */
       talons: p.dead || p.out ? [] : p.dr.slice(0, p.drones).map(d => ({ x: d.x, y: d.y })), dcd: p.dcd || 0, bonus: glowsOf(1).some(g => g.kind === 'bonus' && g.t < 10) } : null,
     talonItems: world.items.filter(i => i.kind === 'T').map(i => { if (!talonIds.has(i)) talonIds.set(i, ++talonN); return { id: talonIds.get(i), x: i.x, y: i.y, t: i.t }; }),
   };

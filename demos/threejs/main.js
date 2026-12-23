@@ -154,8 +154,20 @@ const M = {
 const G = { blob: new THREE.IcosahedronGeometry(1, 0), cone: new THREE.ConeGeometry(1, 2.6, 6).translate(0, 0.9, 0) };
 for (const g of [G.blob, G.cone]) g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); /* (land.js's trees have parts of their own colour; these are plain) */
 /* the player's ship: one of the Feuervogel's versions (models-ship.js: `key`, or ?ship=), nose at -z, in the sprite's size and place; the engines' flames at its nozzles */
+/* the laser's charge, shown on the ship itself (the 2D game's ring round it is left out: AIM). The orb in its middle powers the ship and its weapons (the owner): as the laser charges, the teal lines go dark and
+   the orb's light runs out along them to the beak, the wing tips and the tail, its halo growing; ready, all of it flares once, softly, then breathes slowly. Overheated, the lines are dark and the orb is dim.
+   chargeU: the orb's x and z, how far the light has come (0 to 1), how bright it is; chargeDim: how dark the lines it has not reached are */
+const chargeU = { value: new THREE.Vector4(0, 0, 0, 0) }, chargeDim = { value: 0 }; let chargedAt = -1;
+function chargeLit(mat) {
+  if (mat.userData.charge) return; mat.userData.charge = true;
+  mat.onBeforeCompile = s => { s.uniforms.uCharge = chargeU; s.uniforms.uDim = chargeDim; s.vertexShader = 'varying vec2 vShip;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvShip = (modelMatrix * vec4(position, 1.)).xz;');
+    s.fragmentShader = 'uniform vec4 uCharge; uniform float uDim; varying vec2 vShip;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      { vec3 q = diffuseColor.rgb; float teal = smoothstep(.02, .12, q.g - q.r * 1.4) * smoothstep(-.05, .05, q.g - q.b * .9), at = distance(vShip, uCharge.xy) / 19., front = uCharge.z * 1.2, lit = smoothstep(front, front - .2, at), dark = 1. - teal * (1. - lit) * .75 * uDim;
+        diffuseColor.rgb *= dark; totalEmissiveRadiance *= dark; totalEmissiveRadiance += vec3(.08, .8, .62) * teal * uCharge.w * lit; }`); };
+  mat.customProgramCacheKey = () => 'shipCharge';
+}
 function playerModel(key = FORMS[qs.get('ship')] ? qs.get('ship') : STANDARD) {
-  const g = new THREE.Group(), body = new THREE.Group(), K = FORMS[key].make(B.shipSprite()), mesh = new THREE.Mesh(K.geo, K.mat); g.add(body);
+  const g = new THREE.Group(), body = new THREE.Group(), K = FORMS[key].make(B.shipSprite()), mesh = new THREE.Mesh(K.geo, K.mat); g.add(body); chargeLit(K.mat);
   mesh.castShadow = true; mesh.receiveShadow = false; body.add(mesh); if (K.eyes) body.add(new THREE.Mesh(K.eyes, K.eyeMat)); if (K.glow) body.add(new THREE.Mesh(K.glow, K.glowMat));
   const fl = K.flames.map(([x, y, z, k]) => { const c = new THREE.Mesh(new THREE.ConeGeometry(1.1 * k, 7 * k, 8).rotateX(Math.PI / 2).translate(0, 0, 3.5 * k), M.flame); c.position.set(x, y, z); body.add(c); return c; });
   const moving = (K.moving || []).map(({ geo, at, ...o }) => { const m = new THREE.Mesh(geo, K.mat); m.position.set(...at); m.userData = o; m.castShadow = true; body.add(m); return m; });
@@ -215,6 +227,7 @@ let B = null;              /* the bridge, once the game is up */
    lower than where the flat game has it, and shots passed over it. So in this page's copy of the game every weapon that is aimed or flies (shots, seekers, laser, Arc)
    meets a target where it is SEEN from the shots' height: fvSeen(e, x, y, part), set up in seenAt below. The 2D game keeps its own test */
 const AIM = [
+  ['if (c > 8 && !beam && overheatT === 0) {', 'if (false) {'], /* (not an aim: the laser's charge ring, shown on the ship instead: chargeLit) */
   ['if (Math.abs(s.x - e.x) < e.hw + s.w / 2 && Math.abs(s.y - e.y) < e.hh + s.h / 2) {', 'const sn = fvSeen(e, e.x, e.y); if (Math.abs(s.x - sn[0]) < e.hw + s.w / 2 && Math.abs(s.y - sn[1]) < e.hh + s.h / 2) {'],
   ['if (Math.abs(s.x - e.x - p.ox) < p.hw + s.w / 2 && Math.abs(s.y - e.y - p.oy) < p.hh + s.h / 2) { hitPart = p; break; }', 'const sn = fvSeen(e, e.x + p.ox, e.y + p.oy, p); if (Math.abs(s.x - sn[0]) < p.hw + s.w / 2 && Math.abs(s.y - sn[1]) < p.hh + s.h / 2) { hitPart = p; break; }'],
   ['return p ? [e.x + p.ox, e.y + p.oy] : null; }\n  return [e.x, e.y];', 'return p ? fvSeen(e, e.x + p.ox, e.y + p.oy, p) : null; }\n  return fvSeen(e, e.x, e.y);'],
@@ -1518,6 +1531,14 @@ const heart = (() => {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false }));
   m.renderOrder = 12; m.frustumCulled = false; m.visible = false; scene.add(m); return m;
 })();
+/* the orb's halo as the laser charges; the orb itself keeps its size, as it marks the spot that is hit */
+const halo = (() => {
+  const c = document.createElement('canvas'), n = 128; c.width = c.height = n; const g = c.getContext('2d'), q = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
+  for (const [at, k] of [[0, 0.9], [0.35, 0.55], [0.65, 0.18], [1, 0]]) q.addColorStop(at, `rgba(60,235,205,${k})`);
+  g.fillStyle = q; g.fillRect(0, 0, n, n); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, fog: false, toneMapped: false }));
+  m.renderOrder = 11; m.frustumCulled = false; m.visible = false; scene.add(m); return m;
+})();
 
 /* ================= the boats: the PT boat and the destroyer (models.js) and the submarine (sea3d.js), in 3D
    The guns turn as the game aims them (e.ta, the destroyer's after gun e.tb). On the water: a wake at bow and stern while moving, the
@@ -2003,8 +2024,12 @@ function draw() {
     for (const f of ship.userData.flames) f.scale.set(1, 1, 0.7 + Math.sin(info.gf * 0.9 + f.position.x) * 0.25 + rnd(0, 0.2));
     engineLight.position.set(X3(p.x), FLY - 4, wy + 14); engineLight.intensity = lvNight && ship.visible ? 900 : 0;
   } else ship.visible = false;
-  heart.visible = !!p && !p.dead && !p.out && p.alt >= 1 && info.state === 'play' && !info.results;
-  if (heart.visible) { heart.position.set(X3(p.x), FLY + 1, p.y - sc); heart.material.opacity = 0.94 + 0.06 * Math.sin(info.gf * 0.25); }
+  const show = !!p && !p.dead && !p.out && p.alt >= 1 && info.state === 'play' && !info.results, c = !p ? 0 : p.laser === 'fire' ? 1 : p.charge, over = !!p && p.laser === 'over';
+  if (c < 1) chargedAt = -1; else if (chargedAt < 0) chargedAt = info.gf;
+  const age = info.gf - chargedAt, flare = c < 1 ? 0 : Math.exp(-age / 14), breath = c < 1 ? 0 : Math.cos(age * 0.09); /* (ready: one soft flare, then a slow breath) */
+  chargeU.value.set(p ? X3(p.x) : 0, p ? p.y - sc : 0, c, c <= 0 ? 0 : c < 1 ? 0.6 : 1.1 + 0.3 * breath + 1.2 * flare); chargeDim.value = over ? 1 : Math.min(1, c * 5);
+  heart.visible = show; halo.visible = show && c > 0;
+  if (show) { heart.position.set(X3(p.x), FLY + 1, p.y - sc); heart.material.opacity = over ? 0.7 : 0.94 + 0.06 * Math.sin(info.gf * 0.25); halo.position.copy(heart.position); halo.scale.setScalar(10 + 8 * c + 1.2 * breath + 5 * flare); halo.material.opacity = 0.5 * c + 0.08 * breath + 0.25 * flare; }
   talonsFrame(p, sc);
   for (const f of flashes) { const k = f.t >= f.life ? 0 : 1 - f.t / f.life; f.l.intensity = f.i0 * k * k * (lvNight ? 1.6 : 1); }
   fire.write(); smoke.write();
@@ -2138,4 +2163,4 @@ else requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { seenAt, targetY, heart, camera, tanks, defs, boats, trains, rvs, groundWork, land, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smalls, talons, talonItems, get troop3() { return troop3; }, get ally3() { return ally3; }, get tracer3() { return tracer3; }, troopMen, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
+window.__fv3 = { chargeU, chargeDim, halo, seenAt, targetY, heart, camera, tanks, defs, boats, trains, rvs, groundWork, land, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smalls, talons, talonItems, get troop3() { return troop3; }, get ally3() { return ally3; }, get tracer3() { return tracer3; }, troopMen, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };

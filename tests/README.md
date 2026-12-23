@@ -594,8 +594,8 @@ node tests/threejs-troop.mjs              # STARFALL_URL for another server or p
 node tests/threejs-war.mjs                # STARFALL_URL for another server or port
 ```
 
-`threejs-aim.mjs` (9 checks, under a minute) puts tanks, bunkers and flak all over the demo's screen and checks that shots, seekers and the Arc take them where the camera shows them, a ground boss's guns too, that planes
-are hit where they were, and that the ship's hit dot sits where a bullet hurts.
+`threejs-aim.mjs` (10 checks, under a minute) puts tanks, bunkers and flak all over the demo's screen and checks that shots, seekers and the Arc take them where the camera shows them, a ground boss's guns too, that planes
+are hit where they were, and that the ship's hit dot sits where a bullet hurts and the laser's charge shows on the ship.
 
 ```
 node tests/threejs-aim.mjs                # STARFALL_URL for another server or port
