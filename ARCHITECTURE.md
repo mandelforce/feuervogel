@@ -19,7 +19,7 @@ Line numbers drift as the file changes; search for the section comment (for exam
 | `manifest.json`, `icons/` | Install-to-home-screen data. |
 | `worker.js`, `schema.sql` | Leaderboard backend (Cloudflare Worker + D1). The repo copy lags the deployed Worker; see the note in the roadmap. |
 | `tests/` | `worker.test.mjs` unit tests, `smoke.mjs` browser smoke test, `harness.js` + `balance.mjs` balance bot. See `tests/README.md`. |
-| `.github/workflows/smoke.yml` | Runs the unit and smoke tests on pull requests. |
+| `.github/workflows/smoke.yml` | Runs the checks a pull request's files need (rules: `scripts/ci-select.mjs`), and all of them nightly on `main`. |
 
 ## Inside the game script
 

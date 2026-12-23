@@ -20,9 +20,26 @@ If you change `worker.js`, run this first. The tests check the rules, not live d
 
 ## Smoke test (runs automatically)
 
-`smoke.mjs` runs on every pull request through GitHub Actions. It loads the game on desktop and phone sizes, checks the title screen, plays Stage 1 for a few seconds and fails on any error or missing file.
+`smoke.mjs` runs through GitHub Actions on pull requests that change the game. It loads the game on desktop and phone sizes, checks the title screen, plays Stage 1 for a few seconds and fails on any error or missing file.
 
-The workflow (`.github/workflows/smoke.yml`) runs its checks as parallel jobs: the unit tests, the city generator in four shards, one job per browser test, and the performance check. The `smoke` job at the end passes only when all of them (the performance check apart) pass.
+### What runs when
+
+The workflow (`.github/workflows/smoke.yml`) runs its checks as parallel jobs, and on a pull request only those that the changed files need. `scripts/ci-select.mjs` holds the rules:
+
+| Changed | Checks on the pull request |
+|---|---|
+| Documents, settings, tests run by hand | none |
+| `demos/threejs/` | the 3D version's quick test (`threejs-ui.mjs`) |
+| `index.html` | unit tests, embedded copies, and the smoke, layout, Enigma Run, Fortress Run, jitter, Retro Run, Vogelfrei and quick 3D tests |
+| `tools/citygen.js`, `tools/sortie-compose.js` | the same, plus the city generator, the composer and the Daily Sortie test |
+| A CI test's own file | that test |
+| The workflow, or a file no rule knows | everything |
+
+Every check, with the full 3D test (`threejs-demo.mjs`) and the performance check, runs nightly on `main` if it changed that day, and by hand: Actions > Smoke test > Run workflow, on any branch. Merging to `main` starts no run of its own. The `smoke` job at the end passes when no check failed (the performance check apart). To see what a change would run:
+
+```
+git diff --name-only --no-renames origin/main | node scripts/ci-select.mjs
+```
 
 ## Layout test (runs automatically)
 
