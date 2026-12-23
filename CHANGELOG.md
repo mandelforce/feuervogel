@@ -3,7 +3,7 @@
 ## 1.2.5 beta (Unreleased)
 - Feuervogel 3D: ground targets are hit where they are seen. The shots fly above the ground and the view leans, so a tank or bunker showed 15 to 18 px (top of the screen) to 5 px (bottom) below the spot the shots tested,
   and shots straight through it could miss. Shots, seekers, laser and Arc now meet it where the camera shows it, a ground boss's guns too (`demos/threejs/main.js`, AIM and seenAt). The 2D game is unchanged.
-- Feuervogel 3D: the ship's hit dot is back, the one spot where a bullet hurts: white with a dark rim, on top of everything. Test for both: `tests/threejs-aim.mjs`.
+- Feuervogel 3D: the ship's hit dot is back, the one spot where a bullet hurts: teal with a white middle, in the ship's own colours, on top of everything. Test for both: `tests/threejs-aim.mjs`.
 - Feuervogel 3D, level 2: the war on the ground, a first scene (owner: "cinematic vignettes that we need to design and integrate in a way that doesn't clutter the gameplay"; `demos/threejs/bridge.js`, WAR). An Allied
   patrol is caught in the open by a machine gun in a bunker: four fall, the rest lie flat. Destroy the bunker and they get up and run on past it, 200 points for each. Its fire cannot hit the ship, the men are no
   targets, and new enemy waves hold off while it is decided. Nothing is lost by leaving them. Test: `tests/threejs-war.mjs`.

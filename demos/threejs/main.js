@@ -1508,10 +1508,10 @@ const ovx = ov.getContext('2d');
 const ovTex = new THREE.CanvasTexture(ov); ovTex.colorSpace = THREE.SRGBColorSpace; ovTex.magFilter = THREE.NearestFilter; ovTex.minFilter = THREE.LinearFilter; ovTex.generateMipmaps = false;
 const ovMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: ovTex, transparent: true, alphaTest: 0.04, depthWrite: false, color: new THREE.Color(1.7, 1.7, 1.7), fog: false }));
 ovMesh.renderOrder = 8; ovMesh.frustumCulled = false; scene.add(ovMesh);
-/* the ship's heart, the only spot a bullet can hit: the game's dot, over everything. White with a dark rim, not the game's red: beside the glowing orange bullets a red one passed for one of them */
+/* the ship's heart, the only spot a bullet can hit: the game's dot, over everything. Teal, so it belongs to the ship (owner's choice), not the game's red: beside the glowing orange bullets a red one passed for one of them */
 const heart = (() => {
   const c = document.createElement('canvas'), n = 9; c.width = c.height = n; const g = c.getContext('2d');
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const r = Math.hypot(x - 4, y - 4); if (r < 4.3) { g.fillStyle = r < 2.3 ? '#ffffff' : '#14082a'; g.fillRect(x, y, 1, 1); } }
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const r = Math.hypot(x - 4, y - 4); if (r < 4.3) { g.fillStyle = r < 1.5 ? '#ffffff' : r < 3.3 ? '#19e0c8' : '#0a1030'; g.fillRect(x, y, 1, 1); } }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false }));
   m.renderOrder = 12; m.frustumCulled = false; m.visible = false; scene.add(m); return m;
@@ -2002,7 +2002,7 @@ function draw() {
     engineLight.position.set(X3(p.x), FLY - 4, wy + 14); engineLight.intensity = lvNight && ship.visible ? 900 : 0;
   } else ship.visible = false;
   heart.visible = !!p && !p.dead && !p.out && p.alt >= 1 && info.state === 'play' && !info.results;
-  if (heart.visible) { heart.position.set(X3(p.x), FLY + 1, p.y - sc); }
+  if (heart.visible) { heart.position.set(X3(p.x), FLY + 1, p.y - sc); heart.material.opacity = 0.8 + 0.2 * Math.sin(info.gf * 0.25); }
   talonsFrame(p, sc);
   for (const f of flashes) { const k = f.t >= f.life ? 0 : 1 - f.t / f.life; f.l.intensity = f.i0 * k * k * (lvNight ? 1.6 : 1); }
   fire.write(); smoke.write();
