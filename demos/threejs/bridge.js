@@ -36,6 +36,7 @@ if (typeof LIGHT !== 'undefined') LIGHT.tooSlow();
 const realDie = die;
 die = function (why) { if (B.god) { player.inv = 90; return; } return realDie.apply(this, arguments); };
 /* (a shot: the gun's countdown starts anew) */
+const talonIds = new WeakMap(); let talonN = 0;
 let firedAt = -99; const realFiring = firing;
 firing = function (p = player) { const cd = p.cd, r = realFiring.apply(this, arguments); if (p === player && p.cd > cd) firedAt = gf; return r; };
 const realBoom = boom;
@@ -115,6 +116,19 @@ B.ui = () => {
 /* Enigma level 1's carrier (the Graf Zeppelin): its state, and what lives on its deck, by drawCarrier's own numbers, in carrier units: the parked and
    the burnt-out planes [u, v], the guns shot off, the lamps, the crew [u, v, coat], and the scale of planes and people against the ship's (k) */
 B.carrier = () => { const C = world.carrier; if (!C || C.gone) return null; return { x: C.x, y: C.y, wy: C.y - world.scroll, s: C.s, t: C.t, fly: !!C.fly, over: !!C.over }; };
+/* the soldiers about the screen: men (what each does: walk, march, run, idle, gun (at his gun), flag (gives up), hose; crate: he carries one), those thrown by a blast, those under a parachute (f: 0 up where
+   the plane was, 1 down; torn: his canopy is shot through), the dead on the ground. The game's 2D drawing had the last three as ground marks and overlay, neither of which the 3D page shows */
+const bodyIds = new WeakMap(); let bodyN = 0;
+const manId = o => { if (!bodyIds.has(o)) bodyIds.set(o, ++bodyN); return bodyIds.get(o); };
+B.troops = () => {
+  const sc = world.scroll, near = wy => wy + sc > -24 && wy + sc < H + 30, men = [];
+  for (const e of world.enemies) { if (e.type !== 'troop' || e.dead || !near(e.wy)) continue;
+    const g = e.post, at = g ? Math.atan2(g.wy - e.wy, g.wx - e.wx) : e.hd || 0;
+    men.push({ id: manId(e), x: e.x, wy: e.wy, h: at, k: e.flag ? 'flag' : g ? 'gun' : e.spray ? 'hose' : e.scared > 0 ? 'run' : e.march ? 'march' : e.idle > 0 ? 'idle' : 'walk', crate: !!e.carry, cd: g ? g.cd || 0 : 0 }); }
+  return { men, thrown: world.parts.filter(q => q.kind === 'thrown').map(q => ({ id: manId(q), x: q.wx, wy: q.wy, z: q.z, a: q.life * 0.4 })),
+    chutes: chutes.filter(c => c.t >= 0).map(c => ({ id: manId(c), x: c.x, wy: c.y - sc, f: Math.min(1, c.t / c.life), t: c.t, ph: c.ph, torn: !!c.falling })),
+    dead: world.decals.filter(d => d.kind === 'body' && near(d.wy)).slice(-60).map(d => ({ id: manId(d), x: d.wx, wy: d.wy, a: d.rot * PI / 2 + (d.flip ? 0.5 : -0.3), pv: d.pv })) };
+};
 B.carrierLive = () => {
   const C = world.carrier; if (!C || C.gone) return null; const T = C.t, crew = [];
   if (C.fly) { for (const b of C.boards || []) if (!b.e.dead) { const f = Math.min(1, (T - b.t0) / (CVF.BOARD - 12)); if (f < 1) for (let k = 0; k < 2; k++) crew.push([lerp(CVF.RUN[b.e.u <= -4 ? 0 : 1], b.e.u + (k ? 4 : -4), f), lerp(b.e.v + (k ? 9 : -7), b.e.v + 2, f), k ? 0 : 1]); } }
@@ -179,7 +193,10 @@ B.info = () => {
     boss: world.enemies.some(e => e.type === 'boss' && !e.dying),
     nova: feel.bombFx > 0 ? { k: 64 - feel.bombFx, x: feel.bombX, y: feel.bombY, shake: 10 * 0.88 ** (64 - feel.bombFx) * shakeK() } : null, /* (the Nova: frames since, where on the screen; the shake as in Settings) */
     storm: world.stormK > 0 ? [world.stormK, world.stormStreaks[0] ? world.stormStreaks[0].d : 1] : null, /* (the Sand Colossus's sandstorm: how thick, which way) */
-    p: p ? { x: p.x, y: p.y, dead: !!p.dead, inv: p.inv | 0, out: !!p.out, alt: p.alt === undefined ? 1 : p.alt, deck: !!p.deck, fires: gf - firedAt >= 0 && gf - firedAt < 20 } : null,
+    p: p ? { x: p.x, y: p.y, dead: !!p.dead, inv: p.inv | 0, out: !!p.out, alt: p.alt === undefined ? 1 : p.alt, deck: !!p.deck, fires: gf - firedAt >= 0 && gf - firedAt < 20,
+      /* its Talons (the escort drones), left one first; dcd: the frames to their next shot; bonus: a third one was just picked up */
+      talons: p.dead || p.out ? [] : p.dr.slice(0, p.drones).map(d => ({ x: d.x, y: d.y })), dcd: p.dcd || 0, bonus: glowsOf(1).some(g => g.kind === 'bonus' && g.t < 10) } : null,
+    talonItems: world.items.filter(i => i.kind === 'T').map(i => { if (!talonIds.has(i)) talonIds.set(i, ++talonN); return { id: talonIds.get(i), x: i.x, y: i.y, t: i.t }; }),
   };
 };
 /* the ground: the game's chunk canvases (CH rows each, chunk p covers world rows -p*CH ... -p*CH + CH - 1; screen y = world y + scroll) */
@@ -204,6 +221,7 @@ B.drawAtlas = A => {
   const used = { boss: 0, big: 0, small: 0 }, out = [];
   try {
     for (const e of world.enemies) {
+      if (e.type === 'troop') continue; /* (the soldiers are models: B.troops) */
       const boss = e.type === 'boss';
       const cls = boss ? 'boss' : (e.big || e.hw > 13 || e.hh > 13 || e.surface || e.long) ? 'big' : 'small';
       let L = LAYOUT[cls], i = used[cls];
@@ -219,10 +237,10 @@ B.drawAtlas = A => {
       /* the flagship's turrets and AA guns are 3D mounts in the 3D page: left out of its art (their places and aims go out in bp) */
       const hid = boss && e.kind === 'ship' ? e.parts.filter(p => (p.k === 'main' || p.k === 'aa') && !p.off) : [];
       for (const p of hid) p.off = true;
-      try { if (boss) { if (!MODELLED.has(e.kind) || e.kind === 'ship') drawBoss(e); /* (every other modelled boss is a model whole: no art) */ } else if (!RAVENS.has(e.type) && e.type !== 'wing') drawEnemy(e); /* (the Ravens' prototypes and the Shadow Wing are models whole too) */ } catch (err) { if (B.warn.length < 20) B.warn.push(e.type + ': ' + err.message); }
+      try { if (boss) { if (!MODELLED.has(e.kind) || e.kind === 'ship') drawBoss(e); /* (every other modelled boss is a model whole: no art) */ } else if (!RAVENS.has(e.type) && e.type !== 'wing' && !SMALLS.has(e.type)) drawEnemy(e); /* (the Ravens' prototypes, the Shadow Wing and the small flyers are models whole too) */ } catch (err) { if (B.warn.length < 20) B.warn.push(e.type + ': ' + err.message); }
       for (const p of hid) p.off = false;
       A.restore();
-      out.push({ id: e.__fv, type: e.type, x: e.x, y: e.y, wy: e.y - world.scroll, sx, sy, s, boss, ground: !!e.ground, surface: !!e.surface, air: boss ? !!e.air && e.phase !== 'parked' && e.phase !== 'spool' : !e.ground && !e.surface, dying: !!e.dying, hw: e.hw, hh: e.hh, hd, onCv: e.type === 'cgun' ? 'gun' : e.type === 'cparked' || e.type === 'cfighter' ? 'deck' : null, cvAir: e.type === 'cfighter' ? e.air || 0 : 0, ga: e.ga || 0, cd: e.cd || 0, hit: e.hit || 0, plane: planeOf(e), h: headOf(e), bank: e.bank || 0, k: e.k || 1, crash: e.crash ? (e.ct || 0) : -1, tank: tankOf(e), hunt: e.hunt ? e.hunt.aim : -1, car: carOf(e), up: !!e.up, ang: e.ang || 0, hdT: e.hd || 0, ta: e.ta === undefined ? e.hd || 0 : e.ta, moving: !!e.moving, turDead: !!e.turDead, rv: RVS.has(e.type) ? e.type : null, kind: boss ? e.kind : null, fort: boss && e.kind === 'fortress' ? fortOf(e) : null, rail: boss && e.kind === 'railgun' ? railOf(e) : null, cas: boss && e.kind === 'castle' ? castleOf(e) : null, wolf: boss && e.kind === 'train' ? wolfOf(e) : null, sky: boss && e.kind === 'skyfort' ? skyOf(e) : null, esc: e.escape || 0, raven: RAVENS.has(e.type) ? ravenOf(e) : null, wing: e.type === 'wing' ? wingOf(e) : null, yard: e.type === 'cgate' ? 'gate'  : e.type === 'bldg' && HOUSES.has(e.bk) ? e.bk : null, lit: e.type === 'flare' && !e.dead && e.r > 1 ? [e.r, e.caught > 0] : null, bp: model ? e.parts.filter(p => e.kind !== 'ship' || p.k === 'main' || p.k === 'aa').map(p => ({ k: p.mortar ? 'mortar' : p.k, x: p.box !== undefined ? p.box : p.bx === undefined ? p.ox : p.bx, y: p.boy !== undefined ? p.boy : p.by === undefined ? p.oy : p.by, a: p.ang || 0, dead: !!p.dead, hit: p.hit > 0, off: !!p.off })) : null, core: boss && e.kind === 'ship' ? coreOf(e) : null, men: boss && e.kind === 'ship' && e.crew ? e.crew.map(c => [c.ox, c.oy]) : null, boat: BOATS.has(e.type) ? e.type : null, bh: (e.rv || e.sail) && e.hd !== undefined ? e.hd : PI / 2, dv: e.dive ? { a: e.dive.a, p: e.dive.p, r: e.dive.r, g: e.dive.g } : null, z: planeOf(e) || e.type === 'wing' ? heightOf(e) : 0, evade: e.liftV || 0, tb: e.tb || 0, st: e.st || '', stT: e.stT || 0, mother: !!e.mother, def: defOf(e), gas: e.gas ? e.gas.slice() : null, rc: e.rc ? (Array.isArray(e.rc) ? e.rc.slice() : e.rc) : 0, rot: e.rot || 0, ba: e.ba === undefined ? PI / 2 : e.ba, off: !!(e.off && e.off > 60), empty: !!e.empty, rocket: !!e.rocket });
+      out.push({ id: e.__fv, type: e.type, x: e.x, y: e.y, wy: e.y - world.scroll, sx, sy, s, boss, ground: !!e.ground, surface: !!e.surface, air: boss ? !!e.air && e.phase !== 'parked' && e.phase !== 'spool' : !e.ground && !e.surface, dying: !!e.dying, hw: e.hw, hh: e.hh, hd, onCv: e.type === 'cgun' ? 'gun' : e.type === 'cparked' || e.type === 'cfighter' ? 'deck' : null, cvAir: e.type === 'cfighter' ? e.air || 0 : 0, ga: e.ga || 0, cd: e.cd || 0, hit: e.hit || 0, plane: planeOf(e), h: headOf(e), bank: e.bank || 0, k: e.k || 1, crash: e.crash ? (e.ct || 0) : -1, tank: tankOf(e), hunt: e.hunt ? e.hunt.aim : -1, car: carOf(e), up: !!e.up, ang: e.ang || 0, hdT: e.hd || 0, ta: e.ta === undefined ? e.hd || 0 : e.ta, moving: !!e.moving, turDead: !!e.turDead, rv: RVS.has(e.type) ? e.type : null, kind: boss ? e.kind : null, fort: boss && e.kind === 'fortress' ? fortOf(e) : null, rail: boss && e.kind === 'railgun' ? railOf(e) : null, cas: boss && e.kind === 'castle' ? castleOf(e) : null, wolf: boss && e.kind === 'train' ? wolfOf(e) : null, sky: boss && e.kind === 'skyfort' ? skyOf(e) : null, esc: e.escape || 0, raven: RAVENS.has(e.type) ? ravenOf(e) : null, wing: e.type === 'wing' ? wingOf(e) : null, small: SMALLS.has(e.type) ? { h: e.type === 'pod' || e.type === 'flare' ? PI / 2 : e.h, ft: e.ft || 0 } : null, yard: e.type === 'cgate' ? 'gate'  : e.type === 'bldg' && HOUSES.has(e.bk) ? e.bk : null, lit: e.type === 'flare' && !e.dead && e.r > 1 ? [e.r, e.caught > 0] : null, bp: model ? e.parts.filter(p => e.kind !== 'ship' || p.k === 'main' || p.k === 'aa').map(p => ({ k: p.mortar ? 'mortar' : p.k, x: p.box !== undefined ? p.box : p.bx === undefined ? p.ox : p.bx, y: p.boy !== undefined ? p.boy : p.by === undefined ? p.oy : p.by, a: p.ang || 0, dead: !!p.dead, hit: p.hit > 0, off: !!p.off })) : null, core: boss && e.kind === 'ship' ? coreOf(e) : null, men: boss && e.kind === 'ship' && e.crew ? e.crew.map(c => [c.ox, c.oy]) : null, boat: BOATS.has(e.type) ? e.type : null, bh: (e.rv || e.sail) && e.hd !== undefined ? e.hd : PI / 2, dv: e.dive ? { a: e.dive.a, p: e.dive.p, r: e.dive.r, g: e.dive.g } : null, z: planeOf(e) || e.type === 'wing' ? heightOf(e) : 0, evade: e.liftV || 0, tb: e.tb || 0, st: e.st || '', stT: e.stT || 0, mother: !!e.mother, def: defOf(e), gas: e.gas ? e.gas.slice() : null, rc: e.rc ? (Array.isArray(e.rc) ? e.rc.slice() : e.rc) : 0, rot: e.rot || 0, ba: e.ba === undefined ? PI / 2 : e.ba, off: !!(e.off && e.off > 60), empty: !!e.empty, rocket: !!e.rocket });
     }
   } finally { ctx = keep; W = keepW; }
   return out;
@@ -237,6 +255,7 @@ try {
   if (a < 0 || b0 < 0 || m0 < 0) throw new Error('renderMain has changed: the overlay cut is not found');
   let body = src.slice(m0, a) + src.slice(a, b0 + "for (const it of world.items) if (it.kind !== 'M' && it.kind !== 'A') drawItem(it);".length);
   for (const f of ['drawStorm(); drawGust2();', 'drawP2();', 'drawPlayer();', "drawParts('a');", 'drawHitbox();', 'drawHiClouds();', 'drawDust();']) body = body.split(f).join('');
+  { const a1 = "it.kind !== 'A') drawItem(it);"; if (!body.includes(a1)) throw new Error('drawItem has changed: the Talon pickups would show twice'); body = body.replace(a1, "it.kind !== 'A' && it.kind !== 'T') drawItem(it);"); } /* (a Talon to pick up is a model) */
   overlayFn = eval('(function () {' + body + '\n})');
 } catch (err) { B.warn.push('overlay: ' + err.message); }
 B.drawOverlay = (A, ox, oy) => {
@@ -277,6 +296,8 @@ const wingOf = e => { const v = e.v === undefined ? 0 : e.v, V = WING_V[v], name
 { const real = wingShot; wingShot = function (e, m) { (e.__k || (e.__k = [])).push([String(m), gf]); return real.apply(this, arguments); }; }
 B.WING_V = WING_V;
 B.wing = v => ({ id: -1, x: W / 2, wy: 0, hit: 0, wing: { v, mt: 99, y: 70, leave: false, name: 'burst', fire: false, st: 0, tell: 0, col: '#ffd24a', at: [], kicks: [], aim: PI / 2, hp: 1, die: -1 } });
+/* the weapon pod, the missile, the Black Fortress's drone, the star shell */
+const SMALLS = new Set(['pod', 'missile', 'rdrone', 'flare']);
 const RAVENS = new Set(['proto', 'protoFly', 'protoDuel']);
 const mouthOf = e => { if (e.type !== 'protoDuel' || !e.t2 || e.t2 < 110 || e.dying || e.flee) return 0; const k = e.t2 - 110, at = (P, t) => { const q = ((k - t) % P + P) % P; return q < 14 ? 1 : q > P - 26 ? (q - P + 26) / 26 : 0; };
   return Math.max(at(Math.round(210 * fireSlow() * (e.weak ? 1.5 : 1)), 120), e.ph >= 1 && !e.castle && !e.weak ? at(Math.round(300 * fireSlow()), 200) : 0, e.flare > 0.3 ? 1 : 0); };
