@@ -1,6 +1,9 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D: the Shadow Wing, the mini boss in the middle of every level, is a 3D model, a different ship on each level as in the game: bare grey, DUST, NIGHT, IRON, FROST and EMBER. A flying wing with
+  narrow red eyes; every gun sits where its shots start, glows before it fires and kicks back; it dives in from above, climbs away when its time is up, and shot down it falls burning and leaves a wreck. All six are in the
+  showroom.
 - Feuervogel 3D: the Black Fortress, level 6's boss, is a 3D model, twice the size of the Raven Prototype it was built after: near-black steel, a blood-red wing edge, feathers of steel and crystal, a great
   caught orb on its back that feeds four engines. It stands on its wheels on the landing pad, lifts off and folds them. An engine shot out goes dark with its orb, and the ship leans to that side; the beak
   opens round the violet core as it charges the fire laser; with the last engine gone the great orb turns violet. Beaten, it breaks along the keel and both halves fall burning. In the showroom too.

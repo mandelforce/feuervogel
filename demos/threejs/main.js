@@ -12,7 +12,7 @@
      shots, bullets   the game's own drawing (an overlay at the flying height), glowing
      the carrier      Enigma level 1's start, the Graf Zeppelin; explosions, smoke, flashes, the Nova from the game's own events
      the models       in the sprites' size and colours: models.js (the style they share, planes, tanks, truck, boats), models-ground.js (road vehicles,
-                      trains, ground defences, the carrier's guns), models-big.js (the carrier), models-leviathan.js (the Iron Leviathan), models-colossus.js (the Sand Colossus), models-hammer.js (the Night Hammer), models-castle.js (Ravenhold), models-wolf.js (the Winter Wolf), models-moth.js (The Moth), models-raven.js and models-raven-orb.js (the Raven Prototype and its other look), models-skyfort.js (the Black Fortress), models-ship.js (the Feuervogel's versions; the painted ones: models-firehawk.js, models-jaeger.js)
+                      trains, ground defences, the carrier's guns), models-big.js (the carrier), models-leviathan.js (the Iron Leviathan), models-colossus.js (the Sand Colossus), models-hammer.js (the Night Hammer), models-castle.js (Ravenhold), models-wolf.js (the Winter Wolf), models-moth.js (The Moth), models-raven.js and models-raven-orb.js (the Raven Prototype and its other look), models-skyfort.js (the Black Fortress), models-wing.js (the Shadow Wing's six ships), models-ship.js (the Feuervogel's versions; the painted ones: models-firehawk.js, models-jaeger.js)
      ships            the submarine's own model and its dive, and every ship going down (sea3d.js); the clouds at the top edge (haze.js)
    The showroom (?showroom, showroom.js): every 3D model so far on a turntable, from these same builders, the game started but not played.
    Coordinates: x across the 448 px world, wy = screen y - scroll (the ground's own rows, down the screen positive). In 3D: X = x - 224, Z = wy. */
@@ -31,6 +31,7 @@ import { leviathanKit, bigTurretKit } from './models-leviathan.js';
 import { colossusKit, colossusGun } from './models-colossus.js';
 import { hammerKit, hammerGun, moon } from './models-hammer.js';
 import { wolfKit, wolfGun, DECK as WOLF_DECK, headAt } from './models-wolf.js';
+import { wingKit, HINGE as WING_HINGE, TURRET } from './models-wing.js';
 import { mothKit, HINGE, BEAT, feelAt } from './models-moth.js';
 import { fortressKit, GEAR as SKY_GEAR, BEAK as SKY_BEAK, PROP, ORB as SKY_ORB, CORE, POD, ENGINES, EORB, TINT } from './models-skyfort.js';
 import { orbKit } from './models-raven-orb.js';
@@ -244,7 +245,7 @@ function resetGround() {
   for (const k of [...chunks.keys()]) dropChunk(k);
   raw.clear(); job = null;
   for (const o of [...playRoot.children]) playRoot.remove(o);
-  cards.clear(); boss3 = fort3 = rail3 = castle3 = wolf3 = sky3 = null; casU.value.set(0, 0, 0); yards.clear(); ravens.clear(); docks.length = 0; dustP.clear(); spotsOff(); clouds.length = 0; wakes.clear(); fire.clear(); smoke.clear();
+  cards.clear(); boss3 = fort3 = rail3 = castle3 = wolf3 = sky3 = null; casU.value.set(0, 0, 0); yards.clear(); ravens.clear(); swings.clear(); docks.length = 0; dustP.clear(); spotsOff(); clouds.length = 0; wakes.clear(); fire.clear(); smoke.clear();
   if (ship) playRoot.add(ship);
   if (carrier3) { carrier3.grp.visible = false; playRoot.add(carrier3.grp); } /* (built once, kept for the next level 1) */
   cvGuns.clear(); planes.clear(); tanks.clear(); trains.clear(); boats.clear(); defs.clear(); rvs.clear(); wrecks.length = 0;
@@ -990,6 +991,54 @@ function ravensSweep(seen) {
     const x = o.grp.position.x + rnd(-14, 14), z = e.wy + rnd(-9, 9); if (info.gf % 4 === 0) smoke.add({ x, y: o.y + 4, z, vx: rnd(-0.05, 0.15), vy: rnd(0.3, 0.5), vz: rnd(-0.05, 0.05), life: rnd(70, 110), s0: 5, s1: rnd(16, 26), c: o.wet ? foamCol : blackSmoke, drag: 0.988 });
     if (!o.wet && info.gf % 4 === 0) fire.add({ x, y: o.y + 2, z, vx: 0, vy: rnd(0.15, 0.35), vz: 0, life: rnd(14, 24), s0: 5, s1: 1, c: fireCol, drag: 0.9 }); }
 }
+/* the Shadow Wing (models-wing.js), the ship of its level. It dives in from high above and climbs away when it leaves, leans into its swing from side to side; its eyes burn, brighter as it winds up; the muzzles that
+   will fire glow in the game's colour for what is coming, and each gun kicks back with its own shots; the turret on its back turns with its rings and spirals, the heavy gun after the ship. Hurt, an engine smokes, then
+   burns. Shot down, one wing gives way and it spins burning to the ground, where it lies until it leaves the screen, or sinks */
+const swings = new Map(), swingKs = [], SWY = FLY - 10.6, swGlow = new THREE.SphereGeometry(1, 12, 8), swHalo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), turnTo = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
+const haloTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), q = x.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.35, 'rgba(255,255,255,0.4)'); q.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = q; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+function swingBuild(v) {
+  const V = B.WING_V[v], K = swingKs[v] || (swingKs[v] = wingKit(V, v)), grp = new THREE.Group(), body = new THREE.Group(), skins = [], glow = c => new THREE.MeshBasicMaterial({ color: c }), eyeMat = glow(0xff2a10); grp.add(body); playRoot.add(grp);
+  const put = (g, par) => { const q = mesh3(g, K.mats.skin, par); skins.push(q); return q; }, wings = [1, -1].map((s, i) => { const w = new THREE.Group(); w.position.x = s * WING_HINGE; body.add(w); put(K.wings[i], w); return { s, g: w }; }), hang = (o, x, y, z, side = Math.abs(x) <= WING_HINGE ? 0 : Math.sign(x)) => { (side ? wings[side > 0 ? 0 : 1].g : body).add(o); o.position.set(x - side * WING_HINGE, y, z); return o; };
+  put(K.body, body); const eyes = mesh3(K.eyes, eyeMat, body, false), turret = put(K.turret, body); turret.position.set(...TURRET);
+  const guns = K.guns.map(q => { const g = new THREE.Group(); hang(g, q.x, q.y, q.z, q.side); return { at: q.at, g, m: put(q.geo, g), kick: 0 }; });
+  const flames = K.flames.map(([x, y, z, k]) => hang(new THREE.Mesh(new THREE.ConeGeometry(1.7 * k, 10 * k, 12).rotateX(-Math.PI / 2).translate(0, 0, -5 * k), M.flame), x, y, z)), lamps = K.lamps.map(([x, y, z, c]) => { const m = glow(c); return { m, c: new THREE.Color(c), q: hang(new THREE.Mesh(swGlow, m), x, y, z) }; });
+  /* the glow at the muzzles about to fire */
+  const hotMat = new THREE.MeshBasicMaterial({ color: 0xffffff }), haloMat = new THREE.MeshBasicMaterial({ map: haloTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), tells = [0, 1, 2, 3, 4].map(() => { const t = new THREE.Group(), h = new THREE.Mesh(swHalo, haloMat); t.add(new THREE.Mesh(swGlow, hotMat), h); h.position.y = 1.5; h.scale.setScalar(4); t.visible = false; body.add(t); return t; });
+  return { v, V, K, grp, body, skins, wings, eyes, eyeMat, turret, guns, flames, lamps, tells, hotMat, haloMat, bank: 0, yaw: 0, tick: 0 };
+}
+function swingPose(o, m, n, fold = 0) {
+  o.tick += n; const T = o.tick, dead = m.die >= 0, hot = m.tell; for (const w of o.wings) w.g.rotation.z = w.s * (Math.sin(T * 0.05) * 0.014 + (w.s > 0 ? fold : 0));
+  const k = (0.75 + 0.2 * Math.sin(T * 0.07) + hot * 1.3 + (m.fire ? 0.6 : 0)) * (dead || (m.hp < 0.25 && Math.sin(T * 0.6) > 0.6) ? 0.15 : 1); o.eyeMat.color.setRGB(1.7 * k, 0.15 * k, 0.06 * k);
+  for (const g of o.guns) { const q = m.kicks.filter(c => c[0] === g.at).reduce((a, c) => Math.min(a, c[1]), 99); g.m.position.z = q > 12 ? 0 : -1.7 * (q < 2 ? 1 : 1 - (q - 2) / 10); }
+  /* the turret: the heavy gun follows the ship, else it turns slowly; with a ring or a spiral it spins as the shots go out */
+  const spin = m.name === 'spiral' && (m.fire || m.tell > 0), heavy = o.V.muz.heavy; if (!dead) { if (spin) o.yaw -= n * 0.05; else if (heavy) o.yaw = turnTo(o.yaw, clamp(Math.PI / 2 - m.aim, -0.6, 0.6), 1 - 0.9 ** n); else o.yaw += n * ((m.name === 'ring' || m.name === 'twin') && m.tell ? 0.09 * (1 - m.tell) : 0.006); } o.turret.rotation.y = o.yaw;
+  o.tells.forEach((t, i) => { const at = m.at[i]; t.visible = !!at && !dead; if (!t.visible) return; const [a, b] = at.split(','), g = o.guns.find(q => q.at === at); if (g) t.position.set(a - 50, g.g.position.y, b - 20 + 0.6); else if (heavy && heavy.join() === at) { const r = heavy[1] - 20 - TURRET[2]; t.position.set(Math.sin(o.yaw) * r, TURRET[1] + 3.3, TURRET[2] + Math.cos(o.yaw) * r); } else t.position.set(0, TURRET[1] + 4.4, TURRET[2]); t.scale.setScalar(0.5 + 1.1 * m.tell + 0.25 * Math.sin(T * 0.7)); });
+  if (m.tell) { o.haloMat.color.set(m.col).multiplyScalar(0.7 + 0.5 * m.tell); o.hotMat.color.set(m.col).lerp(new THREE.Color(1, 1, 1), 0.6).multiplyScalar(1.3); }
+  for (const l of o.lamps) l.m.color.copy(l.c).multiplyScalar(!dead && T % 70 < 40 ? 1.6 : 0.2);
+}
+function swingFrame(e) {
+  const m = e.wing, gf = info.gf; let o = swings.get(e.id); if (!o) { o = swingBuild(m.v); swings.set(e.id, o); Object.assign(o, { gf: gf - 1, x: e.x, out: 0 }); }
+  const n = clamp(gf - o.gf, 0, 8), dx = n > 0 ? (e.x - o.x) / n : 0, dying = m.die >= 0; o.gf = gf; o.e = e; o.x = e.x; if (n > 0) { const k = 1 - 0.92 ** n; o.bank = lerp(o.bank, clamp(-dx * 0.3, -0.2, 0.2), k); o.out = lerp(o.out, m.leave ? 1 : 0, 1 - 0.985 ** n); }
+  const inn = m.mt ? 0 : clamp((66 - m.y) / 96, 0, 1), up = inn * inn * 44 + o.out * o.out * 40; let y = SWY + up + Math.sin(gf * 0.04) * 0.6, roll = o.bank, pitch = inn * 0.3 - o.out * 0.3, fold = 0, yaw = 0;
+  if (dying) { const f = clamp(m.die / 90, 0, 1), gy = Math.max(hAt(e.x, e.wy), 0.5) + 3.4; o.y0 = o.y0 === undefined ? o.grp.position.y : o.y0; y = lerp(o.y0, gy, f ** 1.9); roll -= f * f * 0.42 + Math.sin(m.die * 0.19) * 0.09 * (1 - f); pitch += 0.26 * Math.sin(Math.PI * f); fold = f * f * 0.62; yaw = f * f * 0.75; }
+  o.grp.position.set(X3(e.x), y, e.wy); o.grp.rotation.y = yaw; o.body.rotation.set(pitch, 0, roll); swingPose(o, m, n, fold);
+  const q = e.hit > 0 && !dying && (gf & 6) === 0 ? o.K.mats.hit : o.K.mats.skin; /* (a flicker: it is under fire nearly all the time) */ for (const s of o.skins) s.material = q; const fl = (0.85 + ((gf >> 1) & 1) * 0.15 + inn * 0.7 + (m.leave ? 1 : 0)); o.flames.forEach((f, i) => { f.visible = !(dying && i !== 1) && !(m.hp < 0.25 && i === 0); f.scale.set(1, 1, fl * rnd(0.9, 1.1)); });
+  if (n > 0) swingSmoke(o, m);
+}
+function swingSmoke(o, m) {
+  const gf = info.gf, at = (x, y, z) => o.body.localToWorld(rP.set(x, y, z)), puff = (c, s0, s1, life, vz = -0.3) => smoke.add({ x: rP.x, y: rP.y, z: rP.z, vx: rnd(-0.1, 0.1), vy: rnd(0.05, 0.25), vz, life, s0, s1, c, drag: 0.97, air: true }), burn = s0 => fire.add({ x: rP.x, y: rP.y, z: rP.z, vx: rnd(-0.12, 0.12), vy: rnd(0.12, 0.4), vz: rnd(-0.4, 0), life: rnd(14, 26), s0, s1: 1.2, c: fireCol, drag: 0.9, air: true }); o.grp.updateMatrixWorld(true);
+  if (m.die >= 0) { for (let i = 0; i < 3; i++) { at(rnd(4, 44) * (i ? 1 : -1), 3, rnd(-10, 6)); burn(rnd(4, 9)); } at(rnd(-36, 36), 4, rnd(-10, 4)); puff(blackSmoke, 5, rnd(15, 22), rnd(50, 80)); return; }
+  if (gf % 3 === 0) for (const f of o.flames) { f.getWorldPosition(rP); rP.z -= 9; puff(smokeCol(lvNight), 2.4, rnd(6, 9), rnd(20, 34), -rnd(0.5, 1)); }
+  if (gf % 5 === 0) for (const f of o.K.fires) { at(...f); burn(rnd(1.6, 3)); if (gf % 10 === 0) puff(blackSmoke, 1.6, 6, rnd(24, 40)); }
+  if (m.hp < 0.5 && gf % 3 === 0) { at(-10 + rnd(-1, 1), 5, -9); puff(blackSmoke, 3, rnd(9, 14), rnd(40, 60)); } if (m.hp < 0.25 && gf % 3 === 1) { at(-10 + rnd(-2, 2), 4.6, rnd(-11, -5)); burn(rnd(3, 5)); }
+}
+function swingsSweep(seen) {
+  for (const [id, o] of swings) { if (seen.has(id)) continue; const e = o.e; if (e.wing.die < 60 || e.wy + info.scroll > view.H + 60 || o.sunk > 110) { playRoot.remove(o.grp); swings.delete(id); continue; }
+    if (!o.dead) { o.dead = true; o.wet = !!B.water(e.x, e.wy); o.sunk = 0; o.gf = info.gf; for (const s of o.skins) s.material = fortBurnt; for (const q of [o.eyes, ...o.flames, ...o.tells, ...o.lamps.map(l => l.q)]) q.visible = false; o.y = o.wet ? 0.8 : Math.max(hAt(e.x, e.wy), 0.5) + 2.6; o.grp.position.y = o.y; o.body.rotation.set(-0.05, 0, -0.1); o.wings[0].g.rotation.z = 0.3; o.wings[1].g.rotation.z = -0.05; }
+    const n = info.gf - o.gf; if (n <= 0) continue; o.gf = info.gf; if (o.wet) { o.sunk += n; o.grp.position.y = o.y - o.sunk * 0.13; }
+    const x = o.grp.position.x + rnd(-24, 24), z = e.wy + rnd(-9, 9); if (info.gf % 4 === 0) smoke.add({ x, y: o.y + 4, z, vx: rnd(-0.05, 0.15), vy: rnd(0.3, 0.5), vz: rnd(-0.05, 0.05), life: rnd(70, 110), s0: 6, s1: rnd(18, 28), c: o.wet ? foamCol : blackSmoke, drag: 0.988 });
+    if (!o.wet && info.gf % 3 === 0) fire.add({ x, y: o.y + 2, z, vx: 0, vy: rnd(0.15, 0.35), vz: 0, life: rnd(14, 24), s0: 5, s1: 1, c: fireCol, drag: 0.9 }); }
+}
 /* the Moth's dust, puff for puff where the game has it */
 function dustFrame() { dustP.p.length = 0; for (const [x, wy, t] of B.dust()) dustP.p.push({ x: X3(x), y: FLY, z: wy, t, life: B.DUST.life, s0: 2.6, s1: 6, c: dustCol }); dustP.write(); }
 /* the searchlights' beams: a hollow cone of light from the lamp (uA) to the pool (uB, uR wide), and the pool with its thin rim, where the game's catch ends; a star shell has the pool alone */
@@ -1546,6 +1595,7 @@ function warmUp() {
   if (curLevel === 5) { const e = B.wolf(), o = wolf(e); wolfFrame(o, e); playRoot.remove(o.grp); o.grp.position.set(0, 0, 0); g.add(o.grp, new THREE.Mesh(one, o.trains[0].K.mats.hit), new THREE.Mesh(one, fortBurnt)); }
   if (curLevel === 6) { const o = sky(B.sky()); playRoot.remove(o.grp); g.add(o.grp, new THREE.Mesh(one, o.K.mats.hit), new THREE.Mesh(one, fortBurnt)); }
   if (curLevel === 4) { const e = B.castle(), o = castle(e); castleGuns(o, e); playRoot.remove(o.grp, o.keep, o.crows); for (const k of ['gate', 'rbarracks', 'barracks', 'chapel', 'armoury', 'rarmoury']) { const K = yardKits[k] || (yardKits[k] = yardKit(k)), q = new THREE.Group(); solid3(K, o.M2, q); g.add(q); } o.crows.count = 1; o.keep.position.set(0, 0, 0); g.add(o.grp, o.keep, o.crows, new THREE.Mesh(one, o.M2.hitS), new THREE.Mesh(one, o.M2.hitI), new THREE.Mesh(one, fortBurnt)); }
+  { const o = swingBuild(clamp(curLevel - 1, 0, 5)); playRoot.remove(o.grp); g.add(o.grp, new THREE.Mesh(one, o.K.mats.hit), new THREE.Mesh(one, fortBurnt)); }
   if (B.loops()) { const o = [mothBuild(), ravenBuild()]; for (const q of o) { playRoot.remove(q.grp); g.add(q.grp); } for (const m of [o[0].hot, o[1].hot, mothBurnt, fortBurnt]) g.add(new THREE.Mesh(one, m)); }
   else if (curLevel > 3) { const o = ravenBuild(); playRoot.remove(o.grp); g.add(o.grp, new THREE.Mesh(one, o.hot), new THREE.Mesh(one, fortBurnt)); }
   g.add(new THREE.Sprite(puffMat));
@@ -1717,6 +1767,7 @@ function draw() {
       castleGuns(castle3, e); continue;
     }
     if (e.raven) { ravenFrame(e); continue; }
+    if (e.wing) { swingFrame(e); continue; }
     if (e.yard && castle3) { yardFrame(e); continue; }
     if (e.boss && e.kind === 'ship' && e.bp && e.surface && curLevel === 1) {
       bossE = e;
@@ -1754,7 +1805,7 @@ function draw() {
   if (wolf3 && !wolfE) { if (wolf3.e.dying) wolfWreck(wolf3); else { playRoot.remove(wolf3.grp); wolf3 = null; } }
   if (sky3 && !skyE) { if (sky3.e.dying) skyWreck(sky3); else { playRoot.remove(sky3.grp); sky3 = null; } }
   if (castle3) { castleClear(castle3); yardSweep(seen); if (!casE) castleWreck(castle3); }
-  ravensSweep(seen); dustFrame();
+  ravensSweep(seen); swingsSweep(seen); dustFrame();
   spotsFrame(list);
   if (northOn()) seaFrame();
   /* the ship */
@@ -1898,9 +1949,9 @@ function loop(now) {
 function record() { if (lagRec.on) { lagRec.stop(); showFps(); menu.open('lag'); } else { lagRec.start(); fpsEl.hidden = false; if (menu.page) menu.close(); } }
 if (opt.quality !== 'auto' && !SHOWROOM) setQuality({ high: 0, medium: 1, low: 3 }[opt.quality]);
 if (SHOWROOM) import('./showroom.js').then(m => m.default({ THREE, scene, camera, renderer, composer, bloom, stage, sun, hemi, get B() { return B; }, get water() { return water; }, loadEl, loadText, resize,
-  playerModel, FORMS, STANDARD, planeKitFor, tankKitFor, tankBuild, tankHot, trainKitFor, trainBuild, boatKitFor, boatBuild, boatHot, defKitFor, defBuild, defHot, rvKitFor, rvBuild, rvHot, lensMat, lensOff, carrierModel, aaMount, leviathan, setLook, M, atlas, actx, atlasTex, carrierLife, leviathanGuns, colossus, colossusGuns, fortBelts, hammer, hammerGuns, hammerDrive, castle, castleGuns, wolf, wolfFrame, sky, skyFrame, mothBuild, mothPose, ravenBuild, ravenPose, CV_DT, playRoot, fire, smoke }));
+  playerModel, FORMS, STANDARD, planeKitFor, tankKitFor, tankBuild, tankHot, trainKitFor, trainBuild, boatKitFor, boatBuild, boatHot, defKitFor, defBuild, defHot, rvKitFor, rvBuild, rvHot, lensMat, lensOff, carrierModel, aaMount, leviathan, setLook, M, atlas, actx, atlasTex, carrierLife, leviathanGuns, colossus, colossusGuns, fortBelts, hammer, hammerGuns, hammerDrive, castle, castleGuns, wolf, wolfFrame, sky, skyFrame, swingBuild, swingPose, mothBuild, mothPose, ravenBuild, ravenPose, CV_DT, playRoot, fire, smoke }));
 else requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { groundWork, land, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
+window.__fv3 = { groundWork, land, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };

@@ -581,6 +581,13 @@ and that snow does not glow.
 node tests/threejs-wolf.mjs            # STARFALL_URL for another server or port
 ```
 
+`threejs-wing.mjs` (41 checks, about two minutes; name levels to run only those) brings the Shadow Wing on in each level and checks its six 3D models: size, every muzzle where the game's shots start, guns that touch
+nothing, the glow before each attack, the kick as they fire; on the first level also how it comes, leaves, burns and falls.
+
+```
+node tests/threejs-wing.mjs 135           # levels 1, 3 and 5; STARFALL_URL for another server or port
+```
+
 `threejs-skyfort.mjs` (16 checks, about a minute and a half) runs level 6 up to the Black Fortress and checks its 3D model through the whole fight: on its pad, the lift-off, engines, guns and core in the
 game's places, guns that touch nothing, the bay, an engine shot out, the beak and the core, the lances, the break-up and the wreck.
 
