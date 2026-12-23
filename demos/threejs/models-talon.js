@@ -28,7 +28,7 @@ export function talonKit() {
       ...rim(blade([s * 0.9, 0.2], [s * 2.7, -2.2], [s * 2.3, -6], 0.95, 0.5, (i, k) => k > 2 ? DARK : i > 4 ? VIO[3] : k < 2 ? VIO[2] : VIO[1], 0.4).map((g, i) => i ? g : g.translate(0, -0.35, 0)), 0.2)];
     claws.push({ geo: merge(P).translate(-at[0], -at[1], -at[2]).rotateY(PI), at: [-at[0], at[1], -at[2]], side: -s });
   }
-  return { geo: merge(body).rotateY(PI), glow: merge(glow).rotateY(PI), mat: night(0.6), matHit: paint({ emissive: 0xffe9a0, emissiveIntensity: 0.9 }), claws, flame: [3.4, 0.62] };
+  return { geo: merge(body).rotateY(PI), glow: merge(glow).rotateY(PI), mat: night(0.6), matHit: paint({ emissive: 0xffd060, emissiveIntensity: 0.5 }), claws, flame: [3.4, 0.62] };
 }
 /* the claws at a moment: turn (-1 left .. 1 right), speed (-1 falling back .. 1 dashing ahead), kick (1 as it fires, falling to 0), t (frames) */
 export function talonPose(claws, { turn = 0, speed = 0, kick = 0, t = 0 }) {
