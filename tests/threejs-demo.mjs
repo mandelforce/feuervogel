@@ -60,11 +60,13 @@ check('the carrier goes once it has fallen behind', cv.goneAt < 4000 && cv.hidde
 /* flying: the ground scrolls, chunks and enemy cards are built, shots score */
 const fly = await page.evaluate(() => {
   const f = window.__fv3, s0 = f.info.scroll; f.step(1500); f.keepChunks(8); f.draw();
-  return { scrolled: f.info.scroll - s0, score: f.info.score, chunks: f.chunks.size, cards: f.cards.size, warn: f.B.warn.slice() };
+  /* what has no model yet (a crate, say) is drawn as a card, where the game has it; a soldier is not */
+  const flat = () => { const sf = document.querySelector('iframe').contentWindow.__sf, n0 = f.cards.size, e = sf("(e => { world.enemies.push(e); return e; })(G('crate', W / 2, 150 - world.scroll, {}))"), t = sf("(e => { world.enemies.push(e); return e; })(G('troop', W / 2 + 30, 150 - world.scroll, { hd: 0, scared: 0 }))"); f.draw(); const c = f.cards.get(e.__fv), out = { cards: f.cards.size - n0, off: c ? Math.hypot(c.grp.position.x + 224 - e.x, c.grp.position.z - e.wy) : 99 }; e.dead = t.dead = true; f.step(1); f.draw(); return out; };
+  return { scrolled: f.info.scroll - s0, score: f.info.score, chunks: f.chunks.size, warn: f.B.warn.slice(), ...flat() };
 });
 check('the ground scrolls', fly.scrolled > 400, fly);
 check('ground chunks are built round the view', fly.chunks >= 3, fly);
-check("the game's enemies are drawn as cards", fly.cards > 0, fly);
+check('what has no 3D model is drawn as a card, where the game has it', fly.cards === 1 && fly.off < 1, fly);
 check('shots score', fly.score > 0, fly);
 
 /* the planes: 3D models, not cards, each nose along the game's heading (flown on until some are in the air) */

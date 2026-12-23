@@ -116,6 +116,19 @@ B.ui = () => {
 /* Enigma level 1's carrier (the Graf Zeppelin): its state, and what lives on its deck, by drawCarrier's own numbers, in carrier units: the parked and
    the burnt-out planes [u, v], the guns shot off, the lamps, the crew [u, v, coat], and the scale of planes and people against the ship's (k) */
 B.carrier = () => { const C = world.carrier; if (!C || C.gone) return null; return { x: C.x, y: C.y, wy: C.y - world.scroll, s: C.s, t: C.t, fly: !!C.fly, over: !!C.over }; };
+/* the soldiers about the screen: men (what each does: walk, march, run, idle, gun (at his gun), flag (gives up), hose; crate: he carries one), those thrown by a blast, those under a parachute (f: 0 up where
+   the plane was, 1 down; torn: his canopy is shot through), the dead on the ground. The game's 2D drawing had the last three as ground marks and overlay, neither of which the 3D page shows */
+const bodyIds = new WeakMap(); let bodyN = 0;
+const manId = o => { if (!bodyIds.has(o)) bodyIds.set(o, ++bodyN); return bodyIds.get(o); };
+B.troops = () => {
+  const sc = world.scroll, near = wy => wy + sc > -24 && wy + sc < H + 30, men = [];
+  for (const e of world.enemies) { if (e.type !== 'troop' || e.dead || !near(e.wy)) continue;
+    const g = e.post, at = g ? Math.atan2(g.wy - e.wy, g.wx - e.wx) : e.hd || 0;
+    men.push({ id: manId(e), x: e.x, wy: e.wy, h: at, k: e.flag ? 'flag' : g ? 'gun' : e.spray ? 'hose' : e.scared > 0 ? 'run' : e.march ? 'march' : e.idle > 0 ? 'idle' : 'walk', crate: !!e.carry, cd: g ? g.cd || 0 : 0 }); }
+  return { men, thrown: world.parts.filter(q => q.kind === 'thrown').map(q => ({ id: manId(q), x: q.wx, wy: q.wy, z: q.z, a: q.life * 0.4 })),
+    chutes: chutes.filter(c => c.t >= 0).map(c => ({ id: manId(c), x: c.x, wy: c.y - sc, f: Math.min(1, c.t / c.life), t: c.t, ph: c.ph, torn: !!c.falling })),
+    dead: world.decals.filter(d => d.kind === 'body' && near(d.wy)).slice(-60).map(d => ({ id: manId(d), x: d.wx, wy: d.wy, a: d.rot * PI / 2 + (d.flip ? 0.5 : -0.3), pv: d.pv })) };
+};
 B.carrierLive = () => {
   const C = world.carrier; if (!C || C.gone) return null; const T = C.t, crew = [];
   if (C.fly) { for (const b of C.boards || []) if (!b.e.dead) { const f = Math.min(1, (T - b.t0) / (CVF.BOARD - 12)); if (f < 1) for (let k = 0; k < 2; k++) crew.push([lerp(CVF.RUN[b.e.u <= -4 ? 0 : 1], b.e.u + (k ? 4 : -4), f), lerp(b.e.v + (k ? 9 : -7), b.e.v + 2, f), k ? 0 : 1]); } }
@@ -208,6 +221,7 @@ B.drawAtlas = A => {
   const used = { boss: 0, big: 0, small: 0 }, out = [];
   try {
     for (const e of world.enemies) {
+      if (e.type === 'troop') continue; /* (the soldiers are models: B.troops) */
       const boss = e.type === 'boss';
       const cls = boss ? 'boss' : (e.big || e.hw > 13 || e.hh > 13 || e.surface || e.long) ? 'big' : 'small';
       let L = LAYOUT[cls], i = used[cls];

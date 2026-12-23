@@ -581,6 +581,13 @@ and that snow does not glow.
 node tests/threejs-wolf.mjs            # STARFALL_URL for another server or port
 ```
 
+`threejs-troop.mjs` (11 checks, under a minute) sets soldiers at all they do into the demo's level 3 and checks their 3D models: places, turn, strides, what each has in his arms, the thrown, the parachutists, the dead,
+and that a crowd of them costs only a few draws.
+
+```
+node tests/threejs-troop.mjs              # STARFALL_URL for another server or port
+```
+
 `threejs-talon.mjs` (10 checks, under a minute) picks up two Talons in the demo's level 3 and checks their 3D models: the pickup, the docking, their place in the picture, the gap to the ship in hard turns, the claw as
 they fire and change speed, the gold flash of a third one, and that they go when the ship is lost.
 

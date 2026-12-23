@@ -1,0 +1,52 @@
+/* The Three.js demo (demos/threejs/), the soldiers as 3D models (models-troop.js), all drawn together, one draw for each part.
+   Checks: each stands where the game has him and faces his way; his legs stride with the way he makes and rest when he does; what he has in his arms goes with what he does; men on the march keep step; those thrown by
+   a blast, under a parachute and dead on the ground are there; no pictures; a crowd costs only a few draws and never more men than there is room for.
+   Serve the folder (python3 -m http.server), then: node tests/threejs-troop.mjs [--verbose] */
+import { chromium } from 'playwright';
+
+const BASE = (process.env.STARFALL_URL || 'http://localhost:8000/').replace(/\/?$/, '/'), VERBOSE = process.argv.includes('--verbose');
+let pass = 0, fail = 0;
+const check = (name, ok, info) => { if (ok) { pass++; if (VERBOSE) console.log('ok   ' + name + '  ' + JSON.stringify(info)); } else { fail++; console.log('FAIL ' + name + '  ' + JSON.stringify(info)); } };
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), page = await browser.newPage({ viewport: { width: 300, height: 480 } }), errors = [];
+page.on('pageerror', e => errors.push(e.message));
+page.on('console', m => { if (m.type() === 'error' && !/leaderboard|workers\.dev|Failed to load resource|net::ERR/i.test(m.text())) errors.push(m.text()); });
+await page.goto(BASE + 'demos/threejs/?level=3&god=1&sound=0&clouds=0');
+await page.waitForFunction(() => { const f = window.__fv3; return f && f.info && f.info.level === 3 && f.info.state === 'play' && document.getElementById('loading').style.display === 'none'; }, null, { timeout: 90000 });
+const r = await page.evaluate(() => {
+  const f = window.__fv3, sf = document.querySelector('iframe').contentWindow.__sf, out = {}; f.opt.paused = true; f.step(1200);
+  const P = () => f.troop3.parts, clean = () => sf("world.enemies.length = 0; world.parts = world.parts.filter(q => q.kind !== 'thrown'); world.decals.length = 0; chutes.length = 0; world.ebul.length = 0; world.shots.length = 0; 0");
+  /* a field where a man can stand still: he is set each time, so the game's own rules do not move him */
+  const put = (x, y, o) => { const e = sf(`(e => { world.enemies.push(e); return e; })(G('troop', ${x}, ${y} - world.scroll, { hd: 0, scared: 0 }))`); Object.assign(e, o); return e; };
+  const at = (k, i) => { const m = P()[k], a = m.instanceMatrix.array, j = i * 16; return { x: a[j + 12], y: a[j + 13], z: a[j + 14], fx: a[j + 8], fz: a[j + 10], up: a[j + 5], ly: a[j + 9] }; }, counts = () => Object.fromEntries(Object.entries(P()).filter(([, m]) => m.count).map(([k, m]) => [k, m.count]));
+  clean(); f.draw(); out.none = counts(); const c = sf('W / 2');
+  /* where he is, which way */
+  const a = put(c, 100, { hd: 0, idle: 999 }), b = put(c + 30, 130, { hd: Math.PI / 2, idle: 999 }); f.draw(); out.off = [[a, 0], [b, 1]].map(([e, i]) => Math.hypot(at('man', i).x + 224 - e.wx, at('man', i).z - 1 - e.wy)); out.face = [[at('man', 0).fx, at('man', 0).fz], [at('man', 1).fx, at('man', 1).fz]].map(v => v.map(q => +q.toFixed(2))); out.idleArms = counts();
+  /* strides: walked by hand along x, a pixel a frame's third */
+  const rest = [at('leg', 0).ly, at('leg', 1).ly]; let far = 0, opp = 0; b.dead = true; a.idle = 0; for (let i = 0; i < 60; i++) { a.wx += 0.32; f.info.gf++; a.idle = 0; sf('world.enemies.splice(1); 0'); f.draw(); const l = at('leg', 0).ly, q = at('leg', 1).ly; far = Math.max(far, Math.abs(l - q)); if (Math.abs(l - q) > 0.5) opp += Math.sign(l) !== Math.sign(q) ? 1 : 0; } out.rest = Math.abs(rest[0] - rest[1]); out.far = +far.toFixed(2); out.opp = opp;
+  /* what each does, what he has in his arms */
+  const kinds = {}, one = (n, o) => { clean(); put(c, 120, o); f.draw(); kinds[n] = Object.keys(counts()).filter(k => k !== 'man' && k !== 'leg').join('+'); };
+  one('walk', {}); one('march', { march: true, lane: 0, v: 0.2 }); one('run', { scared: 50 }); one('flag', { flag: true }); one('crate', { carry: true }); one('hose', { spray: true }); one('gun', { post: { wx: c + 12, wy: 120 - f.info.scroll, cd: 5 } }); out.kinds = kinds;
+  /* a column keeps step */
+  clean(); for (let i = 0; i < 5; i++) put(c, 60 + i * 7, { march: true, lane: 0, v: 0.2 }); f.draw(); out.step = new Set([0, 1, 2, 3, 4].map(i => at('leg', i * 2).ly.toFixed(3))).size;
+  /* the blast throws them, they fall, they lie there */
+  clean(); for (let i = 0; i < 4; i++) put(c + i * 4, 120, { idle: 999 }); f.draw(); sf(`blastTroops(${c} + 6, 124, 20); 0`); f.draw(); out.thrown = [sf("world.parts.filter(q => q.kind === 'thrown').length"), P().man.count]; let high = 0; const y0 = at('man', 0).y; for (let i = 0; i < 60; i++) { f.step(1); sf('world.enemies.length = 0; 0'); f.draw(); if (sf("world.parts.some(q => q.kind === 'thrown')")) high = Math.max(high, at('man', 0).y - y0); } out.high = +high.toFixed(1); out.dead = [sf("world.decals.filter(d => d.kind === 'body').length"), P().man.count]; out.lies = Math.abs(at('man', 0).up);
+  /* parachutes: from the planes' height to the ground */
+  clean(); sf(`chutes.push({ x: ${c}, y: 100, t: 0, life: 200, ph: 1 }); 0`); f.draw(); const q0 = at('man', 0), cn = at('canopy', 0); out.chute = [counts().canopy, +(cn.y - q0.y).toFixed(1), +Math.hypot(cn.x - q0.x, cn.z - q0.z).toFixed(1)]; sf('chutes[0].t = 199; 0'); f.draw(); out.fell = +(q0.y - at('man', 0).y).toFixed(1); sf('chutes[0].falling = 1; 0'); f.draw(); out.torn = counts().torn;
+  /* a crowd, beyond the room there is */
+  clean(); for (let i = 0; i < 130; i++) put(c - 60 + (i % 13) * 9, 40 + Math.floor(i / 13) * 9, { idle: 999 }); f.draw(); out.crowd = counts(); out.draws = Object.values(P()).filter(m => m.visible).length; out.cards = f.cards.size; clean(); f.draw(); out.left = counts(); out.men = f.troopMen.size; out.warn = f.B.warn.slice(); return out;
+});
+const none = o => Object.keys(o).length === 0;
+check('no soldiers, nothing drawn', none(r.none) && none(r.left) && r.men === 0 && !r.warn.length, r);
+check('each stands where the game has him', Math.max(...r.off) < 0.01, r);
+check('and faces his way', r.face[0][0] > 0.99 && r.face[1][1] > 0.99, r);
+check('his legs stride, one against the other, and rest when he does', r.rest < 0.05 && r.far > 1 && r.opp > 20, r);
+check('what he has in his arms goes with what he does', JSON.stringify(r.kinds) === JSON.stringify({ walk: 'rifle', march: 'rifle', run: 'up', flag: 'up+flag', crate: 'crate', hose: 'hose', gun: 'load' }), r);
+check('men on the march keep step', r.step === 1, r);
+check('a blast throws them into the air', r.thrown.join() === '4,4' && r.high > 5, r);
+check('and the dead lie on the ground', r.dead[0] >= 1 && r.dead[0] === r.dead[1] && r.lies < 0.1, r);
+check('a parachutist hangs under his canopy, down from the planes to the ground', r.chute[0] === 1 && r.chute[1] > 11 && r.chute[2] < 4 && r.fell > 15 && r.torn === 1, r);
+check('a crowd costs a few draws, no pictures, and no more than there is room for', r.crowd.man === 96 && r.draws <= 4 && r.cards === 0, r);
+check('no page errors', errors.length === 0, errors.slice(0, 5));
+await browser.close();
+console.log(fail ? `${fail} FAILED, ${pass} passed` : `all ${pass} passed`);
+process.exit(fail ? 1 : 0);
