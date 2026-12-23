@@ -191,7 +191,7 @@ jobs:
 
   smoke:
     name: smoke
-    if: always()
+    if: ${{ !cancelled() }} # also after a failed check, but not for a run that a newer push stopped: that is no failure
     needs: [select, unit, copies, citygen, compose, browser]
     runs-on: ubuntu-latest
     steps:
