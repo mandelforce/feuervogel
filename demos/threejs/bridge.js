@@ -9,6 +9,7 @@
      FV3B.hunt(kind, side)   level 1's hunting tanks ('side', 'rear', 'break': out of a convoy; side -1 or 1); FV3B.hunters() lists them
      FV3B.dive(kind)         planes that dive from high above ('peel', 'side', 'rear'); FV3B.divers() lists them
      FV3B.fleet(kind, side)  level 1's ships under way in formation ('line', 'wedge', 'chase', 'escort'); FV3B.fleets() lists the ships that steer
+     FV3B.warStart()         level 2's scene on the ground, the pinned patrol (WAR); FV3B.war() what is going on in it, null while there is none
      FV3B.traffic            the traffic: vehicles that brake, give way, pass over each other or crash (TRAFFIC, every level); FV3B.clipList() names any that overlap
      FV3B.events         what happened since the last read: explosions (boom), ground damage, the Nova, splashes, a boat sunk (sink)
    The game's own drawing is switched off (render does nothing): the 3D page draws. Saves stay in memory (sandboxStore, as the lighting demo).
@@ -56,13 +57,13 @@ B.keys = keys;
 B.artReady = () => ENIG_ART.on;
 B.start = (level, loops) => { /* (loops: 1 for the Campaign's second loop, with The Moth) */
   if (app.booting) finishBoot();
-  settings.diff = 1; VF.level = level; vfSetup(); startEnigma(level, false, loops || 0);
+  warOff(); settings.diff = 1; VF.level = level; vfSetup(); startEnigma(level, false, loops || 0);
   acc = -1e15; app.paused = false; B.events.length = 0;
 };
 B.step = () => {
   if (app.state !== 'play' && app.state !== 'over') return app.state;
   if (app.paused) { app.paused = false; app.blurPaused = false; }
-  update(); if (B.auto) { huntTick(); diveTick(); sailTick(); } trafficTick(); acc = -1e15;
+  update(); if (B.auto) { huntTick(); diveTick(); sailTick(); } warTick(); trafficTick(); acc = -1e15;
   return app.state;
 };
 /* Enter, a click or a tap while the game waits for one: the results, the congratulations, the continue countdown, game over. False: it was not waiting */
@@ -502,7 +503,7 @@ function diveTick() {
   if (diveAt > gf + DIVE.gap[1] || diveAt < gf - 60) diveAt = gf + 420; /* (a new run, or a long wait) */
   if (gf < diveAt) return;
   diveAt = gf + 40;
-  if (world.enemies.some(e => e.type === 'boss' || e.type === 'wing' || e.dive) || world.enemies.reduce((n, e) => n + (!e.ground && !e.surface && !e.dead ? 1 : 0), 0) > 7) return;
+  if (war || world.enemies.some(e => e.type === 'boss' || e.type === 'wing' || e.dive) || world.enemies.reduce((n, e) => n + (!e.ground && !e.surface && !e.dead ? 1 : 0), 0) > 7) return;
   if (B.dive(['peel', 'side', 'rear'][diveN % 3])) { diveN++; diveAt = gf + rnd(DIVE.gap[0], DIVE.gap[1]) | 0; }
 }
 B.divers = () => divers().map(e => ({ id: e.rs0, kind: e.dive.kind, st: e.dive.st, a: e.dive.a, p: e.dive.p, r: e.dive.r, x: e.x, y: e.y, h: e.h, fired: e.dive.fired, safe: !!e.untarget, ghost: !!e.ghost }));
@@ -584,6 +585,53 @@ function sailTick() {
   for (let i = 0; i < 4; i++) { const k = kinds[(sailN + i) % 4], sd = Math.random() < 0.5 ? -1 : 1; if (B.fleet(k, sd) || B.fleet(k, -sd)) { sailN += i + 1; sailAt = gf + rnd(SAIL.gap[0], SAIL.gap[1]) | 0; return; } }
 }
 B.fleets = () => sailors().map(e => ({ id: e.rs0, type: e.type, kind: e.sail.kind, lead: !e.sail.lead, x: e.x, y: e.y, wy: e.wy, hd: e.hd, hw: e.hw, hh: e.hh, go: e.sail.go, fleet: e.sail.fleet }));
+
+/* the war on the ground (this page only, level 2): a scene beside the fight, not part of it. An Allied patrol crosses open ground, a machine gun in a bunker catches it: some fall, the rest lie
+   flat. Shoot the gun off or the bunker down and they get up, run on past it and are worth WAR.pay each; leave it and they stay where they are, nothing lost. Fair play: the gun fires at the
+   patrol only, its tracers cannot hit the ship, the men are no targets and in nobody's way (they are not in world.enemies), and no planes dive while it goes on. It comes once, between shares
+   from and to of the level, where a lane of clear ground comes up; without one it is left out. */
+const WAR = { level: 2, from: 0.13, to: 0.33, men: 12, fall: 4, gap: 78, pay: 200, hold: 260 };
+let war = null, warDone = false, manN = 0;
+const warOff = () => { war = null; warDone = false; };
+{ const real = ENT.bunker.update; ENT.bunker.update = function (e) { if (e.war) { groundPos(e); return; } return real.apply(this, arguments); }; } /* (its gun is turned and fired below) */
+/* all clear from behind the patrol to beyond the bunker, wide enough for the men */
+const warLane = (x, wy) => { for (let y = wy - 60; y <= wy + WAR.gap + 60; y += 12) for (const d of [-20, 0, 20]) if (!huntFree(x + d, y)) return false; return placeOK(x, wy, 16); };
+B.warStart = () => {
+  if (war || !player) return false;
+  const cam = vfCam(), wy = -(WAR.gap + 90) - Math.floor(world.scroll), left = player.x > cam + SW / 2; /* (the side the ship is not on first: out of the way) */
+  const xs = [72, 60, 84, 48, 96, 108, 36].flatMap(d => left ? [cam + d, cam + SW - d] : [cam + SW - d, cam + d]), x = xs.find(q => warLane(q, wy)); if (x === undefined) return false;
+  const gun = G('bunker', x, wy, { war: true, far: 260, ga: PI / 2, cd: 9999, hp: 10, maxhp: 10 }); world.enemies.push(gun);
+  war = { st: 'march', t: 0, x, wy, gun, saved: 0, shots: [], men: Array.from({ length: WAR.men }, (_, i) => ({ id: ++manN, x: x + ((i % 4) - 1.5) * 11 + rnd(-2, 2), wy: wy + WAR.gap + 26 + Math.floor(i / 4) * 12 + rnd(-3, 3), h: -PI / 2, way: i * 0.4, k: 'walk', mg: i % 4 === 1, t: 0, v: rnd(0.9, 1.1) })) };
+  war.order = war.men.map((m, i) => i).sort(() => Math.random() - 0.5); return true;
+};
+/* room for it to be seen: the game's own timers for ground units stand still from its start, those for planes and pods from just before the bunker shows, both until it is decided or WAR.hold frames after the
+   first shot (never longer, or the air is dead); they go on from where they stood, as in an encounter */
+{ const real = encHeld; encHeld = function (k) { return real.apply(this, arguments) || (!!war && warHolds(k)); }; }
+const warHolds = k => war.st === 'march' ? k === 'ground' || war.gun.wy + world.scroll > -50 : war.st === 'caught' || (war.st === 'pinned' && war.t < WAR.hold);
+const warQuiet = () => !world.enc && !world.enemies.some(e => e.type === 'boss' || e.type === 'wing' || e.dive);
+const walk = (m, v) => { m.x += Math.cos(m.h) * v; m.wy += Math.sin(m.h) * v; m.way += v; };
+function warTick() {
+  const S = run.sortie; if (!S || S.level !== WAR.level || world.bossSpawned) { if (war) war = null; return; }
+  if (app.state !== 'play' || app.results || app.congrats || app.cont > 0 || app.resumeT > 0) return;
+  if (!war) { const u = world.ARC_U || 0; if (B.auto && !warDone && u > WAR.from && u < WAR.to && gf % 6 === 0 && player && !player.dead && !world.quiet && warQuiet()) warDone = B.warStart(); return; }
+  const w = war, sc = world.scroll, g = w.gun, out = g.dead || g.dying || g.turDead || !world.enemies.includes(g), up = w.men.filter(m => m.k !== 'dead'); w.t++;
+  w.shots = w.shots.filter(s => ++s.t < s.n);
+  if (w.st === 'free') w.men = w.men.filter(m => m.wy + sc > -30); /* (away over the top edge) */
+  if (w.men.every(m => m.wy + sc > H + 40)) { war = null; return; }
+  if (out && w.st !== 'free') { w.st = 'free'; w.t = 0; w.saved = up.length; const x = up.reduce((n, m) => n + m.x, 0) / up.length, y = up.reduce((n, m) => n + m.wy, 0) / up.length + sc; addScore(up.length * WAR.pay); label(x, y - 12, '+' + up.length * WAR.pay); }
+  if (w.st === 'march') { if (g.wy + sc > -75) for (const m of up) walk(m, 0.13 * m.v); if (g.wy + sc > 14) { w.st = 'caught'; w.t = 0; } }
+  else if (w.st === 'caught') { /* they run for it; one after another is hit; then all are down */
+    for (const m of up) { m.k = 'run'; walk(m, 0.3 * m.v); }
+    if (w.t % 16 === 10 && w.men.length - up.length < WAR.fall) { const m = w.men[w.order[w.men.length - up.length]]; m.k = 'dead'; m.t = gf; }
+    if (w.t > 76) { w.st = 'pinned'; w.t = 0; for (const m of w.men) if (m.k === 'run') m.k = 'prone'; }
+  } else if (w.st === 'free') { for (const m of up) { if (w.t < 14 + (m.id % 5) * 7) continue; if (m.k !== 'charge') m.k = 'charge'; const side = m.x < g.wx ? -1 : 1, near = Math.abs(m.x - g.wx) < 17 && m.wy > g.wy - 14 && m.wy < g.wy + 34; m.h += clamp(angDiff(m.h, near ? -PI / 2 + side * 0.9 : -PI / 2), -0.09, 0.09); if (huntFree(m.x + Math.cos(m.h) * 5, m.wy + Math.sin(m.h) * 5)) walk(m, 0.85 * m.v); else m.k = 'prone'; } }
+  /* the gun: bursts, swept across them; it falls silent below the ship's reach */
+  if (!out && w.st !== 'march' && up.length) {
+    const a = up[Math.floor(w.t / 34) % up.length], to = Math.atan2(a.wy - g.wy, a.x - g.wx); g.ga += clamp(angDiff(g.ga, to), -0.05, 0.05);
+    if (w.t % 5 === 0 && w.t % 70 < 40 && g.wy + sc < H + 10) { const d = Math.hypot(a.x - g.wx, a.wy - g.wy) + (w.st === 'pinned' ? rnd(-22, -7) : rnd(-8, 12)), q = g.ga + rnd(-0.05, 0.05), c = Math.cos(q), s = Math.sin(q); w.shots.push({ x: g.wx + c * 9, wy: g.wy + s * 9, dx: c, dy: s, d: d - 9, a: q, t: 0, n: Math.max(4, Math.round(d / 4.5)) }); if (!muted && actx && w.t % 10 === 0) tone(170, 0.05, 'square', 0.012, 80); }
+  }
+}
+B.war = () => war && ({ st: war.st, t: war.t, saved: war.saved, gun: { x: war.gun.wx, wy: war.gun.wy, dead: !!war.gun.dead, turDead: !!war.gun.turDead }, men: war.men, shots: war.shots.map(s => ({ x: s.x + s.dx * s.d * s.t / s.n, wy: s.wy + s.dy * s.d * s.t / s.n, a: s.a, end: s.t === s.n - 1 })) });
 
 /* the traffic (this page only): no vehicle runs through another. On the ground each brakes before it would touch the one ahead, and waits for a train that is
    coming; ships give way in good time, the smaller to the bigger (giveWay), and stop short; a submarine stays down while a hull is over it; planes whose

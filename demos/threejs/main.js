@@ -33,7 +33,7 @@ import { hammerKit, hammerGun, moon } from './models-hammer.js';
 import { wolfKit, wolfGun, DECK as WOLF_DECK, headAt } from './models-wolf.js';
 import { wingKit, HINGE as WING_HINGE, TURRET } from './models-wing.js';
 import { SMALL } from './models-small.js';
-import { troopKit, TROOP_LOOKS, HIP, SHOULDER } from './models-troop.js';
+import { troopKit, tracerGeo, TROOP_LOOKS, HIP, SHOULDER } from './models-troop.js';
 import { talonKit, talonPose } from './models-talon.js';
 import { mothKit, HINGE, BEAT, feelAt } from './models-moth.js';
 import { fortressKit, GEAR as SKY_GEAR, BEAK as SKY_BEAK, PROP, ORB as SKY_ORB, CORE, POD, ENGINES, EORB, TINT } from './models-skyfort.js';
@@ -1121,6 +1121,25 @@ function troopsFrame() {
   for (const id of troopFell.keys()) if (!fell.has(id)) troopFell.delete(id);
   troopSend(T);
 }
+/* the Allies in the war on the ground (bridge.js, WAR), in a kit of their own, and the bunker's tracers: thin and pale with a dark edge (or the sand swallows them), without a glow, low over the ground, so that nobody takes them for a shot that can hit the ship */
+let ally3 = null, tracer3 = null; const allyY = new Map(), dustCol2 = f => [0.8, 0.7, 0.5, 0.55 * (1 - f)];
+function warFrame() {
+  const w = B.war(); if (!w && !ally3) return;
+  if (!ally3) { ally3 = troopBuild('allied'); tracer3 = new THREE.InstancedMesh(tracerGeo(), new THREE.MeshBasicMaterial({ vertexColors: true }), 24); tracer3.frustumCulled = false; tracer3.count = 0; }
+  if (ally3.grp.parent !== playRoot) playRoot.add(ally3.grp, tracer3);
+  troopClear(ally3); tracer3.count = 0; const gf = info.gf;
+  if (w) {
+    for (const m of w.men) {
+      const g = Math.max(hAt(m.x, m.wy), 0.3), y = allyY.has(m.id) ? lerp(allyY.get(m.id), g, 0.4) : g, s = m.way * 0.5 / MAN, go = m.k === 'walk' || m.k === 'run' || m.k === 'charge', p = { mg: m.mg, x: X3(m.x), y, z: m.wy, yaw: Math.PI / 2 - m.h }; allyY.set(m.id, y);
+      if (go) { const run = m.k !== 'walk'; Object.assign(p, { y: y + Math.abs(Math.cos(s)) * 0.4, legs: Math.sin(s) * (run ? 1 : 0.75), lean: run ? 0.35 : 0.1, swing: Math.sin(s * 2) * 0.1 }); }
+      else if (m.k === 'prone') Object.assign(p, { y: y + 1.3 * MAN, lean: 1.45, swing: -1.35, splay: 0.35, roll: Math.sin(gf * 0.05 + m.id) * 0.04 }); /* (flat behind his rifle) */
+      else { const f = clamp((gf - m.t) / 12, 0, 1); Object.assign(p, { y: y + 1.1 * f, lean: Math.PI / 2 * f * f * (m.id % 2 ? 1 : -1), legs: 0.35, splay: 0.35, arms: 'up', c: 4 * f }); }
+      troopPut(ally3, p);
+    }
+    for (const s of w.shots) { if (tracer3.count < 24) tracer3.setMatrixAt(tracer3.count++, tM.makeRotationY(Math.PI / 2 - s.a).setPosition(X3(s.x), Math.max(hAt(s.x, s.wy), 0.3) + 3, s.wy)); if (s.end) smoke.add({ x: X3(s.x), y: hAt(s.x, s.wy) + 1, z: s.wy, vx: rnd(-0.1, 0.1), vy: 0.25, vz: rnd(-0.1, 0.1), life: 16, s0: 1.2, s1: 4, c: dustCol2, drag: 0.95, air: true }); }
+  } else allyY.clear();
+  troopSend(ally3); tracer3.visible = tracer3.count > 0; if (tracer3.visible) tracer3.instanceMatrix.needsUpdate = true;
+}
 const hoseCol = f => [0.75, 0.88, 1, 0.6 * (1 - f)];
 /* the Talons, the player's escort drones (models-talon.js). Each flies where the game has it (it is what stops the shots there), but just above the wing, along whose roll it moves, so that the two never touch;
    it is lifted straight toward the eye, so it is still seen where the game has it. A new one swoops down from above and docks in a ring of sparks. One to pick up turns in the air */
@@ -1919,7 +1938,7 @@ function draw() {
   if (wolf3 && !wolfE) { if (wolf3.e.dying) wolfWreck(wolf3); else { playRoot.remove(wolf3.grp); wolf3 = null; } }
   if (sky3 && !skyE) { if (sky3.e.dying) skyWreck(sky3); else { playRoot.remove(sky3.grp); sky3 = null; } }
   if (castle3) { castleClear(castle3); yardSweep(seen); if (!casE) castleWreck(castle3); }
-  ravensSweep(seen); swingsSweep(seen); smallsSweep(seen); troopsFrame(); dustFrame();
+  ravensSweep(seen); swingsSweep(seen); smallsSweep(seen); troopsFrame(); warFrame(); dustFrame();
   spotsFrame(list);
   if (northOn()) seaFrame();
   /* the ship */
@@ -2069,4 +2088,4 @@ else requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { groundWork, land, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smalls, talons, talonItems, get troop3() { return troop3; }, troopMen, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
+window.__fv3 = { groundWork, land, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smalls, talons, talonItems, get troop3() { return troop3; }, get ally3() { return ally3; }, get tracer3() { return tracer3; }, troopMen, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };

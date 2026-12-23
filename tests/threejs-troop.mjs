@@ -37,6 +37,11 @@ const r = await page.evaluate(() => {
   /* a crowd, beyond the room there is */
   clean(); for (let i = 0; i < 130; i++) put(c - 60 + (i % 13) * 9, 40 + Math.floor(i / 13) * 9, { idle: 999 }); f.draw(); out.crowd = counts(); { const n = k => P()[k].geometry.attributes.position.count / 3; out.tris = Math.max(n('man') + n('rifle'), n('man2') + n('mg')) + 2 * n('leg'); out.gunners = P().man2.count; } out.draws = Object.values(P()).filter(m => m.visible).length; out.cards = f.cards.size; clean(); f.draw(); out.left = counts(); out.men = f.troopMen.size; out.warn = f.B.warn.slice(); return out;
 });
+/* the two armies' kits: the same parts for the same work, the Allies' blue seen from above, none on the enemy, and light enough */
+const kits = await page.evaluate(async () => { const { troopKit, TROOP_LOOKS } = await import('./models-troop.js'), out = {};
+  for (const look of TROOP_LOOKS) { const K = troopKit(look), n = k => K[k].attributes.position.count / 3, o = out[look] = { parts: Object.keys(K).sort().join(), tris: Math.max(n('man') + n('rifle'), n('man2') + n('mg')) + 2 * n('leg'), blue: [] };
+    for (const k of ['man', 'man2']) { const c = K[k].attributes.color.array, q = K[k].attributes.position.array; let top = 0; for (let i = 0; i < c.length; i += 3) if (c[i + 2] > 0.4 && c[i + 2] > c[i] * 3 && c[i + 2] > c[i + 1] * 1.8 && Math.abs(q[i + 2]) > 2.3) top++; o.blue.push(top); } }
+  return out; });
 const none = o => Object.keys(o).length === 0;
 check('no soldiers, nothing drawn', none(r.none) && none(r.left) && r.men === 0 && !r.warn.length, r);
 check('each stands where the game has him', Math.max(...r.off) < 0.01, r);
@@ -50,6 +55,7 @@ check('and the dead lie on the ground', r.dead[0] >= 1 && r.dead[0] === r.dead[1
 check('half of them are machine gunners, and a man stays what he is as he is thrown and falls', r.gunners > 30 && r.gunners < 66 && r.stay[0] === 2 && new Set(r.stay).size === 1, r);
 check('a parachutist hangs under his canopy, down from the planes to the ground', r.chute[0] === 1 && r.chute[1] > 7 && r.chute[2] < 4 && r.fell > 15 && r.torn === 1, r);
 check('a crowd costs a few draws, no pictures, and no more than there is room for', r.crowd.man === 96 && r.draws <= 5 && r.cards === 0 && r.tris < 1100, r);
+check('the Allies: the same parts as the enemy, a blue scarf that shows beyond the helmet, none on the enemy, no heavier', kits.axis.parts === kits.allied.parts && Math.min(...kits.allied.blue) > 3 && Math.max(...kits.axis.blue) === 0 && kits.allied.tris < 1100, kits);
 check('no page errors', errors.length === 0, errors.slice(0, 5));
 await browser.close();
 console.log(fail ? `${fail} FAILED, ${pass} passed` : `all ${pass} passed`);
