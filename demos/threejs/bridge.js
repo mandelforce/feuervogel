@@ -256,8 +256,43 @@ try {
   let body = src.slice(m0, a) + src.slice(a, b0 + "for (const it of world.items) if (it.kind !== 'M' && it.kind !== 'A') drawItem(it);".length);
   for (const f of ['drawStorm(); drawGust2();', 'drawP2();', 'drawPlayer();', "drawParts('a');", 'drawHitbox();', 'drawHiClouds();', 'drawDust();']) body = body.split(f).join('');
   { const a1 = "it.kind !== 'A') drawItem(it);"; if (!body.includes(a1)) throw new Error('drawItem has changed: the Talon pickups would show twice'); body = body.replace(a1, "it.kind !== 'A' && it.kind !== 'T') drawItem(it);"); } /* (a Talon to pick up is a model) */
+  /* the shots and bullets are models too (models-shots.js, B.shots): their pictures, the soft disc under each bullet and the great laser's column are left out; the marks on the ground (danger zones, where a mortar's
+     shell will land), the charge ring and the overheated muzzle stay */
+  for (const [a1, b1] of [['for (const s of world.shots) {', 'for (const s of world.shots) { if (SHOT3[s.k]) continue;'], ['drawBeam();', 'if (player && !player.dead) drawBeamOf(null, beam ? Object.assign({}, player, { charge: 0 }) : player, laserHeat, overheatT);'], ['drawPlayerArcs();', ''],
+    ["if (b.kind !== 'mortar' && b.kind !== 'zone') dk(", 'if (false) dk('], ['for (const b of world.ebul) if (b.big) {', 'for (const b of world.ebul) if (false) {'], ['for (const b of world.ebul) {\n', "for (const b of world.ebul) { if (b.kind !== 'mortar' && b.kind !== 'zone') continue;\n"],
+    ['ctx.drawImage(SPR.mortarShell.c,', '0 && ctx.drawImage(SPR.mortarShell.c,']]) {
+    if (body.split(a1).length !== 2) throw new Error('renderMain has changed: ' + a1); body = body.replace(a1, () => b1); }
   overlayFn = eval('(function () {' + body + '\n})');
 } catch (err) { B.warn.push('overlay: ' + err.message); }
+/* everything fired, for the 3D page's models: [model, x, y (the screen's), heading, width, length, extra] with sizes in the art's pixels. extra: { t: age or phase, lv, wing (an outer dart of the Scatter), tail: length of
+   its trail, blink, up: height above flying height } */
+const SHOT3 = { s: 1, l: 1, h: 1 }, EB3 = { B: 'big', shell: 'shell', flak: 'flak', rocket: 'rocket', srocket: 'salvo', mega: 'mega', amine: 'mine', fbomb: 'bomb' }, EB_SIZE = { orb: [5, 5], big: [7, 7], shell: [3, 7], flak: [5, 5], rocket: [3, 8], salvo: [4, 8], mega: [12, 12], mine: [7, 7], bomb: [5, 9] };
+B.shots = () => {
+  const mine = [], foe = [], up = -PI / 2;
+  for (const s of world.shots) {
+    if (s.k === 's') {
+      if (s.hl && !s.drone) { const g = SEEK_LASER[s.hl]; mine.push(['laser', s.x, s.y, up, g.w, g.len, { lv: s.hl, t: s.t || 0, tail: s.hl > 2 ? g.w : 0 }]); }
+      else if (s.sl && !s.drone) { const k = scatClass(s.sl, s.rk); mine.push(['dart', s.x, s.y, s.a, k.body === WPN.S.ramp[2] || s.sl < 2 ? 2.6 : 3 + (s.sl > 4 ? 1.4 : 0), k.len + 1, { lv: s.sl, wing: s.rk > 0.6, tail: k.tl }]); }
+      else mine.push(['bolt', s.x, s.y, s.a, 2, 9, { lv: 1, teal: true }]);
+    } else if (s.k === 'l') {
+      if (s.drone) mine.push(['bolt', s.x, s.y, up, Math.max(2, s.w), 14, { lv: 1 }]);
+      else { const L = Math.min(s.lv || 1, 5); mine.push(['lance', s.x, s.y - L, Math.atan2(s.vy, s.vx), [7, 9, 11, 11, 17][L - 1], 15 + 2 * L, { lv: L, t: s.t || 0, tail: Math.min(Math.round((s.t || 0) * 1.2), 4 + L * 3) }]); }
+    } else if (s.k === 'h') { const L = s.lv || 1, R = SEEK_ROWS[L]; mine.push(['seeker', s.x, s.y, Math.atan2(s.vy, s.vx), Math.min(R[0].length, 9) * 0.9, R.length, { lv: L, tail: SEEK[L].fl }]); }
+  }
+  for (const b of world.ebul) {
+    if (b.kind === 'zone') continue;
+    if (b.kind === 'mortar') { const h = Math.sin((1 - b.life / b.max) * PI), z = 6 * (1 + h * 1.4); foe.push(['mortar', b.x, b.y, Math.atan2(b.ty - b.sy, b.tx - b.sx), z * 0.85, z, { up: h * 40, dive: Math.cos((1 - b.life / b.max) * PI) }]); continue; }
+    if (b.kind === 'amine' && !(b.life > 40 || (gf >> 2) & 1)) continue; /* (about to go off: it flickers, as the game's) */
+    const k = EB3[b.kind] || 'orb', [w, l] = EB_SIZE[k], z = b.big ? 1.4 : 1;
+    foe.push([k, b.x, b.y, b.a || 0, w * z, l * z, { t: gf + b.x * 0.3, blink: b.kind === 'amine' ? ((gf + Math.round(b.x) * 7 + Math.round(b.y) * 3) >> 3) & 1 : b.kind === 'fbomb' ? (b.fuse >> 2) & 1 : 0 }]);
+  }
+  /* the great laser: from the nose to the picture's edge, or to where it meets the boss's */
+  const L = beam && player && !player.dead ? { x: player.x, y0: player.y - 18, y1: Math.round(beam.clashY ?? 0), w: beam.w * (0.6 + 0.4 * beam.t / beam.max), f: beam.t / beam.max, gf } : null;
+  return { mine, foe, beam: L, arcs: arcLines() };
+};
+/* the Arc's lightning: the game's own drawing of it, listened to instead of painted: its strokes as [points, colour, width, strength] */
+const arcPen = { lines: null, P: null, globalAlpha: 1, strokeStyle: '', lineWidth: 1, lineCap: '', lineJoin: '', fillStyle: '', beginPath() { this.P = []; }, moveTo(x, y) { this.P.push([x, y]); }, lineTo(x, y) { this.P.push([x, y]); }, stroke() { this.lines.push([this.P, this.strokeStyle, this.lineWidth, this.globalAlpha]); }, fillRect() {} };
+function arcLines() { if (!arcs.length) return []; const keep = ctx; arcPen.lines = []; ctx = arcPen; try { drawArcs(); } finally { ctx = keep; } return arcPen.lines; }
 B.drawOverlay = (A, ox, oy) => {
   if (!overlayFn) return;
   const keep = ctx, keepW = W; ctx = A; W = VF.on ? VF.W : W;

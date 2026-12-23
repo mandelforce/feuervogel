@@ -1,6 +1,13 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D: everything fired is a 3D model (owner: "new 3D versions of all bullets and shots"; `demos/threejs/models-shots.js`). The enemy's: hot orange balls, brass shells, flak, finned rockets with a flame,
+  the great shot with its burning heart, spiked mines, bombs, mortar shells. Yours: the Lance's green blades, the Scatter's crystals, the Seekers' missiles and laser bolts, the Talons' bolts, the Arc's lightning
+  and the great laser with rings racing up it. They have the 2D game's sizes, places and colours and a dark outline, look alike by day and by night, and lie over smoke and fire, so none is hidden. Danger marks on the
+  ground and pickups stay the game's own drawing. In the showroom under SHOTS. Test: `tests/threejs-shots.mjs`.
+- Feuervogel 3D: the effects are balanced anew (owner: "too bright"). A vehicle that is hit lights up warm in its own paint instead of turning into a white lamp; an explosion is an orange fireball with
+  sparks, not a white flash over half the screen (a big one adds a third of the light it did); bullets no longer glare, and on night levels the pale ring round each is gone but for a trace. Only fire, sparks
+  and a shot's core still glow. The values stand together in `demos/threejs/main.js` (`BLOOM`, `GAIN`) and `models.js` (`HIT`). The 2D game's own lighting is not touched.
 - Feuervogel 3D: the soldiers are 3D models, made to be read when tiny (riflemen and machine gunners in blotched camouflage and steel helmets, the gunners with belts of brass cartridges): they march in step, run from a blast with their arms in the air, hand shells to the guns, carry crates, fight fires and wave a white flag. Men
   thrown by a blast, the dead and the parachutists, whom the 3D version did not show at all, are there too. All of them together take a few draws, where each took three before.
 - Feuervogel 3D: the Talons, the escort drones, are there to be seen: until now only their shots were. Each is a small steel claw with crystal edges round a violet gem, in the ship's look. One picked up swoops in

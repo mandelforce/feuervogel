@@ -5,12 +5,12 @@
      flare    a star shell under its parachute (the light at the origin)
    Each kit: { geo, glow (geometry that shines: its colours are light), mat, matHit, night (how much of its paint shows in the dark), halo [colour, radius], jet [z, size] or null } */
 import * as THREE from 'three';
-import { lin, merge, INK, DARK, GUN, STEEL, WHITE, box, cyl, rod, rim, skin, tube, fin, paint, both } from './models.js';
+import { lin, merge, INK, DARK, GUN, STEEL, WHITE, box, cyl, rod, rim, skin, tube, fin, paint, hitMat, both } from './models.js';
 
 const { PI, sin, cos } = Math, lit = (h, k) => lin(h).map(v => v * k);
 /* (its own light at night takes the colour of the paint, so the plates and outlines still show) */
 const night = k => { const m = paint({ emissive: 0xffffff, emissiveIntensity: 0 }); m.onBeforeCompile = q => { q.fragmentShader = q.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n  totalEmissiveRadiance *= vColor.rgb * ${k.toFixed(2)};`); }; m.customProgramCacheKey = () => 'small' + k; return m; };
-const kit = (parts, glow, o) => ({ geo: merge(parts), glow: merge(glow), mat: night(o.night), matHit: paint({ emissive: 0xffffff, emissiveIntensity: 0.9 }), jet: null, ...o });
+const kit = (parts, glow, o) => ({ geo: merge(parts), glow: merge(glow), mat: night(o.night), matHit: hitMat(), jet: null, ...o });
 /* a crystal standing at (x, z), leaning by (dx, dz) at its tip */
 const crystal = (x, y, z, r, h, dx, dz, c, c2) => skin([[0, 0.7], [0.35, 1], [1, 0.05]].map(([t, k]) => Array.from({ length: 6 }, (_, i) => { const a = i * PI / 3; return [x + dx * t + sin(a) * r * k, y + h * t, z + dz * t + cos(a) * r * k]; })), (i, k) => k % 2 ? c : c2, 0.3);
 
