@@ -581,6 +581,14 @@ and that snow does not glow.
 node tests/threejs-wolf.mjs            # STARFALL_URL for another server or port
 ```
 
+`threejs-moth.mjs` (16 checks, about a minute) starts the Campaign's second loop at level 6, brings on the Ravens' duel and checks the 3D models of The Moth and of the old hull: size, eyespots and engines
+where the game has them, wings that beat clear of the engines, eyespots that glow before the dust, every puff drawn where it can touch the ship, the engines before and through a lunge, breaking off, its
+fall and its wreck, its pad, and the menu's "Second loop".
+
+```bash
+node tests/threejs-moth.mjs            # STARFALL_URL for another server or port
+```
+
 `threejs-wake.mjs` (6 checks, about half a minute) checks that demo's wakes on level 1: they stay on the water where they were laid while the ship turns, fade, and lie before the Iron Leviathan's bow when it goes astern.
 
 ```bash

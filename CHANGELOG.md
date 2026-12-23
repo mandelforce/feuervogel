@@ -1,6 +1,10 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D: The Moth, the Ravens' second prototype, is a 3D model: a bomber built like a death's-head moth, with a skull on its back, feathered feelers, beating wings and four engines under them.
+  The gold-ringed eyespots open and glow as it winds up its dust. It dives in from above, banks, turns about to break off, and shot down it falls burning and leaves a wreck. The first prototype is a
+  model in the air too. New in the showroom, and in the menu (Level, "Second loop", or `?loop=2`): the Campaign's second loop, where The Moth flies in levels 4, 5 and 6.
+- Feuervogel 3D: the Moth's dust and the dirty view after a hit were not drawn; now they are. The Ravens' duel is fought over the middle of the wide world, not at its left edge.
 - Feuervogel 3D: level 5's boss, the Winter Wolf, is a 3D model: two armoured trains, Alpha a grey wolf and Omega a white one. The locomotive is the head: ears laid back, ice-blue eyes that turn red
   when it is angry, the core burning in its forehead, the snow plough for a lower jaw; the last car ends in a tail. It throws its head back and howls before the Wolf Pack, whose six rockets leave
   the rack one by one, and spits fire as its core fires. A beaten train stays on its rails as a burnt wreck. The fight is unchanged (`demos/threejs/models-wolf.js`, `tests/threejs-wolf.mjs`; in the

@@ -169,6 +169,11 @@ export default function showroom(api) {
         const e = api.B.wolf(), o = api.wolf(e); api.playRoot.remove(o.grp); api.wolfFrame(o, e); o.grp.position.set(-o.trains[0].cars[0].grp.position.x - 22, 0, 0);
         return { obj: o.grp, anim: t => { const c = t % 9; e.bp.forEach((p, i) => { p.a = Math.PI / 2 + Math.sin(t * 0.35 + i * 1.1) * 1.2; }); e.wolf.forEach((q, i) => { q.pack = c > 3 + i * 0.6 && c < 7 ? [(c - 3 - i * 0.6) * 60, Math.max(0, Math.floor((c - 4.4) * 4))] : null; }); o.gf = -1; api.wolfFrame(o, e); } };
       } },
+    { key: 'moth', group: 'BOSSES', name: 'THE MOTH', note: 'The Ravens\' second prototype: a bomber built like a death\'s-head moth. It flies in the Daily Sortie and in the Campaign\'s second loop. The gold-ringed eyespots on its forewings open, glow and spray dust that chokes your laser; four engines hang under the wings; its trunk is a gun.',
+      make: () => {
+        const e = api.B.moth(), m = e.raven, o = api.mothBuild(); api.playRoot.remove(o.grp); let t0 = 0;
+        return { obj: o.grp, anim: t => { const c = t % 8; m.dust = c < 4 ? 0 : c < 5 ? c - 4 : c < 6.2 ? 2 : 0; api.mothPose(o, m, Math.min(6, Math.max(0, t - t0) * 60), 1, 0); t0 = t; o.body.rotation.z = Math.sin(t * 0.6) * 0.12; o.flames.forEach((f, i) => f.scale.set(1, 1, 1 + 0.15 * Math.sin(t * 40 + i * 2))); } };
+      } },
   ];
 
   /* ---------- the list */
