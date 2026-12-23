@@ -62,7 +62,7 @@ const opt = {
   quality: ['high', 'medium', 'low'].includes(qs.get('quality')) ? qs.get('quality') : 'auto',
   bloom: qs.get('bloom') !== '0', shadows: qs.get('shadows') !== '0', clouds: qs.get('clouds') !== '0',
   loop: qs.get('loop') === '2' ? 1 : 0, /* (?loop=2: the Campaign's second loop, where The Moth flies) */
-  raven: qs.get('raven') === 'orb' ? 'orb' : 'steel', /* (?raven=orb: the Raven Prototype's other look, a heavy bomber that runs on caught power orbs) */
+  raven: qs.get('raven') === 'steel' ? 'steel' : 'orb', /* (?raven=steel: the Raven Prototype's other look, bare steel without the caught power orbs) */
   god: qs.get('god') === '1', sound: qs.get('sound') !== '0', paused: false, fast: false, fps: qs.get('fps') === '1',
 };
 

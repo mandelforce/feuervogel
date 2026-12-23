@@ -1,9 +1,9 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
-- Feuervogel 3D: the Raven Prototype, the ship on Ravenhold's pad that comes back in level 6 before the Black Fortress, is a detailed 3D model: bare steel, serrated wings, twin booms, empty turret rings
-  and a beak that opens to fire. It leaves its steps and fuel cart behind when it takes off. A second look to compare, `?raven=orb`: a German heavy bomber that runs on caught power orbs. Both are in the
-  showroom.
+- Feuervogel 3D: the Raven Prototype, the ship on Ravenhold's pad that comes back in level 6 before the Black Fortress, is a detailed 3D model: a German heavy bomber that runs on power orbs the Ravens
+  caught. A great orb sits in iron claws on its back, conduits glow from it to the engines, crystal feathers stand between the steel ones, and its glazed nose opens its mandibles to fire. It leaves its
+  steps and fuel cart behind when it takes off. An earlier look, bare steel without orbs, stays: `?raven=steel`. Both are in the showroom.
 - Feuervogel 3D: The Moth, the Ravens' second prototype, is a 3D model: a bomber built like a death's-head moth, with a skull on its back, feathered feelers, beating wings and four engines under them.
   The gold-ringed eyespots open and glow as it winds up its dust. It dives in from above, banks, turns about to break off, and shot down it falls burning and leaves a wreck. The first prototype is a
   model in the air too. New in the showroom, and in the menu (Level, "Second loop", or `?loop=2`): the Campaign's second loop, where The Moth flies in levels 4, 5 and 6.

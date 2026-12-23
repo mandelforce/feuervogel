@@ -1,4 +1,4 @@
-/* The Three.js demo (demos/threejs/), the Raven Prototype as a 3D model, in both its looks (models-raven.js: bare steel; models-raven-orb.js, ?raven=orb: a bomber that runs on caught power orbs).
+/* The Three.js demo (demos/threejs/), the Raven Prototype as a 3D model, in both its looks (models-raven-orb.js: a bomber that runs on caught power orbs; models-raven.js, ?raven=steel: bare steel).
    The fight is the game's own. Brings the duel of level 6 on at once, the Campaign's first pass. Checks, for each look: it is a model, not a picture, alone, where the game has it; as wide and long as its
    art, its engines where the game lights them; its beak opens before the nose fires and shuts again, touching neither the head nor the nose; shot down it falls burning and its wreck lies dark; on its
    pad it stands on its wheels with its steps and fuel cart, its engines cold, then climbs away, folds its wheels and leaves the cart behind.

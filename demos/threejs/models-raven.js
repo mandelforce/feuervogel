@@ -1,4 +1,4 @@
-/* Three.js demo: the Raven Prototype (used by main.js), the Ravens' first: half the size of the Black Fortress that was built after it, bare grey metal, never finished. An iron raven in the Feuervogel 3D
+/* Three.js demo: the Raven Prototype's other look (used by main.js: ?raven=steel; the one in play: models-raven-orb.js), the Ravens' first: half the size of the Black Fortress that was built after it, bare grey metal, never finished. An iron raven in the Feuervogel 3D
    style, from the parts of models.js: serrated wings of steel feathers, twin booms to a slotted tail, four engines, empty turret rings, a prow like a beak. Its nose points along +z, 95 x 68 as the game's
    art; engines and guns are where the game has them.
      ravenKit(): { body, wings [right, left] (hinged at the hull: turn about z, at [side * HINGE, 0]), beak [right, left] (the prow's halves: turn about y at [side * BEAK[0], BEAK[1], BEAK[2]]), throat

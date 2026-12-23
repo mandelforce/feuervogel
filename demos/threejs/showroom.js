@@ -169,14 +169,14 @@ export default function showroom(api) {
         const e = api.B.wolf(), o = api.wolf(e); api.playRoot.remove(o.grp); api.wolfFrame(o, e); o.grp.position.set(-o.trains[0].cars[0].grp.position.x - 22, 0, 0);
         return { obj: o.grp, anim: t => { const c = t % 9; e.bp.forEach((p, i) => { p.a = Math.PI / 2 + Math.sin(t * 0.35 + i * 1.1) * 1.2; }); e.wolf.forEach((q, i) => { q.pack = c > 3 + i * 0.6 && c < 7 ? [(c - 3 - i * 0.6) * 60, Math.max(0, Math.floor((c - 4.4) * 4))] : null; }); o.gf = -1; api.wolfFrame(o, e); } };
       } },
-    { key: 'raven', group: 'BOSSES', name: 'RAVEN PROTOTYPE', note: 'The Ravens\' first prototype, half the size of the Black Fortress that came after it: bare metal, red lead, a wing never closed, turret rings with nothing in them. It stands on its pad behind Ravenhold and gets away; it comes back in level 6, before the fortress. Its beak opens to fire.',
-      make: () => {
-        const e = api.B.raven(), m = e.raven, o = api.ravenBuild('steel'); api.playRoot.remove(o.grp); let t0 = 0;
-        return { obj: o.grp, anim: t => { const c = t % 6; m.mouth = c > 3 && c < 4.6 ? 1 : 0; api.ravenPose(o, m, Math.min(6, Math.max(0, t - t0) * 60), 0); t0 = t; o.body.rotation.z = Math.sin(t * 0.5) * 0.1; o.flames.forEach((f, i) => f.scale.set(1, 1, 1 + 0.15 * Math.sin(t * 40 + i * 2))); } };
-      } },
-    { key: 'ravenorb', group: 'BOSSES', name: 'RAVEN PROTOTYPE, ORB BOMBER', note: 'Another look for the prototype: a heavy bomber with the Feuervogel\'s technology built in. The Ravens caged power orbs in iron and run its engines and guns on them.',
+    { key: 'ravenorb', group: 'BOSSES', name: 'RAVEN PROTOTYPE', note: 'The Ravens\' first prototype, half the size of the Black Fortress that came after it: a heavy bomber with the Feuervogel\'s technology built in. The Ravens caged power orbs in iron and run its engines and guns on them.',
       make: () => {
         const e = api.B.raven(), m = e.raven, o = api.ravenBuild('orb'); api.playRoot.remove(o.grp); let t0 = 0;
+        return { obj: o.grp, anim: t => { const c = t % 6; m.mouth = c > 3 && c < 4.6 ? 1 : 0; api.ravenPose(o, m, Math.min(6, Math.max(0, t - t0) * 60), 0); t0 = t; o.body.rotation.z = Math.sin(t * 0.5) * 0.1; o.flames.forEach((f, i) => f.scale.set(1, 1, 1 + 0.15 * Math.sin(t * 40 + i * 2))); } };
+      } },
+    { key: 'raven', group: 'BOSSES', name: 'RAVEN PROTOTYPE, BARE STEEL', note: 'An earlier look for the prototype, without the orbs: bare metal, red lead, a wing never closed, turret rings with nothing in them. It stands on its pad behind Ravenhold and gets away; it comes back in level 6, before the fortress. Its beak opens to fire.',
+      make: () => {
+        const e = api.B.raven(), m = e.raven, o = api.ravenBuild('steel'); api.playRoot.remove(o.grp); let t0 = 0;
         return { obj: o.grp, anim: t => { const c = t % 6; m.mouth = c > 3 && c < 4.6 ? 1 : 0; api.ravenPose(o, m, Math.min(6, Math.max(0, t - t0) * 60), 0); t0 = t; o.body.rotation.z = Math.sin(t * 0.5) * 0.1; o.flames.forEach((f, i) => f.scale.set(1, 1, 1 + 0.15 * Math.sin(t * 40 + i * 2))); } };
       } },
     { key: 'moth', group: 'BOSSES', name: 'THE MOTH', note: 'The Ravens\' second prototype: a bomber built like a death\'s-head moth. It flies in the Daily Sortie and in the Campaign\'s second loop. The gold-ringed eyespots on its forewings open, glow and spray dust that chokes your laser; four engines hang under the wings; its trunk is a gun.',

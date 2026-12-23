@@ -1,4 +1,4 @@
-/* Three.js demo: another Raven Prototype (used by main.js: ?raven=orb), a German heavy bomber with the Feuervogel's technology built in: the Ravens caught power orbs, caged them in iron and let them
+/* Three.js demo: the Raven Prototype (used by main.js), a German heavy bomber with the Feuervogel's technology built in: the Ravens caught power orbs, caged them in iron and let them
    drive its engines and guns. Glazed nose, round riveted hull, four radial engines with propellers, gun turrets, crosses, splinter camouflage; and a great orb in claws on its back, conduits that glow
    from it to the engines, crystal feathers grafted between the steel ones. Same size, engines and gun places as models-raven.js, whose helpers and fields it shares.
      orbKit(): as ravenKit(), and orbs [[x, y, z, radius, colour index]], props [[x, y, z]] (on the wings), prop (their geometry), ORB [[deep, mid, light]] (their colours) */
