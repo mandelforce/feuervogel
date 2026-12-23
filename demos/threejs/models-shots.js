@@ -15,11 +15,17 @@
      laser    the Seekers' bolt from the laser: a pink bar with a white spine
      seeker   the Seekers' missile
      bolt     the Talons' neutral bolt
-   Two more shine and are added to the picture (`light`): tail (a trail, thinning out behind) and jet (a small flame).
+   To pick up (they lie a little lower than the shots, so none hides a bullet)
+     medal    a gold coin with a raised star, turning
+     gem      the ace's violet gem
+     spark    a small gold star
+     S L H A  a weapon: a ball in its colour, held in a steel ring, its letter on top
+     nova     the Nova: a violet ball with a bright heart
+   Three more shine and are added to the picture (`light`): tail (a trail, thinning out behind) jet (a small flame) and halo (a soft round light, lying flat).
    Each: { geo, w, l (the model's width and length, which main.js scales to the shot's), light }.
    They carry a dark outline and no halo: a pale ring round a bullet glares by night (owner: "bullets look weird with shiny outline") */
 import * as THREE from 'three';
-import { lin, merge, INK, DARK, GUN, STEEL, WHITE, cyl, rod, box, rim, tube, fin } from './models.js';
+import { lin, merge, INK, DARK, GUN, STEEL, WHITE, cyl, rod, box, rim, skin, tube, fin } from './models.js';
 
 const { PI, sin, cos } = Math, ball = (r, x, y, z, c, n = 12) => [new THREE.SphereGeometry(r, n, Math.round(n * 0.7)).translate(x, y, z), c], torus = (R, r, c, n = 20) => [new THREE.TorusGeometry(R, r, 5, n), c];
 const HOT = lin(0xfff2a8), AMBER = lin(0xffa02c), ORANGE = lin(0xe2500e), RED = lin(0xd02a1a), BRASS = lin(0xe0a832), IRON = lin(0x767c86), PALE = lin(0xb4b8c0), YEL = lin(0xf0bc34);
@@ -61,14 +67,35 @@ const laser = () => [...rim(bar(4.4, 14, 0, 1.4, PINK[2]), 0.4), bar(2.9, 13.4, 
 const seeker = () => [...rim(tube([[-4, 1, 1], [-3, 1.5, 1.5], [1.2, 1.5, 1.5], [2.8, 1.1, 1.1], [4.4, 0.2, 0.2]], 0, 0, (i, k) => i > 1 ? PINK[4] : k % 5 < 2 ? PINK[3] : PINK[2], 10), 0.45), ...fins([[-4, 1], [-4.6, 2.6], [-3.2, 2.6], [-1.2, 1.3]], 0.24, PINK[1], 0.24)];
 const bolt = () => [...rim(bar(1.6, 13, 0, 0.9, PALE), 0.4), bar(0.8, 12.4, 0.6, 0.6, WHITE)];
 
+/* what is picked up */
+const GOLD = [0x946a10, 0xd0a020, 0xf4d050, 0xfff0a0].map(lin), VIOLET = [0x34226a, 0x563aa4, 0x8466dc, 0xbba4ff, 0xe8dcff].map(lin), ARC = [0x0a1a52, 0x14389c, 0x2a64e8, 0x64a8ff, 0xd4ecff].map(lin);
+/* a flat star, its points between two radii, lying */
+const star = (R, r, n, y, h, c) => skin([[y, 1], [y + h, 0.72]].map(([q, k]) => Array.from({ length: n * 2 }, (_, i) => { const a = i * PI / n + PI, d = (i % 2 ? r : R) * k; return [sin(a) * d, q, cos(a) * d]; })), c, 0.3);
+const medal = () => [...rim(cyl(4.6, 4.6, 1.3, 0, 0, 0, GOLD[1], 1, 1, 22), 0.55), ...[1, -1].flatMap(s => [turned(torus(4.1, 0.45, GOLD[3], 22), g => g.rotateX(PI / 2).translate(0, s * 0.7, 0)), turned(star(3.1, 1.35, 5, 0.6, 0.6, GOLD[3]), g => s < 0 && g.rotateZ(PI))])];
+const cut = (r, h, n, f) => skin([[-h, 0.04], [0, 1], [h * 0.55, 0.62]].map(([y, k]) => Array.from({ length: n }, (_, i) => { const a = i * 2 * PI / n; return [sin(a) * r * k, y, cos(a) * r * k]; })), f, 0.2);
+const gem = () => rim(cut(5.6, 4.6, 8, (i, k) => i ? (k % 2 ? VIOLET[4] : VIOLET[3]) : VIOLET[2]), 0.5);
+const spark = () => rim(star(2.6, 1.1, 4, -0.5, 1.2, GOLD[2]), 0.45);
+const LETTERS = { S: ['.###', '#...', '.##.', '...#', '###.'], L: ['#...', '#...', '#...', '#...', '####'], H: ['#..#', '#..#', '####', '#..#', '#..#'], A: ['.##.', '#..#', '####', '#..#', '#..#'] };
+function weapon(k, C) {
+  const P = [...rim([new THREE.SphereGeometry(7, 24, 14).scale(1, 0.62, 1), C[2]], 0.5), [new THREE.SphereGeometry(6.2, 24, 12, 0, 2 * PI, 0, PI * 0.36).scale(1, 0.62, 1).translate(0, 0.85, 0), C[3]], turned(torus(7.5, 0.7, STEEL, 28), g => g.rotateX(PI / 2)), turned(torus(7.5, 0.3, C[4], 28), g => g.rotateX(PI / 2).translate(0, 0.62, 0))];
+  for (let i = 0; i < 4; i++) { const a = PI / 4 + i * PI / 2; P.push(...rim(ball(1.1, sin(a) * 7.5, 0.2, cos(a) * 7.5, STEEL, 8), 0.2)); }
+  LETTERS[k].forEach((row, j) => [...row].forEach((q, i) => { if (q === '#') { const x = (i - 1.5) * 1.55, z = (j - 2) * 1.55; P.push([new THREE.BoxGeometry(1.56, 1.1, 1.56).translate(x, 5.2, z), WHITE], [new THREE.BoxGeometry(2.7, 0.6, 2.7).translate(x, 4.75, z), INK]); } }));
+  return P;
+}
+const nova = () => [...rim([new THREE.SphereGeometry(7.4, 24, 14).scale(1, 0.62, 1), VIOLET[1]], 0.5), [new THREE.SphereGeometry(6.4, 24, 12, 0, 2 * PI, 0, PI * 0.36).scale(1, 0.62, 1).translate(0, 0.9, 0), VIOLET[2]], ball(1.7, 0, 4.3, 0, VIOLET[4], 10), ...[0, 1, 2].map(i => { const a = i * 2 * PI / 3; return turned([new THREE.TorusGeometry(7.5, 0.7, 6, 10, 0.9), STEEL], g => g.rotateX(PI / 2).rotateY(a)); })];
+
 /* the shining ones: a cone from z = 0 back to -1, half a pixel wide, fading along its length */
 function fade(n = 8) { const g = new THREE.ConeGeometry(0.5, 1, n, 5, true).rotateX(-PI / 2).translate(0, 0, -0.5), p = g.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) c.fill((1 + p.getZ(i)) ** 1.5, i * 3, i * 3 + 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; }
+function disc() { const g = new THREE.RingGeometry(0.001, 0.5, 28, 6).rotateX(-PI / 2), p = g.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) c.fill(Math.max(0, 1 - 2 * Math.hypot(p.getX(i), p.getZ(i))) ** 2, i * 3, i * 3 + 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; }
 
 export function shotKits() {
   const K = (parts, w, l) => ({ geo: merge(parts), w, l, light: false }), L = geo => ({ geo, w: 1, l: 1, light: true });
-  return { orb: K(orb(2.5), 5, 5), big: K(orb(3.5, true), 7, 7), shell: K(shell(), 3, 7), flak: K(flak(), 5, 5), rocket: K(rocket(), 3, 8), salvo: K(salvo(), 4, 8), mega: K(mega(), 12, 12), mine: K(mine(), 7, 7), bomb: K(bomb(), 5, 9), mortar: K(mortar(), 5, 6), lamp: K([ball(1, 0, 0, 0, [1, 1, 1], 8)], 2, 2),
+  return { orb: K(orb(2.5), 5, 5), big: K(orb(3.5, true), 7, 7), shell: K(shell(), 3, 7), flak: K(flak(), 5, 5), rocket: K(rocket(), 3, 8), salvo: K(salvo(), 4, 8), mega: K(mega(), 12, 12), mine: K(mine(), 7, 7), bomb: K(bomb(), 5, 9), mortar: K(mortar(), 5, 6), lamp: K([ball(1, 0, 0, 0, [1, 1, 1], 20)], 2, 2),
     dart: K(dart(), 3, 7), lance: K(lance(), 9, 16), laser: K(laser(), 5, 14), seeker: K(seeker(), 5, 9), bolt: K(bolt(), 2, 14),
+    medal: K(medal(), 9.2, 9.2), gem: K(gem(), 11, 11), spark: K(spark(), 5, 5), S: K(weapon('S', CRYS), 16, 16), L: K(weapon('L', LIME), 16, 16), H: K(weapon('H', PINK), 16, 16), A: K(weapon('A', ARC), 16, 16), nova: K(nova(), 16, 16),
+    /* flare: a column's narrow root, from a point to one pixel wide */
+    flare: K([rod(0.06, 0.5, 1, 0, 0, 0, [1, 1, 1], 20)], 1, 1),
     /* the Arc's lightning and the great laser are put together of rods: along z from 0 to 1, one pixel wide */
     strand: K([rod(0.5, 0.5, 1, 0, 0, 0, [1, 1, 1], 6)], 1, 1), column: K([rod(0.5, 0.5, 1, 0, 0, 0, [1, 1, 1], 20)], 1, 1), hoop: K([turned(torus(0.5, 0.06, [1, 1, 1], 24), g => g)], 1, 1),
-    glow: L(merge([rod(0.5, 0.5, 1, 0, 0, 0, [1, 1, 1], 12)])), tail: L(fade()), jet: L(fade(10)) };
+    glow: L(merge([rod(0.5, 0.5, 1, 0, 0, 0, [1, 1, 1], 12)])), tail: L(fade()), jet: L(fade(10)), halo: L(disc()) };
 }
