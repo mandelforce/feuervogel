@@ -29,6 +29,7 @@ Don't open `docs/*.mp4`, `docs/*.html`, `*.png` or `licenses/`: not code.
 - `VERSION` in `sw.js` must match `VERSION` in `index.html`.
 - Run locally: `python3 -m http.server`. Unit tests: `node --test tests/*.test.mjs` (a bare `tests/` directory argument fails on Node 22; CI uses Node 20).
 - Browser tests import `playwright` as ESM. Where it is installed globally (cloud sessions: `/opt/node-tools/node_modules/playwright`), link it into the git-ignored `node_modules/`: `mkdir -p node_modules && ln -s /opt/node-tools/node_modules/playwright node_modules/playwright`. Tests take `STARFALL_URL` to use another server or port.
+- No problematic symbols anywhere (models, art, text, screenshots): no swastikas, SS runes, eagles, death's heads or other real Nazi or extremist signs, also when a reference picture shows them. See the guardrails in `docs/wonder-weapon-war.md`.
 
 ## In-page test code
 
