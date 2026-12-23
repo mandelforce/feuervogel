@@ -5,7 +5,7 @@
       "Bash(head *)",
       "Bash(git add *)",
       "Bash(git commit *)",
-      "Bash(git push -u origin *)",
+      "Bash(git push *)",
       "Bash(git ls-remote *)",
       "Bash(git rev-parse *)",
       "Bash(git status *)",

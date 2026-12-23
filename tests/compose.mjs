@@ -11,6 +11,7 @@
 // every template's feature in its own segment, the structures share under the template's limit, the plan time, the plan's span
 // (CityGen.planSpan) against the composer's own length, tail and arena); and that the copy of
 // the composer in index.html is current (node scripts/embed-citygen.mjs).
+// On GitHub Actions a plan time over its limit is a yellow warning, not a failure: the runners' speed varies too much.
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { KITS as PROBE, check as checkPlan, CH } from './kit-check.mjs';
@@ -180,7 +181,9 @@ for (const k of kits) { const kit = SC.KITS[k], P = PROBE[k], flags = {}, notes 
   ms.sort((a, b) => a - b); const med = ms[Math.floor(ms.length / 2)] || 0, p95 = ms[Math.floor(ms.length * 0.95)] || 0;
   ok(clean === n, `${k}: gate 2 on ${n} composed lists: ${clean} clean` + (clean < n ? ` (${Object.entries(flags).map(([f, c]) => f + ' ' + c).join(', ')}${over ? ', structures over the limit ' + over : ''})` : ''));
   if (clean < n) for (const [nt, c] of Object.entries(notes).sort((a, b) => b[1] - a[1]).slice(0, 6)) console.log(`       ${c}x ${nt}`);
-  ok(med <= BASE[k] * BUDGET, `${k}: plan time median ${med.toFixed(0)} ms, limit ${(BASE[k] * BUDGET).toFixed(0)} ms`);
+  { const slow = med > BASE[k] * BUDGET, msg = `${k}: plan time median ${med.toFixed(0)} ms, limit ${(BASE[k] * BUDGET).toFixed(0)} ms`;
+    if (slow && process.env.GITHUB_ACTIONS) console.log(`::warning title=Sortie composer plan time::${msg}`); /* (a warning on GitHub, whose shared machines vary in speed; a failure anywhere else) */
+    else ok(!slow, msg); }
   console.log(`     ${k}: plan time median ${med.toFixed(0)} ms, p95 ${p95.toFixed(0)} ms; ${((Date.now() - t0) / 1000).toFixed(0)} s for ${n} plans`);
   if (VERBOSE || over) console.log('     structures share, highest per template (limit): ' + Object.entries(built).map(([t, a]) => `${t} ${(100 * Math.max(...a)).toFixed(0)} % (${(100 * ((kit.middle[t] || {}).built || kit.fixedBuilt[t] || 0)).toFixed(0)})`).join(', ')); }
 
