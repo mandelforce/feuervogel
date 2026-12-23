@@ -9,8 +9,8 @@
 - Feuervogel 3D, level 2: the war on the ground, a first scene (owner: "cinematic vignettes that we need to design and integrate in a way that doesn't clutter the gameplay"; `demos/threejs/bridge.js`, WAR). An Allied
   patrol is caught in the open by a machine gun in a bunker: four fall, the rest lie flat. Destroy the bunker and they get up and run on past it, 200 points for each. Its fire cannot hit the ship, the men are no
   targets, and new enemy waves hold off while it is decided. Nothing is lost by leaving them. Test: `tests/threejs-war.mjs`.
-- Feuervogel 3D: a new look for the Allied soldiers (in the showroom, or `?troops=allied`), told from the enemy at a glance: wide helmets with a pale rim, desert shorts and rolled
-  sleeves, and a blue scarf across the shoulders. Riflemen with packs, light machine gunners with a net on the helmet.
+- Feuervogel 3D: a new look for the Allied soldiers (in the showroom, or `?troops=allied`), told from the enemy at a glance: wide helmets with a pale rim, desert shorts, rolled
+  sleeves and plain pale khaki, where the enemy is dark and blotched. Riflemen with packs, light machine gunners with a net on the helmet.
 - Feuervogel 3D: the pickups and the boss's beams are 3D models too (owner: "make the pickups and boss beams 3D too"). A weapon lies in small in a glass ball of its colour: a fan of crystals
   (Scatter), one long blade (Lance), a pair of missiles (Seekers), a lightning bolt (Arc), told apart by outline as well as by colour. Who prefers letters switches them on: Menu, Picture, Pickup letters
   (remembered; `?letters=1`). The Nova is a violet ball with a ring running out over it; the ace's gem is cut, medals are gold coins that turn, sparks small gold stars. They lie a little lower than the shots, so a bullet over one is always seen.

@@ -601,7 +601,7 @@ node tests/threejs-wolf.mjs            # STARFALL_URL for another server or port
 ```
 
 `threejs-troop.mjs` (14 checks, under a minute) sets soldiers at all they do into the demo's level 3 and checks their 3D models: places, turn, strides, what each has in his arms, the thrown, the parachutists, the dead,
-that a crowd of them costs only a few draws, and that the Allies' look has the same parts and its blue scarf.
+that a crowd of them costs only a few draws, and that the Allies' look has the same parts and is paler than the enemy from above.
 
 ```
 node tests/threejs-troop.mjs              # STARFALL_URL for another server or port
