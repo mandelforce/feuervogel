@@ -33,7 +33,7 @@ const r = await page.evaluate(() => {
   /* parachutes: from the planes' height to the ground */
   clean(); sf(`chutes.push({ x: ${c}, y: 100, t: 0, life: 200, ph: 1 }); 0`); f.draw(); const q0 = at('man', 0), cn = at('canopy', 0); out.chute = [counts().canopy, +(cn.y - q0.y).toFixed(1), +Math.hypot(cn.x - q0.x, cn.z - q0.z).toFixed(1)]; sf('chutes[0].t = 199; 0'); f.draw(); out.fell = +(q0.y - at('man', 0).y).toFixed(1); sf('chutes[0].falling = 1; 0'); f.draw(); out.torn = counts().torn;
   /* a crowd, beyond the room there is */
-  clean(); for (let i = 0; i < 130; i++) put(c - 60 + (i % 13) * 9, 40 + Math.floor(i / 13) * 9, { idle: 999 }); f.draw(); out.crowd = counts(); out.draws = Object.values(P()).filter(m => m.visible).length; out.cards = f.cards.size; clean(); f.draw(); out.left = counts(); out.men = f.troopMen.size; out.warn = f.B.warn.slice(); return out;
+  clean(); for (let i = 0; i < 130; i++) put(c - 60 + (i % 13) * 9, 40 + Math.floor(i / 13) * 9, { idle: 999 }); f.draw(); out.crowd = counts(); { const n = k => P()[k].geometry.attributes.position.count / 3; out.tris = n('man') + 2 * n('leg') + n('rifle'); } out.draws = Object.values(P()).filter(m => m.visible).length; out.cards = f.cards.size; clean(); f.draw(); out.left = counts(); out.men = f.troopMen.size; out.warn = f.B.warn.slice(); return out;
 });
 const none = o => Object.keys(o).length === 0;
 check('no soldiers, nothing drawn', none(r.none) && none(r.left) && r.men === 0 && !r.warn.length, r);
@@ -46,7 +46,7 @@ check('men on the march keep step', r.step === 1, r);
 check('a blast throws them into the air', r.thrown.join() === '4,4' && r.high > 5, r);
 check('and the dead lie on the ground', r.dead[0] >= 1 && r.dead[0] === r.dead[1] && r.lies < 0.1, r);
 check('a parachutist hangs under his canopy, down from the planes to the ground', r.chute[0] === 1 && r.chute[1] > 7 && r.chute[2] < 4 && r.fell > 15 && r.torn === 1, r);
-check('a crowd costs a few draws, no pictures, and no more than there is room for', r.crowd.man === 96 && r.draws <= 4 && r.cards === 0, r);
+check('a crowd costs a few draws, no pictures, and no more than there is room for', r.crowd.man === 96 && r.draws <= 4 && r.cards === 0 && r.tris < 900, r);
 check('no page errors', errors.length === 0, errors.slice(0, 5));
 await browser.close();
 console.log(fail ? `${fail} FAILED, ${pass} passed` : `all ${pass} passed`);

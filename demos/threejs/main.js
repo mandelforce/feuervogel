@@ -33,7 +33,7 @@ import { hammerKit, hammerGun, moon } from './models-hammer.js';
 import { wolfKit, wolfGun, DECK as WOLF_DECK, headAt } from './models-wolf.js';
 import { wingKit, HINGE as WING_HINGE, TURRET } from './models-wing.js';
 import { SMALL } from './models-small.js';
-import { troopKit, HIP, SHOULDER } from './models-troop.js';
+import { troopKit, TROOP_LOOKS, HIP, SHOULDER } from './models-troop.js';
 import { talonKit, talonPose } from './models-talon.js';
 import { mothKit, HINGE, BEAT, feelAt } from './models-moth.js';
 import { fortressKit, GEAR as SKY_GEAR, BEAK as SKY_BEAK, PROP, ORB as SKY_ORB, CORE, POD, ENGINES, EORB, TINT } from './models-skyfort.js';
@@ -1074,9 +1074,10 @@ const MAN = +qs.get('men') || 0.65; /* (a man's size against his model: beside t
 const TROOPS = 96, troopMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, emissive: 0xffffff, emissiveIntensity: 0 }), troopMen = new Map(), troopFell = new Map(); let troop3 = null;
 troopMat.onBeforeCompile = q => { q.fragmentShader = q.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= vColor.rgb;'); }; troopMat.customProgramCacheKey = () => 'troop';
 const tM = new THREE.Matrix4(), tP = new THREE.Matrix4(), tQ = new THREE.Matrix4(), tE = new THREE.Euler(0, 0, 0, 'YXZ');
-function troopBuild() {
+const TROOP_LOOK = TROOP_LOOKS.includes(qs.get('troops')) ? qs.get('troops') : 'allied'; /* (?troops=: the trials for the Raven clan's men) */
+function troopBuild(look = TROOP_LOOK) {
   const grp = new THREE.Group(), parts = {};
-  for (const [k, g] of Object.entries(troopKit())) { const m = new THREE.InstancedMesh(g, troopMat, k === 'leg' ? TROOPS * 2 : TROOPS); m.count = 0; m.visible = false; m.castShadow = true; m.frustumCulled = false; grp.add(m); parts[k] = m; }
+  for (const [k, g] of Object.entries(troopKit(look))) { const m = new THREE.InstancedMesh(g, troopMat, k === 'leg' ? TROOPS * 2 : TROOPS); m.count = 0; m.visible = false; m.castShadow = true; m.frustumCulled = false; grp.add(m); parts[k] = m; }
   return { grp, parts };
 }
 /* one man into the parts: place, turn (yaw), lean (forward), roll, his legs' and arms' swing, what is in his arms; c: turned about his middle, not his feet */
