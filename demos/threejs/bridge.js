@@ -258,7 +258,8 @@ try {
   if (a < 0 || b0 < 0 || m0 < 0) throw new Error('renderMain has changed: the overlay cut is not found');
   let body = src.slice(m0, a) + src.slice(a, b0 + "for (const it of world.items) if (it.kind !== 'M' && it.kind !== 'A') drawItem(it);".length);
   for (const f of ['drawStorm(); drawGust2();', 'drawP2();', 'drawPlayer();', "drawParts('a');", 'drawHitbox();', 'drawHiClouds();', 'drawDust();']) body = body.split(f).join('');
-  { const a1 = "it.kind !== 'A') drawItem(it);"; if (!body.includes(a1)) throw new Error('drawItem has changed: the Talon pickups would show twice'); body = body.replace(a1, "it.kind !== 'A' && it.kind !== 'T') drawItem(it);"); } /* (a Talon to pick up is a model) */
+  /* (what is picked up is a model: B.shots, a Talon talonItems; only Survival's crates and kits, which the Campaign has not, would still be drawn) */
+  for (const [a1, b1] of [["it.kind !== 'A') drawItem(it);", "!ITEM3[it.kind]) drawItem(it);"], ["if (it.kind === 'M' || it.kind === 'A') drawMedal(it);", 'if (false) drawMedal(it);']]) { if (body.split(a1).length !== 2) throw new Error('the pickups would show twice: ' + a1); body = body.replace(a1, b1); }
   /* the shots and bullets are models too (models-shots.js, B.shots): their pictures, the soft disc under each bullet and the great laser's column are left out; the marks on the ground (danger zones, where a mortar's
      shell will land) and the overheated muzzle stay */
   for (const [a1, b1] of [['for (const s of world.shots) {', 'for (const s of world.shots) { if (SHOT3[s.k]) continue;'], ['drawBeam();', 'if (player && !player.dead) drawBeamOf(null, beam ? Object.assign({}, player, { charge: 0 }) : player, laserHeat, overheatT);'], ['drawPlayerArcs();', ''],
@@ -269,6 +270,7 @@ try {
 } catch (err) { B.warn.push('overlay: ' + err.message); }
 /* everything fired, for the 3D page's models: [model, x, y (the screen's), heading, width, length, extra] with sizes in the art's pixels. extra: { t: age or phase, lv, wing (an outer dart of the Scatter), tail: length of
    its trail, blink, up: height above flying height } */
+const ITEM3 = { M: 'medal', A: 'gem', S: 'spark', W: 'weapon', B: 'nova', T: 'talon' };
 const SHOT3 = { s: 1, l: 1, h: 1 }, EB3 = { B: 'big', shell: 'shell', flak: 'flak', rocket: 'rocket', srocket: 'salvo', mega: 'mega', amine: 'mine', fbomb: 'bomb' }, EB_SIZE = { orb: [5, 5], big: [7, 7], shell: [3, 7], flak: [5, 5], rocket: [3, 8], salvo: [4, 8], mega: [12, 12], mine: [7, 7], bomb: [5, 9] };
 B.shots = () => {
   const mine = [], foe = [], up = -PI / 2;
@@ -291,7 +293,21 @@ B.shots = () => {
   }
   /* the great laser: from the nose to the picture's edge, or to where it meets the boss's */
   const L = beam && player && !player.dead ? { x: player.x, y0: player.y - 18, y1: Math.round(beam.clashY ?? 0), w: beam.w * (0.6 + 0.4 * beam.t / beam.max), f: beam.t / beam.max, gf } : null;
-  return { mine, foe, beam: L, arcs: arcLines() };
+  /* what is picked up: [model, x, y, its clock, the weapon's letter]; a spark about to go out flickers */
+  const items = [];
+  for (const i of world.items) { const k = ITEM3[i.kind]; if (k && k !== 'talon' && !(k === 'spark' && i.life < 60 && (i.life >> 2) & 1)) items.push([k, i.x, i.y, i.t || 0, WPN[i.w] ? i.w : 'S']); }
+  /* the bosses' beams, where the game's drawSkyLaser and drawSkyLance have them: { k, x, y, a, w, l, env (0..1: how far it is lit), clash: [x, y, radius] where the fire laser meets the player's }; and the second loop's rocket
+     salvo at the Night Hammer */
+  const beams = [];
+  for (const e of world.enemies) { if (e.type !== 'boss' || e.dying) continue;
+    if (e.kind === 'railgun' && e.nr) for (const z of e.nr.zones) if (z.ph === 1) { const f = Math.min(1, z.t / NR.FLY), [x, y] = nrPos(z, f), [x2, y2] = nrPos(z, Math.min(1, f + 0.04)); foe.push(['salvo', x, y, Math.atan2(y2 - y + 0.001, x2 - x), 4.5, 13, { t: gf }]); }
+    if (e.kind !== 'skyfort' || e.phase !== 'fight') continue;
+    const F = e.fl, N = e.ln, core = e.parts.find(p => p.k === 'core');
+    if (F && F.ph === 'fire' && core && !core.dead) { const C = F.clash, x = e.x + core.ox, y = e.y + core.oy, px = (F.who === p2 && p2 ? p2 : player).x, env = C ? 1 : clamp(Math.min(F.t / 24, (FL_FIRE - F.t) / 8), 0, 1);
+      beams.push({ k: 'fire', x, y, a: F.a, w: 22 * env, l: C ? Math.hypot(px - x, C.y - y) - 6 : 700, env, clash: C ? [px, C.y, 13 + gf % 3 + 4 * C.t / 60] : null }); }
+    if (N && N.ph === 'fire') { const ends = lanceEnds(e, N), env = clamp(Math.min(N.t / 10, (LANCE.close + LANCE.hold + LANCE.fade - N.t) / LANCE.fade), 0, 1);
+      for (const p of lancePods(e)) { const x = e.x + p.ox, y = e.y + p.oy; beams.push({ k: 'lance', x, y: y + 8, a: Math.atan2(H + 40 - y, ends[p.ox < 0 ? '-1' : '1'] - x), w: 5, l: 700, env }); } } }
+  return { mine, foe, beam: L, arcs: arcLines(), items, beams, gf };
 };
 /* the Arc's lightning: the game's own drawing of it, listened to instead of painted: its strokes as [points, colour, width, strength] */
 const arcPen = { lines: null, P: null, globalAlpha: 1, strokeStyle: '', lineWidth: 1, lineCap: '', lineJoin: '', fillStyle: '', beginPath() { this.P = []; }, moveTo(x, y) { this.P.push([x, y]); }, lineTo(x, y) { this.P.push([x, y]); }, stroke() { this.lines.push([this.P, this.strokeStyle, this.lineWidth, this.globalAlpha]); }, fillRect() {} };
@@ -459,12 +475,13 @@ function fortMarks(A) {
 /* the Black Fortress's beams, as the game draws them: the fire laser with its ring and warning line, the lances (their pods are models) */
 function skyMarks(A) {
   for (const e of world.enemies) { if (e.type !== 'boss' || e.kind !== 'skyfort' || e.dying || e.phase !== 'fight') continue;
-    A.save(); try { drawSkyLaser(e); if (e.ln && e.parts.some(p => p.k === 'lance' && !p.off)) { const pod = drawLancePod; drawLancePod = () => {}; try { drawSkyLance(e); } finally { drawLancePod = pod; } } } finally { A.restore(); } }
+    /* (the warnings only: the beams themselves are models, B.shots) */
+    A.save(); try { if (e.fl && e.fl.ph === 'charge') drawSkyLaser(e); if (e.ln && e.ln.ph === 'charge' && e.parts.some(p => p.k === 'lance' && !p.off)) { const pod = drawLancePod; drawLancePod = () => {}; try { drawSkyLance(e); } finally { drawLancePod = pod; } } } finally { A.restore(); } }
 }
 /* the Night Hammer winding up its shell: the game's aim line from the muzzle (BOSS_LOOKS.railgun draws it with the art); in the first loop its rockets and their red areas */
 function hammerMarks(A) {
   for (const e of world.enemies) { if (e.type !== 'boss' || e.kind !== 'railgun') continue;
-    if (run.sortie && run.sortie.moon) { drawNRzones(e); drawNRrockets(e, false); }
+    if (run.sortie && run.sortie.moon) { drawNRzones(e); /* (its rockets are models: B.shots) */ }
     const p = e.parts.find(q => q.k === 'core'); if (!(e.chargeT > 0) || p.dead || e.dying) continue;
     const c = Math.cos(p.ang), s = Math.sin(p.ang), x = e.x + p.ox, y = e.y + p.oy; A.fillStyle = (gf >> 1) & 1 ? '#ff5a3a' : '#ffd08a'; for (let d = 66; d < 420; d += 6) A.fillRect(Math.round(x + c * d) - 1, Math.round(y + s * d) - 1, 2, 2); }
 }
