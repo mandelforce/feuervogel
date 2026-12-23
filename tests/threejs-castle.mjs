@@ -46,7 +46,7 @@ check('a gate shot down leaves a ruin', gate.gone && gate.ruin && gate.meshes ==
 const pose = await page.evaluate(() => {
   const f = window.__fv3, o = f.castle3, V = o.grp.position.constructor; window.go(6000, () => window.boss().halt); window.go(200); const b = window.boss(); o.keep.updateMatrixWorld(true); const out = { halt: !!b.halt, err: 0, off: 0, guns: o.guns.length };
   b.parts.forEach((p, i) => { const g = o.guns[i], p0 = g.m.grp.localToWorld(new V()); out.off = Math.max(out.off, Math.hypot(p0.x + 224 - b.x - p.ox, p0.z - b.wy - p.oy)); if (p.k === 'core') return; const v = g.m.yaw.localToWorld(new V(10, 0, 0)).sub(p0), a = Math.atan2(v.z, v.x) - p.ang; out.err = Math.max(out.err, Math.abs(Math.atan2(Math.sin(a), Math.cos(a)))); });
-  const c = window.part('core'), w = o.pupil.localToWorld(new V(-5, 0, 0)).sub(o.pupil.localToWorld(new V())), a = Math.atan2(w.z, w.x) - c.ang; out.look = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); out.lid = o.lid; out.kinds = [...f.yards.values()].map(y => y.e.yard); out.top = o.top.position.y; return out;
+  const c = window.part('core'), w = o.pupil.localToWorld(new V(-5, 0, 0)).sub(o.pupil.localToWorld(new V())), a = Math.atan2(w.z, w.x) - c.ang; out.look = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); out.lid = o.lid; out.kinds = [...f.yards.values()].map(y => y.e.yard); if ([...f.ravens.values()].find(o => !o.moth && o.at === 'pad')) out.kinds.push('proto'); out.top = o.top.position.y; return out;
 });
 check('its guns stand and point where the game has them, on the keep and on the leaning tower', pose.halt && pose.guns === 8 && pose.err < 0.02 && pose.off < 0.1 && pose.top < 34, pose);
 check('its eye looks where the core aims, half shut', pose.look < 0.02 && pose.lid > 0.3 && pose.lid < 0.5, pose);
@@ -67,7 +67,7 @@ const end = await page.evaluate(() => {
   const f = window.__fv3, o = f.castle3, b = window.boss(), out = { low: 99, up: 0 }; b.wheelN = 2; b.wheelGap = 0; b.wheel = null; const c = window.part('core'); c.keep = 0; c.hp = 1;
   for (let i = 0; i < 1200 && window.boss(); i++) { const e = window.boss(); if (!e.dying && i % 20 === 0) window.sf("(b => { const p = b.parts.find(q => q.k === 'core'); p.hp = Math.min(p.hp, 1); world.shots.push({ x: b.x + p.ox, y: b.y + p.oy + 4, vx: 0, vy: -1, dmg: 99, r: 6, kind: 'v', life: 60 }); })(world.enemies.find(e => e.type === 'boss'))"); if (e.dying) { out.dying = true; out.low = Math.min(out.low, o.top.position.y); } f.step(1); if (i % 10 === 0) f.draw(); }
   f.draw(); out.gone = !window.boss(); out.wreck = !!f.castle3 && f.castle3.dead === 1 && !o.shaft.visible && o.keep.visible;
-  for (let i = 0; i < 500; i++) { f.step(1); if (i % 10 === 0) { f.draw(); const p = [...f.yards.values()].find(y => y.e.yard === 'proto'); if (p) out.up = Math.max(out.up, p.grp.position.y); } } out.left = ![...f.yards.values()].some(y => y.e.yard === 'proto'); return out;
+  for (let i = 0; i < 500; i++) { f.step(1); if (i % 10 === 0) { f.draw(); const p = [...f.ravens.values()].find(o => !o.moth && o.at === 'pad'); if (p) out.up = Math.max(out.up, p.grp.position.y); } } out.left = ![...f.ravens.values()].find(o => !o.moth && o.at === 'pad'); return out;
 });
 check('beaten, its tower sinks and the keep stays as a burnt ruin', end.dying && end.gone && end.wreck && end.low < 28, end);
 check("the Ravens' prototype climbs away", end.up > 25 && end.left, end);

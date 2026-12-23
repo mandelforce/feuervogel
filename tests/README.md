@@ -581,6 +581,13 @@ and that snow does not glow.
 node tests/threejs-wolf.mjs            # STARFALL_URL for another server or port
 ```
 
+`threejs-raven.mjs` (9 checks for each look, half a minute each) brings on the duel of level 6 and checks the Raven Prototype's 3D models, bare steel and orb bomber: size, engines, the beak that opens before
+it fires, the fall and the dark wreck, and the take-off from its pad.
+
+```
+node tests/threejs-raven.mjs [steel|orb]   # STARFALL_URL for another server or port
+```
+
 `threejs-moth.mjs` (16 checks, about a minute) starts the Campaign's second loop at level 6, brings on the Ravens' duel and checks the 3D models of The Moth and of the old hull: size, eyespots and engines
 where the game has them, wings that beat clear of the engines, eyespots that glow before the dust, every puff drawn where it can touch the ship, the engines before and through a lunge, breaking off, its
 fall and its wreck, its pad, and the menu's "Second loop".
