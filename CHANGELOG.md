@@ -1,6 +1,8 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D: everything that flies is a 3D model now. The weapon pod is a violet alien shell in petals with a teal crystal inside and bursts into splinters; homing missiles climb from the ground, nose up, and trail
+  smoke; the Black Fortress's drones are small iron ravens with a caught orb; star shells hang under a striped parachute. In the showroom under SMALL FLYERS.
 - Feuervogel 3D: the Shadow Wing, the mini boss in the middle of every level, is a 3D model, a different ship on each level as in the game: bare grey, DUST, NIGHT, IRON, FROST and EMBER. A flying wing with
   narrow red eyes; every gun sits where its shots start, glows before it fires and kicks back; it dives in from above, climbs away when its time is up, and shot down it falls burning and leaves a wreck. All six are in the
   showroom.
