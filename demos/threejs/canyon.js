@@ -6,11 +6,11 @@
      light      a low warm sun on this stretch, blended in and out along the level
    c: what main.js lends { W, XPAD, CH, clamp, wall (material), B() } */
 import * as THREE from 'three';
-import { placeField } from './place.js';
+import { placeField, LOOP } from './place.js';
 import { placeTextures, placeMat } from './place3d.js';
 import { fieldOf, heightOf, inLand, vn, h2, UP, DOWN, RISER, DROP, TOP, RIVER } from './landform.js';
 
-const TAU = Math.PI * 2, lin = h => new THREE.Color(h).toArray();
+const ss = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); }, TAU = Math.PI * 2, lin = h => new THREE.Color(h).toArray();
 /* the looks: rock layers from the bottom up, the sand (light, shade), what lies on the steps, the light */
 export const CANYON_LOOKS = {
   red:  { rock: [0x7a2f1f, 0xb5512c, 0xd98a4e, 0x9c3d24, 0xe3a566, 0xc2602f, 0x8a3520, 0xefc084], sand: [0xe6c48e, 0xc99d62], step: [0xb8663a, 0xcb8550], ink: 0x2a1418, river: 0x0f7f86, bush: 0x7d8a3a, sun: [0xffcf96, 2.9, -330, 265, -150], sky: [0xbcd0ff, 0x8a4c30, 0.95] },
@@ -134,23 +134,24 @@ vec3 ground(vec3 painted){
   }
 
   /* ================= the field, read at a place of the world (x across, wy down the screen) */
-  const rowOf = wy => (planY0 - wy - F.y0) / 2;
+  const rowOf = wy => { let r = planY0 - wy; if (D.place && r > F.y1) r = F.y1 - LOOP + (r - F.y1) % LOOP; return (r - F.y0) / 2; };
   function at(a, x, wy) { if (x < 0) x = -x; if (x > W) x = 2 * W - x; const i = clamp(x / 2, 0, F.w - 1.001), j = clamp(rowOf(wy), 0, F.h - 1.001), I = i | 0, J = j | 0, u = i - I, v = j - J, o = J * F.w + I; return (a[o] * (1 - u) + a[o + 1] * u) * (1 - v) + (a[o + F.w] * (1 - u) + a[o + F.w + 1] * u) * v; }
-  const DECK = 2.8, uP = { uA: { value: null }, uB: { value: null }, uC: { value: null }, uMap: { value: new THREE.Vector4() } }, heightAt = (x, wy) => { const f = at(F.f, x, wy); return D.place ? f : heightOf(f); }; let maps = []; /* (a place's field is its heights: F.f = F.H) */
-  function start(PL) { plan = PL && PL.plan; D = plan && plan.land3; F = null; last = null; if (!D) return; planY0 = PL.planY0; uRow.value = planY0; if (D.scenes) uScene.value.set(...D.scenes); else uScene.value.set(0, 0, 0, 0); for (const t of maps) t.dispose(); maps = []; if (D.place) { F = placeField(plan, c.K()); F.f = F.H; maps = placeTextures(F); for (const [i, k] of ['uA', 'uB', 'uC'].entries()) uP[k].value = maps[i]; uP.uMap.value.set(planY0, F.y0, F.w, F.h); } else F = fieldOf(plan, c.K()); }
+  const DECK = 2.8, uP = { uA: { value: null }, uB: { value: null }, uC: { value: null }, uMap: { value: new THREE.Vector4() }, uEnd: { value: new THREE.Vector2() } }, heightAt = (x, wy) => { const f = at(F.f, x, wy); return D.place ? f : heightOf(f); }; let maps = []; /* (a place's field is its heights: F.f = F.H) */
+  function start(PL) { plan = PL && PL.plan; D = plan && plan.land3; F = null; last = null; if (!D) return; planY0 = PL.planY0; uRow.value = planY0; if (D.scenes) uScene.value.set(...D.scenes); else uScene.value.set(0, 0, 0, 0); for (const t of maps) t.dispose(); maps = []; if (D.place) { F = placeField(plan, c.K()); F.f = F.H; maps = placeTextures(F); for (const [i, k] of ['uA', 'uB', 'uC'].entries()) uP[k].value = maps[i]; uP.uMap.value.set(planY0, F.y0, F.w, F.h); uP.uEnd.value.set(F.y1, LOOP); D.y1 = 1e9; } else F = fieldOf(plan, c.K()); }
   const chunkIn = p => !!F && inRows(planY0 + p * CH) && inRows(planY0 + p * CH - CH + 1), inRows = y => y >= D.y0 && y <= D.y1;
   /* the heights the vehicles, houses and blasts stand on: main.js's net of a chunk (2 px), h: the older look's, which the ends of the stretch fade into */
   function heights(p, h, GW) {
     const out = new Float32Array(h.length), wy0 = -p * CH;
-    for (let j = 0; j <= 32; j++) { const wy = wy0 + j * 2, k = inLand(D, planY0 - wy); for (let i = 0; i < GW; i++) { const x = Math.min(W - 1, i * 2), f = at(F.f, x, wy), deck = f < 0 && (Math.abs(at(F.road, x, wy)) < 6.5 || Math.abs(at(F.rail, x, wy)) < 11); out[j * GW + i] = (deck ? DECK : D.place ? f : heightOf(f)) * k + h[j * GW + i] * (1 - k); } }
+    for (let j = 0; j <= 32; j++) { const wy = wy0 + j * 2, kr = inLand(D, planY0 - wy); for (let i = 0; i < GW; i++) { const x = Math.min(W - 1, i * 2), k = kr * dry(x, wy), f = at(F.f, x, wy), deck = f < 0 && (Math.abs(at(F.road, x, wy)) < 6.5 || Math.abs(at(F.rail, x, wy)) < 11); out[j * GW + i] = (deck ? DECK : D.place ? f : heightOf(f)) * k + h[j * GW + i] * (1 - k); } }
     return out;
   }
+  const dry = (x, wy) => D.place ? ss(4, 14, at(F.dS, x, wy)) : 1; /* (by the sea the game's own shore) */
   /* the net's columns: S px apart over the world, 16 beyond its edges (mirrored land, seen at most in a corner of the picture) */
   const columns = S => { const L = []; for (let x = -XPAD; x < 0; x += 16) L.push(x); for (let x = 0; x <= W; x += S) L.push(x); for (let x = W + 16; x <= W + XPAD; x += 16) L.push(x); return L; };
   function groundGeo(p, old, GW) {
-    const wy0 = -p * CH, row = planY0 - wy0, near = D.place ? row > D.a - 40 && row - CH < D.ravine.y1 + 70 : D.scenes && row > D.scenes[0] - 20 && row - CH < D.scenes[1] || D.ravine && planY0 - wy0 > D.ravine.y0 - 50 && planY0 - wy0 - CH < D.ravine.y1 + 50, S = near ? 2 : 4, xs = columns(S), ni = xs.length, nj = CH / S + 1, N = ni * nj, pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), uv = new Float32Array(N * 2), aF = new Float32Array(N * 4), aR = new Float32Array(N * 4), idx = N > 65535 ? new Uint32Array((ni - 1) * (nj - 1) * 6) : new Uint16Array((ni - 1) * (nj - 1) * 6);
-    for (let j = 0; j < nj; j++) { const wy = wy0 + j * S, k = inLand(D, planY0 - wy); for (let i = 0; i < ni; i++) {
-      const x = xs[i], q = j * ni + i, m = x < 0 ? -x : x > W ? 2 * W - x : x, sg = x < 0 || x > W ? -1 : 1, f = at(F.f, m, wy), oh = old[clamp(Math.round((wy - wy0) / 2), 0, 32) * GW + clamp(Math.round(m / 2), 0, GW - 1)];
+    const wy0 = -p * CH, row = planY0 - wy0, near = D.place ? D.fine && row > D.fine[0] && row - CH < D.fine[1] : D.scenes && row > D.scenes[0] - 20 && row - CH < D.scenes[1] || D.ravine && planY0 - wy0 > D.ravine.y0 - 50 && planY0 - wy0 - CH < D.ravine.y1 + 50, S = near ? 2 : 4, xs = columns(S), ni = xs.length, nj = CH / S + 1, N = ni * nj, pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), uv = new Float32Array(N * 2), aF = new Float32Array(N * 4), aR = new Float32Array(N * 4), idx = N > 65535 ? new Uint32Array((ni - 1) * (nj - 1) * 6) : new Uint16Array((ni - 1) * (nj - 1) * 6);
+    for (let j = 0; j < nj; j++) { const wy = wy0 + j * S, kr = inLand(D, planY0 - wy); for (let i = 0; i < ni; i++) {
+      const x = xs[i], q = j * ni + i, m = x < 0 ? -x : x > W ? 2 * W - x : x, k = kr * dry(m, wy), sg = x < 0 || x > W ? -1 : 1, f = at(F.f, m, wy), oh = old[clamp(Math.round((wy - wy0) / 2), 0, 32) * GW + clamp(Math.round(m / 2), 0, GW - 1)];
       pos[q * 3] = X3(x); pos[q * 3 + 1] = (D.place ? f : heightOf(f)) * k + oh * (1 - k); pos[q * 3 + 2] = wy; nor[q * 3 + 1] = 1; uv[q * 2] = x / W; uv[q * 2 + 1] = 1 - (j * S) / CH;
       aF[q * 4] = f; aF[q * 4 + 1] = sg * (at(F.f, m + 2, wy) - at(F.f, m - 2, wy)) / 4; aF[q * 4 + 2] = (at(F.f, m, wy + 2) - at(F.f, m, wy - 2)) / 4; aF[q * 4 + 3] = at(F.paint, m, wy);
       aR[q * 4] = at(F.road, m, wy); aR[q * 4 + 1] = at(F.rail, m, wy); if (!D.place) { aR[q * 4 + 2] = Math.min(40, at(F.foot, m, wy)); aR[q * 4 + 3] = at(F.green, m, wy); } } }
@@ -194,14 +195,20 @@ vec3 ground(vec3 painted){
   const house = (T, o, wy, y) => { const x = X3(o.x), a = o.w / 2, b = o.d / 2, s = h2(o.x, o.y, 9), K1 = lin(s < 0.6 ? 0xd9c39c : 0xc9a878), RF = mul(K1, 0.8), IN = lin(0x4a3322); T.box(x - a - 0.7, y - 3, wy - b - 0.7, x + a + 0.7, y + 0.5, wy + b + 0.7, IN, IN); T.box(x - a, y - 3, wy - b, x + a, y + o.h - 0.9, wy + b, mul(K1, 0.92), RF);
     for (const [x0, z0, x1, z1] of [[-a, -b, a, -b + 1], [-a, b - 1, a, b], [-a, -b, -a + 1, b], [a - 1, -b, a, b]]) T.box(x + x0, y + o.h - 1, wy + z0, x + x1, y + o.h, wy + z1, K1, mul(K1, 1.22)); T.box(x + (s - 0.5) * a - 1, y, wy + b - 0.1, x + (s - 0.5) * a + 1, y + 3.2, wy + b + 0.25, IN, IN);
     if (o.dome) T.turn(x, wy, [[y + o.h - 1, a * 0.62, K1], [y + o.h + 1.2, a * 0.6, mul(K1, 1.1)], [y + o.h + 3, a * 0.4, mul(K1, 1.25)], [y + o.h + 3.8, a * 0.12, mul(K1, 1.35)]], 10, 0.2, 0); else if (s > 0.5) T.box(x - a + 2, y + o.h - 1, wy - b + 2, x - a + 2 + a * 0.8, y + o.h + 1.8, wy - b + 2 + b * 0.9, K1, mul(K1, 1.15)); };
+  /* a hidden depot: a long tent, stacks of crates and drums round the lorries' stand, a net on poles over one end */
+  const depot = (T, o, wy) => { const X = X3(o.x), y = o.z, g = o.sg, IN = lin(0x33261a), CL = lin(0x8a7a50), WD = lin(0x7d5a34), DR = [lin(0x6d6a45), lin(0x7a4a30)], tx = X + g * 6, tz = wy - 25;
+    T.box(tx - 10, y - 2, tz - 6, tx + 10, y + 0.4, tz + 6, IN, IN); for (const s of [-1, 1]) T.quad(...(s < 0 ? [[tx - 9, y + 6.5, tz], [tx + 9, y + 6.5, tz], [tx + 9, y + 0.4, tz - 5.4], [tx - 9, y + 0.4, tz - 5.4]] : [[tx - 9, y + 0.4, tz + 5.4], [tx + 9, y + 0.4, tz + 5.4], [tx + 9, y + 6.5, tz], [tx - 9, y + 6.5, tz]]), mul(CL, s < 0 ? 0.85 : 1.25)); T.box(tx - 9.4, y + 6.2, tz - 0.5, tx + 9.4, y + 7, tz + 0.5, IN, mul(CL, 0.6));
+    for (let i = 0; i < 9; i++) { const r = h2(i, o.y, 5), a = X + g * (15 + 5 * (i % 3) - 5), z = wy + 8 + 5.2 * ((i / 3) | 0), h = 2.6 + 2.6 * (r > 0.55); if (r < 0.75) { T.box(a - 2.3, y - 1, z - 2.3, a + 2.3, y + h - 0.2, z + 2.3, IN, IN); T.box(a - 1.9, y - 1, z - 1.9, a + 1.9, y + h, z + 1.9, WD, mul(WD, 1.5 + 0.3 * r)); } else T.turn(a, z, [[y - 1, 2.3, IN], [y + 0.4, 2.1, DR[i % 2]], [y + 3.6, 2.1, mul(DR[i % 2], 1.3)], [y + 3.7, 1.7, mul(DR[i % 2], 1.7)]], 8, 0, 0); } };
   /* a place's small things: houses and palms where place.js put them, scrub where water runs, stones under the slopes */
   function placeProps(T, wy0, plants, inn, clear) {
     const here = o => { const wy = planY0 - o.y; return wy >= wy0 && wy < wy0 + CH && inn(wy); }, put = (x, wy, r, y, n0, bush) => plants.push({ x, y: wy, r, h: y, bush, a: n0, b: T.n });
+    for (const o of D.depots) if (here(o)) depot(T, o, planY0 - o.y);
     for (const o of D.houses) if (here(o)) { const wy = planY0 - o.y, y = heightAt(o.x, wy), n0 = T.n; house(T, o, wy, y); put(o.x, wy, Math.max(o.w, o.d) / 2, y, n0, false); }
     for (const o of D.palms) if (here(o)) { const wy = planY0 - o.y, s = h2(o.x, o.y, 4), y = heightAt(o.x, wy), n0 = T.n; palm(T, o.x, wy, y, 2.7 + s * 1.1, s); put(o.x, wy, 3, y, n0, false); }
     for (let l = 3; l < CH; l += 7) for (let x = 4; x < W; x += 7) { const s = h2(x, wy0 + l, 31), s2 = h2(wy0 + l, x, 32), X = x + s * 5 - 2, wy = wy0 + l + s2 * 5 - 2; if (wy < wy0 || wy >= wy0 + CH || !inn(wy) || !clear(X, wy, 3) || at(F.salt, X, wy) > 0.15 || at(F.track, X, wy) < 6) continue; const h = heightAt(X, wy), g = Math.hypot(at(F.nx, X, wy), at(F.nz, X, wy)), run = at(F.flow, X, wy), bank = at(F.dR, X, wy) - at(F.half, X, wy);
       if (bank > 1 && bank < 9 && h > -6 && s < 0.4 || run > 0.42 && g < 0.45 && h > 1 && s < 0.35) { const n0 = T.n, r = 1.3 + 1.1 * s2; bush(T, X, wy, h, r, s2); put(X, wy, r, h, n0, true); }
-      else if (g > 0.1 && g < 0.34 && s > 0.80 && h < 22) boulder(T, X, wy, h - 0.3, 0.8 + 2 * s2 * s2, s); }
+      else if (g > 0.1 && g < 0.34 && s > 0.80 && h < 22) { const n0 = T.n, r = 0.8 + 2 * s2 * s2; boulder(T, X, wy, h - 0.3, r, s); put(X, wy, r, h, n0, false); plants[plants.length - 1].rock = true; }
+      else if (planY0 - wy > plan.L && bank > 12 && s2 > 0.978) { const n0 = T.n, r = 1.3 + 0.9 * s; bush(T, X, wy, h, r, s); put(X, wy, r, h, n0, true); } /* (past the plan's end: dry scrub, as the plan's own before it) */ }
   }
 
   function props(p, rec) {
@@ -243,7 +250,7 @@ vec3 ground(vec3 painted){
   riverMat.customProgramCacheKey = () => 'canyonRiver';
 
   /* a blast: the plants in it burn away. Gives back whether any did */
-  function burn(rec, x, wy, r) { const P = rec.plants; if (!P) return; const a = P.m.geometry.attributes.position; let any = false; for (const t of P.list) if (!t.gone && Math.hypot(t.x - x, t.y - wy) < r + 4) { t.gone = any = true; for (let i = t.a; i < t.b; i++) a.array[i] = i % 3 === 1 ? -60 : a.array[i]; } if (any) a.needsUpdate = true; }
+  function burn(rec, x, wy, r) { const P = rec.plants; if (!P) return; const a = P.m.geometry.attributes.position; let any = false; for (const t of P.list) if (!t.gone && !t.rock && Math.hypot(t.x - x, t.y - wy) < r + 4) { t.gone = any = true; for (let i = t.a; i < t.b; i++) a.array[i] = i % 3 === 1 ? -60 : a.array[i]; } if (any) a.needsUpdate = true; }
   /* the light at a place along the level: k 0 .. 1 */
   function light(wy, sun, hemi, base) {
     const k = F ? inLand({ y0: D.y0 - 160, y1: D.y1 + 160, fade: 220 }, planY0 - wy) : 0; if (last !== null && Math.abs(k - last) < 0.002) return k; last = k; const S = LOOK.sun, H = LOOK.sky;
@@ -252,5 +259,5 @@ vec3 ground(vec3 painted){
   const sunAt = k => [-260 + (LOOK.sun[2] + 260) * k, 420 + (LOOK.sun[3] - 420) * k, -220 + (LOOK.sun[4] + 220) * k];
   return { start, chunkIn, heights, groundGeo, groundMat, props, burn, light, sunAt, uT, get field() { return F; }, get land() { return D; }, over: wy => F && inRows(planY0 - wy),
     /* is the gorge (on the journey: any of it) in the picture (world rows a .. b)? The painted levels' water sheet would lie over it */
-    gorgeIn: (a, b) => { if (!F) return false; const [lo, hi] = D.scenes || D.place ? [D.y0, D.y1] : D.ravine ? [D.ravine.y0 - 40, D.ravine.y1 + 40] : [1, 0]; return hi > lo && planY0 - a >= lo && planY0 - b <= hi; } };
+    gorgeIn: (a, b) => { if (!F) return false; const [lo, hi] = D.place ? D.deep || [1, 0] : D.scenes ? [D.y0, D.y1] : D.ravine ? [D.ravine.y0 - 40, D.ravine.y1 + 40] : [1, 0]; return hi > lo && planY0 - a >= lo && planY0 - b <= hi; } };
 }

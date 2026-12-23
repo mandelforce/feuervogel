@@ -60,6 +60,12 @@ B.start = (level, loops) => { /* (loops: 1 for the Campaign's second loop, with 
   settings.diff = 1; VF.level = level; vfSetup(); startEnigma(level, false, loops || 0);
   acc = -1e15; app.paused = false; B.events.length = 0;
 };
+/* a Daily Sortie (?daily=2026-12-24&kit=desert): the composer's own sortie of that date, in the wide world */
+B.daily = (date, kit) => {
+  if (app.booting) finishBoot();
+  settings.diff = 1; const C = SortieCompose.composeDaily(date, kit || undefined); VF.level = C.level; vfSetup(); startComposed(C);
+  acc = -1e15; app.paused = false; B.events.length = 0; return C.level;
+};
 B.step = () => {
   if (app.state !== 'play' && app.state !== 'over') return app.state;
   if (app.paused) { app.paused = false; app.blurPaused = false; }
@@ -97,6 +103,9 @@ function landGuns() {
   const S = run.sortie, P = S && S.plan; if (!P || !P.land3 || S.planFor !== world.stageBaseP) return; const wy = -34 - world.scroll, used = S.slotUsed || (S.slotUsed = new Set());
   for (let i = 0; i < P.slots.length; i++) { const sl = P.slots[i]; if (!sl.land || used.has(i)) continue; const y = S.planY0 - sl.y; if (y < wy - 48 || y > wy + 12) continue; used.add(i); if (placeOK(sl.x, y, 10)) makeFlak(sl.x, y); }
   for (const q of P.land3.tanks || []) { if (q.done) continue; const y = S.planY0 - q.y; if (y < wy - 48 || y > wy + 12) continue; q.done = true; if (!placeOK(q.x, y, 2)) continue; if (q.t === 'flak') makeFlak(q.x, y); else world.enemies.push(G(q.t, q.x, y, tankStats({ road: false, hd: PI / 2, v: 0, summit: true }))); } /* (a company waiting on a summit) */
+  for (const o of P.land3.depots || []) { /* a hidden depot (place.js): its lorries stand still; all three wrecked, it pays */
+    if (!o.crew) { const y = S.planY0 - o.y; if (y < wy - 30 || y > wy + 40) continue; o.crew = []; for (const q of o.men) { const qy = S.planY0 - q.y; if (!placeOK(q.x, qy, 2)) continue; if (q.t === 'flak') makeFlak(q.x, qy); else { const e = G('truck', q.x, qy, { road: false, hd: PI / 2, v: 0, depot: true }); world.enemies.push(e); o.crew.push(e); } } }
+    else if (!o.paid && o.crew.length && o.crew.every(e => e.dead)) { o.paid = true; const x = o.x, y = S.planY0 - o.y + world.scroll; if (y > 0 && y < H) { dropMedals(x, y, 6); world.items.push(mkItem('W', x, y - 14)); addScore(3000); label(x, y - 20, 'DEPOT 3000'); checkExtend(); B.depots = (B.depots | 0) + 1; } } }
 }
 /* a viaduct shot down (its number in the plan) */
 B.spanDown = i => bridgeDown.has('via' + i);

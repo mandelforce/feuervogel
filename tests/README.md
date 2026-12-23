@@ -559,10 +559,13 @@ node tests/threejs-demo.mjs            # STARFALL_URL for another server or port
 node tests/threejs-colossus.mjs        # STARFALL_URL for another server or port
 ```
 
-`threejs-canyon.mjs` (8 checks, about a minute) flies through the canyon proof in that demo's level 2 (`?land=red`): its guns, vehicles that neither clip the rock nor sink into the bridges, the bridge that falls, and fewer ground triangles than the old land. The plan behind it is checked without a browser over ten seeds by `landform.test.mjs`.
+`threejs-canyon.mjs` (13 checks, about a minute) flies through the canyon proof in that demo's level 2 (`?land=red`): its guns, vehicles that neither clip the rock nor sink into the bridges, the bridge that falls, and fewer ground triangles than the old land. The plan behind it is checked without a browser over ten seeds by `landform.test.mjs`.
 
 ```
 node tests/threejs-canyon.mjs          # STARFALL_URL for another server or port
+node tests/threejs-place.mjs           # 9 checks: the desert as one place (?land=valley): tanks, bridges, depots and what they pay, the ground past the plan's end, a Daily Sortie
+node --test tests/place.test.mjs       # its shape alone, no browser: six level 2 seeds and 14 composed sorties
+LAND=valley node tests/threejs-colossus.mjs   # level 2's boss on that land
 ```
 
 `threejs-hammer.mjs` (13 checks, about a minute and a half) plays level 3 to its boss, the Night Hammer, and checks its 3D model: place, size and aim as in the game, guns that touch nothing however they turn (the great barrel at each angle it swings to), wheels that turn with its way, the searchlights' and star shells' pools where the game catches the ship, the rings that light up as it winds up a shot, the recoil, the stubs and the wreck.

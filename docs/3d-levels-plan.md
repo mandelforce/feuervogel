@@ -1,6 +1,6 @@
 # The 3D levels: what is weak, what to build, in what order
 
-A plan for the owner to decide on. Only one stretch is built so far: the red canyon in level 2, as a proof (section 4). It is off unless asked for with `?land=`.
+A plan for the owner to decide on. Built so far: level 2's desert, and with it the desert days of the Daily Sortie (section 4). It is off unless asked for with `?land=valley`.
 
 ## 1. What is weak today
 
@@ -27,60 +27,84 @@ The whole game reads the level from one plan, through one function (`sortiePlanB
 | **b. The 3D page hands the game its own plan** | Reshape the land, add and move guns, gorges, valleys, landmarks, change the order of stretches | Change, in the 3D page only | The 2D game, its tests and its replays are untouched. The 3D page needs tests of its own. A replay from one version cannot be played in the other | Medium, level by level |
 | c. A new generator for 3D | Anything | All new, all to be balanced again | As b | Very large: it would have to produce some 60 lists that the game expects |
 
-**Recommendation: b.** Keep the generator's roads, railways, towns and bases, which work and are tested, and shape the land around them with a layer of our own. The proof is built this way.
+**Recommendation: b.** Keep the generator's roads, railways, towns and bases, which work and are tested, and shape the land around them with a layer of our own. Level 2 is built this way.
 
 ## 3. The rules for every level
 
-1. **Calm where the fight is, loud where it is not.** A pale, quiet floor under roads and guns, so orange shots read; the show goes into the rock, the water and the edges.
-2. **A new view about every 20 to 30 seconds**, and one thing per level the player will describe to a friend.
-3. **Tight, open, tight.** Narrow stretches put the danger ahead, open ones put it all around.
-4. **The land explains the guns.** They stand in side valleys, on ledges, at bridges; the player learns where to expect them.
-5. Nothing on the ground reaches the flying height or hides a vehicle or shot. Violet stays with alien things.
+1. **One real region per level.** Not a sampler of different rocks: one kind of rock, one light, one river system, as if the place were on a map. Variety comes from travelling through it: shore, plain, oasis, canyon, ridge, dunes.
+2. **Everything has a cause.** Mountains are worn by their own water. The river that cut the gorge waters the village and ends in the lake. People live where the water is; tracks lead to where somebody is.
+3. **Changes of land come from distance, never from a border.** Hills run out in foothills, rivers spread into gravel, dunes thin out against rock. The land is worked out from the plan as a whole, so it does not matter which stretch follows which.
+4. **Calm where the fight is, loud where it is not.** A pale, quiet floor under roads and guns, so orange shots read; the show goes into the rock, the water and the edges.
+5. **The land explains the guns.** Tanks wait on ridges a track climbs to; depots lie in hollows a track leads into.
+6. Nothing on the ground reaches the flying height or hides a vehicle or shot. Violet stays with alien things.
+
+### Transitions and the Daily Sortie
+
+`place.js` asks only the plan: where rock stands, where the road, the railway and all that is built lie, whether a gorge crosses, where the sea is. It knows no row numbers of level 2. So the same code shapes the Campaign's level and any desert list the composer (`tools/sortie-compose.js`) puts together. What it does with special cases:
+
+| Case | What happens |
+|---|---|
+| The gorge lies too near the port for a river to reach the plain | The river leaves at the map's edge |
+| No gorge that day | No river; hills, dry wadis, dunes, depots |
+| Only islands that day | The older look, unchanged |
+| The boss fight, which scrolls on past the plan's end | The last 512 px of dunes come round again without a seam |
+
+Every other climate needs a region of its own on the same tools. The Daily Sortie gets it at the same time as its Campaign level.
+
+### The sides of the map
+
+All six levels of the 3D page are 448 px wide behind a 224 px view, and so is a Daily Sortie flown there. (The 2D Campaign and Daily Sortie are 224.) Flying in the middle shows the middle half; each side hides 112 px. The rule for them: **the middle is the safe way, the sides are a choice, and something visible from the middle always hints at what is there.**
+
+| Idea | The hint | Risk | Reward | State |
+|---|---|---|---|---|
+| Hidden depot: lorries and a gun in a hollow | Wheel tracks turn off the road | A gun close by, less room to dodge | 3,000 points, six medals, a weapon | **Built** (up to three a level) |
+| Tank company on a ridge | A track climbing the slope, shots from the side | Four guns that fire down on the road | They stop firing on the middle; points | **Built** (sides change) |
+| Oasis village up the river | The river itself, then palms | None: a quiet place | A friendly hand: supplies if nothing there was hit | Idea |
+| Crashed plane | A thin line of smoke | Scavengers' lorries round it | A Nova, or a downed pilot who joins as a Talon | Idea |
+| Side canyon as a short cut round a strongpoint | A gap in the rock before the fort | Tight, guns on ledges | Misses the fort's fire; medals in a line | Idea |
+| Ambush | Too quiet; dust behind a ridge | Tanks break out from the edge | Bonus for all of them | Idea |
+| Radio mast | A blinking lamp at the edge | Guarded | The next wave comes without its escort | Idea |
+
+Not more than one of these a screen, never two opposite each other: the choice is left or right, not both.
 
 ### Level by level
 
-| Level | Identity | Stretches in order | The landmark |
+| Level | The region it could be | The thread through it | The landmark |
 |---|---|---|---|
-| 1 Coast | A green northern coast on a fresh morning | Sea and islands, chalk cliffs and beach, hedgerow country, river mouth with locks, windmill hill | A lighthouse on the chalk cliff |
-| 2 Desert | Heat, and red rock | Port, oil valley, oasis, red canyon, dune sea for the boss | The gorge with its viaduct |
-| 3 Night | The land is shown by its lights | Moonlit river, burning town, lit power works, searchlight airfield, rail yard | The power works, the one bright place |
-| 4 Forest | Wild highland | Cliff coast, lakes, a gorge with waterfall, burnt wood, logging camp, rock tors, castle hill | The waterfall, then the castle |
-| 5 Winter | Clean, cold, wide | Pack ice, harbour, frozen lake, glacier, mountain pass, rail tunnel | The dam above the frozen lake |
-| 6 City | Big shapes, calm roofs | Harbour basin, river and bridges, cathedral square, park, gasworks, ruined quarter, airfield | The cathedral square |
-
-### What the generator needs
-
-- **A landform layer** (exists now for the canyon): mesas, gorges, side valleys, buttes. To add: hills and terraces (1, 4), cliffs (1, 4), glacier and snow steps (5), river banks (3, 6).
-- **Landmarks placed on purpose**, one per level, with the land kept clear around them.
-- **A chosen order of stretches** per level, where today's order repeats.
-- **Guns that belong to the land**, as in the canyon's side valleys. Each level's fights then need playing and tuning.
+| 1 Coast | A chalk coast and the farmland behind it | A small river from its mouth up to the mill hill | The lighthouse on the cliff |
+| 2 Desert | Southern Tunisia: salt lake, oases, worn red hills | The river from the gorge to the lake | The gorge with its viaduct |
+| 3 Night | A wide industrial river plain | The river, seen by the lights along it | The power works, the one bright place |
+| 4 Forest | Wooded low mountains with lakes | A logging railway up the valley | The waterfall, then the castle |
+| 5 Winter | A northern fjord and the plateau above it | The line from the ice harbour up to the pass | The dam above the frozen lake |
+| 6 City | A port city on a river | The river and its bridges | The cathedral square |
 
 ### Budget
 
 Per frame, at high quality: at most 200 draws and 450,000 triangles, of these 250,000 for the ground. Today levels 2 to 6 take 69 to 227 draws and 335,000 to 668,000 triangles; the ground alone takes 307,000 to 454,000, although it is mostly flat. A ground mesh that is fine only where there is shape pays for the new land.
 
-**Not measured:** the frame rate on a phone, today's or the new one. The canyon's rock is worked out per pixel, which a triangle count does not show. This has to be tried on a real phone before the other levels copy it.
+Level 2 at four places, old land and new: 172, 181, 202 and 137 draws became 219, 214, 226 and 139 (more tanks, lorries, houses and shadows: above the 200); 456,000, 476,000, 483,000 and 412,000 triangles became 358,000, 324,000, 423,000 and 266,000. Shaping the land takes just under a second, once, at the level's start on the build machine.
 
-## 4. The proof: the red canyon
+**Not measured:** the frame rate on a phone, today's or the new one. The new ground is worked out per pixel, which a triangle count does not show. This has to be tried on a real phone before the other levels copy it.
 
-About 1,500 px of level 2, some 25 seconds. Three side valleys (one an oasis under a rock arch), four new guns in them, a deep gorge with a river, a viaduct and a girder bridge, stepped red mesas, two buttes.
+## 4. Level 2: one place
 
-- Try it: `demos/threejs/?level=2&at=3040&land=red` (`pale` and `dusk` are the other two looks; without `land` it is today's level; `&god=1` to look around unharmed).
-- Counted at the same three places, before and now: 457,000, 437,000 and 460,000 triangles became 419,000, 404,000 and 413,000. Draws went from 179, 118 and 160 to 196, 128 and 180.
-- Building the stretch takes about a tenth of a second at the level's start on the build machine.
-- Still rough: the arch is blocky, and the pits and the runway's end are still the old pixel art.
-- The new guns have not been balanced by playing.
+Flying upstream: port, the first hills with a dry wadi, village, station, salt lake, airfield beside the river's gravel bed, oasis and fields at the canyon's mouth, canyon, gorge under viaduct and bridge, the ridge with its fort, the dune sea with the Sand Colossus.
+
+- Try it: `demos/threejs/?level=2&land=valley` (`&at=2600` starts at the salt lake, `&god=1` to look around unharmed). A Daily Sortie: `demos/threejs/?daily=2026-12-27&land=valley`; `&kit=desert` gives any date's desert.
+- Files: `place.js` (the land, no drawing), `place3d.js` (how it is drawn), `canyon.js` (chunks, houses, palms, bridges).
+- Still rough: pits, the runway and the port are the old pixel art. The Daily Sortie's twists (night, fog) are not checked in 3D.
+- The new tanks, guns and depots have not been balanced by playing.
+- Earlier experiments, kept for comparison only: `land=red`, `pale`, `dusk` (a canyon alone) and `land=journey` (five kinds of land in a row, turned down: it did not feel like a place).
 
 ## 5. Order of work
 
-1. Try the canyon on a real phone.
-2. Finish level 2 from port to dune sea: it settles the tools.
-3. Level 4, then 5: the longest dull stretches, and the most use of the landform layer.
-4. Level 1's mainland, then level 3 (mostly light), then level 6 (mostly buildings, the least like the others).
+1. Try level 2 on a real phone.
+2. Level 4, then 5: the longest dull stretches.
+3. Level 1's mainland, then level 3 (mostly light), then level 6 (mostly buildings, the least like the others).
 
-Each level ends with pictures before and after, a count of draws and triangles, and its own test.
+Each level ends with pictures before and after, a count of draws and triangles, its own test, and its climate's Daily Sorties.
 
 ## 6. For the owner to decide
 
-1. Which look for the canyon: red, pale or dusk. Recommended: red.
-2. Whether to go on by way b, level by level.
+1. Whether level 2 is right now, so that the next level can be built the same way.
+2. Which of the ideas for the sides to build next.

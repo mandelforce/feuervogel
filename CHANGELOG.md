@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D: level 2's desert as one real place, off by default: `demos/threejs/?level=2&land=valley`. A river comes down through a gorge and a canyon to an oasis village and a salt lake, among hills worn by their own water and wind-shaped dunes that go on through the boss fight. Tanks wait on ridges; depots lie hidden at the map's edges, given away by wheel tracks, and pay when cleared. The same rules shape the desert days of the Daily Sortie, which the 3D page can now fly (`?daily=2026-12-27`). The 2D game is unchanged.
 - Feuervogel 3D: a proof of land made for 3D, off by default: a red canyon in level 2 with a deep gorge, a viaduct, an oasis and guns in side valleys. `demos/threejs/?level=2&at=3040&land=red` (or `pale`, `dusk`). The 2D game is unchanged. The plan for all six levels is in `docs/3d-levels-plan.md`.
 - Feuervogel 3D: the soldiers are 3D models, made to be read when tiny (riflemen and machine gunners in blotched camouflage and steel helmets, the gunners with belts of brass cartridges): they march in step, run from a blast with their arms in the air, hand shells to the guns, carry crates, fight fires and wave a white flag. Men
   thrown by a blast, the dead and the parachutists, whom the 3D version did not show at all, are there too. All of them together take a few draws, where each took three before.

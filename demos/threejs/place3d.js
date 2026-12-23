@@ -13,12 +13,12 @@ export function placeMat(tex, noise, uT, uP) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, { uN: { value: noise }, uT }, uP);
     s.vertexShader = 'attribute vec4 aR; varying vec4 vR; varying vec2 vXZ;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vR = aR; vXZ = position.xz;');
-    s.fragmentShader = `varying vec4 vR; varying vec2 vXZ; uniform sampler2D uN, uA, uB, uC; uniform float uT; uniform vec4 uMap; /* the plan's row at z = 0, the field's first row, its size */
+    s.fragmentShader = `varying vec4 vR; varying vec2 vXZ; uniform sampler2D uN, uA, uB, uC; uniform float uT; uniform vec2 uEnd; uniform vec4 uMap; /* the plan's row at z = 0, the field's first row, its size */
 vec3 gN; float gWet;
 float r21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 vec3 beds(float h){ float t = h * .30, i = floor(t), e = fract(t), k = r21(vec2(i, 7.)); vec3 c = k < .3 ? vec3(.50, .265, .125) : k < .6 ? vec3(.62, .36, .175) : k < .85 ? vec3(.72, .48, .255) : vec3(.40, .195, .10); return c * (1. - .38 * smoothstep(.80, .92, e) + .10 * smoothstep(.0, .12, .12 - e)); }
 vec3 land(vec3 painted){
-  float x = vXZ.x + 224.; x = x < 0. ? -x : x > 448. ? 896. - x : x; vec2 uv = vec2((x * .5 + .5) / uMap.z, ((uMap.x - vXZ.y - uMap.y) * .5 + .5) / uMap.w);
+  float x = vXZ.x + 224.; x = x < 0. ? -x : x > 448. ? 896. - x : x; float row = uMap.x - vXZ.y; if (row > uEnd.x) row = uEnd.x - uEnd.y + mod(row - uEnd.x, uEnd.y); vec2 uv = vec2((x * .5 + .5) / uMap.z, ((row - uMap.y) * .5 + .5) / uMap.w);
   vec4 A = texture2D(uA, uv), B = texture2D(uB, uv), C = texture2D(uC, uv); vec3 n1 = texture2D(uN, vXZ / 230.).rgb, n2 = texture2D(uN, vXZ / 61.).rgb, n3 = texture2D(uN, vXZ / 23.).rgb;
   float h = A.x, slope = length(A.yz), ao = (B.g - .5) * 40., bank = C.g * 80. - 16., wat = C.b * 80. - 16.; vec2 g = A.yz; gWet = 0.;
   /* sand and gravel, in broad soft changes of tone */
@@ -26,7 +26,8 @@ vec3 land(vec3 painted){
   vec3 col = sand;
   /* rock, where it is too steep for sand to lie: level beds, the hard ones standing out */
   float wob = (n2.g - .5) * 2.4 + (n1.g - .5) * 5.; vec3 rock = beds(h + wob + vXZ.x * .012); rock *= .88 + .24 * n3.g;
-  float steep = slope + (n2.b - .5) * .16, high = smoothstep(4., 12., h);
+  float dune = (1. - smoothstep(.015, .045, B.r)) * step(2., h) * smoothstep(-2., 8., bank), steep = (slope + (n2.b - .5) * .16) * (1. - dune), high = smoothstep(4., 12., h) * (1. - dune);
+  col = mix(col, vec3(.80, .57, .29), dune * smoothstep(3.5, 8., h) * .55); col *= 1. - dune * .16 * smoothstep(.12, .4, slope) * (1. + step(.6, fract((vXZ.x * .35 + vXZ.y + n1.g * 30.) / 5.)) * .25); /* (dunes: paler towards the crest, wind ripples in the lee) */
   vec3 scree = mix(sand, vec3(.50, .285, .135), .6) * (.88 + .26 * step(.5, n3.b)); col = mix(col, scree, smoothstep(.07, .18, steep) * .85); col = mix(col, mix(vec3(.55, .325, .145), sand, .25), high * (1. - smoothstep(.12, .3, steep)) * .75);
   col = mix(col, rock, smoothstep(.30, .50, steep));
   /* the threads the rain leaves, and the scrub along them */
