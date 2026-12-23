@@ -36,9 +36,9 @@ function art() {
   return art0 = { map: tex(c), emissiveMap: tex(gc) };
 }
 /* a crystal feather: a long facetted shard */
-const shard = (p, q, w, h) => skin([[p, 0.5], [[0, 1, 2].map(i => p[i] + (q[i] - p[i]) * 0.35), 1], [q, 0.06]].map(([o, k]) => [[-w, 0], [0, h], [w, 0], [0, -h]].map(([a, b]) => [o[0] + a * k, o[1] + b * k, o[2]])), (i, k) => k < 2 ? (k ? CRY : lin(0xa8f6dc)) : CRYD, 0.3);
+export const shard = (p, q, w, h) => skin([[p, 0.5], [[0, 1, 2].map(i => p[i] + (q[i] - p[i]) * 0.35), 1], [q, 0.06]].map(([o, k]) => [[-w, 0], [0, h], [w, 0], [0, -h]].map(([a, b]) => [o[0] + a * k, o[1] + b * k, o[2]])), (i, k) => k < 2 ? (k ? CRY : lin(0xa8f6dc)) : CRYD, 0.3);
 /* iron claws that hold an orb: `n` of them round (a, y, z), radius r */
-const claws = (a, y, z, r, n, c) => Array.from({ length: n }, (_, i) => { const t = (i + 0.5) * 2 * PI / n, P = [[1.36, -0.5], [1.4, 0.2], [1.12, 0.78], [0.66, 1.08]], at = k => [a + sin(t) * P[k][0] * r, y + P[k][1] * r, z + cos(t) * P[k][0] * r];
+export const claws = (a, y, z, r, n, c) => Array.from({ length: n }, (_, i) => { const t = (i + 0.5) * 2 * PI / n, P = [[1.36, -0.5], [1.4, 0.2], [1.12, 0.78], [0.66, 1.08]], at = k => [a + sin(t) * P[k][0] * r, y + P[k][1] * r, z + cos(t) * P[k][0] * r];
   return rim(skin(P.map((_, k) => { const [u, v, w] = at(k), m = r * [0.2, 0.2, 0.15, 0.04][k], d = r * 0.1; return [[-m, -d], [m, -d], [m, d], [-m, d]].map(([p, q]) => [u + cos(t) * p + sin(t) * q, v, w - sin(t) * p + cos(t) * q]); }), c, 0.3), 0.18); }).flat();
 const socket = (a, y, z, r) => [...rim(cyl(r * 1.5, r * 1.62, 1.6, a, y - r * 0.55, z, S1, 1, 1, 24), 0.28), [new THREE.TorusGeometry(r * 1.2, 0.3, 6, 24).rotateX(PI / 2).translate(a, y - r * 0.55 + 0.85, z), W1, 'hot'], ...Array.from({ length: 12 }, (_, i) => { const t = i * PI / 6; return cyl(0.26, 0.3, 0.5, a + sin(t) * r * 1.42, y - r * 0.55 + 0.95, z + cos(t) * r * 1.42, S4, 1, 1, 6); }), ...claws(a, y, z, r, r > 3 ? 6 : 3, S2)];
 /* a turret: a ribbed glass dome on a ring, twin guns that point ahead over the hull */

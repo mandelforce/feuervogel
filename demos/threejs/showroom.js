@@ -179,6 +179,11 @@ export default function showroom(api) {
         const e = api.B.raven(), m = e.raven, o = api.ravenBuild('steel'); api.playRoot.remove(o.grp); let t0 = 0;
         return { obj: o.grp, anim: t => { const c = t % 6; m.mouth = c > 3 && c < 4.6 ? 1 : 0; api.ravenPose(o, m, Math.min(6, Math.max(0, t - t0) * 60), 0); t0 = t; o.body.rotation.z = Math.sin(t * 0.5) * 0.1; o.flames.forEach((f, i) => f.scale.set(1, 1, 1 + 0.15 * Math.sin(t * 40 + i * 2))); } };
       } },
+    { key: 'skyfort', group: 'BOSSES', name: 'BLACK FORTRESS', note: 'Level 6\'s boss, twice the size of the prototype it was built after. A great caught orb on its back feeds four engines, each with an orb of its own: shot out, an engine goes dark and the ship leans to that side. The violet core burns between the halves of its beak, which open as it charges the fire laser. Two lances can unfold under its wing tips. Beaten, it breaks in two.',
+      make: () => {
+        const e = api.B.sky(), F = e.sky, o = api.sky(e); api.playRoot.remove(o.grp); let k = 0;
+        return { obj: o.grp, anim: t => { const c = t % 12; e.bp.forEach((p, i) => { if (p.k === 'main' || p.k === 'aa') p.a = Math.PI / 2 + Math.sin(t * 0.4 + i) * 1.3; if (p.k === 'lance') p.off = c < 7 || c > 11; }); F.charge = c > 2 && c < 4 ? (c - 2) / 2 : 0; F.fire = c >= 4 && c < 5; F.lance = c > 9 && c < 10.6 ? 'charge' : ''; F.bay = c > 5.4 && c < 6.6 ? 1 : 0; o.gf = -1; api.skyFrame(o, e); o.grp.position.set(0, 4, 0); o.engines.forEach(q => { q.prop.rotation.z = t * 24; }); } };
+      } },
     { key: 'moth', group: 'BOSSES', name: 'THE MOTH', note: 'The Ravens\' second prototype: a bomber built like a death\'s-head moth. It flies in the Daily Sortie and in the Campaign\'s second loop. The gold-ringed eyespots on its forewings open, glow and spray dust that chokes your laser; four engines hang under the wings; its trunk is a gun.',
       make: () => {
         const e = api.B.moth(), m = e.raven, o = api.mothBuild(); api.playRoot.remove(o.grp); let t0 = 0;

@@ -581,6 +581,13 @@ and that snow does not glow.
 node tests/threejs-wolf.mjs            # STARFALL_URL for another server or port
 ```
 
+`threejs-skyfort.mjs` (16 checks, about a minute and a half) runs level 6 up to the Black Fortress and checks its 3D model through the whole fight: on its pad, the lift-off, engines, guns and core in the
+game's places, guns that touch nothing, the bay, an engine shot out, the beak and the core, the lances, the break-up and the wreck.
+
+```
+node tests/threejs-skyfort.mjs            # STARFALL_URL for another server or port
+```
+
 `threejs-raven.mjs` (9 checks for each look, half a minute each) brings on the duel of level 6 and checks the Raven Prototype's 3D models, bare steel and orb bomber: size, engines, the beak that opens before
 it fires, the fall and the dark wreck, and the take-off from its pad.
 

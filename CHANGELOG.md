@@ -1,6 +1,9 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D: the Black Fortress, level 6's boss, is a 3D model, twice the size of the Raven Prototype it was built after: near-black steel, a blood-red wing edge, feathers of steel and crystal, a great
+  caught orb on its back that feeds four engines. It stands on its wheels on the landing pad, lifts off and folds them. An engine shot out goes dark with its orb, and the ship leans to that side; the beak
+  opens round the violet core as it charges the fire laser; with the last engine gone the great orb turns violet. Beaten, it breaks along the keel and both halves fall burning. In the showroom too.
 - Feuervogel 3D: the Raven Prototype, the ship on Ravenhold's pad that comes back in level 6 before the Black Fortress, is a detailed 3D model: a German heavy bomber that runs on power orbs the Ravens
   caught. A great orb sits in iron claws on its back, conduits glow from it to the engines, crystal feathers stand between the steel ones, and its glazed nose opens its mandibles to fire. It leaves its
   steps and fuel cart behind when it takes off. An earlier look, bare steel without orbs, stays: `?raven=steel`. Both are in the showroom.
