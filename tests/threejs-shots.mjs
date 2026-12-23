@@ -1,0 +1,53 @@
+/* The Three.js demo (demos/threejs/), everything that is fired as 3D models (models-shots.js), and the balance of the effects. Level 3, by night, where they glared most.
+   Checks: every kind of enemy bullet and every shot of the player's is a model where the game has it, pointing where it flies, no longer painted; a mortar's shell flies high while the mark on the ground stays painted;
+   the Arc and the great laser are there; all are gone when the game's are; and neither bullets, a hit nor a big blast turn much of the picture white.
+   Serve the folder (python3 -m http.server), then: node tests/threejs-shots.mjs [--verbose] */
+import { chromium } from 'playwright';
+
+const BASE = (process.env.STARFALL_URL || 'http://localhost:8000/').replace(/\/?$/, '/'), VERBOSE = process.argv.includes('--verbose');
+let pass = 0, fail = 0;
+const check = (name, ok, info) => { if (ok) { pass++; if (VERBOSE) console.log('ok   ' + name + '  ' + JSON.stringify(info)); } else { fail++; console.log('FAIL ' + name + '  ' + JSON.stringify(info)); } };
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), page = await browser.newPage({ viewport: { width: 300, height: 480 } }), errors = [];
+page.on('pageerror', e => errors.push(e.message));
+page.on('console', m => { if (m.type() === 'error' && !/leaderboard|workers\.dev|Failed to load resource|net::ERR/i.test(m.text())) errors.push(m.text()); });
+await page.goto(BASE + 'demos/threejs/?level=3&god=1&sound=0&clouds=0');
+await page.waitForFunction(() => { const f = window.__fv3; return f && f.info && f.info.level === 3 && f.info.state === 'play' && document.getElementById('loading').style.display === 'none'; }, null, { timeout: 90000 });
+const r = await page.evaluate(() => {
+  const f = window.__fv3, sf = document.querySelector('iframe').contentWindow.__sf, out = {}; f.opt.paused = true; f.step(1200); f.keepChunks(20);
+  const clean = () => { sf('(() => { world.shots.length = world.ebul.length = world.enemies.length = world.items.length = world.parts.length = arcs.length = 0; beam = null; player.charge = 0; player.x = vfCam() + 112; player.y = 260; })()'); };
+  const n = k => f.shots3.parts[k].count, all = () => Object.fromEntries(Object.entries(f.shots3.parts).filter(([, m]) => m.count).map(([k, m]) => [k, m.count]));
+  /* where the i-th of a kind is, in the game's coordinates, and its heading */
+  const at = (k, i = 0) => { const e = f.shots3.parts[k].instanceMatrix.array, o = i * 16; return { x: e[o + 12] + 224, y: e[o + 14] + f.info.scroll, h: e[o + 13], a: Math.atan2(e[o + 10], e[o + 8]) }; };
+  /* what the overlay has painted near a place */
+  const ink = (x, y, r = 9) => { const d = f.ov.getContext('2d').getImageData(Math.round(x - r), Math.round(y - r), 2 * r, 2 * r).data; let c = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 8) c++; return c; };
+  const c2 = document.createElement('canvas'), g = c2.getContext('2d', { willReadFrequently: true }), cv = f.renderer.domElement; c2.width = 150; c2.height = 240;
+  const light = () => { f.draw(); g.drawImage(cv, 0, 0, 150, 240); const d = g.getImageData(0, 0, 150, 240).data; let m = 0, w = 0; for (let i = 0; i < d.length; i += 4) { const y = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; m += y; if (y > 200) w++; } return [+(m / 36000).toFixed(1), +(100 * w / 36000).toFixed(2)]; };
+  clean(); f.draw(); out.none = all(); const cam = sf('vfCam()');
+  const KIND = { s: 'orb', B: 'big', shell: 'shell', flak: 'flak', rocket: 'rocket', srocket: 'salvo', mega: 'mega', amine: 'mine', fbomb: 'bomb' };
+  out.foe = {}; let i = 0; for (const [k, m] of Object.entries(KIND)) { clean(); const x = cam + 20 + 20 * i++, y = 90; sf(`world.ebul.push({ x: ${x}, y: ${y}, vx: 1, vy: 1, a: 0.8, r: 2, kind: '${k}', life: 200, max: 200, fuse: 9 }); 0`); f.draw(); const p = at(m); out.foe[k] = [n(m), Math.hypot(p.x - x, p.y - y) < 0.01, ink(x, y)]; if (k === 'shell') out.heading = p.a; }
+  clean(); sf(`world.ebul.push({ x: ${cam + 60}, y: 100, sx: ${cam + 60}, sy: 60, tx: ${cam + 60}, ty: 150, vx: 0, vy: 0, r: 0, kind: 'mortar', life: 50, max: 100, a: 0 }); 0`); let mark = 0; for (let k = 0; k < 8; k++) { f.step(1); f.draw(); mark = Math.max(mark, ink(cam + 60, 150)); } out.mortar = [n('mortar'), at('mortar').h, mark];
+  const X = cam + 40; const SH = { lance: `{ k: 'l', lv: 3, w: 6, h: 14, t: 9 }`, laser: `{ k: 's', hl: 3, a: -PI / 2 }`, dart: `{ k: 's', sl: 3, rk: 0, a: -PI / 2 }`, seeker: `{ k: 'h', lv: 3 }`, bolt: `{ k: 'l', w: 2, h: 12, drone: true }` };
+  out.mine = {}; for (const [m, o] of Object.entries(SH)) { clean(); sf(`world.shots.push(Object.assign({ x: ${X}, y: 120, vx: 0, vy: -5 }, ${o})); 0`); f.draw(); const p = at(m); out.mine[m] = [n(m), Math.abs(p.x - X) < 0.01, Math.abs(p.a + Math.PI / 2) < 0.01, ink(X, 120)]; }
+  clean(); sf('(() => { const pts = []; for (let k = 0; k < 12; k++) pts.push([player.x, player.y - 12 - k * 8]); arcs.push({ pts, w: 3, hit: true, f: gf, edge: 0 }); })()'); f.draw(); out.arc = [n('strand'), n('glow'), ink(sf('player.x'), 200)];
+  clean(); sf('beam = { t: 60, max: 100, w: 16 }; 0'); f.draw(); out.beam = [n('column'), n('hoop'), ink(sf('player.x'), 120)];
+  /* the light: bullets all over, a hit, a big blast */
+  clean(); f.fire.clear(); f.smoke.clear(); out.dark = light(); sf('(() => { const c = vfCam(); for (let i = 0; i < 60; i++) world.ebul.push({ x: c + 12 + i % 10 * 21, y: 60 + (i / 10 | 0) * 28, vx: 0, vy: 0, a: 1.5, r: 2, kind: ["s", "B", "shell", "rocket"][i % 4], life: 99, max: 99 }); })()'); out.bullets = light(); clean();
+  sf("(() => { const e = G('htank', vfCam() + 112, 150 - Math.floor(world.scroll), tankStats({ hd: 1, ta: 1, v: 0 })); e.hit = 3; world.enemies.push(e); })()"); out.hit = light(); clean();
+  sf("(() => { boom(vfCam() + 112, 150, 20, 'a'); })()"); f.step(1); clean(); out.blast = [light()]; for (let k = 0; k < 4; k++) { f.step(3); clean(); out.blast.push(light()); }
+  clean(); f.draw(); out.left = all(); out.warn = f.B.warn.slice(); return out;
+});
+check('nothing fired, nothing drawn', Object.keys(r.none).length === 0, r.none);
+check('every enemy bullet is one model, where the game has it, and no longer painted', Object.values(r.foe).every(q => q[0] === 1 && q[1] && q[2] === 0), r.foe);
+check('a bullet points where it flies', Math.abs(r.heading - 0.8) < 0.01, r.heading);
+check("a mortar's shell flies high; its mark on the ground stays", r.mortar[0] === 1 && r.mortar[1] > 70 && r.mortar[2] > 5, r.mortar);
+check("the player's shots are models, nose up, no longer painted", Object.values(r.mine).every(q => q[0] === 1 && q[1] && q[2] && q[3] === 0), r.mine);
+check('the Arc is lightning of rods', r.arc[0] > 8 && r.arc[1] > 5 && r.arc[2] === 0, r.arc);
+check('the great laser is a column with rings', r.beam[0] === 2 && r.beam[1] > 3 && r.beam[2] === 0, r.beam);
+check('sixty bullets by night do not glare', r.bullets[0] - r.dark[0] < 14 && r.bullets[1] - r.dark[1] < 1.5, [r.dark, r.bullets]);
+check('a hit is no white lamp', r.hit[1] - r.dark[1] < 0.3, [r.dark, r.hit]);
+check('a big blast lights the picture without whitening it', r.blast[1][0] > r.dark[0] + 0.5 && r.blast.every(q => q[0] - r.dark[0] < 18 && q[1] - r.dark[1] < 1.5), [r.dark, ...r.blast]);
+check('all are taken away again', Object.keys(r.left).length === 0 && !r.warn.length, [r.left, r.warn]);
+check('no page errors', errors.length === 0, errors.slice(0, 5));
+await browser.close();
+console.log(fail ? `${fail} FAILED, ${pass} passed` : `all ${pass} passed`);
+process.exit(fail ? 1 : 0);

@@ -595,6 +595,12 @@ they fire and change speed, the gold flash of a third one, and that they go when
 node tests/threejs-talon.mjs              # STARFALL_URL for another server or port
 ```
 
+`threejs-shots.mjs` (12 checks, under a minute) fires every kind of enemy bullet and every weapon of the player's on level 3 and checks their 3D models (place, heading, nothing left painted), and that sixty bullets, a hit and a big blast do not whiten the picture.
+
+```
+node tests/threejs-shots.mjs              # STARFALL_URL for another server or port
+```
+
 `threejs-small.mjs` (10 checks, under a minute) puts the weapon pod, missiles, the Black Fortress's drones and a star shell into level 3 and checks their 3D models: place, size, heading, a missile's climb from the ground,
 the parachute, the pod's burst, and that all are taken away again.
 

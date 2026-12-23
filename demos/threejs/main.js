@@ -9,7 +9,7 @@
      the enemies      models built by hand, turned (and rolled, or tilted) as the game moves them; what has no model yet the game's own art
                       (drawEnemy / drawBoss into an atlas) on lit, stacked cards that cast real shadows
      the boss         the Iron Leviathan (level 1), the Sand Colossus (level 2), the Night Hammer (level 3), Ravenhold (level 4) and the Winter Wolf (level 5) models too; other bosses as cards
-     shots, bullets   the game's own drawing (an overlay at the flying height), glowing
+     shots, bullets   models (models-shots.js), a few draws for all; pickups and marks the game's own drawing (an overlay at the flying height)
      the carrier      Enigma level 1's start, the Graf Zeppelin; explosions, smoke, flashes, the Nova from the game's own events
      the models       in the sprites' size and colours: models.js (the style they share, planes, tanks, truck, boats), models-ground.js (road vehicles,
                       trains, ground defences, the carrier's guns), models-big.js (the carrier), models-leviathan.js (the Iron Leviathan), models-colossus.js (the Sand Colossus), models-hammer.js (the Night Hammer), models-castle.js (Ravenhold), models-wolf.js (the Winter Wolf), models-moth.js (The Moth), models-raven.js and models-raven-orb.js (the Raven Prototype and its other look), models-skyfort.js (the Black Fortress), models-wing.js (the Shadow Wing's six ships), models-small.js (weapon pods, missiles, drones, star shells), models-talon.js (the player's Talons), models-troop.js (the soldiers), models-ship.js (the Feuervogel's versions; the painted ones: models-firehawk.js, models-jaeger.js)
@@ -32,9 +32,10 @@ import { colossusKit, colossusGun } from './models-colossus.js';
 import { hammerKit, hammerGun, moon } from './models-hammer.js';
 import { wolfKit, wolfGun, DECK as WOLF_DECK, headAt } from './models-wolf.js';
 import { wingKit, HINGE as WING_HINGE, TURRET } from './models-wing.js';
-import { SMALL } from './models-small.js';
+import { SMALL, night as ownLight } from './models-small.js';
 import { troopKit, TROOP_LOOKS, HIP, SHOULDER } from './models-troop.js';
 import { talonKit, talonPose } from './models-talon.js';
+import { shotKits } from './models-shots.js';
 import { mothKit, HINGE, BEAT, feelAt } from './models-moth.js';
 import { fortressKit, GEAR as SKY_GEAR, BEAK as SKY_BEAK, PROP, ORB as SKY_ORB, CORE, POD, ENGINES, EORB, TINT } from './models-skyfort.js';
 import { orbKit } from './models-raven-orb.js';
@@ -95,8 +96,8 @@ const camera = new THREE.PerspectiveCamera(FOV, 0.625, 20, 3000);
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: 4 }));
 composer.addPass(new RenderPass(scene, camera));
 /* the balance of the effects: only what is brighter than BLOOM.at glows. White paint in full light and a hit (models.js, HIT) stay below it; fire, sparks, flames and a shot's bright core are above.
-   `shots`: the overlay's gain; the point lights' powers are given where a blast is made */
-const BLOOM = { strength: 0.35, radius: 0.45, at: 1, snow: 1.35 }, GAIN = { shots: 1.15 };
+   `overlay`: the pickups', the marks' and the charge ring's; `day`, `night`: how much of the sun the shots take and how much they shine by themselves; `beam`: the great laser and the lightning, by day and by night; the point lights' powers are given where a blast is made */
+const BLOOM = { strength: 0.35, radius: 0.45, at: 1, snow: 1.35 }, GAIN = { overlay: 0.95, day: [0.5, 0.36], night: [1, 0.62], beam: [1, 1.35] };
 const bloom = new UnrealBloomPass(new THREE.Vector2(2, 2), BLOOM.strength, BLOOM.radius, BLOOM.at);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
@@ -1453,8 +1454,58 @@ function trainsSweep(seen) { for (const [id, o] of trains) if (!seen.has(id)) { 
 const ov = document.createElement('canvas'); ov.width = W; ov.height = 512;
 const ovx = ov.getContext('2d');
 const ovTex = new THREE.CanvasTexture(ov); ovTex.colorSpace = THREE.SRGBColorSpace; ovTex.magFilter = THREE.NearestFilter; ovTex.minFilter = THREE.LinearFilter; ovTex.generateMipmaps = false;
-const ovMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: ovTex, transparent: true, alphaTest: 0.04, depthWrite: false, color: new THREE.Color().setScalar(GAIN.shots), fog: false }));
+const ovMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: ovTex, transparent: true, alphaTest: 0.04, depthWrite: false, color: new THREE.Color().setScalar(GAIN.overlay), fog: false }));
 ovMesh.renderOrder = 8; ovMesh.frustumCulled = false; scene.add(ovMesh);
+
+/* ================= everything that is fired (models-shots.js): a few draws for all of it, one for each kind (instanced). The game says where each is (B.shots); they lie at the height of the overlay before them, so what is hit
+   is what is seen. Drawn after smoke and fire, the enemy's last of all, so that nothing hides a bullet; they shine by their own paint, alike by day and by night, and stay below what blooms */
+const SHOTS = 640, STRANDS = 1400, shotMat = ownLight(1), shotLight = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+shotMat.transparent = true; shotMat.fog = false; let shots3 = null;
+const FOE_KINDS = ['orb', 'big', 'shell', 'flak', 'rocket', 'salvo', 'mega', 'mine', 'bomb', 'mortar', 'lamp'];
+function shotBuild() {
+  const grp = new THREE.Group(), parts = {}, K = shotKits();
+  for (const [k, q] of Object.entries(K)) { const n = k === 'strand' || k === 'glow' ? STRANDS : k === 'mega' || k === 'column' || k === 'hoop' ? 64 : SHOTS, m = new THREE.InstancedMesh(q.geo, q.light ? shotLight : shotMat, n); m.setColorAt(0, shC.setRGB(1, 1, 1)); m.count = 0; m.visible = false; m.frustumCulled = false; m.renderOrder = FOE_KINDS.includes(k) ? 8.3 : q.light ? 7.8 : 7.9; grp.add(m); parts[k] = m; }
+  return { grp, parts, K };
+}
+const shM = new THREE.Matrix4(), shQ = new THREE.Quaternion(), shE = new THREE.Euler(0, 0, 0, 'YXZ'), shP = new THREE.Vector3(), shS = new THREE.Vector3(), shC = new THREE.Color(), WHITE3 = [1, 1, 1], arcCols = new Map();
+/* one into its kind: place, heading (the game's angle), width, length, colour, and turned about its own axes; h: its height, if not its width's share */
+function shotPut(S, k, x, y, z, a, w, l, c = WHITE3, pitch = 0, roll = 0, h = 0) {
+  const m = S.parts[k], K = S.K[k]; if (m.count >= m.instanceMatrix.count) return; const s = w / K.w;
+  shM.compose(shP.set(x, y, z), shQ.setFromEuler(shE.set(pitch, Math.PI / 2 - a, roll)), shS.set(s, h || s, l / K.l)); m.setMatrixAt(m.count, shM); m.setColorAt(m.count++, shC.setRGB(...c));
+}
+const shotClear = S => { for (const m of Object.values(S.parts)) m.count = 0; }, shotSend = S => { for (const m of Object.values(S.parts)) { m.visible = m.count > 0; if (m.visible) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } } };
+const TAILS = { dart: [0.1, 0.5, 0.4], lance: [0.22, 0.45, 0.06], laser: [0.6, 0.16, 0.36], seeker: [0.9, 0.3, 0.55] }, TEAL3 = [0.45, 1, 0.85], WING3 = [0.6, 0.72, 0.72], FLAME3 = [1.7, 0.75, 0.2];
+/* a list as the bridge gives it; at(x, y) its place in the scene */
+function shotsPose(S, L, px, pz, Y) {
+  const G = GAIN.beam[+lvNight]; shotClear(S);
+  for (const [k, x, y, a, w, l, o] of L.mine) {
+    const X = px(x), Z = pz(y), c = Math.cos(a), s = Math.sin(a), back = l * 0.42;
+    shotPut(S, k, X, Y, Z, a, w, l, o.wing ? WING3 : o.teal ? TEAL3 : WHITE3, 0, k === 'dart' && o.lv > 1 ? 0.5 : 0, k === 'lance' || k === 'laser' ? 1 : 0);
+    if (o.tail) shotPut(S, 'tail', X - c * back, Y - 0.6, Z - s * back, a, w * (k === 'seeker' ? 0.7 : 0.8), o.tail + 3, TAILS[k]);
+    if (k === 'seeker') shotPut(S, 'jet', X - c * back, Y, Z - s * back, a, w * 0.45, 3 + o.lv + rnd(0, 1.5), FLAME3);
+    if (k === 'laser' && o.lv > 3 || k === 'lance' && o.lv > 3) for (let i = 0; i < o.lv - 3; i++) { const q = ((o.t * 0.09 + i * 0.5) % 1) - 0.45; shotPut(S, 'hoop', X + c * q * l, Y + 0.6, Z + s * q * l, a, w * 0.96, w, k === 'laser' ? [1, 0.8, 0.92] : [0.85, 1, 0.6], 0, 0, w * 0.4); } /* (the strongest: rings run along them) */
+  }
+  for (const [k, x, y, a, w, l, o] of L.foe) {
+    const X = px(x), Z = pz(y), c = Math.cos(a), s = Math.sin(a), t = o.t || 0, up = Y + (o.up || 0);
+    const turn = k === 'mine' ? t * 0.03 : k === 'flak' ? t * 0.12 : a;
+    shotPut(S, k, X, up, Z, k === 'orb' || k === 'big' ? 0 : k === 'mega' ? t * 0.04 : turn, w, l, WHITE3, k === 'mortar' ? -(o.dive || 0) * 0.9 : k === 'bomb' ? 0.35 : 0, k === 'rocket' || k === 'salvo' || k === 'shell' ? t * 0.2 : 0);
+    if (k === 'rocket' || k === 'salvo') shotPut(S, 'jet', X - c * l * 0.48, up, Z - s * l * 0.48, a, w * 0.7, (k === 'salvo' ? 7 : 5) + rnd(0, 2), FLAME3);
+    if (k === 'mine' || k === 'bomb') shotPut(S, 'lamp', X - (k === 'bomb' ? c * l * 0.3 : 0), up + (k === 'mine' ? 2.6 : 2), Z - (k === 'bomb' ? s * l * 0.3 : 0), 0, 1.8, 1.8, o.blink ? [1, 0.2, 0.1] : [0.3, 0.03, 0.02]);
+  }
+  /* lightning: each stroke of the game's as rods; its broad faint ones are light, its core lies on top */
+  for (const [P, col, w, al] of L.arcs) {
+    let c = arcCols.get(col); if (!c) { const q = new THREE.Color(col); arcCols.set(col, c = [q.r, q.g, q.b]); } const soft = al < 0.6, white = c[0] > 0.9, k = soft ? al * 0.8 : G;
+    for (let i = 0; i + 1 < P.length; i++) { const dx = P[i + 1][0] - P[i][0], dy = P[i + 1][1] - P[i][1], d = Math.hypot(dx, dy); if (d > 0.1) shotPut(S, soft ? 'glow' : 'strand', px(P[i][0]), Y + (soft ? -0.8 : white ? 0.9 : 0), pz(P[i][1]), Math.atan2(dy, dx), w, d + (soft ? 0 : w * 0.3), [c[0] * k, c[1] * k, c[2] * k]); }
+  }
+  /* the great laser: a teal column with a white heart in a violet sheath, narrow at the nose, rings racing up it */
+  const B3 = L.beam; if (B3) { const X = px(B3.x), Z = pz(B3.y0), len = Math.max(1, B3.y0 - B3.y1), up = -Math.PI / 2, w = B3.w;
+    shotPut(S, 'glow', X, Y - 0.5, Z, up, w + 6, len, [0.23 * B3.f + 0.05, 0.13 * B3.f + 0.03, 0.6 * B3.f + 0.1]);
+    shotPut(S, 'column', X, Y, Z - 5, up, w, len - 5, [0.08 * G, 0.62 * G, 0.43 * G], 0, 0, w * 0.5); shotPut(S, 'column', X, Y + w * 0.12, Z, up, w * 0.5, len, [0.85 * G, G, 0.94 * G], 0, 0, w * 0.4);
+    for (let i = 0; i < 40; i++) { const d = 14 + i * 24 + (B3.gf * 5) % 24; if (d > len) break; shotPut(S, 'hoop', X, Y, Z - d, up, w * 1.35, w, [0.55 * G, G, 0.85 * G], 0, 0, w * 0.7); } }
+  shotSend(S);
+}
+const shotGain = () => { const [c, k] = lvNight ? GAIN.night : GAIN.day; shotMat.color.setScalar(c); shotMat.emissiveIntensity = k; };
+function shotsFrame(sc) { const S = shots3 || (shots3 = shotBuild()); if (S.grp.parent !== scene) scene.add(S.grp); shotGain(); shotsPose(S, B.shots(), X3, y => y - sc, FLY + 1); }
 
 /* ================= the boats: the PT boat and the destroyer (models.js) and the submarine (sea3d.js), in 3D
    The guns turn as the game aims them (e.ta, the destroyer's after gun e.tb). On the water: a wake at bow and stern while moving, the
@@ -1717,6 +1768,7 @@ function warmUp() {
   if (B.loops()) { const o = [mothBuild(), ravenBuild()]; for (const q of o) { playRoot.remove(q.grp); g.add(q.grp); } for (const m of [o[0].hot, o[1].hot, mothBurnt, fortBurnt]) g.add(new THREE.Mesh(one, m)); }
   else if (curLevel > 3) { const o = ravenBuild(); playRoot.remove(o.grp); g.add(o.grp, new THREE.Mesh(one, o.hot), new THREE.Mesh(one, fortBurnt)); }
   g.add(new THREE.Sprite(puffMat));
+  { const S = shotBuild(); for (const k of Object.keys(S.parts)) shotPut(S, k, 0, 0, 0, 0, 1, 1); shotSend(S); g.add(S.grp); }
   g.traverse(o => { o.visible = true; o.frustumCulled = false; }); g.position.set(X3(info.cam + 112), 5, -info.scroll + view.H * 0.45);
   playRoot.add(g); draw(); draw(); /* (twice: the first frame's shadows are drawn before the lights are counted, with other shaders) */ playRoot.remove(g); one.dispose(); for (const w of woods) w.dispose();
 }
@@ -1857,7 +1909,7 @@ function draw() {
   lagRec.mark('models'); const list = B.drawAtlas(actx);
   const CV = carrierFrame(); /* (the carrier first: the guns and planes on its deck stand on its heights) */
   ovx.clearRect(0, 0, W, ov.height); B.drawOverlay(ovx, 0, 0);
-  ovTex.needsUpdate = true;
+  ovTex.needsUpdate = true; shotsFrame(sc);
   ovMesh.scale.set(W, 1, ov.height); ovMesh.position.set(0, FLY + 1, -sc + ov.height / 2);
   lagRec.mark('art');
   const seen = new Set();
@@ -2069,9 +2121,9 @@ function loop(now) {
 function record() { if (lagRec.on) { lagRec.stop(); showFps(); menu.open('lag'); } else { lagRec.start(); fpsEl.hidden = false; if (menu.page) menu.close(); } }
 if (opt.quality !== 'auto' && !SHOWROOM) setQuality({ high: 0, medium: 1, low: 3 }[opt.quality]);
 if (SHOWROOM) import('./showroom.js').then(m => m.default({ THREE, scene, camera, renderer, composer, bloom, stage, sun, hemi, get B() { return B; }, get water() { return water; }, loadEl, loadText, resize,
-  playerModel, FORMS, STANDARD, planeKitFor, tankKitFor, tankBuild, tankHot, trainKitFor, trainBuild, boatKitFor, boatBuild, boatHot, defKitFor, defBuild, defHot, rvKitFor, rvBuild, rvHot, lensMat, lensOff, carrierModel, aaMount, leviathan, setLook, M, atlas, actx, atlasTex, carrierLife, leviathanGuns, colossus, colossusGuns, fortBelts, hammer, hammerGuns, hammerDrive, castle, castleGuns, wolf, wolfFrame, sky, skyFrame, swingBuild, swingPose, smallKitFor, smallBuild, talonBuild, talonPose, troopBuild, troopPut, troopClear, troopSend, mothBuild, mothPose, ravenBuild, ravenPose, CV_DT, playRoot, fire, smoke }));
+  playerModel, FORMS, STANDARD, planeKitFor, tankKitFor, tankBuild, tankHot, trainKitFor, trainBuild, boatKitFor, boatBuild, boatHot, defKitFor, defBuild, defHot, rvKitFor, rvBuild, rvHot, lensMat, lensOff, carrierModel, aaMount, leviathan, setLook, M, atlas, actx, atlasTex, carrierLife, leviathanGuns, colossus, colossusGuns, fortBelts, hammer, hammerGuns, hammerDrive, castle, castleGuns, wolf, wolfFrame, sky, skyFrame, swingBuild, swingPose, smallKitFor, smallBuild, talonBuild, talonPose, troopBuild, troopPut, troopClear, troopSend, shotBuild, shotsPose, shotGain, mothBuild, mothPose, ravenBuild, ravenPose, CV_DT, playRoot, fire, smoke }));
 else requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { groundWork, land, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smalls, talons, talonItems, get troop3() { return troop3; }, troopMen, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
+window.__fv3 = { groundWork, land, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smalls, talons, talonItems, get troop3() { return troop3; }, get shots3() { return shots3; }, ov, BLOOM, troopMen, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
