@@ -1,0 +1,19 @@
+// Feuervogel 3D's valley (demos/threejs/place.js): what has to hold for level 2's land, over ten seeds. Node only: node --test tests/place.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+const CG = createRequire(import.meta.url)('../tools/citygen.js'), K = CG.K, read = f => fs.readFileSync(new URL('../demos/threejs/' + f, import.meta.url), 'utf8'), url = s => 'data:text/javascript,' + encodeURIComponent(s);
+const LF = url(read('landform.js')), { TOP, LEAN } = await import(LF), PL = await import(url(read('place.js').replace("'./landform.js'", JSON.stringify(LF))));
+const SEGS = CG.PRESETS.sandSea.segs; let c = 0; const S = { level: 2, segs: SEGS.map(g => { const q = { ...g, start: c }; c += g.n; return q; }) };
+const make = seed => { const P = CG.generate({ seed, preset: 'sandSea', params: { segs: SEGS.map(g => ({ ...g })), W: 448, railMargin: 80 } }), K0 = P.K.slice(), slots = P.slots.map(s => ({ ...s })), D = PL.shapePlace(S, P, K); return { P, K0, slots, D, F: PL.placeField(P, K) }; };
+const RUNS = Array.from({ length: 10 }, (_, i) => make(1000 + i * 7919)), hAt = (F, x, y) => F.H[Math.round((y - F.y0) / 2) * F.w + Math.round(x / 2)];
+
+test('only open sand is closed; roads, railway, bridges, buildings and guns stay', () => { for (const { P, K0, slots } of RUNS) { for (let i = 0; i < K0.length; i++) if (P.K[i] !== K0[i]) assert.equal(K0[i], K.DESERT); slots.forEach((s, i) => assert.deepEqual({ ...P.slots[i] }, s)); } });
+test('no ground reaches the ship, and there are real mountains and a real gorge', () => { for (const { F, D } of RUNS) { let hi = 0, lo = 0; for (const h of F.H) { assert.ok(Number.isFinite(h) && h <= TOP && h >= -40, 'height ' + h); if (h > 18) hi++; if (h < -20) lo++; } assert.ok(hi > 3000 && lo > 1500, `${hi} high, ${lo} deep`); } });
+test('the road lies level, but for the gorge under its bridge', () => { for (const { P, F, D } of RUNS) for (let y = D.y0; y < D.y1; y += 2) if (y < D.ravine.y0 - 4 || y > D.ravine.y1 + 4) for (const d of [-6, 0, 6]) assert.ok(Math.abs(hAt(F, P.mx[y] + d, y) - PL.FLOOR) < 0.6, `${hAt(F, P.mx[y] + d, y)} at ${y}`); });
+test('the river falls all the way from the gorge to the lake', () => { for (const { D } of RUNS) for (let i = 1; i < D.river.length; i++) assert.ok(D.river[i][3] >= D.river[i - 1][3] - 1e-6); /* (heights are against the road, which climbs into the range faster than the river does) */ });
+test('the leaning view shows the road and every gun', () => { for (const { P, F, D } of RUNS) { const see = (x, y, n) => { const own = hAt(F, x, y); for (let d = 2; d < 36; d += 2) if (y - d > F.y0) assert.ok((hAt(F, x, y - d) - own) * LEAN <= d + 5, `${n} at ${x}, ${y}: ${hAt(F, x, y - d)} ${d} px south`); }; for (let y = D.y0 + 40; y < D.ravine.y0 - 4; y += 6) see(P.mx[y], y, 'road'); for (const t of D.tanks) see(t.x, t.y, 'tank'); } });
+test('the tank companies stand level on high ground, apart from each other', () => { for (const { D, F } of RUNS) { assert.equal(D.tanks.length, 7); for (const t of D.tanks) { const h = [[0, 0], [-7, 0], [7, 0], [0, 7], [0, -7]].map(([a, b]) => hAt(F, t.x + a, t.y + b)); assert.ok(Math.min(...h) > 13 && Math.max(...h) - Math.min(...h) < 1.5, h.join()); for (const o of D.tanks) assert.ok(o === t || Math.hypot(o.x - t.x, o.y - t.y) > 17); } } });
+test('the village and its palms stand by the water, clear of everything', () => { for (const { D, F } of RUNS) { assert.ok(D.houses.length >= 6, 'houses ' + D.houses.length); assert.ok(D.palms.length >= 40, 'palms ' + D.palms.length); for (const o of D.houses) assert.ok(F.dR[Math.round((o.y - F.y0) / 2) * F.w + Math.round(o.x / 2)] < 75); } });
+test('the same seed gives the same land', () => { const { F } = make(1000); assert.deepEqual(F.H, RUNS[0].F.H); });
