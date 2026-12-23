@@ -185,6 +185,7 @@ B.planeProps = key => key === 'fighter' || key === 'fighterL' ? [[0, 9, 4]] : ke
 /* the standard Feuervogel, level flight (the game builds it at boot; the 3D page lofts its model from these pixels) */
 B.shipSprite = () => { const s = SPR.playerSet[1]; return { c: s.c, w: s.w, h: s.h }; };
 B.houses = p => chunkHouses.get(p) || null;
+B.camX = () => (VF.on ? vfCam() : 0) + SW / 2; /* (the middle of the view, for the page's aim: main.js, seenAt) */
 B.info = () => {
   const S = run.sortie, p = player;
   return {

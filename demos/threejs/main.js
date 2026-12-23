@@ -211,6 +211,23 @@ frame.title = 'the game (hidden: this page draws it)'; frame.setAttribute('aria-
 frame.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;z-index:-1;pointer-events:none;';
 stage.appendChild(frame);
 let B = null;              /* the bridge, once the game is up */
+/* What the player's weapons hit. The shots fly 36 px up, the ground targets stand below them, and the view leans: at the top of the screen a bunker is seen some 15 px
+   lower than where the flat game has it, and shots passed over it. So in this page's copy of the game every weapon that is aimed or flies (shots, seekers, laser, Arc)
+   meets a target where it is SEEN from the shots' height: fvSeen(e, x, y, part), set up in seenAt below. The 2D game keeps its own test */
+const AIM = [
+  ['if (Math.abs(s.x - e.x) < e.hw + s.w / 2 && Math.abs(s.y - e.y) < e.hh + s.h / 2) {', 'const sn = fvSeen(e, e.x, e.y); if (Math.abs(s.x - sn[0]) < e.hw + s.w / 2 && Math.abs(s.y - sn[1]) < e.hh + s.h / 2) {'],
+  ['if (Math.abs(s.x - e.x - p.ox) < p.hw + s.w / 2 && Math.abs(s.y - e.y - p.oy) < p.hh + s.h / 2) { hitPart = p; break; }', 'const sn = fvSeen(e, e.x + p.ox, e.y + p.oy, p); if (Math.abs(s.x - sn[0]) < p.hw + s.w / 2 && Math.abs(s.y - sn[1]) < p.hh + s.h / 2) { hitPart = p; break; }'],
+  ['return p ? [e.x + p.ox, e.y + p.oy] : null; }\n  return [e.x, e.y];', 'return p ? fvSeen(e, e.x + p.ox, e.y + p.oy, p) : null; }\n  return fvSeen(e, e.x, e.y);'],
+  ['(e.x - s.x) ** 2 + (e.y - s.y) ** 2 < r * r) { svDmgW', '(q => (q[0] - s.x) ** 2 + (q[1] - s.y) ** 2)(fvSeen(e, e.x, e.y)) < r * r) { svDmgW'],
+  ['Math.abs(e.x + pt.ox - bx) < pt.hw + half && e.y + pt.oy < top', 'Math.abs(fvSeen(e, e.x + pt.ox, e.y + pt.oy, pt)[0] - bx) < pt.hw + half && e.y + pt.oy < top'],
+  ['else if (Math.abs(e.x - bx) < e.hw + half) {', 'else if (Math.abs(fvSeen(e, e.x, e.y)[0] - bx) < e.hw + half) {'],
+  ['if (Math.abs(x - e.x - q.ox) < q.hw + 1.5 && Math.abs(y - e.y - q.oy) < q.hh + 2)', 'const sn = fvSeen(e, e.x + q.ox, e.y + q.oy, q); if (Math.abs(x - sn[0]) < q.hw + 1.5 && Math.abs(y - sn[1]) < q.hh + 2)'],
+  ['if (e.y < 4 || Math.abs(x - e.x) >= e.hw + 1.5 || Math.abs(y - e.y) >= e.hh + 2) continue;', 'if (e.y < 4) continue; const sn = fvSeen(e, e.x, e.y); if (Math.abs(x - sn[0]) >= e.hw + 1.5 || Math.abs(y - sn[1]) >= e.hh + 2) continue;'],
+  ['const t = e.hw > 10 ? { e, x, y } : { e, x: e.x, y: e.y };', 'const t = e.hw > 10 ? { e, x, y } : { e, x: sn[0], y: sn[1] };'],
+  ['const x = e.x + q.ox, y = e.y + q.oy; if (y >= 4 && y < p.y - 16) near.push(', 'const [x, y] = fvSeen(e, e.x + q.ox, e.y + q.oy, q); if (y >= 4 && y < p.y - 16) near.push('],
+  ['if (e.y >= 4 && e.y < p.y - 16) near.push({ e, x: e.x, y: e.y, low:', 'const sn = fvSeen(e, e.x, e.y); if (e.y >= 4 && sn[1] < p.y - 16) near.push({ e, x: sn[0], y: sn[1], low:'],
+  ['const d = Math.hypot(e.x - cur.x, e.y - cur.y); if (d < bd) { bd = d; nb = { e, x: e.x, y: e.y }; }', 'const sn = fvSeen(e, e.x, e.y), d = Math.hypot(sn[0] - cur.x, sn[1] - cur.y); if (d < bd) { bd = d; nb = { e, x: sn[0], y: sn[1] }; }'],
+];
 async function bootGame() {
   const get = u => fetch(u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(u + ': ' + r.status); return r.text(); });
   let g, bridge;
@@ -220,13 +237,14 @@ async function bootGame() {
   const swap = (a, b) => { if (!g.includes(a)) console.warn('3D demo: not found in the game:', a); g = g.replace(a, () => b); };
   swap('const LB_TEST = location.protocol', 'const LB_TEST = true || location.protocol'); /* (a test build: the hook, and nothing goes to the leaderboard) */
   swap('(e.castle ? AX(112) : 112)', 'AX(112)'); /* (the Ravens\' duel swings round the middle of this wider world; bridge.js brings the prototypes in there) */
+  for (const [a, b] of AIM) { if (!g.includes(a)) console.warn('3D demo: not found in the game:', a); g = g.split(a).join(b); }
   const base = new URL('../../', location.href).href;
   const tail = `<script>(function go() { if (!window.__sf) { setTimeout(go, 50); return; } window.__sf(${JSON.stringify(bridge).replace(/<\//g, '<\\/')}); })();<\/script>`;
-  g = g.replace('<head>', () => `<head><base href="${base}">`).replace(/<\/body>(?![\s\S]*<\/body>)/, () => tail + '</body>');
+  g = g.replace('<head>', () => `<head><base href="${base}"><script>window.fvSeen = (e, x, y) => [x, y];<\/script>`).replace(/<\/body>(?![\s\S]*<\/body>)/, () => tail + '</body>');
   frame.srcdoc = g;
   loadText.textContent = 'STARTING THE GAME';
   await new Promise(res => { const t = setInterval(() => { const w = frame.contentWindow; if (w && w.FV3B && w.FV3B.ready) { clearInterval(t); res(); } }, 50); });
-  B = frame.contentWindow.FV3B;
+  B = frame.contentWindow.FV3B; frame.contentWindow.fvSeen = seenAt;
   if (B.warn.length) console.warn('3D demo bridge:', B.warn);
   if (SHOWROOM) return;
   hud.setArt(B.uiArt());
@@ -532,6 +550,26 @@ function solveRig() {
   rig.D = (lo + hi) / 2; placeCam(0, 0, rig.D);
   const bl = onFly(-1, -1), br = onFly(1, -1), t = onFly(0, 1), tl = onFly(-1, 1), tr = onFly(1, 1);
   Object.assign(rig, { b: bl.y, t: t.y, wB: br.x - bl.x, wT: tr.x - tl.x });
+}
+
+/* where on the game's screen a target at (x, y) is seen from the height the shots are drawn at (AIM, above). The height is its model's: a boss's gun its own, anything else the middle of the model; before it is first drawn, the ground's */
+const seenV = new THREE.Vector3(), seenBox = new THREE.Box3();
+function midOf(o) { if (o.mid === undefined) { o.grp.updateMatrixWorld(true); seenBox.setFromObject(o.grp); o.mid = seenBox.isEmpty() ? 2 : clamp((seenBox.min.y + seenBox.max.y) / 2 - o.grp.position.y, 0, 8); } return o.grp.position.y + o.mid; }
+function targetY(e, x, wy, part) {
+  const id = e.__fv, floor = () => Math.max(hAt(x, wy), 0.3) + 3;
+  if (e.type === 'boss') {
+    const o = [boss3, fort3, rail3, castle3, wolf3, sky3].find(q => q && q.id === id); if (!o) return e.air ? FLY + 1 : floor();
+    const i = e.parts.indexOf(part), all = o.trains ? o.trains.flatMap(t => t.cars.flatMap(c => c.guns)) : o.guns, g = all.find((q, k) => (q.at === undefined ? k : q.at) === i) || (o.engines && o.engines.find(q => q.at === i)), m = g && (g.m && g.m.grp || g.g);
+    return m ? m.getWorldPosition(seenV).y + 1.5 : o.trains ? floor() + 6 : o === castle3 ? floor() : o.grp.position.y + (o === sky3 ? 0 : 8);
+  }
+  if (!e.ground && !e.surface) return FLY + 1;
+  for (const M of [tanks, defs, rvs, trains, boats, yards, cvGuns]) { const o = M.get(id); if (o && o.grp) return midOf(o); }
+  const c = cards.get(id); return c ? c.grp.position.y : floor();
+}
+function seenAt(e, x, y, part) {
+  const h = targetY(e, x, y - (B.info ? lastScroll : 0), part); if (h === FLY + 1) return [x, y];
+  const cy = rig.D * Math.cos(TILT), k = (cy - 1) / (cy + FLY - h), x0 = B.camX(), y0 = view.H - rig.b + rig.D * Math.sin(TILT);
+  return [x0 + (x - x0) * k, y0 + (y - y0) * k];
 }
 
 /* ================= enemies: the game's own art on cards */
@@ -1470,6 +1508,14 @@ const ovx = ov.getContext('2d');
 const ovTex = new THREE.CanvasTexture(ov); ovTex.colorSpace = THREE.SRGBColorSpace; ovTex.magFilter = THREE.NearestFilter; ovTex.minFilter = THREE.LinearFilter; ovTex.generateMipmaps = false;
 const ovMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: ovTex, transparent: true, alphaTest: 0.04, depthWrite: false, color: new THREE.Color(1.7, 1.7, 1.7), fog: false }));
 ovMesh.renderOrder = 8; ovMesh.frustumCulled = false; scene.add(ovMesh);
+/* the ship's heart, the only spot a bullet can hit: the game's dot, over everything. White with a dark rim, not the game's red: beside the glowing orange bullets a red one passed for one of them */
+const heart = (() => {
+  const c = document.createElement('canvas'), n = 9; c.width = c.height = n; const g = c.getContext('2d');
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const r = Math.hypot(x - 4, y - 4); if (r < 4.3) { g.fillStyle = r < 2.3 ? '#ffffff' : '#14082a'; g.fillRect(x, y, 1, 1); } }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false }));
+  m.renderOrder = 12; m.frustumCulled = false; m.visible = false; scene.add(m); return m;
+})();
 
 /* ================= the boats: the PT boat and the destroyer (models.js) and the submarine (sea3d.js), in 3D
    The guns turn as the game aims them (e.ta, the destroyer's after gun e.tb). On the water: a wake at bow and stern while moving, the
@@ -1955,6 +2001,8 @@ function draw() {
     for (const f of ship.userData.flames) f.scale.set(1, 1, 0.7 + Math.sin(info.gf * 0.9 + f.position.x) * 0.25 + rnd(0, 0.2));
     engineLight.position.set(X3(p.x), FLY - 4, wy + 14); engineLight.intensity = lvNight && ship.visible ? 900 : 0;
   } else ship.visible = false;
+  heart.visible = !!p && !p.dead && !p.out && p.alt >= 1 && info.state === 'play' && !info.results;
+  if (heart.visible) { heart.position.set(X3(p.x), FLY + 1, p.y - sc); }
   talonsFrame(p, sc);
   for (const f of flashes) { const k = f.t >= f.life ? 0 : 1 - f.t / f.life; f.l.intensity = f.i0 * k * k * (lvNight ? 1.6 : 1); }
   fire.write(); smoke.write();
@@ -2088,4 +2136,4 @@ else requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { groundWork, land, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smalls, talons, talonItems, get troop3() { return troop3; }, get ally3() { return ally3; }, get tracer3() { return tracer3; }, troopMen, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
+window.__fv3 = { seenAt, targetY, heart, camera, tanks, defs, boats, trains, rvs, groundWork, land, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smalls, talons, talonItems, get troop3() { return troop3; }, get ally3() { return ally3; }, get tracer3() { return tracer3; }, troopMen, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
