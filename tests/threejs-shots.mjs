@@ -1,6 +1,6 @@
 /* The Three.js demo (demos/threejs/), everything that is fired as 3D models (models-shots.js), and the balance of the effects. Level 3, by night, where they glared most.
    Checks: every kind of enemy bullet and every shot of the player's is a model where the game has it, pointing where it flies, no longer painted; a mortar's shell flies high while the mark on the ground stays painted;
-   what is to be picked up is a model too (each weapon with its letter), below a bullet over it, and does not glare; the Arc and the great laser are there; all are gone when the game's are; and neither bullets, a hit nor a big blast turn much of the picture white.
+   what is to be picked up is a model too (each weapon in small in its ball, or its letter), below a bullet over it, and does not glare; the Arc and the great laser are there; all are gone when the game's are; and neither bullets, a hit nor a big blast turn much of the picture white.
    Serve the folder (python3 -m http.server), then: node tests/threejs-shots.mjs [--verbose] */
 import { chromium } from 'playwright';
 
@@ -32,6 +32,8 @@ const r = await page.evaluate(() => {
   clean(); sf('beam = { t: 60, max: 100, w: 16 }; 0'); f.draw(); out.beam = [n('column'), n('hoop'), ink(sf('player.x'), 120)];
   /* to be picked up: each kind, and a spark about to go out (it flickers) */
   out.items = {}; for (const [k, o] of Object.entries({ S: "kind: 'W', w: 'S'", L: "kind: 'W', w: 'L'", H: "kind: 'W', w: 'H'", A: "kind: 'W', w: 'A'", nova: "kind: 'B', w: 'S'", medal: "kind: 'M'", gem: "kind: 'A'", spark: "kind: 'S', life: 200" })) { clean(); sf(`world.items.push({ x: ${X}, y: 120, t: 8, ${o} }); world.ebul.push({ x: ${X}, y: 120, vx: 0, vy: 0, a: 1.5, r: 2, kind: 's', life: 99, max: 99 }); 0`); f.draw(); const p = at(k); out.items[k] = [n(k), Math.hypot(p.x - X, p.y - 120) < 0.01, ink(X, 120, 12), at('orb').h - p.h > 4 && f.shots3.parts.orb.renderOrder > f.shots3.parts[k].renderOrder]; }
+  /* in each weapon ball the weapon in small, or, with the letters on, its letter */
+  out.inside = Object.fromEntries([false, true].map(abc => { f.opt.letters = abc; return [abc, [...'SLHA'].map(w => { clean(); sf(`world.items.push({ x: ${X}, y: 120, t: 8, kind: 'W', w: '${w}' }); 0`); f.draw(); return Object.keys(all()).filter(k => /^(in|abc)/.test(k)).join() + n('glass'); }).join(' ')]; })); f.opt.letters = false;
   out.flick = [0, 4].map(q => { clean(); sf(`world.items.push({ x: ${X}, y: 120, t: 8, kind: 'S', life: ${40 + q} }); 0`); f.draw(); return n('spark') + (ink(X, 120) ? 9 : 0); });
   /* the light: bullets all over, a hit, a big blast */
   clean(); f.fire.clear(); f.smoke.clear(); out.dark = light(); sf('(() => { const c = vfCam(); for (let i = 0; i < 60; i++) world.ebul.push({ x: c + 12 + i % 10 * 21, y: 60 + (i / 10 | 0) * 28, vx: 0, vy: 0, a: 1.5, r: 2, kind: ["s", "B", "shell", "rocket"][i % 4], life: 99, max: 99 }); })()'); out.bullets = light(); clean();
@@ -46,6 +48,7 @@ check('a bullet points where it flies', Math.abs(r.heading - 0.8) < 0.01, r.head
 check("a mortar's shell flies high; its mark on the ground stays", r.mortar[0] === 1 && r.mortar[1] > 70 && r.mortar[2] > 5, r.mortar);
 check("the player's shots are models, nose up, no longer painted", Object.values(r.mine).every(q => q[0] === 1 && q[1] && q[2] && q[3] === 0), r.mine);
 check('what is to be picked up is one model, where the game has it, no longer painted, and under a bullet', Object.values(r.items).every(q => q[0] === 1 && q[1] && q[2] === 0 && q[3]), r.items);
+check('a weapon ball holds the weapon in small, or its letter if so wished', r.inside.false === 'inS1 inL1 inH1 inA1' && r.inside.true === 'abcS1 abcL1 abcH1 abcA1', r.inside);
 check('a spark about to go out flickers', r.flick[0] + r.flick[1] === 1, r.flick);
 check('a dozen pickups by night do not glare', r.lit[0] - r.dark[0] < 14 && r.lit[1] - r.dark[1] < 1.5, [r.dark, r.lit]);
 check('the Arc is lightning of rods', r.arc[0] > 8 && r.arc[1] > 5 && r.arc[2] === 0, r.arc);

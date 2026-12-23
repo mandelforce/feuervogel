@@ -64,6 +64,8 @@ async function pc() {
   const p2 = await ev(() => ({ title: document.getElementById('menuTitle').textContent, focus: document.activeElement.dataset.id, bloom: __fv3.opt.bloom }));
   await shot('picture');
   check('the arrows and Enter work it: Picture, Bloom', p2.title === 'Picture' && p2.focus === 'bloom' && p2.bloom === true, p2);
+  const abc = await ev(() => { const see = () => { const b = document.querySelector('#menu [data-id=letters]'); return [__fv3.opt.letters, b.textContent, localStorage.getItem('fv3.letters')]; }, out = [see()]; for (let i = 0; i < 2; i++) { document.querySelector('#menu [data-id=letters]').click(); out.push(see()); } document.querySelector('#menu [data-id=bloom]').focus(); return out; });
+  check('Pickup letters: off at first, switched in Picture, and remembered', !abc[0][0] && abc[0][2] === null && abc[1][0] && /ON/.test(abc[1][1]) && abc[1][2] === '1' && !abc[2][0] && abc[2][2] === '0', abc);
   await page.keyboard.press('Escape');
   const p3 = await ev(() => ({ title: document.getElementById('menuTitle').textContent, focus: document.activeElement.dataset.id }));
   check('Esc goes back to where it was', p3.title === 'Menu' && p3.focus === 'picture', p3);

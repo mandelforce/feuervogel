@@ -1,8 +1,9 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
-- Feuervogel 3D: the pickups and the boss's beams are 3D models too (owner: "make the pickups and boss beams 3D too"). A weapon is a ball in its colour, held in a steel ring, with its letter standing on top; the Nova a
-  violet ball with a ring running out over it; the ace's gem is cut, medals are gold coins that turn, sparks small gold stars. They lie a little lower than the shots, so a bullet over one is always seen.
+- Feuervogel 3D: the pickups and the boss's beams are 3D models too (owner: "make the pickups and boss beams 3D too"). A weapon lies in small in a glass ball of its colour: a fan of crystals
+  (Scatter), one long blade (Lance), a pair of missiles (Seekers), a lightning bolt (Arc), told apart by outline as well as by colour. Who prefers letters switches them on: Menu, Picture, Pickup letters
+  (remembered; `?letters=1`). The Nova is a violet ball with a ring running out over it; the ace's gem is cut, medals are gold coins that turn, sparks small gold stars. They lie a little lower than the shots, so a bullet over one is always seen.
   The Black Fortress's fire laser has flames licking off both edges and light racing along it, with a ball of light where it meets yours; its lances are thin and cyan. The beams run exactly where the game's hits are;
   their warnings while they charge stay the game's own drawing. The Night Hammer's rocket salvo (second loop) uses the rocket model. In the showroom under SHOTS. Tests: `tests/threejs-shots.mjs`, `tests/threejs-skyfort.mjs`.
 - Feuervogel 3D: everything fired is a 3D model (owner: "new 3D versions of all bullets and shots"; `demos/threejs/models-shots.js`). The enemy's: hot orange balls, brass shells, flak, finned rockets with a flame,

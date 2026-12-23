@@ -595,7 +595,7 @@ they fire and change speed, the gold flash of a third one, and that they go when
 node tests/threejs-talon.mjs              # STARFALL_URL for another server or port
 ```
 
-`threejs-shots.mjs` (15 checks, under a minute) fires every kind of enemy bullet and every weapon of the player's on level 3, lays out every pickup, and checks their 3D models (place, heading, nothing left painted, a pickup under a bullet), and that sixty bullets, a dozen pickups, a hit and a big blast do not whiten the picture.
+`threejs-shots.mjs` (16 checks, under a minute) fires every kind of enemy bullet and every weapon of the player's on level 3, lays out every pickup (the weapons with and without their letters), and checks their 3D models (place, heading, nothing left painted, a pickup under a bullet), and that sixty bullets, a dozen pickups, a hit and a big blast do not whiten the picture.
 
 ```
 node tests/threejs-shots.mjs              # STARFALL_URL for another server or port
@@ -655,7 +655,7 @@ node tests/threejs-hunt.mjs            # STARFALL_URL for another server or port
 node tests/threejs-attacks.mjs         # STARFALL_URL for another server or port
 ```
 
-`threejs-ui.mjs` (27 checks, about a minute; one is the lag recorder) checks that demo's in-game UI on a PC and on a phone: the HUD and its numbers, the medal chain, the messages, the boss bar, the pause menu by keyboard and touch, GET READY, the continue countdown, the results and the way to the next level, game over, the Nova button and Freeze for screenshot. `--shots=<folder>` saves a picture of each screen.
+`threejs-ui.mjs` (28 checks, about a minute; one is the lag recorder) checks that demo's in-game UI on a PC and on a phone: the HUD and its numbers, the medal chain, the messages, the boss bar, the pause menu by keyboard and touch, GET READY, the continue countdown, the results and the way to the next level, game over, the Nova button and Freeze for screenshot. `--shots=<folder>` saves a picture of each screen.
 
 ```
 node tests/threejs-ui.mjs              # STARFALL_URL for another server or port
