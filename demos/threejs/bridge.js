@@ -256,6 +256,10 @@ try {
   let body = src.slice(m0, a) + src.slice(a, b0 + "for (const it of world.items) if (it.kind !== 'M' && it.kind !== 'A') drawItem(it);".length);
   for (const f of ['drawStorm(); drawGust2();', 'drawP2();', 'drawPlayer();', "drawParts('a');", 'drawHitbox();', 'drawHiClouds();', 'drawDust();']) body = body.split(f).join('');
   { const a1 = "it.kind !== 'A') drawItem(it);"; if (!body.includes(a1)) throw new Error('drawItem has changed: the Talon pickups would show twice'); body = body.replace(a1, "it.kind !== 'A' && it.kind !== 'T') drawItem(it);"); } /* (a Talon to pick up is a model) */
+  /* the soft disc under each bullet by night is pale and see-through; the 3D page adds light as light adds up, where the same share of white is far brighter (a hard shining ring round every bullet): less of it.
+     So too the orange one under the big shots */
+  for (const [a1, b1] of [['(world.nightF > 0.5 ? 0.3 : 0.5) + 0.15 * crowd', 'world.nightF > 0.5 ? 0.07 + 0.03 * crowd : 0.5 + 0.15 * crowd'], ["ctx.globalAlpha = 0.35; dk(b.x, b.y, 10, '#ff8a5a')", "ctx.globalAlpha = 0.1; dk(b.x, b.y, 10, '#ff8a5a')"]]) {
+    if (body.includes(a1)) body = body.replace(a1, b1); else B.warn.push('overlay: the bullets\' night halo has changed'); }
   overlayFn = eval('(function () {' + body + '\n})');
 } catch (err) { B.warn.push('overlay: ' + err.message); }
 B.drawOverlay = (A, ox, oy) => {

@@ -62,7 +62,8 @@ const facet = (w, zb, zf, cb, cf = cb) => { const P = [[w, zb + cb], [w, zf - cf
 /* an armoured shell on such a plan: rings of [height, how wide]; crisp plates with a bevelled shoulder; `lean`: how far its front leans back over its height */
 const shell = (plan, y, prof, colour, lean = 0) => { const zs = plan.map(p => p[1]), m = (min(...zs) + max(...zs)) / 2, H = prof[prof.length - 1][0]; return skin(prof.map(([h, k]) => plan.map(([x, z]) => [x * k, y + h, m + (z - m) * k - (z > m ? lean * h / H : 0)])), colour, 0.35); };
 const paint = (o = {}) => new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true, roughness: 0.65, metalness: 0.12, envMapIntensity: 0.45, shadowSide: THREE.FrontSide }, o)); /* (shadowSide: the outline's shell must not shade the model in it) */
-const hitMat = () => new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.8 });
+/* hit: the model's own paint lit up warm, below what blooms (main.js, BLOOM), so that steady fire does not turn it into a white lamp */
+const HIT = { emissive: 0xffe6c4, emissiveIntensity: 0.32 }, hitMat = () => paint(HIT);
 const both = f => [1, -1].flatMap(s => { const q = f(s); return q.length && !Array.isArray(q[0]) ? [q] : q; }); /* (one part or a list of them, on either side) */
 /* the game's cross: a white field, black bars, lying on a surface at (x, y, z) */
 const cross = (x, y, z, s) => [box(s, 0.12, s * 0.62, x, y, z, WHITE), box(s * 0.62, 0.12, s, x, y, z, WHITE), box(s * 1.02, 0.14, s * 0.24, x, y + 0.02, z, DARK), box(s * 0.24, 0.14, s * 1.02, x, y + 0.02, z, DARK)];
@@ -80,7 +81,7 @@ const fin = (x, P, t, c) => skin([-t, t].map(q => P.map(([z, y]) => [x + q, y, z
 const plane = (parts, props, tip) => {
   const pos = []; for (const [x, y, z, r] of props) pos.push(...new THREE.CircleGeometry(r, 16).toNonIndexed().translate(x, y, z).attributes.position.array);
   const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  return { geo: merge(parts), mat: paint({ emissive: 0x5a6a5c, emissiveIntensity: 0 }), matHit: paint({ emissive: 0xffffff, emissiveIntensity: 0.9 }), pg, tip };
+  return { geo: merge(parts), mat: paint({ emissive: 0x5a6a5c, emissiveIntensity: 0 }), matHit: hitMat(), pg, tip };
 };
 const AIR = { G: lin(0x4e7048), G2: lin(0x365238), G3: lin(0x6a9060), BELLY: lin(0x8a9a96), W1: lin(0x7e8e86), W2: lin(0x5e6c68), YEL: lin(0xf0c63c) }; /* (the fighters' greens and greys) */
 /* ---------- the fighter */
@@ -327,4 +328,4 @@ export function shipKit(K) {
 }
 
 /* (the parts, for models-ground.js and models-big.js) */
-export { INK, DARK, GLASS, GLINT, WHITE, GUN, STEEL, raw, box, cyl, rod, axle, smooth, rim, skin, solid, facet, shell, paint, hitMat, both, cross, face, tube, foil, foilTop, canopy, spinner, fin, plane, cupola, hatch, N, PLATE, SEAM, hash, shipHull, shipRail, turret, block, windows, stout };
+export { INK, DARK, GLASS, GLINT, WHITE, GUN, STEEL, raw, box, cyl, rod, axle, smooth, rim, skin, solid, facet, shell, paint, HIT, hitMat, both, cross, face, tube, foil, foilTop, canopy, spinner, fin, plane, cupola, hatch, N, PLATE, SEAM, hash, shipHull, shipRail, turret, block, windows, stout };
