@@ -1,6 +1,16 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D: level 5's boss, the Winter Wolf, is a 3D model: two armoured trains, Alpha a grey wolf and Omega a white one. The locomotive is the head: ears laid back, ice-blue eyes that turn red
+  when it is angry, the core burning in its forehead, the snow plough for a lower jaw; the last car ends in a tail. It throws its head back and howls before the Wolf Pack, whose six rockets leave
+  the rack one by one, and spits fire as its core fires. A beaten train stays on its rails as a burnt wreck. The fight is unchanged (`demos/threejs/models-wolf.js`, `tests/threejs-wolf.mjs`; in the
+  showroom: WINTER WOLF).
+- Feuervogel 3D: snow in the sun no longer glows: a white haze lay over most of a winter level by day.
+- Feuervogel 3D: level 4's boss, Ravenhold, is a 3D model, and so is the whole castle round it, which was missing from the 3D page: the moat with its bridges, the curtain walls with the guns on their
+  walk, the outer yard, the inner ward and the keep's yard, the gates (a ruin stays where one was), barracks, chapel and armoury, and the Ravens' prototype on its pad. Over the keep an iron raven
+  spreads its wings, its beak towards you; the tower carries the core, an eye that follows you, half shut until its armour opens; in the Raven's Wheel the ring round the eye turns with the arms of
+  fire and the crows circle. The fight is unchanged (`demos/threejs/models-castle.js`, `tests/threejs-castle.mjs`; in the showroom: RAVENHOLD). Other looks to compare, with `?castle=`:
+  `black`, `stone` (no raven), `sand`, `ice`, `sea`.
 - Feuervogel 3D (the Three.js demo): level 3's boss, the Night Hammer, is a 3D model in the Feuervogel 3D style (`demos/threejs/models-hammer.js`; owner: "Next boss"): a supergun on two railway tracks whose barrel is the shaft of a hammer and its muzzle brake the head, with a wagon of upright shells behind. Rings round the barrel light up one after another as it winds up a shot, the barrel recoils in its cradle, sparks fly when it is thrown back up its rails. The searchlights' beams, which the 3D page never showed, are there: a cone and a pool of light exactly where the game catches the ship, red once it has; the star shells have their pools too. Its paint gives back a little moonlight, so that it can be read by night. The fight is unchanged. Test: `tests/threejs-hammer.mjs`; also in the showroom.
 - Feuervogel 3D (the Three.js demo): the Nova looks like the 2D game's (owner: "needs to come from the center of the player plane and look more like the effect from feuervogel 2D"). Four violet and pale rings race out from the ship's middle, with the game's own timing, size and colours, now glowing; the pale flash and the shake (as set in Settings) are there, and wiped-out bullets burst into violet sparks. Before: one orange ring ahead of the ship.
 - Feuervogel 3D (the Three.js demo), level 1: the ships' wakes lie on the water (owner: "the wake should not be attached to the ship as it is now. When a ship turns the wake also turns in an unrealistic way"; `demos/threejs/wake.js`). Looks only.

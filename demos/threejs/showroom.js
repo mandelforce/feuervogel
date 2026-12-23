@@ -159,6 +159,16 @@ export default function showroom(api) {
         const e = api.B.hammer(), o = api.hammer(e); api.playRoot.remove(o.grp);
         return { obj: o.grp, anim: t => { const c = t % 7; e.bp.forEach((p, i) => { p.a = Math.PI / 2 + Math.sin(t * 0.35 + i * 1.1) * (p.k === 'core' ? 0.35 : 1.2); }); e.rail.heat = c > 3 && c < 5.5 ? (c - 3) / 2.5 : 0; api.hammerGuns(o, e); o.core.slide.position.x = c > 5.5 ? -9 * Math.exp(-(c - 5.5) * 3) : -e.rail.heat; } };
       } },
+    { key: 'castle', group: 'BOSSES', name: 'RAVENHOLD', note: 'Level 4\'s boss: a castle. An iron raven spreads its wings over the keep, its beak over the gate. The tower carries the core: an eye that follows you, half shut until its guns are gone. In play the whole castle is here: moat, walls, gates, yards, and the Ravens\' prototype on its pad behind the keep.',
+      make: () => {
+        const e = api.B.castle(), o = api.castle(e); api.playRoot.remove(o.grp, o.keep, o.crows); o.keep.position.set(0, 0, 0); e.cas.t = [0, 0]; e.cas.th = 5; /* (seen from the side, its tower stands upright, as tall as it looks in play) */
+        return { obj: o.keep, anim: t => { const c = t % 14; e.bp.forEach((p, i) => { p.a = Math.PI / 2 + Math.sin(t * 0.35 + i * 1.1) * (p.k === 'core' ? 0.9 : 1.2); }); e.cas.open = c > 5; e.cas.wheel = c > 9 ? [200, 1, (c - 9) * 1.2] : null; api.castleGuns(o, e); } };
+      } },
+    { key: 'wolf', group: 'BOSSES', name: 'WINTER WOLF', note: 'Level 5\'s boss: two armoured trains, Alpha the grey wolf and Omega the white one. The locomotive is the head: the core burns in its forehead, the snow plough is its lower jaw. It throws its head back and howls, and six rockets leave the rack behind it. The last car ends in a tail.',
+      make: () => {
+        const e = api.B.wolf(), o = api.wolf(e); api.playRoot.remove(o.grp); api.wolfFrame(o, e); o.grp.position.set(-o.trains[0].cars[0].grp.position.x - 22, 0, 0);
+        return { obj: o.grp, anim: t => { const c = t % 9; e.bp.forEach((p, i) => { p.a = Math.PI / 2 + Math.sin(t * 0.35 + i * 1.1) * 1.2; }); e.wolf.forEach((q, i) => { q.pack = c > 3 + i * 0.6 && c < 7 ? [(c - 3 - i * 0.6) * 60, Math.max(0, Math.floor((c - 4.4) * 4))] : null; }); o.gf = -1; api.wolfFrame(o, e); } };
+      } },
   ];
 
   /* ---------- the list */
