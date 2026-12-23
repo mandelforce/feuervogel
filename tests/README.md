@@ -581,6 +581,13 @@ and that snow does not glow.
 node tests/threejs-wolf.mjs            # STARFALL_URL for another server or port
 ```
 
+`threejs-talon.mjs` (10 checks, under a minute) picks up two Talons in the demo's level 3 and checks their 3D models: the pickup, the docking, their place in the picture, the gap to the ship in hard turns, the claw as
+they fire and change speed, the gold flash of a third one, and that they go when the ship is lost.
+
+```
+node tests/threejs-talon.mjs              # STARFALL_URL for another server or port
+```
+
 `threejs-small.mjs` (10 checks, under a minute) puts the weapon pod, missiles, the Black Fortress's drones and a star shell into level 3 and checks their 3D models: place, size, heading, a missile's climb from the ground,
 the parachute, the pod's burst, and that all are taken away again.
 

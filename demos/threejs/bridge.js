@@ -36,6 +36,7 @@ if (typeof LIGHT !== 'undefined') LIGHT.tooSlow();
 const realDie = die;
 die = function (why) { if (B.god) { player.inv = 90; return; } return realDie.apply(this, arguments); };
 /* (a shot: the gun's countdown starts anew) */
+const talonIds = new WeakMap(); let talonN = 0;
 let firedAt = -99; const realFiring = firing;
 firing = function (p = player) { const cd = p.cd, r = realFiring.apply(this, arguments); if (p === player && p.cd > cd) firedAt = gf; return r; };
 const realBoom = boom;
@@ -179,7 +180,10 @@ B.info = () => {
     boss: world.enemies.some(e => e.type === 'boss' && !e.dying),
     nova: feel.bombFx > 0 ? { k: 64 - feel.bombFx, x: feel.bombX, y: feel.bombY, shake: 10 * 0.88 ** (64 - feel.bombFx) * shakeK() } : null, /* (the Nova: frames since, where on the screen; the shake as in Settings) */
     storm: world.stormK > 0 ? [world.stormK, world.stormStreaks[0] ? world.stormStreaks[0].d : 1] : null, /* (the Sand Colossus's sandstorm: how thick, which way) */
-    p: p ? { x: p.x, y: p.y, dead: !!p.dead, inv: p.inv | 0, out: !!p.out, alt: p.alt === undefined ? 1 : p.alt, deck: !!p.deck, fires: gf - firedAt >= 0 && gf - firedAt < 20 } : null,
+    p: p ? { x: p.x, y: p.y, dead: !!p.dead, inv: p.inv | 0, out: !!p.out, alt: p.alt === undefined ? 1 : p.alt, deck: !!p.deck, fires: gf - firedAt >= 0 && gf - firedAt < 20,
+      /* its Talons (the escort drones), left one first; dcd: the frames to their next shot; bonus: a third one was just picked up */
+      talons: p.dead || p.out ? [] : p.dr.slice(0, p.drones).map(d => ({ x: d.x, y: d.y })), dcd: p.dcd || 0, bonus: glowsOf(1).some(g => g.kind === 'bonus' && g.t < 10) } : null,
+    talonItems: world.items.filter(i => i.kind === 'T').map(i => { if (!talonIds.has(i)) talonIds.set(i, ++talonN); return { id: talonIds.get(i), x: i.x, y: i.y, t: i.t }; }),
   };
 };
 /* the ground: the game's chunk canvases (CH rows each, chunk p covers world rows -p*CH ... -p*CH + CH - 1; screen y = world y + scroll) */
@@ -237,6 +241,7 @@ try {
   if (a < 0 || b0 < 0 || m0 < 0) throw new Error('renderMain has changed: the overlay cut is not found');
   let body = src.slice(m0, a) + src.slice(a, b0 + "for (const it of world.items) if (it.kind !== 'M' && it.kind !== 'A') drawItem(it);".length);
   for (const f of ['drawStorm(); drawGust2();', 'drawP2();', 'drawPlayer();', "drawParts('a');", 'drawHitbox();', 'drawHiClouds();', 'drawDust();']) body = body.split(f).join('');
+  { const a1 = "it.kind !== 'A') drawItem(it);"; if (!body.includes(a1)) throw new Error('drawItem has changed: the Talon pickups would show twice'); body = body.replace(a1, "it.kind !== 'A' && it.kind !== 'T') drawItem(it);"); } /* (a Talon to pick up is a model) */
   overlayFn = eval('(function () {' + body + '\n})');
 } catch (err) { B.warn.push('overlay: ' + err.message); }
 B.drawOverlay = (A, ox, oy) => {

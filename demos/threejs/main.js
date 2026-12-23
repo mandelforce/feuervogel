@@ -12,7 +12,7 @@
      shots, bullets   the game's own drawing (an overlay at the flying height), glowing
      the carrier      Enigma level 1's start, the Graf Zeppelin; explosions, smoke, flashes, the Nova from the game's own events
      the models       in the sprites' size and colours: models.js (the style they share, planes, tanks, truck, boats), models-ground.js (road vehicles,
-                      trains, ground defences, the carrier's guns), models-big.js (the carrier), models-leviathan.js (the Iron Leviathan), models-colossus.js (the Sand Colossus), models-hammer.js (the Night Hammer), models-castle.js (Ravenhold), models-wolf.js (the Winter Wolf), models-moth.js (The Moth), models-raven.js and models-raven-orb.js (the Raven Prototype and its other look), models-skyfort.js (the Black Fortress), models-wing.js (the Shadow Wing's six ships), models-small.js (weapon pods, missiles, drones, star shells), models-ship.js (the Feuervogel's versions; the painted ones: models-firehawk.js, models-jaeger.js)
+                      trains, ground defences, the carrier's guns), models-big.js (the carrier), models-leviathan.js (the Iron Leviathan), models-colossus.js (the Sand Colossus), models-hammer.js (the Night Hammer), models-castle.js (Ravenhold), models-wolf.js (the Winter Wolf), models-moth.js (The Moth), models-raven.js and models-raven-orb.js (the Raven Prototype and its other look), models-skyfort.js (the Black Fortress), models-wing.js (the Shadow Wing's six ships), models-small.js (weapon pods, missiles, drones, star shells), models-talon.js (the player's Talons), models-ship.js (the Feuervogel's versions; the painted ones: models-firehawk.js, models-jaeger.js)
      ships            the submarine's own model and its dive, and every ship going down (sea3d.js); the clouds at the top edge (haze.js)
    The showroom (?showroom, showroom.js): every 3D model so far on a turntable, from these same builders, the game started but not played.
    Coordinates: x across the 448 px world, wy = screen y - scroll (the ground's own rows, down the screen positive). In 3D: X = x - 224, Z = wy. */
@@ -33,6 +33,7 @@ import { hammerKit, hammerGun, moon } from './models-hammer.js';
 import { wolfKit, wolfGun, DECK as WOLF_DECK, headAt } from './models-wolf.js';
 import { wingKit, HINGE as WING_HINGE, TURRET } from './models-wing.js';
 import { SMALL } from './models-small.js';
+import { talonKit, talonPose } from './models-talon.js';
 import { mothKit, HINGE, BEAT, feelAt } from './models-moth.js';
 import { fortressKit, GEAR as SKY_GEAR, BEAK as SKY_BEAK, PROP, ORB as SKY_ORB, CORE, POD, ENGINES, EORB, TINT } from './models-skyfort.js';
 import { orbKit } from './models-raven-orb.js';
@@ -246,7 +247,7 @@ function resetGround() {
   for (const k of [...chunks.keys()]) dropChunk(k);
   raw.clear(); job = null;
   for (const o of [...playRoot.children]) playRoot.remove(o);
-  cards.clear(); boss3 = fort3 = rail3 = castle3 = wolf3 = sky3 = null; casU.value.set(0, 0, 0); yards.clear(); ravens.clear(); swings.clear(); smalls.clear(); docks.length = 0; dustP.clear(); spotsOff(); clouds.length = 0; wakes.clear(); fire.clear(); smoke.clear();
+  cards.clear(); boss3 = fort3 = rail3 = castle3 = wolf3 = sky3 = null; casU.value.set(0, 0, 0); yards.clear(); ravens.clear(); swings.clear(); smalls.clear(); talons.length = 0; talonItems.clear(); docks.length = 0; dustP.clear(); spotsOff(); clouds.length = 0; wakes.clear(); fire.clear(); smoke.clear();
   if (ship) playRoot.add(ship);
   if (carrier3) { carrier3.grp.visible = false; playRoot.add(carrier3.grp); } /* (built once, kept for the next level 1) */
   cvGuns.clear(); planes.clear(); tanks.clear(); trains.clear(); boats.clear(); defs.clear(); rvs.clear(); wrecks.length = 0;
@@ -1066,6 +1067,36 @@ function smallsSweep(seen) {
   for (const [id, o] of smalls) { if (seen.has(id)) continue; const e = o.e, p = o.grp.position; playRoot.remove(o.grp); smalls.delete(id);
     if (e.type === 'pod' && e.y > 0 && e.y < view.H) for (let i = 0; i < 22; i++) { const a = rnd(0, TAU), v = rnd(0.5, 2.4); fire.add({ x: p.x, y: p.y + rnd(-3, 5), z: p.z, vx: Math.cos(a) * v, vy: rnd(-0.2, 1.1), vz: Math.sin(a) * v, life: rnd(16, 34), s0: rnd(1.4, 3.4), s1: 0.5, c: podCol[i & 1], drag: 0.94, air: true }); } }
 }
+/* the Talons, the player's escort drones (models-talon.js). Each flies where the game has it (it is what stops the shots there), but just above the wing, along whose roll it moves, so that the two never touch;
+   it is lifted straight toward the eye, so it is still seen where the game has it. A new one swoops down from above and docks in a ring of sparks. One to pick up turns in the air */
+const TALON_UP = 7.2; let talonK = null; const talons = [], talonItems = new Map(), talonCol = f => [0.5, 2.6, 2, 1 - f], goldCol = f => [3, 2.1, 0.6, 1 - f];
+function talonBuild() {
+  const K = talonK || (talonK = Object.assign(talonKit(), { haloMat: new THREE.MeshBasicMaterial({ map: haloTex, color: 0x4ccfae, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false }) })), grp = new THREE.Group(), body = new THREE.Group(), mesh = mesh3(K.geo, K.mat, body);
+  mesh3(K.glow, smallGlow, body, false); const claws = K.claws.map(c => { const m = mesh3(c.geo, K.mat, body); m.position.set(...c.at); m.userData.side = c.side; return m; }), halo = new THREE.Mesh(smallHalo, K.haloMat), k = K.flame[1], jet = new THREE.Mesh(new THREE.ConeGeometry(1.1 * k, 7 * k, 8).rotateX(Math.PI / 2).translate(0, 0, 3.5 * k), M.flame);
+  jet.position.z = K.flame[0]; body.add(jet); halo.scale.setScalar(9); halo.position.y = -2; grp.add(body, halo); return { K, grp, body, mesh, claws, halo, jet };
+}
+const talonRing = (g, col, n) => { for (let i = 0; i < n; i++) { const a = i * TAU / n; fire.add({ x: g.x, y: g.y, z: g.z, vx: Math.cos(a) * 1.1, vy: 0, vz: Math.sin(a) * 1.1, life: 14, s0: 2.4, s1: 0.5, c: col, drag: 0.93, air: true }); } };
+function talonsFrame(p, sc) {
+  const T = p ? p.talons : [], gf = info.gf;
+  while (talons.length > T.length) playRoot.remove(talons.pop().grp);
+  T.forEach((d, i) => {
+    let o = talons[i]; if (!o) { o = talons[i] = Object.assign(talonBuild(), { born: gf, gf: gf - 1, x: d.x, y: d.y, turn: 0, speed: 0, kick: 0, dcd: p.dcd, docked: p.alt < 1 || p.y < 0 }); playRoot.add(o.grp); }
+    const n = clamp(gf - o.gf, 0, 8), e = 1 - 0.85 ** n, sd = i ? 1 : -1; o.gf = gf;
+    if (n > 0) { o.turn = lerp(o.turn, clamp((d.x - o.x) / n / 2.2, -1, 1), e); o.speed = lerp(o.speed, clamp((o.y - d.y) / n / 2.2, -1, 1), e); o.kick *= 0.8 ** n; if (p.dcd > o.dcd) o.kick = 1; o.x = d.x; o.y = d.y; o.dcd = p.dcd; }
+    /* the ship's place and roll carry it */
+    const roll = ship.userData.body.rotation.z, rel = d.x - p.x, a = gf - o.born, f = o.docked ? 1 : clamp(a / 18, 0, 1), up = TALON_UP + rel * Math.tan(roll) + (1 - f) * (1 - f) * 34, P = o.grp.position;
+    P.set(X3(d.x), ship.position.y, d.y - sc); const h = up / Math.max(1, camera.position.y - P.y); P.lerp(camera.position, h);
+    o.body.rotation.set(-o.speed * 0.12, 0, lerp(roll, -o.turn * 0.7, 0.35)); o.halo.rotation.z = 0; o.body.position.z = o.kick * 0.7;
+    talonPose(o.claws, { turn: o.turn, speed: o.speed, kick: o.kick, t: gf + i * 40 }); o.jet.scale.set(1, 1, 0.7 + 0.35 * Math.max(0, o.speed) + rnd(0, 0.3));
+    if (!o.docked && f === 1) { o.docked = true; o.flash = gf; talonRing(P, talonCol, 14); }
+    if (p.bonus && !o.bonus) { talonRing(P, goldCol, 16); o.flash = gf; } o.bonus = p.bonus; o.halo.scale.setScalar(9 + 5 * Math.max(0, 1 - (gf - (o.flash === undefined ? -99 : o.flash)) / 12));
+    const m = gf - (o.flash === undefined ? -99 : o.flash) < 6 ? o.K.matHit : o.K.mat; o.mesh.material = m; for (const c of o.claws) c.material = m; o.K.mat.emissiveIntensity = lvNight ? 1 : 0.35; o.grp.visible = true;
+  });
+  const seen = new Set();
+  for (const q of info.talonItems) { seen.add(q.id); let o = talonItems.get(q.id); if (!o) { o = talonBuild(); o.jet.visible = false; o.body.scale.setScalar(1.2); playRoot.add(o.grp); talonItems.set(q.id, o); }
+    o.grp.position.set(X3(q.x), FLY - 5 + Math.sin(q.t * 0.1), q.y - sc); o.body.rotation.set(0, Math.sin(q.t * 0.035) * 0.7, Math.sin(q.t * 0.05) * 0.4); o.halo.scale.setScalar(15 + 3 * Math.sin(q.t * 0.2)); talonPose(o.claws, { speed: Math.sin(q.t * 0.08), t: q.t }); }
+  for (const [id, o] of talonItems) if (!seen.has(id)) { playRoot.remove(o.grp); talonItems.delete(id); }
+}
 /* the Moth's dust, puff for puff where the game has it */
 function dustFrame() { dustP.p.length = 0; for (const [x, wy, t] of B.dust()) dustP.p.push({ x: X3(x), y: FLY, z: wy, t, life: B.DUST.life, s0: 2.6, s1: 6, c: dustCol }); dustP.write(); }
 /* the searchlights' beams: a hollow cone of light from the lamp (uA) to the pool (uB, uR wide), and the pool with its thin rim, where the game's catch ends; a star shell has the pool alone */
@@ -1606,7 +1637,7 @@ function startLevel(n) {
 const WARM = [
   [planeKitFor, K => { const g = new THREE.Group(); g.add(new THREE.Mesh(K.geo, K.mat)); if (K.pg) g.add(new THREE.Mesh(K.pg, propMat)); return g; }, ['fighter', 'fighterL', 'pfeil', 'pfeilL', 'heavy', 'bomber', 'sower']],
   [tankKitFor, K => tankBuild(K).grp, ['tank', 'htank', 'drillG', 'drillS', 'buechseD', 'buechseN']], [trainKitFor, K => trainBuild(K).grp, ['loco', 'locoD', 'boxcar', 'ammocar', 'flatcar', 'tankcar']],
-  [boatKitFor, K => boatBuild(K).grp, Object.keys(BOAT)], [defKitFor, K => defBuild(K).grp, DEF_KEYS], [rvKitFor, K => rvBuild(K).grp, Object.keys(RVS)], [smallKitFor, K => smallBuild(K).grp, Object.keys(SMALL)]];
+  [boatKitFor, K => boatBuild(K).grp, Object.keys(BOAT)], [defKitFor, K => defBuild(K).grp, DEF_KEYS], [rvKitFor, K => rvBuild(K).grp, Object.keys(RVS)], [smallKitFor, K => smallBuild(K).grp, Object.keys(SMALL)], [() => 1, () => talonBuild().grp, ['talon']]];
 const puffMat = new THREE.SpriteMaterial({ map: cloudTex, transparent: true, depthWrite: false, fog: false }); /* (kept: a shader goes with the last material that uses it) */
 function warmUp() {
   const g = new THREE.Group(), mats = new Set([...Object.values(M), ...stackMats, cardMat, bossHit, trainHit, propMat, scorchMat, oilMat, stubMat, gunMat, lensMat, lensOff, burntMat, lampMat, novaMat, blinkMat, ...wreckMats, pedMat]);
@@ -1850,6 +1881,7 @@ function draw() {
     for (const f of ship.userData.flames) f.scale.set(1, 1, 0.7 + Math.sin(info.gf * 0.9 + f.position.x) * 0.25 + rnd(0, 0.2));
     engineLight.position.set(X3(p.x), FLY - 4, wy + 14); engineLight.intensity = lvNight && ship.visible ? 900 : 0;
   } else ship.visible = false;
+  talonsFrame(p, sc);
   for (const f of flashes) { const k = f.t >= f.life ? 0 : 1 - f.t / f.life; f.l.intensity = f.i0 * k * k * (lvNight ? 1.6 : 1); }
   fire.write(); smoke.write();
   fire.mat.uniforms.scale.value = smoke.mat.uniforms.scale.value = dustP.mat.uniforms.scale.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
@@ -1977,9 +2009,9 @@ function loop(now) {
 function record() { if (lagRec.on) { lagRec.stop(); showFps(); menu.open('lag'); } else { lagRec.start(); fpsEl.hidden = false; if (menu.page) menu.close(); } }
 if (opt.quality !== 'auto' && !SHOWROOM) setQuality({ high: 0, medium: 1, low: 3 }[opt.quality]);
 if (SHOWROOM) import('./showroom.js').then(m => m.default({ THREE, scene, camera, renderer, composer, bloom, stage, sun, hemi, get B() { return B; }, get water() { return water; }, loadEl, loadText, resize,
-  playerModel, FORMS, STANDARD, planeKitFor, tankKitFor, tankBuild, tankHot, trainKitFor, trainBuild, boatKitFor, boatBuild, boatHot, defKitFor, defBuild, defHot, rvKitFor, rvBuild, rvHot, lensMat, lensOff, carrierModel, aaMount, leviathan, setLook, M, atlas, actx, atlasTex, carrierLife, leviathanGuns, colossus, colossusGuns, fortBelts, hammer, hammerGuns, hammerDrive, castle, castleGuns, wolf, wolfFrame, sky, skyFrame, swingBuild, swingPose, smallKitFor, smallBuild, mothBuild, mothPose, ravenBuild, ravenPose, CV_DT, playRoot, fire, smoke }));
+  playerModel, FORMS, STANDARD, planeKitFor, tankKitFor, tankBuild, tankHot, trainKitFor, trainBuild, boatKitFor, boatBuild, boatHot, defKitFor, defBuild, defHot, rvKitFor, rvBuild, rvHot, lensMat, lensOff, carrierModel, aaMount, leviathan, setLook, M, atlas, actx, atlasTex, carrierLife, leviathanGuns, colossus, colossusGuns, fortBelts, hammer, hammerGuns, hammerDrive, castle, castleGuns, wolf, wolfFrame, sky, skyFrame, swingBuild, swingPose, smallKitFor, smallBuild, talonBuild, talonPose, mothBuild, mothPose, ravenBuild, ravenPose, CV_DT, playRoot, fire, smoke }));
 else requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { groundWork, land, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smalls, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
+window.__fv3 = { groundWork, land, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smalls, talons, talonItems, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };

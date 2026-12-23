@@ -1,6 +1,8 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D: the Talons, the escort drones, are there to be seen: until now only their shots were. Each is a small steel claw with crystal edges round a violet gem, in the ship's look. One picked up swoops in
+  from above and docks; they fly just above the wing, follow its roll, spread and fold their claws and snap them with every shot. The Talon to pick up is the same model.
 - Feuervogel 3D: everything that flies is a 3D model now. The weapon pod is a violet alien shell in petals with a teal crystal inside and bursts into splinters; homing missiles climb from the ground, nose up, and trail
   smoke; the Black Fortress's drones are small iron ravens with a caught orb; star shells hang under a striped parachute. In the showroom under SMALL FLYERS.
 - Feuervogel 3D: the Shadow Wing, the mini boss in the middle of every level, is a 3D model, a different ship on each level as in the game: bare grey, DUST, NIGHT, IRON, FROST and EMBER. A flying wing with

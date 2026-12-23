@@ -46,4 +46,5 @@ function flareKit() {
   P.push([new THREE.TorusGeometry(6.4, 0.24, 5, 30).rotateX(PI / 2).translate(0, Y + 0.3, 0), INK], ...rim(cyl(1, 1.2, 2, 0, 1.6, 0, GUN, 1, 1, 10), 0.18));
   return kit(P, [[new THREE.SphereGeometry(2, 14, 10), [3.4, 3, 2]]], { night: 0.5, halo: [0xfff0b0, 16] });
 }
+export { night, lit };
 export const SMALL = { pod: podKit, missile: missileKit, rdrone: droneKit, flare: flareKit };
