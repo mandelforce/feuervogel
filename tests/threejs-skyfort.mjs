@@ -29,7 +29,7 @@ const pad = await page.evaluate(() => {
   const f = window.__fv3, o = f.sky3, out = {}; window.go(1500, () => window.boss.phase === 'spool'); out.y = +(o.grp.position.y - o.gy).toFixed(1); out.gear = o.gear.visible; out.rpm = o.engines[0].rpm; out.at = [o.grp.position.x + 224 - window.boss.x, o.grp.position.z + f.info.scroll - window.boss.y].map(v => +v.toFixed(2));
   window.go(300, () => window.boss.phase === 'lift'); out.rpm2 = +o.engines[0].rpm.toFixed(2); window.go(400, () => window.boss.phase === 'fight'); window.go(20); out.up = +o.grp.position.y.toFixed(1); out.gear2 = o.gear.visible; out.size = o.grp.scale.x; return out;
 });
-check('it stands on its wheels, its propellers still, where the game has it', pad.gear && pad.rpm < 0.1 && pad.y > 9 && pad.y < 12 && pad.at.every(v => Math.abs(v) < 0.4), pad);
+check('it stands on its wheels, its propellers still, where the game has it', pad.gear && pad.rpm < 0.1 && pad.y > 9 && pad.y < 12 && pad.at.every(v => Math.abs(v) < 1), pad); /* (the game keeps it on whole pixels, the model glides between them: up to 1 px apart) */
 check('it runs up its propellers, climbs and folds its wheels', pad.rpm2 > 0.8 && pad.up > 22 && !pad.gear2 && Math.abs(pad.size - 1) < 0.02, pad);
 
 const size = await page.evaluate(() => {

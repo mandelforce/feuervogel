@@ -285,12 +285,16 @@ const sm = await page.evaluate(() => {
   const f = window.__fv3, run = (hz, n) => { const o = {}; let last = 0, all = 0; for (let i = 1; i <= n; i++) { const t = Math.round(i * 1000 / hz + (i % 3) * 0.3), k = f.stepsFor((t - last) / 1000); last = t; if (i > 9) { o[k] = (o[k] || 0) + 1; all += k; } } return { o, rate: all / (n - 9) * hz }; };
   const out = { hz60: run(60, 1200), hz120: run(120, 2400), hz30: run(30, 600) };
   f.rec.start(); let now = 0; for (let i = 0; i < 160; i++) { f.rec.begin(now += i === 90 ? 80 : 16); f.step(2); f.rec.mark('game'); f.groundWork(); f.rec.mark('ground'); if (i % 8 === 0) f.draw(); f.rec.end(); }
+  /* the overlay is sent only when the game draws into it, and no shader is made in play */
+  const n0 = f.renderer.info.programs.length, gl = f.renderer.getContext(), up = ['texImage2D', 'texSubImage2D'], was = up.map(k => gl[k]); out.sent = 0; up.forEach((k, i) => { gl[k] = function (...a) { const q = a[a.length - 1]; if (q && q.width === 448 && q.height > 300) out.sent++; return was[i].apply(this, a); }; });
+  for (let i = 0; i < 30; i++) { f.step(1); f.draw(); } up.forEach(k => { delete gl[k]; }); out.shaders = f.renderer.info.programs.length - n0;
   out.models = f.rec.frames.flatMap(q => q.notes).filter(s => /^model/.test(s)); out.text = f.rec.stop(); out.kit = f.kits('plane', 'pfeil') && f.kits('plane', 'pfeilL') && f.kits('def', 'flak');
   const sc = f.info.scroll; out.holes = 0; for (let y = 0; y < f.view.H; y += 32) if (!f.chunks.has(-Math.floor((y - sc) / 64))) out.holes++;
   return out;
 });
 check('one step of the game a frame at 60 a second, on a clock of whole milliseconds; as many a second at 120 and 30', Object.keys(sm.hz60.o).join() === '1' && ['hz120', 'hz30'].every(k => Math.abs(sm[k].rate - 60) < 0.7), sm);
 check('no model is built in play, and the ground is there in time', sm.models.length === 0 && sm.kit && sm.holes === 0, sm);
+check('no shader is made in play, and an empty overlay is not sent to the graphics chip', sm.shaders === 0 && sm.sent < 15, { shaders: sm.shaders, sent: sm.sent });
 check('the lag recorder reports the frames and the late one', /160 frames|159 frames/.test(sm.text) && /late frames: 1 /.test(sm.text) && /worst frames/.test(sm.text), sm);
 
 /* (a Survival kit is put in, which it still draws: nearly all else is a model by now, and an empty overlay would pass as a clear one) */

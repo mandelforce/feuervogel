@@ -12,7 +12,7 @@ const NIGHT = {
   dive: { top: 2400, v: [2.6, 6.6], ramp: 380, open: 560, floor: 240, slow: 3.7, r: [34, 30, 27], miss: 8, auto: 120, nerve: [70, 170], pay: 5000, half: 92 }
 };
 B.NIGHT = NIGHT; let ng = null;
-const nightRun = () => !!(run.sortie && run.sortie.night3), nightSay = (a, b, t = 110) => showMsg(a, b, t), nightRow = () => run.sortie.planY0 + world.scroll; /* (the plan's row at the screen's top edge) */
+const nightRun = () => !!(run.sortie && run.sortie.night3), nightRow = () => run.sortie.planY0 + world.scroll; /* (the plan's row at the screen's top edge) */
 const nightWy = y => run.sortie.planY0 - y, nightTone = (...a) => { if (!muted && actx) tone(...a); };
 const nightNew = S => ({ S, t: 0, shell: null, holes: 0, shells: NIGHT.shell.at.slice(), dodged: 0, power: null, dark: null, lamps: null, caught: 0, flak: 0, train: null, trainDone: false, burnt: 0, high: null, safe: false, mine: false, drag: 0, downWas: false });
 const nightHigh = () => ng && ng.high; /* (the climb, the dive and the pull-out: the ship is far above the game's plane, and nothing of it reaches the ship) */
@@ -26,7 +26,7 @@ const nightHit = why => { ng.mine = true; try { return hitShip(why); } finally {
 { const real = B.bomb; B.bomb = () => { if (nightHigh()) { ng.drop = true; return; } real(); }; } /* (up there the Nova's button lets go of the bomb and pulls out; it costs no Nova) */
 
 /* ================= the shells from beyond the horizon */
-function farShell(near) { ng.shell = { k: 'seek', t: 0, x: clamp(player ? player.x + rnd(-40, 40) : W / 2, 40, W - 40), near: !!near, n: ng.holes }; sfx(near ? 'charge' : 'horn'); haptic('warn'); if (!near) B.events.push({ k: 'Nflash', big: 0.6 }); if (!ng.told) { ng.told = true; nightSay('INCOMING', 'THE NIGHT HAMMER HAS OUR RANGE', 130); } }
+function farShell(near) { ng.shell = { k: 'seek', t: 0, x: clamp(player ? player.x + rnd(-40, 40) : W / 2, 40, W - 40), near: !!near, n: ng.holes }; sfx(near ? 'charge' : 'horn'); haptic('warn'); if (!near) B.events.push({ k: 'Nflash', big: 0.6 });  }
 function farTick() {
   const F = NIGHT.shell, s = ng.shell, p = player; if (!s) return; s.t++;
   if (s.k === 'seek') { if (p && !p.dead) s.x += clamp((p.x - s.x) * 0.1, -3, 3); if (s.t >= F.seek) { s.k = 'lock'; s.t = 0; nightTone(880, 0.12, 'square', 0.03, 660); } return; }
@@ -43,8 +43,7 @@ function farTick() {
 function powerTick(top) {
   const S = run.sortie, w = worksAll(); if (!w || ng.dark) { if (ng.dark && ng.dark.b < NIGHT.power.to) { const D = ng.dark; D.b = Math.min(NIGHT.power.to, D.b + NIGHT.power.v); D.go = D.b < NIGHT.power.to; if (gf % 7 === 0 && D.b < top + 60) sfx('clunk'); } return; }
   if (!ng.power) { ng.power = w.list.filter(b => b.it.label === 'Turbine hall' && b.hit); for (const b of ng.power) if (!b.dead) b.hp = b.max = Math.max(b.max, NIGHT.power.hp); } if (!ng.power.length) return; const y = Math.min(...ng.power.map(b => S.planY0 - b.wy));
-  if (!ng.powerTold && top > y - 60) { ng.powerTold = true; if (ng.power.some(b => !b.dead)) nightSay('POWER STATION AHEAD', 'IT FEEDS THE SEARCHLIGHTS', 130); }
-  if (ng.power.every(b => b.dead)) { const b = ng.power[0]; ng.dark = { a: y - NIGHT.power.from, b: y - 40, t: 0, go: true }; addScore(NIGHT.power.pay); checkExtend(); label(b.x, b.wy + world.scroll, '+' + NIGHT.power.pay); nightSay('LIGHTS OUT', 'THEIR GUNNERS ARE BLIND', 130); sfx('power'); sfx('gboom'); feel.shake = Math.max(feel.shake, 8); nightTone(320, 1.8, 'sawtooth', 0.03, 40); }
+  if (ng.power.every(b => b.dead)) { const b = ng.power[0]; ng.dark = { a: y - NIGHT.power.from, b: y - 40, t: 0, go: true }; addScore(NIGHT.power.pay); checkExtend(); label(b.x, b.wy + world.scroll, '+' + NIGHT.power.pay); sfx('power'); sfx('gboom'); feel.shake = Math.max(feel.shake, 8); nightTone(320, 1.8, 'sawtooth', 0.03, 40); }
 }
 
 /* ================= the searchlight belt: a beam that holds the ship long enough brings the flak down on it */
@@ -56,7 +55,7 @@ function beltTick(top) {
     if (!l.e) continue; if (l.e.dead || y > H + 60 || nightDark(wy)) { if (l.e.dead && !l.out) ng.shot = (ng.shot || 0) + 1; l.out = true; l.on = 0; if (l.e.dead || y > H + 60) l.e = null; continue; }
     ng.belt = true; l.on = Math.min(1, l.on + 0.02); l.a += 0.017; const seesIt = live && Math.hypot(p.x - l.x, p.y - l.y) < L.r + 2; l.held = seesIt ? 30 : Math.max(0, l.held - 1); if (seesIt) held = true;
     const tx = l.held && live ? p.x : l.x0 + (W / 2 - l.x0) * 0.55 + Math.sin(l.a) * 105, ty = l.held && live ? p.y : 235 + Math.sin(l.a * 0.63 + l.i) * 130, d = Math.hypot(tx - l.x, ty - l.y) || 1, v = Math.min(d * 0.08, l.held ? L.v : 1.6); l.x += (tx - l.x) / d * v; l.y += (ty - l.y) / d * v; }
-  if (!ng.beltTold && ng.belt) { ng.beltTold = true; nightSay('SEARCHLIGHT BELT', 'STAY OUT OF THE BEAMS', 120); sfx('horn'); }
+  if (!ng.beltTold && ng.belt) { ng.beltTold = true; sfx('horn'); }
   if (!held) { ng.caught = Math.max(0, ng.caught - 2); return; } if (ng.caught === 0) { sfx('tick'); haptic('warn'); } ng.caught = Math.min(200, ng.caught + 1);
   if (ng.caught > L.hold && gf % L.burst === 0 && live) { const a = rnd(0, TAU), r = rnd(16, 40); flakShot(clamp(p.x + Math.cos(a) * r * 3, 10, W - 10), Math.max(12, p.y - 130 - rnd(0, 40))); ng.flak++; sfx('gun'); }
 }
@@ -65,7 +64,7 @@ function beltTick(top) {
 function trainStart() {
   const T = NIGHT.train, wy = H + 40 - Math.floor(world.scroll), tid = ++world.trainId, m = hpm(), n = T.cars.length, x = 206, add = (type, k, o) => { const e = G(type, x, wy + k * 30 + (k ? 6 : 0), { train: tid, v: -1, up: true, scripted: true, shells: true, ga: -PI / 2, cd: 60 + k * 20, war: true, ...o }); world.enemies.push(e); return e; };
   world.trainLeft[tid] = n + 1; trainBonus[tid] = T.pay; const loco = add('loco', 0, { hp: 60 * m, hh: 20, cd: 999 });
-  ng.train = { on: true, t: 0, tid, loco, cars: T.cars.map((k, i) => add(k, i + 1, { hp: (k === 'ammocar' ? 13 : 11) * m, hh: 13, hw: 6 })), chain: [], n: T.cars.filter(k => k === 'ammocar').length }; ng.trainDone = true; sfx('whistle'); nightSay('AMMUNITION TRAIN', 'SHELLS FOR THE NIGHT HAMMER', 130);
+  ng.train = { on: true, t: 0, tid, loco, cars: T.cars.map((k, i) => add(k, i + 1, { hp: (k === 'ammocar' ? 13 : 11) * m, hh: 13, hw: 6 })), chain: [], n: T.cars.filter(k => k === 'ammocar').length }; ng.trainDone = true; sfx('whistle'); 
 }
 function trainTick() {
   const R = ng.train, T = NIGHT.train; if (!R || !R.on) return; R.t++; const all = [R.loco, ...R.cars], live = all.filter(e => !e.dead), sv = world.scrollV;
@@ -73,7 +72,7 @@ function trainTick() {
   if (!R.loco.dead) { const y = R.loco.y, goal = R.t < T.stay ? T.y - 150 + 40 * Math.sin(R.t * 0.008) : -260, dv = clamp((y - goal) * 0.02, -0.5, R.t < T.stay ? 1.5 : 1.2); R.v = R.v === undefined ? -1.6 : R.v + (-(sv + dv) - R.v) * 0.04; for (const e of live) e.v = R.v; }
   R.cars.forEach((e, i) => { if (!e.dead || R.chain.includes(i)) return; R.chain.push(i); if (e.type !== 'ammocar') return; ng.burnt++; feel.shake = Math.max(feel.shake, 10); sfx('bigboom'); haptic('big'); boom(e.x, e.y, 30, 'g'); B.events.push({ k: 'dmg', x: e.wx, wy: e.wy, r: 34, bare: true }, { k: 'Nburst', x: e.wx, wy: e.wy });
     for (const j of [i - 1, i + 1]) { const o = R.cars[j]; if (o && !o.dead) world.later.push({ at: gf + T.spread, fn: () => { if (!o.dead && !o.dying) { o.hp = 0; o.turDead = true; kill(o); } } }); } });
-  if (R.chain.length === R.cars.length && !R.all) { R.all = true; nightSay('TRAIN DESTROYED', 'THE HAMMER IS SHORT OF SHELLS', 120); if (!R.loco.dead) world.later.push({ at: gf + 20, fn: () => { if (!R.loco.dead) { R.loco.hp = 0; kill(R.loco); } } }); }
+  if (R.chain.length === R.cars.length && !R.all) { R.all = true; if (!R.loco.dead) world.later.push({ at: gf + 20, fn: () => { if (!R.loco.dead) { R.loco.hp = 0; kill(R.loco); } } }); }
   if (!live.length || R.t > 60 && live.every(e => e.y < -60 || e.y > H + 70)) { R.on = false; for (const e of live) e.dead = true; }
 }
 
@@ -82,14 +81,14 @@ function trainTick() {
 { const real = planTrain; planTrain = function () { if (ng && nightRun() && !run.sortie.arenaRails && ((ng.train && ng.train.on) || !ng.trainDone && nightRow() > NIGHT.train.at - 350)) return; return real.apply(this, arguments); }; }
 
 /* ================= the Night Hammer itself. e.nh: st (run, stand, climb, dive, pull, out, low), stage (0 to 2: the breech, the shell hoist, the muzzle), raise (its barrel's angle), heat */
-const GUN_AT = e => [e.x, e.y - 15], WEAK = ['THE BREECH', 'THE SHELL HOIST', 'THE MUZZLE'];
+const GUN_AT = e => [e.x, e.y - 15];
 { const real = damagePart; damagePart = function (e, p, d) { const n = e.nh; if (!n || p.k !== 'core' || n.kill || p.dead || e.dying) return real.apply(this, arguments);
   const lo = NIGHT.gun.up[n.stage] * p.maxhp; if (ng.high || p.hp - d < lo) { if (!ng.high && p.hp > lo) { p.hp = lo; p.hit = 3; } else if (gf % 6 === 0) { sfx('ping'); p.hit = 2; } n.shut = p.hp <= lo + 0.01; return; } return real.apply(this, arguments); }; }
 { const real = BOSS.railgun.move; BOSS.railgun.move = function (e) { const r = real.apply(this, arguments); if (nightRun()) hammerNight(e, r); return r; }; }
 { const real = BOSS.railgun.tick; BOSS.railgun.tick = function (e) { if (e.nh && e.nh.st !== 'run' && e.nh.st !== 'low') return; return real.apply(this, arguments); }; }
 { const real = BOSS.railgun.holdFire; BOSS.railgun.holdFire = function (e) { return e.nh && e.nh.st !== 'run' && e.nh.st !== 'low' ? 45 : real ? real.apply(this, arguments) : 0; }; }
 const hammerGo = (e, st) => { e.nh.st = st; e.nh.t = 0; };
-function hammerStand(e) { hammerGo(e, 'stand'); ng.stand = true; e.hb = null; e.chargeT = 0; e.lock = null; if (e.nr) e.nr.zones = []; for (const p of e.parts) p.caught = 0; sfx('horn'); haptic('warn'); const s = e.nh.stage; nightSay(s === 0 ? 'IT TAKES UP ITS FIRING POSITION' : s === 1 ? 'IT LOADS ANOTHER SHELL' : 'IT RAISES THE BARREL', s === 0 ? 'ITS ARMOUR IS THIN ON TOP' : 'CLIMB AND DIVE AGAIN', 130); }
+function hammerStand(e) { hammerGo(e, 'stand'); ng.stand = true; e.hb = null; e.chargeT = 0; e.lock = null; if (e.nr) e.nr.zones = []; for (const p of e.parts) p.caught = 0; sfx('horn'); haptic('warn'); }
 function hammerNight(e, ready) {
   const n = e.nh || (e.nh = { st: 'run', t: 0, stage: 0, raise: 0, heat: 0, tries: 0, best: 0, dives: 0 }), N = NIGHT.gun, core = e.parts.find(p => p.k === 'core'); if (!ready && n.st === 'run') return; if (core.dead) return; const t = ++n.t;
   const up = n.st === 'stand' || ng.high ? N.raise[n.stage] : 0; n.raise += clamp(up - n.raise, -0.012, 0.012);
@@ -104,7 +103,7 @@ function hammerNight(e, ready) {
 /* ================= up, over, and down on it from ninety degrees. The game's own x and y go on counting as where the ship is over the ground; ng.high.alt is how high over the plane the game is played in */
 function diveStart(e) {
   const n = e.nh; hammerGo(e, 'climb'); ng.stand = false; const p = player; ng.high = { st: 'climb', t: 0, alt: 0, v: 0, stage: n.stage, hz: [], shells: [], fire: [], x0: p.x, y0: p.y, tx: W / 2 + (Math.random() < 0.5 ? -1 : 1) * rnd(42, 62), ty: NIGHT.gun.y - 15 + rnd(-34, 34), wind: rnd(-1, 1), open: false, puffs: 0, id: gf }; ng.drop = false; ng.drag = 0; n.dives++; n.heat = 0;
-  world.ebul.length = 0; world.shots.length = 0; for (const o of world.enemies) if (o.type !== 'boss' && !o.ground && !o.surface && o.type !== 'pod') o.dead = true; if (typeof beam !== 'undefined') beam = null; sfx('power'); nightTone(90, 3, 'sawtooth', 0.04, 420); nightSay('CLIMB', 'OVER THE CLOUDS', 90);
+  world.ebul.length = 0; world.shots.length = 0; for (const o of world.enemies) if (o.type !== 'boss' && !o.ground && !o.surface && o.type !== 'pod') o.dead = true; if (typeof beam !== 'undefined') beam = null; sfx('power'); nightTone(90, 3, 'sawtooth', 0.04, 420); 
 }
 function diveHazards(e, h) {
   const [gx, gy] = GUN_AT(e), s = h.stage, D = NIGHT.dive; let n = [3, 5, 6][s];
@@ -115,7 +114,7 @@ function diveHazards(e, h) {
 function diveTickNight(e, n, core) {
   const h = ng.high, D = NIGHT.dive, N = NIGHT.gun, p = player, [gx, gy] = GUN_AT(e); h.t++; h.gx = gx; h.gy = gy;
   if (h.st === 'climb') { const u = clamp(h.t / N.climb, 0, 1), k = u * u * (3 - 2 * u); h.alt = D.top * k; if (p && !p.dead) { p.x = h.x0 + (h.tx - h.x0) * k; p.y = h.y0 + (h.ty - h.y0) * k; } if (h.t === 1) diveHazards(e, h);
-    if (h.t >= N.climb) { hammerGo(e, 'dive'); h.st = 'dive'; h.t = 0; h.v = D.v[0]; nightSay('DIVE', 'STRAIGHT DOWN ON ' + WEAK[h.stage], 100); sfx('roar'); nightTone(1500, 5.5, 'sine', 0.02, 420); } return; }
+    if (h.t >= N.climb) { hammerGo(e, 'dive'); h.st = 'dive'; h.t = 0; h.v = D.v[0]; sfx('roar'); nightTone(1500, 5.5, 'sine', 0.02, 420); } return; }
   if (h.st === 'dive') {
     if (!p || p.dead) { diveEnd(e, h, 'lost'); return; }
     h.open = h.alt < D.open; const want = h.open ? D.slow : D.v[0] + (D.v[1] - D.v[0]) * clamp(h.t / D.ramp, 0, 1); h.v += (want - h.v) * (h.open ? 0.12 : 1); const a0 = h.alt; h.alt -= h.v;
@@ -134,7 +133,7 @@ function diveTickNight(e, n, core) {
     if (h.open) { if (h.t % 8 === 0) nightTone(h.t % 16 ? 980 : 740, 0.09, 'square', 0.05, h.t % 16 ? 980 : 740); feel.shake = Math.max(feel.shake, 2 + 5 * (1 - (h.alt - D.floor) / (D.open - D.floor))); }
     const down = !!keys.arrowdown, margin = h.alt - D.floor, pull = h.open && ((down && !ng.downWas) || ng.drag > 9 || ng.drop); ng.downWas = down; ng.drag = h.open ? ng.drag * 0.86 : 0; if (!h.open) ng.drop = false;
     if (pull) divePull(e, h, n, margin, false); else if (n.dives === 1 && margin < D.auto || B.god && margin < 60) divePull(e, h, n, margin, true);
-    else if (margin <= 0) { boom(p.x, p.y, 40, 'g'); B.events.push({ k: 'Nhole', x: p.x, wy: p.y - world.scroll, r: 18 }); h.alt = 0; ng.crashed = (ng.crashed || 0) + 1; nightSay('TOO LATE', 'PULL UP BEFORE THE GROUND', 110); nightHit('crash'); diveEnd(e, h, 'crash'); } return; }
+    else if (margin <= 0) { boom(p.x, p.y, 40, 'g'); B.events.push({ k: 'Nhole', x: p.x, wy: p.y - world.scroll, r: 18 }); h.alt = 0; ng.crashed = (ng.crashed || 0) + 1; nightHit('crash'); diveEnd(e, h, 'crash'); } return; }
   if (h.st === 'pull') { const u = clamp(h.t / N.pull, 0, 1), low = Math.max(12, h.a1 - 215); /* (it goes on down while the nose comes up, skims over the gun, and settles to its height) */ h.alt = u < 0.4 ? low + (h.a1 - low) * (1 - u / 0.4) ** 2 : low * (1 - (u - 0.4) / 0.6) ** 2; if (p && !p.dead) { p.y += (H - 90 - p.y) * 0.03; p.x += (W / 2 + (h.x1 > gx ? 34 : -34) - p.x) * 0.015; }
     if (h.t === 26) diveBlow(e, h, n, core); if (h.t >= N.pull) { diveEnd(e, h, h.hit ? 'hit' : 'miss'); } return; }
   if (h.st === 'out') { h.alt *= 0.9; if (h.t >= N.out) { ng.high = null; ng.safe = false; n.heat = 0; hammerGo(e, 'low'); world.scrollTarget = 0.4; } }
@@ -143,8 +142,8 @@ function divePull(e, h, n, margin, auto) {
   const D = NIGHT.dive; h.st = 'pull'; h.t = 0; h.a1 = h.alt; h.x1 = player.x; h.hit = h.on; h.auto = auto; h.k = auto ? 1 : margin <= D.nerve[0] ? 3 : margin <= D.nerve[1] ? 2 : 1; h.margin = margin; h.bomb = { x: player.x, y: player.y, a: h.alt }; hammerGo(e, 'pull'); ng.drop = false; ng.drag = 0; sfx('rocket'); nightTone(180, 0.9, 'sawtooth', 0.05, 700); haptic('power'); n.best = Math.max(n.best, h.k);
 }
 function diveBlow(e, h, n, core) {
-  const D = NIGHT.dive, sc = world.scroll; B.events.push({ k: 'Nbomb', x: h.bomb.x, wy: h.bomb.y - sc, hit: h.hit }); feel.shake = Math.max(feel.shake, 14); sfx('bigboom'); haptic('big'); if (!h.hit) { boom(h.bomb.x, h.bomb.y, 26, 'g'); nightSay('MISSED', 'KEEP THE CROSSHAIR ON IT', 100); return; }
-  feel.flashFx = Math.max(feel.flashFx, 5); const v = D.pay * h.k; addScore(v); checkExtend(); label(h.bomb.x, h.bomb.y - 20, '+' + v); nightSay(h.auto ? 'HIT' : ['HIT', 'NERVES OF STEEL', 'LAST SECOND'][h.k - 1], (h.k > 1 ? 'X' + h.k + '  ' : '') + WEAK[h.stage] + (h.stage < 2 ? ' IS GONE' : ''), 120);
+  const D = NIGHT.dive, sc = world.scroll; B.events.push({ k: 'Nbomb', x: h.bomb.x, wy: h.bomb.y - sc, hit: h.hit }); feel.shake = Math.max(feel.shake, 14); sfx('bigboom'); haptic('big'); if (!h.hit) { boom(h.bomb.x, h.bomb.y, 26, 'g'); return; }
+  feel.flashFx = Math.max(feel.flashFx, 5); const v = D.pay * h.k; addScore(v); checkExtend(); label(h.bomb.x, h.bomb.y - 20, '+' + v); 
   for (let i = 0; i < 4; i++) world.later.push({ at: gf + 5 + i * 7, fn: () => boom(e.x + rnd(-22, 22), e.y - 15 + rnd(-40, 40), 26, 'g') });
   B.inChain = true; try { let q = h.k; for (const o of e.parts.filter(o => o.k !== 'core' && !o.dead)) { if (q-- <= 0) break; damagePart(e, o, 9999); } } finally { B.inChain = false; }
   if (h.stage === 2) { n.last = true; n.heat = 1; } else { core.hp = NIGHT.gun.down[h.stage] * core.maxhp; core.hit = 6; }

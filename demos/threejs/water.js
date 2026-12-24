@@ -147,8 +147,10 @@ export function seaField() {
   t.at = (p, i, j) => data[((((-p * 32) % (FIELD_CH * 32) + FIELD_CH * 32) % (FIELD_CH * 32) + j) * W + i) * 2];
   /* chunk p's part, from the land (1) or water (0) of the chunks above it, itself and below it (null where there is none): 225 x 32 cells each.
      streams: on the older ground, narrow water is a stream, also where a bridge cuts a short piece off */
-  const W = FIELD_W, H = 96, N = W * H, D = new Float32Array(N), seen = new Uint8Array(N), parts = [], brook = new Uint8Array(N);
-  t.setChunk = (p, above, own, below, streams) => {
+  const W = FIELD_W, H = 96, N = W * H;
+  t.setChunk = (...a) => { for (const _ of t.chunkSteps(...a)); };
+  t.chunkSteps = function* (p, above, own, below, streams) { /* (in parts: main.js builds the ground a part a frame; each run has its own working arrays, as another chunk may be done in between) */
+    const D = new Float32Array(N), seen = new Uint8Array(N), parts = [], brook = new Uint8Array(N);
     [above || own, own, below || own].forEach((m, k) => { for (let i = 0; i < W * 32; i++) D[k * W * 32 + i] = m[i] ? 0 : 1e4; });
     /* small enclosed waters (a village pond, a blue roof): left as painted */
     seen.fill(0); brook.fill(0); parts.length = 0;
@@ -157,10 +159,12 @@ export function seaField() {
         if (i > 0 && !seen[o - 1] && D[o - 1]) { seen[o - 1] = 1; q.push(o - 1); } if (i < W - 1 && !seen[o + 1] && D[o + 1]) { seen[o + 1] = 1; q.push(o + 1); }
         if (j > 0 && !seen[o - W] && D[o - W]) { seen[o - W] = 1; q.push(o - W); } if (j < H - 1 && !seen[o + W] && D[o + W]) { seen[o + W] = 1; q.push(o + W); } }
       if (!open && q.length < (streams ? 24 : 700)) for (const o of q) D[o] = 0; else if (streams) parts.push(q); }
+    yield;
     /* the distance: two sweeps, a cell 2 px wide */
-    const at = (i, j) => i < 0 || j < 0 || i >= W || j >= H ? 1e4 : D[j * W + i];
-    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const o = j * W + i; D[o] = Math.min(D[o], at(i - 1, j) + 2, at(i, j - 1) + 2, at(i - 1, j - 1) + 2.83, at(i + 1, j - 1) + 2.83); }
-    for (let j = H - 1; j >= 0; j--) for (let i = W - 1; i >= 0; i--) { const o = j * W + i; D[o] = Math.min(D[o], at(i + 1, j) + 2, at(i, j + 1) + 2, at(i + 1, j + 1) + 2.83, at(i - 1, j + 1) + 2.83); }
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const o = j * W + i; let d = D[o]; if (!d) continue; if (i && D[o - 1] + 2 < d) d = D[o - 1] + 2; if (j) { const u = o - W; if (D[u] + 2 < d) d = D[u] + 2; if (i && D[u - 1] + 2.83 < d) d = D[u - 1] + 2.83; if (i < W - 1 && D[u + 1] + 2.83 < d) d = D[u + 1] + 2.83; } D[o] = d; }
+    yield;
+    for (let j = H - 1; j >= 0; j--) for (let i = W - 1; i >= 0; i--) { const o = j * W + i; let d = D[o]; if (!d) continue; if (i < W - 1 && D[o + 1] + 2 < d) d = D[o + 1] + 2; if (j < H - 1) { const u = o + W; if (D[u] + 2 < d) d = D[u] + 2; if (i < W - 1 && D[u + 1] + 2.83 < d) d = D[u + 1] + 2.83; if (i && D[u - 1] + 2.83 < d) d = D[u - 1] + 2.83; } D[o] = d; }
+    yield;
     for (const q of parts) { let m = 0; for (const o of q) if (D[o] > m) m = D[o]; if (m < 20) for (const o of q) brook[o] = 255; } /* (at its widest under 40 px: a stream) */
     const r0 = ((-p * 32) % (FIELD_CH * 32) + FIELD_CH * 32) % (FIELD_CH * 32);
     for (let j = 0; j < 32; j++) for (let i = 0; i < W; i++) { let s = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) s += Math.min(SHORE_MAX, D[(32 + j + b) * W + Math.min(W - 1, Math.max(0, i + a))]); const o = ((r0 + j) * W + i) * 2, k = (32 + j) * W + i; data[o] = s / 9 * 2; data[o + 1] = Math.max(brook[k], i ? brook[k - 1] : 0, i < W - 1 ? brook[k + 1] : 0, brook[k - W], brook[k + W]); }

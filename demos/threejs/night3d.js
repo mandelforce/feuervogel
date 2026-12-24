@@ -105,8 +105,8 @@ const trackRows = (D, lo, hi) => { const out = []; for (let y = Math.ceil(lo / 4
 function bar(T, a, b, r, k) { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d) || 1, up = Math.abs(d[1]) / l > 0.9 ? [1, 0, 0] : [0, 1, 0]; let s = [d[1] * up[2] - d[2] * up[1], d[2] * up[0] - d[0] * up[2], d[0] * up[1] - d[1] * up[0]]; const sl = Math.hypot(...s) || 1; s = s.map(v => v / sl * r); const t = [d[1] * s[2] - d[2] * s[1], d[2] * s[0] - d[0] * s[2], d[0] * s[1] - d[1] * s[0]].map(v => v / l), P = (p, i) => { const c = [[1, 1], [-1, 1], [-1, -1], [1, -1]][i & 3]; return p.map((v, q) => v + s[q] * c[0] + t[q] * c[1]); }; for (let i = 0; i < 4; i++) T.quad(P(a, i), P(a, i + 1), P(b, i + 1), P(b, i), mul(k, [1.3, 0.9, 0.7, 1][i])); }
 
 /* what grows: coast3d.js's trees and hedges; on the heath its own thickets, the same after every round */
-export function nightTrees(plan, D, o) {
-  const R = coastTrees(plan, D, o), lo = o.row0 - 64; if (o.row0 > D.L) { const f = y => y > D.y1 ? D.y1 - NLOOP + (y - D.y1) % NLOOP : y, a = f(lo), shift = lo - a, wild = D.wild.filter(q => q.y >= a && q.y < a + 64 || q.y + NLOOP >= a && q.y + NLOOP < a + 64 && a + 64 > D.y1); for (const q of wild) { const y = q.y + shift + (q.y < a ? NLOOP : 0); if (!o.here(y)) continue; R.tree(h2(q.x | 0, q.y | 0, 7) < 0.6 ? 'pine' : 'beech', q.x, y, q.r); } } return R;
+export function* nightTrees(plan, D, o) {
+  const R = yield* coastTrees(plan, D, o), lo = o.row0 - 64; if (o.row0 > D.L) { const f = y => y > D.y1 ? D.y1 - NLOOP + (y - D.y1) % NLOOP : y, a = f(lo), shift = lo - a, wild = D.wild.filter(q => q.y >= a && q.y < a + 64 || q.y + NLOOP >= a && q.y + NLOOP < a + 64 && a + 64 > D.y1); for (const q of wild) { const y = q.y + shift + (q.y < a ? NLOOP : 0); if (!o.here(y)) continue; R.tree(h2(q.x | 0, q.y | 0, 7) < 0.6 ? 'pine' : 'beech', q.x, y, q.r); } } return R;
 }
 
 /* ================= the lamps themselves: a small bright disc facing up with a soft halo, a chunk's in one mesh */
