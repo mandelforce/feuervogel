@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 const rq = createRequire(import.meta.url), CG = rq('../tools/citygen.js'), SC = rq('../tools/sortie-compose.js'), K = CG.K, read = f => fs.readFileSync(new URL('../demos/threejs/' + f, import.meta.url), 'utf8'), url = s => 'data:text/javascript,' + encodeURIComponent(s);
-const LF = url(read('landform.js')), { TOP, LEAN } = await import(LF), PL = await import(url(read('place.js').replace("'./landform.js'", JSON.stringify(LF))));
+const LF = url(read('landform.js')), { TOP, LEAN } = await import(LF), PL = await import(url(read('place.js').replace("'./landform.js'", JSON.stringify(LF)).replace("'./bases.js'", JSON.stringify(url(read('bases.js'))))));
 const WIDE = { W: 448, railMargin: 80 }, SEGS = CG.PRESETS.sandSea.segs; let c = 0; const CAMP = { level: 2, segs: SEGS.map(g => { const q = { ...g, start: c }; c += g.n; return q; }) };
 const make = (name, S, P) => { const K0 = P.K.slice(), slots = P.slots.map(s => ({ ...s })), D = PL.shapePlace(S, P, K); return { name, S, P, K0, slots, D, F: D && PL.placeField(P, K) }; };
 const camp = seed => make('level 2, seed ' + seed, CAMP, CG.generate({ seed, preset: 'sandSea', params: { segs: SEGS.map(g => ({ ...g })), ...WIDE } }));

@@ -24,7 +24,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { makeSea, seaField, RINGS, SEA_LAYER } from './water.js';
 import { makeWakes } from './wake.js';
 import { subKit, subPose, under, underTime, createWrecks, wreckMats } from './sea3d.js';
-import { fighterKit, pfeilKit, heavyKit, bomberKit, sowerKit, tankKit as tankModel, heavyTankKit, drillingKit, buechseKit, truckKit, shipKit, HIT, hitMat } from './models.js';
+import { fighterKit, pfeilKit, heavyKit, bomberKit, sowerKit, tankKit as tankModel, heavyTankKit, alliedTankKit, drillingKit, buechseKit, truckKit, shipKit, HIT, hitMat } from './models.js';
 import { FORMS, STANDARD } from './models-ship.js';
 import { carrierKit, deckPaint, sailorGeo } from './models-big.js';
 import { leviathanKit, bigTurretKit } from './models-leviathan.js';
@@ -45,8 +45,10 @@ import { DEF_KEYS, defModel, mountKit, ftruckKit, acarKit, staffKit, motoKit, lo
 import { createHaze } from './haze.js';
 import { createLand, landGeos } from './land.js';
 import { shapePlace } from './place.js';
+import { siteHeight } from './sites.js';
 import { createCanyon, CANYON_LOOKS, STYLES } from './canyon.js';
 import { reshape } from './landform.js';
+import { createChase } from './chase3d.js';
 import { createHud } from './hud.js';
 import { createMenu, gameStyle } from './menu.js';
 import { createRecorder } from './record.js';
@@ -429,6 +431,25 @@ function buildingsGeo(list, sy0, sh) {
   g.addGroup(0, n, 0); g.addGroup(n, m, 1); g.computeVertexNormals();
   return g;
 }
+/* the new land's buildings are models (sites.js, village.js), a chunk's in a mesh of their own. The heights differ from house to house, so a packed block steps up and down */
+const isVillage = (it, wy) => !!canyon && !!(canyon.land && canyon.land.place) && canyon.over(wy);
+function chunkVillage(p) {
+  const PL = B.plan(), wy0 = -p * CH, out = []; if (!PL || !canyon) return out;
+  for (const it of [...(PL.plan.items || []), ...(PL.plan.built || [])]) { const wy = PL.planY0 - it.y0 - it.h + 1, cy = wy + it.h / 2; if (it.gone || it.t === 'gone' || !(it.w > 1 && it.h > 1) || cy < wy0 || cy >= wy0 + CH || !isVillage(it, cy)) continue; out.push({ x0: it.x0, wy0: wy, w: it.w, h: it.h, ht: siteHeight(it), y: Math.max(0.6, hAt(it.x0 + it.w / 2, cy)), it, fell: B.isDown(it) === 2, hurt: B.isDown(it) === 1, gun: (PL.plan.slots || []).some(s => s.on === 'roof' && s.x > it.x0 && s.x < it.x0 + it.w && s.y > it.y0 && s.y < it.y0 + it.h) }); }
+  return out;
+}
+/* the houses the plan has burning: small flames low between the walls and thin smoke; a house that just fell smokes for a while */
+let villageGf = 0;
+/* a gun on a roof: how high the roof is */
+function roofGun(x, wy) { for (const k of [0, 1, -1]) { const rec = chunks.get(-Math.floor(wy / CH) + k); if (rec && rec.village) for (const b of rec.village.list) if (b.gun && !b.fell && x > b.x0 && x < b.x0 + b.w && wy > b.wy0 && wy < b.wy0 + b.h) return b.y + b.ht; } return 0; }
+function villageFires() {
+  const gf = info.gf; if (gf === villageGf || gf % 4) return; villageGf = gf;
+  const PL = B.plan(); if (canyon && canyon.land && canyon.land.place && PL) for (const f of PL.plan.fires || []) if (f.item < 0) { const wy = PL.planY0 - f.y, sy = wy + info.scroll; if (sy < -50 || sy > view.H + 20) continue; const x = X3(f.x) + rnd(-2, 2), y = hAt(f.x, wy) + 1.5, z = wy + rnd(-2, 2); fire.add({ x, y, z, vx: rnd(-0.03, 0.03), vy: rnd(0.1, 0.24), vz: rnd(-0.05, 0), life: rnd(18, 32), s0: rnd(3.5, 6), s1: 1, c: fireCol, drag: 0.98 }); if (gf % 12 === 0) smoke.add({ x, y: y + 5, z, vx: rnd(0.05, 0.16), vy: rnd(0.14, 0.26), vz: rnd(-0.06, 0.02), life: rnd(80, 120), s0: 5, s1: rnd(16, 26), c: villageSmoke, drag: 0.99 }); }
+  for (const rec of chunks.values()) if (rec.village) for (const b of rec.village.list) { const lit = b.it.fire && !b.fell || b.it.burn && !b.fell || b.lit > gf, sy = b.wy0 + info.scroll; if (!lit && !(b.till > gf) || sy < -50 || sy > view.H + 20) continue;
+    const x = X3(b.x0 + b.w * rnd(0.3, 0.7)), z = b.wy0 + b.h * rnd(0.3, 0.7); if (lit) fire.add({ x, y: b.y + 2, z, vx: rnd(-0.03, 0.03), vy: rnd(0.08, 0.2), vz: rnd(-0.05, 0), life: rnd(16, 28), s0: rnd(3, 5.5), s1: 1, c: fireCol, drag: 0.98 });
+    if (gf % 12 === 0) smoke.add({ x, y: b.y + 6, z, vx: rnd(0.05, 0.16), vy: rnd(0.12, 0.24), vz: rnd(-0.06, 0.02), life: rnd(70, 110), s0: 4, s1: rnd(14, 22), c: villageSmoke, drag: 0.99 }); }
+}
+const villageSmoke = f => [0.2, 0.175, 0.155, 0.34 * (1 - f) * Math.min(1, f * 5)];
 /* the buildings whose middle is in chunk p: the plan's (in plan chunks) and the older ground's houses */
 function chunkBuildings(p, px) {
   const wy0 = -p * CH, out = [], ci = B.chunkInfo(p);
@@ -438,6 +459,7 @@ function chunkBuildings(p, px) {
     if (PL) for (const it of PL.plan.items || []) {
       if (it.t === 'gone' || it.gone || !(it.w > 1 && it.h > 1)) continue;
       const wy = PL.planY0 - it.y0 - it.h + 1, cy = wy + it.h / 2; if (cy < wy0 || cy >= wy0 + CH) continue;
+      if (isVillage(it, cy)) continue;
       let ht = (BH[it.t] || 6) * (0.85 + (((it.seed | 0) * 37) % 10) / 30);
       if (it.t === 'church' && it.part === 'tower') ht = 18;
       if (it.t === 'block' || it.t === 'civic') ht += Math.min(it.w, it.h) * 0.15;
@@ -454,7 +476,7 @@ function chunkBuildings(p, px) {
 /* level 1's countryside (land.js): trees, hedges, deco, hills, and what the fight leaves on the ground */
 const land = createLand({ W, CH, hash, vnoise, clamp, rnd, hAt, smoke, wall: M.wall, tree: M.tree, chunks, root: () => playRoot, B: () => B, K: () => KK, gf: () => info ? info.gf : 0 });
 /* the new landscape (?land=) */
-const canyon = opt.land ? createCanyon({ W, XPAD, CH, clamp, wall: M.canyon, K: () => KK }, opt.land === 'journey' ? 'red' : opt.land, opt.style) : null;
+const canyon = opt.land ? createCanyon({ W, XPAD, CH, clamp, wall: M.canyon, K: () => KK || B.K(), hAt, chunks: () => chunks }, opt.land === 'journey' ? 'red' : opt.land, opt.style) : null;
 /* trees: the chunk's own list of the trees it painted, and more where it shows wood with no tree listed (level 1's: land.js) */
 function treesMesh(p, px, c) {
   const wy0 = -p * CH, list = [], occ = new Set(), key = (x, y) => (x >> 3) + ',' + (y >> 3);
@@ -483,6 +505,23 @@ function treesMesh(p, px, c) {
   return grp;
 }
 /* one chunk's ground, built in parts (yield), so that in play no frame has to take all of it */
+/* the game's painted ground where it still shows on the new land (streets, quays, the beach): its pixels are smoothed away and its edges kept. Every point takes the mean of the calmest of the four squares it is a corner of
+   (a Kuwahara filter); only where paint shows */
+function soften(cv, p) {
+  const R = 3, x2 = cv.getContext('2d'), F = canyon.field, PL = B.plan(); if (!F || !PL) return;
+  const st = document.createElement('canvas'); st.width = W; st.height = CH + 2 * R; const g = st.getContext('2d', { willReadFrequently: true }), up = B.chunk(p + 1), dn = B.chunk(p - 1);
+  if (up) g.drawImage(up, 0, CH - R, W, R, 0, 0, W, R); else g.drawImage(cv, 0, 0, W, 1, 0, 0, W, R);
+  if (dn) g.drawImage(dn, 0, 0, W, R, 0, CH + R, W, R); else g.drawImage(cv, 0, CH - 1, W, 1, 0, CH + R, W, R);
+  g.drawImage(cv, 0, R);
+  const s = g.getImageData(0, 0, W, CH + 2 * R).data, out = x2.getImageData(0, 0, W, CH), d = out.data, row = y => { const j = Math.floor((PL.planY0 + p * CH - y - F.y0) / 2); return j < 0 ? -1 : Math.min(j, F.h - 1) * F.w; }; let any = false; /* (before the field begins: the open sea, all paint) */
+  for (let y = 0; y < CH; y++) { const j = row(y); for (let x = 0; x < W; x++) {
+    if (j >= 0 && F.paint[j + (x >> 1)] <= 0.02) continue; any = true; let best = 1e9, a = 0, b = 0, c = 0;
+    for (let q = 0; q < 4; q++) { const X0 = x + (q & 1 ? 0 : -R), Y0 = y + R + (q & 2 ? 0 : -R); let n = 0, r1 = 0, g1 = 0, b1 = 0, v = 0;
+      for (let v1 = Y0; v1 <= Y0 + R; v1++) for (let u = X0; u <= X0 + R; u++) { const o = (v1 * W + (u < 0 ? 0 : u >= W ? W - 1 : u)) * 4, l = s[o] + s[o + 1] + s[o + 2]; r1 += s[o]; g1 += s[o + 1]; b1 += s[o + 2]; v += l * l; n++; }
+      const m = r1 + g1 + b1, e = v - m * m / n; if (e < best) { best = e; a = r1 / n; b = g1 / n; c = b1 / n; } }
+    const o = (y * W + x) * 4; d[o] = a; d[o + 1] = b; d[o + 2] = c; } }
+  if (any) x2.putImageData(out, 0, 0);
+}
 function* chunkSteps(p) {
   const c = B.chunk(p); if (!c) return false; lagRec.note('ground ' + p);
   const cv = copyChunk(c), px = cv.getContext('2d').getImageData(0, 0, W, CH).data;
@@ -491,13 +530,14 @@ function* chunkSteps(p) {
   const above = B.chunk(p + 1); if (above && !raw.has(p + 1)) raw.set(p + 1, rawHeights(p + 1, copyChunk(above).getContext('2d').getImageData(0, 0, W, CH).data));
   if (curLevel === 1) { const a = raw.get(p + 1), b = raw.get(p - 1); const ci = B.chunkInfo(p); shoreField.setChunk(p, a && a.land, raw.get(p).land, b && b.land, !(ci && ci.plan)); }
   yield;
-  let h = chunkHeights(p); const tex = chunkTex(cv), newLand = canyon && canyon.chunkIn(p), old = h; if (newLand) h = canyon.heights(p, old, GW);
+  const newLand = canyon && canyon.chunkIn(p), soft = !!(canyon && canyon.land && canyon.land.place && B.chunkInfo(p) && B.chunkInfo(p).plan); if (soft) { soften(cv, p); yield; }
+  let h = chunkHeights(p); const tex = chunkTex(cv), old = h; if (soft) tex.magFilter = THREE.LinearFilter; if (newLand) h = canyon.heights(p, old, GW);
   yield;
   const mat = newLand ? canyon.groundMat(tex) : new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92, metalness: 0 });
   if (lvNight) { mat.emissiveMap = tex; mat.emissive = new THREE.Color(1, 1, 1); mat.emissiveIntensity = 0.75; }
   if (curLevel === 4) castleHole(mat);
   const grp = new THREE.Group(), ter = new THREE.Mesh(newLand ? canyon.groundGeo(p, old, GW) : terrainGeo(p, h), mat); ter.receiveShadow = true; ter.castShadow = !!newLand; grp.add(ter);
-  const rec = { grp, ter, tex, cv, rv, h, mat, extra: [] }; if (!newLand) seaBed(rec);
+  const rec = { soft, grp, ter, tex, cv, rv, h, old, mat, extra: [] }; if (!newLand) seaBed(rec);
   yield;
   if (curLevel === 1 || newLand) chunks.set(p, rec); /* (its heights known from here on: its buildings and plants stand on them) */
   const bl = chunkBuildings(p, px);
@@ -513,6 +553,7 @@ function* chunkSteps(p) {
     }
   }
   yield;
+  if (newLand) { const L = chunkVillage(p); if (L.length) { const m = new THREE.Mesh(canyon.buildings(L), M.canyon); m.castShadow = m.receiveShadow = true; grp.add(m); rec.village = { m, list: L }; yield; } }
   if (curLevel === 1) { const w = land.build(p, px, c, rec); while (!w.next().done) yield; }
   else if (newLand) canyon.props(p, rec);
   else { const tr = treesMesh(p, px, c); if (tr) { grp.add(tr); rec.trees = tr; } }
@@ -546,11 +587,17 @@ function keepChunks(budget) {
   for (let k = lo; k <= hi; k++) {
     const rec = chunks.get(k), c = B.chunk(k);
     if (!rec) { if (budget > 0 && c && B.chunk(k + 1) && buildChunk(k)) budget--; continue; }
-    if (c && (c._rv | 0) !== rec.rv) { rec.rv = c._rv | 0; rec.cv.getContext('2d').drawImage(c, 0, 0); rec.tex.needsUpdate = true; }
+    if (c && (c._rv | 0) !== rec.rv) { rec.rv = c._rv | 0; rec.cv.getContext('2d').drawImage(c, 0, 0); if (rec.soft) soften(rec.cv, k); rec.tex.needsUpdate = true; }
   }
 }
+/* a building of the new land that was shot down, or half (bridge.js, WORKS): its chunk's houses are built anew; what burns goes on burning (villageFires) */
+function razed(e) { for (const rec of chunks.values()) { const b = rec.village && rec.village.list.find(q => q.it === e.it); if (!b) continue; const X = X3(e.x), n = Math.min(30, 8 + b.w * b.h / 40); if (e.k === 'raze') { b.fell = true; b.till = info.gf + (e.fuel ? 2400 : 900); b.lit = e.fuel ? info.gf + 1500 : 0; } else { b.hurt = true; b.till = info.gf + 2400; }
+  for (let i = 0; i < (e.k === 'raze' ? n : 7); i++) { const u = X + rnd(-0.5, 0.5) * b.w, v = e.wy + rnd(-0.5, 0.5) * b.h; smoke.add({ x: u, y: b.y + rnd(1, b.ht * 0.6), z: v, vx: rnd(-0.5, 0.5), vy: rnd(0.1, 0.5), vz: rnd(-0.5, 0.5), life: rnd(40, 80), s0: rnd(4, 8), s1: rnd(12, 22), c: villageDust, drag: 0.95 }); } rec.village.stale = true; return; } }
+const villageDust = f => [0.62, 0.52, 0.38, 0.4 * (1 - f)];
+/* the houses of a chunk drawn anew after a hit: one chunk a frame, the nearest to the ship's row first */
+function villageAnew() { for (const rec of chunks.values()) if (rec.village && rec.village.stale) { rec.village.stale = false; rec.village.m.geometry.dispose(); rec.village.m.geometry = canyon.buildings(rec.village.list); return; } }
 /* the game's ground damage: buildings in the blast fall, trees there burn away */
-function groundDamage(x, wy, r) {
+function groundDamage(x, wy, r, bare) { /* (bare: no small crater on the spot) */
   const l1 = curLevel === 1; let fell = false;
   for (const [p, rec] of chunks) {
     if (Math.abs(-p * CH + CH / 2 - wy) > CH + r) continue;
@@ -563,6 +610,10 @@ function groundDamage(x, wy, r) {
         if (g) { rec.bld.geometry = g; rec.bld.userData.list = keep; } else { rec.grp.remove(rec.bld); rec.bld = null; }
       }
     }
+    if (rec.village) { /* a house of the village falls to a heap and stays there */
+      const hit = rec.village.list.filter(b => !b.fell && b.it.dmg !== 4 && Math.hypot(Math.max(0, Math.abs(b.x0 + b.w / 2 - x) - b.w / 2), Math.max(0, Math.abs(b.wy0 + b.h / 2 - wy) - b.h / 2)) < r * 0.7);
+      if (hit.length) { for (const b of hit) { b.fell = true; b.till = info.gf + 900; explodeAt(b.x0 + b.w / 2, b.wy0 + b.h / 2, b.y + 4, 10, true); } fell = true; rec.village.stale = true; }
+    }
     if (rec.trees && !l1) for (const m of rec.trees.children) {
       const L = m.userData.trees, z = new THREE.Matrix4().makeScale(0, 0, 0); let ch = false;
       L.forEach((t, i) => { if (!t.gone && Math.hypot(t.x - x, t.y - wy) < r + 5) { t.gone = true; ch = true; m.setMatrixAt(i, z); } });
@@ -570,7 +621,7 @@ function groundDamage(x, wy, r) {
     }
   }
   if (l1) land.burn(x, wy, r, fell);
-  else if (canyon && canyon.over(wy)) { for (const rec of chunks.values()) canyon.burn(rec, x, wy, r); if (!fell) land.crater(x, wy, r); }
+  else if (canyon && canyon.over(wy)) { for (const rec of chunks.values()) canyon.burn(rec, x, wy, r); if (!fell && !bare && !chase.craters.some(o => Math.hypot(o.x - x, o.wy - wy) < o.r + 6)) land.crater(x, wy, r); }
 }
 
 /* ================= the camera rig: a tilted view of the game's screen; its bottom edge shows the screen's 224 px, its bottom row is the screen's */
@@ -1215,6 +1266,10 @@ function warFrame() {
   } else allyY.clear();
   troopSend(ally3); tracer3.visible = tracer3.count > 0; if (tracer3.visible) tracer3.instanceMatrix.needsUpdate = true;
 }
+/* level 2's hunt (bridge.js, CHASE) drawn: chase3d.js */
+/* a chunk's ground was dug up: what fell there lies on the new ground */
+function settle(p) { const rec = chunks.get(p); if (!rec || !rec.village) return; let ch = false; for (const b of rec.village.list) if (b.fell) { const y = Math.max(0.6, hAt(b.x0 + b.w / 2, b.wy0 + b.h / 2)); if (Math.abs(y - b.y) > 0.5) { b.y = y; ch = true; } } if (ch) { rec.village.m.geometry.dispose(); rec.village.m.geometry = canyon.buildings(rec.village.list); } }
+const chase = createChase({ settle, B: () => B, info: () => info, hAt, X3, FLY, W, smoke, fire, flash, explodeAt, groundDamage, splashAt, tankFrame, canyon, chunks, GW, renderer, root: () => playRoot, colossus, colossusGuns, fortDrive, tracerGeo });
 const hoseCol = f => [0.75, 0.88, 1, 0.6 * (1 - f)];
 /* the Talons, the player's escort drones (models-talon.js). Each flies where the game has it (it is what stops the shots there), but just above the wing, along whose roll it moves, so that the two never touch;
    it is lifted straight toward the eye, so it is still seen where the game has it. A new one swoops down from above and docks in a ring of sparks. One to pick up turns in the air */
@@ -1457,7 +1512,7 @@ function planesSweep(seen) { for (const [id, o] of planes) if (!seen.has(id)) {
 const tankKit = new KitMap('tank'), tanks = new Map();
 const stubGeo = new THREE.CylinderGeometry(2.2, 2.6, 1.2, 10), stubMat = new THREE.MeshStandardMaterial({ color: 0x1c1a18, roughness: 0.9 });
 const gunMat = new THREE.MeshStandardMaterial({ color: 0x3a3a3c, roughness: 0.55, metalness: 0.45 });
-const TANKS = { tank: tankModel, htank: heavyTankKit, drillG: () => drillingKit(false), drillS: () => drillingKit(true), buechseD: () => buechseKit(false), buechseN: () => buechseKit(true) };
+const TANKS = { tank: tankModel, htank: heavyTankKit, drillG: () => drillingKit(false), drillS: () => drillingKit(true), buechseD: () => buechseKit(false), buechseN: () => buechseKit(true), ally: () => alliedTankKit(false), allyD: () => alliedTankKit(true) };
 function tankKitFor(key) { /* (built by hand: models.js) */
   if (!tankKit.has(key)) tankKit.set(key, TANKS[key] ? TANKS[key]() : null);
   return tankKit.get(key);
@@ -1760,6 +1815,7 @@ function defFrame(e) {
   const cs = castleSpot(e); if (cs) { o.grp.position.set(X3(e.x), hAt(e.x, e.wy + cs[0]) - 0.2, e.wy + cs[0]); o.grp.scale.setScalar(cs[1]); }
   else if (castle3 && castleAt(e.x, e.wy) !== null) o.grp.position.set(X3(e.x), hAt(e.x, e.wy) - 0.2, e.wy);
   else o.grp.position.set(X3(e.x), (g(0, 0) * 2 + g(r, r) + g(-r, r) + g(r, -r) + g(-r, -r)) / 6 - 0.2, e.wy);
+  if (canyon) { const h = roofGun(e.x, e.wy); if (h) o.grp.position.y = h; }
   /* the guns: turned to the game's aim (a south-pointing model turned by PI/2 - a), back by the recoil */
   o.guns.forEach((q, i) => {
     const a = e.def === 'aatower' && e.gas ? (e.gas[i] === undefined ? Math.PI / 2 : e.gas[i]) : e.ga, rc = Array.isArray(e.rc) ? e.rc[i] || 0 : e.rc || 0;
@@ -1874,7 +1930,7 @@ function startLevel(n) {
   opt.level = n; opt.paused = false; menu.close(true); hud.reset();
   loadEl.style.display = 'flex'; loadText.textContent = 'BUILDING LEVEL ' + n;
   /* a frame for the message first: building a level's ground holds the page for a moment */
-  setTimeout(() => requestAnimationFrame(() => setTimeout(() => { B.god = opt.god; if (canyon) B.reshape = (S, P, K) => opt.land === 'valley' ? shapePlace(S, P, K) : reshape(S, P, K, opt.land === 'journey'); if (opt.daily) { n = B.daily(opt.daily, opt.kit); opt.level = n; opt.daily = null; } else B.start(n, opt.loop); if (opt.at) { B.jump(opt.at); opt.at = 0; } onLevel(); keepChunks(99);
+  setTimeout(() => requestAnimationFrame(() => setTimeout(() => { B.god = opt.god; if (canyon) B.reshape = (S, P, K) => opt.land === 'valley' ? shapePlace(S, P, K) : reshape(S, P, K, opt.land === 'journey'); B.land3 = opt.land === 'valley'; if (opt.daily) { n = B.daily(opt.daily, opt.kit); opt.level = n; opt.daily = null; } else B.start(n, opt.loop); if (opt.at) { B.jump(opt.at); opt.at = 0; } onLevel(); keepChunks(99);
     /* (the game's sprites first: a model is made from them, once) */
     const t0 = performance.now(), go = () => { if (opt.level !== n) return; const ok = B.artReady(); if (!ok && performance.now() - t0 < 5000) { setTimeout(go, 20); return; } if (ok) warmUp(); loadEl.style.display = 'none'; }; go(); }, 0)), 30);
 }
@@ -1911,7 +1967,7 @@ function onLevel() {
   info = B.info(); curLevel = info.level; lastScroll = info.scroll; opt.level = curLevel || opt.level;
   if (!KH) { KK = B.K(); KH = kindHeights(KK); }
   sea.wind = 0; sea.rings.length = 0; auto.t = auto.n = 0; auto.wait = 2.5; /* (a level's first moments are slow on any device: they do not count) */
-  setLook(info.night); view.H = info.H; solveRig(); resetGround(); if (canyon) canyon.start(B.plan()); if (curLevel === 1 || (canyon && canyon.land)) land.reset(); wreck3.clear();
+  setLook(info.night); view.H = info.H; solveRig(); resetGround(); if (canyon) canyon.start(B.plan()); if (curLevel === 1 || (canyon && canyon.land)) land.reset(); chase.reset(); wreck3.clear();
   rs = 1989 + curLevel * 77;
 }
 function readEvents() {
@@ -1919,7 +1975,10 @@ function readEvents() {
   let budget = 14;
   for (const e of ev) {
     if (e.k === 'boom') { if (budget-- <= 0) continue; const g = e.layer === 'g'; explodeAt(e.x, e.wy, g ? Math.max(0.5, hAt(e.x, e.wy)) + 3 : FLY, e.size, g); }
-    else if (e.k === 'dmg') groundDamage(e.x, e.wy, e.r);
+    else if (e.k === 'dmg') groundDamage(e.x, e.wy, e.r, e.bare);
+    else if (e.k === 'raze' || e.k === 'hurt') razed(e);
+    else if (e.k === 'chip') { const y = Math.max(0.6, hAt(e.x, e.wy)) + siteHeight(e.it) * 0.6; fire.add({ x: X3(e.x), y, z: e.wy, vx: rnd(-0.3, 0.3), vy: rnd(0.2, 0.6), vz: rnd(-0.3, 0.3), life: rnd(5, 9), s0: rnd(3, 5), s1: 1, c: fireCol, drag: 0.9 }); smoke.add({ x: X3(e.x), y, z: e.wy, vx: rnd(-0.3, 0.3), vy: rnd(0.2, 0.5), vz: rnd(-0.2, 0.2), life: rnd(18, 34), s0: 2, s1: rnd(5, 9), c: villageDust, drag: 0.94 }); }
+    else if (e.k === 'shell' || e.k === 'gun' || e.k === 'breach') chase.event(e);
     else if (e.k === 'nova') nova(e.x, e.wy, e.shots);
     else if (e.k === 'splash') splashAt(e.x, e.wy, e.size);
     else if (e.k === 'sink') boatSink(e.id);
@@ -1987,7 +2046,7 @@ function step() {
   over = info.state === 'over'; ending = false;
   if (info.level !== curLevel || info.scroll < lastScroll - 50) onLevel();
   const dz = -(info.scroll - lastScroll); lastScroll = info.scroll;
-  readEvents();
+  readEvents(); villageAnew();
   sea.wind = clamp(sea.wind + (boss3 && !boss3.sink && !boss3.e.dying ? 1 : -1) / 600, 0, 1); /* (the breeze freshens over 10 s when the Iron Leviathan comes, not for the Shadow Wing, and falls again once it is beaten) */
   if (curLevel === 1) land.step(info.scroll, view.H);
   stormFrame();
@@ -2037,7 +2096,7 @@ function draw() {
   view.camX = lerp(view.camX, info.cam + 112, 0.3);
   placeCam(X3(view.camX), (H - sc) - rig.b, rig.D); novaFrame();
   const cx = X3(view.camX), cz = -sc + H * 0.45;
-  sun.target.position.set(cx, 0, cz); { const k = canyon ? canyon.light(cz, sun, hemi, DAY) : 0, [a, b, d] = canyon ? canyon.sunAt(k) : [-260, 420, -220]; sun.position.set(cx + a, b, cz + d); if (canyon) water.visible = !canyon.gorgeIn(-sc - 160, -sc + H + 60); if (canyon && canyon.land) { canyon.uT.value = info.gf / 60; for (const c of chunks.values()) if (c.span) c.span.visible = !B.spanDown(0); } } sun.castShadow = opt.shadows;
+  sun.target.position.set(cx, 0, cz); { const k = canyon ? canyon.light(cz, sun, hemi, DAY) : 0, [a, b, d] = canyon ? canyon.sunAt(k) : [-260, 420, -220]; sun.position.set(cx + a, b, cz + d); if (canyon) water.visible = !canyon.gorgeIn(-sc - 160, -sc + H + 60) && !chase.craters.length;  if (canyon && canyon.land) { canyon.uT.value = info.gf / 60; for (const c of chunks.values()) if (c.span) c.span.visible = !B.spanDown(0); } } sun.castShadow = opt.shadows;
   scene.fog.near = rig.D + 120; scene.fog.far = rig.D + 1100;
   water.position.set(cx, 0, cz); if (!northOn()) water.material.normalMap.offset.set(info.gf * 0.0006, info.gf * 0.0011 + sc / 240);
   /* the game's art: enemies and bosses into the atlas, shots and bullets into the overlay */
@@ -2103,6 +2162,7 @@ function draw() {
   lagRec.mark('models');
   if (cards.size) for (const e of list) if (cards.has(e.id)) sendSlot(e.sx, e.sy, e.s);
   lagRec.mark('send');
+  chase.frame(seen); villageFires();
   cvGunsSweep(seen);
   planesSweep(seen); tanksSweep(seen); trainsSweep(seen); boatsSweep(seen); defsSweep(seen); rvsSweep(seen); wrecksFrame();
   if (boss3 && !bossE) { boss3.sink = Math.max(boss3.sink, 0.01); boss3.grp.position.y -= 0.05; if (boss3.grp.position.y < -14) { playRoot.remove(boss3.grp); boss3 = null; } }
@@ -2267,4 +2327,4 @@ else requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { chargeU, chargeDim, halo, seenAt, targetY, heart, camera, tanks, defs, boats, trains, rvs, groundWork, land, canyon, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smalls, talons, talonItems, get troop3() { return troop3; }, get shots3() { return shots3; }, ov, BLOOM, get ally3() { return ally3; }, get tracer3() { return tracer3; }, troopMen, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
+window.__fv3 = { groundDamage, chargeU, chargeDim, halo, seenAt, targetY, heart, camera, tanks, defs, boats, trains, rvs, groundWork, land, canyon, chase, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smalls, talons, talonItems, get troop3() { return troop3; }, get shots3() { return shots3; }, ov, BLOOM, get ally3() { return ally3; }, get tracer3() { return tracer3; }, troopMen, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };

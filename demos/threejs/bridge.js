@@ -44,7 +44,7 @@ firing = function (p = player) { const cd = p.cd, r = realFiring.apply(this, arg
 const realBoom = boom;
 boom = function (x, y, size, layer = 'a') { B.events.push({ k: 'boom', x, wy: y - world.scroll, size: size || 8, layer }); return realBoom.apply(this, arguments); };
 const realWD = worldDamage;
-worldDamage = function (wx, wy, r) { B.events.push({ k: 'dmg', x: wx, wy, r }); return realWD.apply(this, arguments); };
+worldDamage = function (wx, wy, r) { B.events.push({ k: 'dmg', x: wx, wy, r }); worksBlast(wx, wy, r); return realWD.apply(this, arguments); };
 const realSplash = splash;
 splash = function (x, y, size) { B.events.push({ k: 'splash', x, wy: y - world.scroll, size: size || 8 }); return realSplash.apply(this, arguments); };
 /* is the ground at (x, wy) water (a plane shot down there splashes, as the game decides it) */
@@ -58,19 +58,19 @@ B.keys = keys;
 B.artReady = () => ENIG_ART.on;
 B.start = (level, loops) => { /* (loops: 1 for the Campaign's second loop, with The Moth) */
   if (app.booting) finishBoot();
-  warOff(); settings.diff = 1; VF.level = level; vfSetup(); startEnigma(level, false, loops || 0);
+  warOff(); chaseOff(); settings.diff = 1; VF.level = level; vfSetup(); startEnigma(level, false, loops || 0);
   acc = -1e15; app.paused = false; B.events.length = 0;
 };
 /* a Daily Sortie (?daily=2026-12-24&kit=desert): the composer's own sortie of that date, in the wide world */
 B.daily = (date, kit) => {
   if (app.booting) finishBoot();
-  warOff(); settings.diff = 1; const C = SortieCompose.composeDaily(date, kit || undefined); VF.level = C.level; vfSetup(); startComposed(C);
+  warOff(); chaseOff(); settings.diff = 1; const C = SortieCompose.composeDaily(date, kit || undefined); VF.level = C.level; vfSetup(); startComposed(C);
   acc = -1e15; app.paused = false; B.events.length = 0; return C.level;
 };
 B.step = () => {
   if (app.state !== 'play' && app.state !== 'over') return app.state;
   if (app.paused) { app.paused = false; app.blurPaused = false; }
-  update(); landGuns(); if (B.auto) { huntTick(); diveTick(); sailTick(); } warTick(); trafficTick(); acc = -1e15;
+  update(); landGuns(); if (B.auto) { huntTick(); diveTick(); sailTick(); } warTick(); chaseTick(); worksTick(); trafficTick(); acc = -1e15;
   return app.state;
 };
 /* Enter, a click or a tap while the game waits for one: the results, the congratulations, the continue countdown, game over. False: it was not waiting */
@@ -96,7 +96,7 @@ B.K = () => CityGen.K;
 { const build = sortiePlanBuild; sortiePlanBuild = S => { const P = build(S); if (P && B.reshape) B.reshape(S, P, CityGen.K); return P; }; }
 /* on to a place along the level (the scroll in px), as the game's own bossJump does it: for a trial flight (?at=) and the tests */
 B.jump = sc => {
-  world.enemies.length = 0; world.ebul.length = 0; world.carrier = null; world.scroll = sc; world.chunks = new Map(); world.chunkInfo = new Map(); world.chunkJobs = []; world.genP = -Math.floor((-sc + H) / CH) - 2;
+  world.enemies.length = 0; world.ebul.length = 0; world.carrier = null; world.scroll = sc; if (run.sortie && run.sortie.plan && sc > run.sortie.plan.L * 0.6) world.midDone = true; /* (past the Shadow Wing's place) */ world.chunks = new Map(); world.chunkInfo = new Map(); world.chunkJobs = []; world.genP = -Math.floor((-sc + H) / CH) - 2;
   for (let i = 0; i < 6000; i++) { ensureChunks(); if (!world.chunkJobs.length && world.genP >= Math.ceil((sc + 420) / CH)) break; }
 };
 /* the guns of the new landscape (landform.js: slots marked `land`): each stands in its pit for certain, as level 1's do (the game's planGuns), whatever the director picks */
@@ -711,6 +711,118 @@ function warTick() {
   }
 }
 B.war = () => war && ({ st: war.st, t: war.t, saved: war.saved, gun: { x: war.gun.wx, wy: war.gun.wy, dead: !!war.gun.dead, turDead: !!war.gun.turDead }, men: war.men, shots: war.shots.map(s => ({ x: s.x + s.dx * s.d * s.t / s.n, wy: s.wy + s.dy * s.d * s.t / s.n, a: s.a, end: s.t === s.n - 1 })) });
+
+/* what can be shot down on the new land (this page only, ?land=valley): the plan's works, warehouses, tanks and stations and all of bases.js: fort, halls, hangars, derricks, platforms; not the houses and holy places of
+   the people who live there, which fall to a blast alone. The ship's shots strike them where they are SEEN and fly on, so no roof shields an enemy from them. Half shot down, a building shows it; fuel and shells blow up,
+   hurt what stands near and set each other off. main.js is told by events: 'chip' (a hit), 'hurt', 'raze' */
+const WORKS = { hp: 8, per: 15, most: 70, beam: 0.9, arc: 0.35, reach: 130 };
+let works = null;
+function worksAll() {
+  const S = run.sortie, P = S && S.plan; if (!P || !P.land3 || !B.land3) return works = null; if (works && works.P === P && works.run === run) return works;
+  const list = []; for (const it of [...P.items, ...(P.built || [])]) { if (it.gone || it.t === 'gone' || !(it.w > 1 && it.h > 1) || it.dmg === 4) continue; const own = it.t === 'built', hit = own ? it.part !== 'house' : (it.t === 'works' || it.t === 'station' || it.label === 'Station') && it.dmg !== 3, hp = it.hp || Math.min(WORKS.most, WORKS.hp + it.w * it.h / WORKS.per);
+    list.push({ it, hit, x: it.x0 + it.w / 2, wy: S.planY0 - it.y0 - it.h / 2 + 1, hw: it.w / 2, hh: it.h / 2, hp, max: hp, fuel: it.fuel || (it.part === 'tank' ? 26 : 0), dead: false, half: false }); }
+  return works = { P, run, list, of: new Map(list.map(b => [b.it, b])), late: [], t: 0, lost: 0 };
+}
+B.works = () => worksAll(); B.isDown = it => { const w = worksAll(), b = w && w.of.get(it); return b ? b.dead ? 2 : b.half ? 1 : 0 : 0; };
+function worksFall(b, mine) {
+  if (b.dead) return; b.dead = true; const sc = world.scroll, y = b.wy + sc, m = Math.max(b.hw, b.hh); works.lost++; B.events.push({ k: 'raze', it: b.it, x: b.x, wy: b.wy, fuel: b.fuel }); if (b.it.part === 'fortgate' && !b.it.open && ch && !ch.open) breach('gate');
+  if (b.fuel) { boom(b.x, y, b.fuel, 'g'); feel.shake = Math.max(feel.shake, 6); for (const e of world.enemies) if (e.ground && !e.dead && !e.dying && e.type !== 'boss' && e.type !== 'bridge' && !e.war && Math.hypot(e.x - b.x, e.y - y) < b.fuel * 0.8 + (e.hw || 6)) damage(e, 14); }
+  else { const n = Math.min(5, 1 + (m / 9 | 0)); for (let i = 0; i < n; i++) boom(b.x + (n > 1 ? rnd(-0.7, 0.7) * b.hw : 0), y + (n > 1 ? rnd(-0.7, 0.7) * b.hh : 0), i ? 11 : 13, 'g'); }
+  if (mine) { const v = Math.max(1, Math.round(b.max / 10)) * 100; addScore(v); if (v >= 500) label(b.x, y - 10, '+' + v); checkExtend(); }
+}
+/* a blast on the ground (the same reach as main.js's groundDamage has): fuel it catches goes up a moment later */
+function worksBlast(x, wy, r) { const w = worksAll(); if (!w) return; for (const b of w.list) if (!b.dead && Math.abs(b.wy - wy) < b.hh + r && Math.hypot(Math.max(0, Math.abs(b.x - x) - b.hw), Math.max(0, Math.abs(b.wy - wy) - b.hh)) < r * 0.7) { if (b.fuel) w.late.push([w.t + 9, b]); else { b.dead = true; w.lost++; if (b.it.part === 'fortgate' && !b.it.open && ch && !ch.open) breach('gate'); } } }
+function worksTick() {
+  const w = worksAll(); if (!w || app.state !== 'play') return; const sc = world.scroll, p = player; w.t++; for (const q of w.late.filter(q => q[0] <= w.t)) worksFall(q[1], true); w.late = w.late.filter(q => q[0] > w.t);
+  if (!world.shots.length && !beam && !(p && p.wpn === 'A')) return; const on = []; for (const b of w.list) if (b.hit && !b.dead) { const y = b.wy + sc; if (y > 2 && y - b.hh < H) { [b.sx, b.sy] = seenG(b.x, b.wy); on.push(b); } } if (!on.length) return;
+  const strike = (b, d, x, y) => { b.hp -= d; if (w.t % 3 === 0 || d >= 1 && w.t % 2) B.events.push({ k: 'chip', x: clamp(x + b.x - b.sx, b.x - b.hw, b.x + b.hw), wy: clamp(y + b.wy - b.sy, b.wy - b.hh, b.wy + b.hh), it: b.it }); if (b.hp <= 0) worksFall(b, true); else if (!b.half && b.max >= 20 && b.hp < b.max / 2) { b.half = true; B.events.push({ k: 'hurt', it: b.it, x: b.x, wy: b.wy }); } };
+  for (const s of world.shots) { if (s.dead || s.y < 4) continue; for (const b of on) if (!b.dead && Math.abs(s.x - b.sx) < b.hw + (s.w || 3) / 2 && Math.abs(s.y - b.sy) < b.hh + (s.h || 6) / 2) { const got = s.fw || (s.fw = new Set()); if (got.has(b)) continue; got.add(b); strike(b, s.dmg || 1, s.x, s.y); } }
+  if (p && !p.dead) { if (beam) for (const b of on) if (!b.dead && b.sy < p.y && Math.abs(b.sx - p.x) < b.hw + beam.w / 2) strike(b, WORKS.beam * (0.5 + beam.pw || 1), p.x, b.sy);
+    if (p.wpn === 'A' && gf - firedAt < 12) { const t = on.filter(b => !b.dead && b.sy < p.y - 6 && p.y - b.sy - b.hh < WORKS.reach && Math.abs(b.sx - p.x) < b.hw + 12).sort((a, b) => b.sy - a.sy)[0]; if (t) strike(t, WORKS.arc * (p.lv || 1), p.x, t.sy); } }
+}
+
+/* the hunt (this page only, level 2 on the new land, ?land=valley): the Sand Colossus is after the ship and can be used against its own side. In the last third, between the gorge and the fort on its crest: Allied tanks
+   stand before the fort's gate, two heavy machine guns hold them there. Out of sight the Colossus shells the ship: a ring follows it (seek), locks (lock) and there the shell comes down; the first one falls beside, for
+   show. Then it charges itself, once, from one side of the map to the other, along the row where the ship was. Both kill the ship, and both break whatever is there: guns, tanks, the fort, and Allied tanks too. The fort's
+   gate is shut: broken in by a shell or the charge, shot down, or opened once its two guns are silent, it lets the tanks drive on through, CHASE.pay each. Never a shell and the charge at once; no waves set out while either is on its way. Getting out late pays (near).
+   The land goes on scrolling under the ship: the lane is laid `lead` px ahead of it, so that it is over the ship when the Colossus gets there.
+   Where things on the ground are SEEN from the flying height counts, as for the shots (AIM in main.js). B.land3: the page has the land for it */
+const CHASE = { level: 2, tanks: 6, gap: 32, r: 30, crater: 27, seek: 50, lock: 64, rest: 130, first: 70, most: 7, warn: 110, aim: 60, lead: 38, v: 2.7, hl: 56, hw: 48, gun: 150, pay: 500, near: [500, 1000], fort: 3000 };
+let ch = null, chDone = false;
+const chaseOff = () => { ch = null; chDone = false; };
+const seenG = (x, wy) => window.fvSeen({ ground: true, type: 'spot' }, x, wy + world.scroll);
+const underShip = (x, y) => { let gx = x, gy = y; for (let i = 0; i < 4; i++) { const s = seenG(gx, gy - world.scroll); gx += x - s[0]; gy += y - s[1]; } return [clamp(gx, 4, W - 4), gy - world.scroll]; };
+function chaseStart() {
+  const S = run.sortie, F = S.plan.fort, box = { x: F.x, wy: S.planY0 - F.y, w: F.w / 2 + 4, h: F.h / 2 + 4 }, gate = box.wy + box.h, tail = gate + 40 + (CHASE.tanks - 1) * CHASE.gap;
+  if (tail + world.scroll < -70) return; chDone = true; if (tail + world.scroll > 0 || world.enc || world.enemies.some(e => e.type === 'boss' || e.type === 'wing')) { chDone = tail + world.scroll > 0; return; }
+  const gun = sd => { const x = roadX(gate) + sd * 27, e = G('bunker', x, gate + 9, { war: true, far: 400, ga: PI / 2, cd: 9999, turHp: CHASE.gun }); world.enemies.push(e); return e; };
+  ch = { t: 0, box, gate, open: false, how: null, guns: [gun(-1), gun(1)], shots: [], n: 0, next: CHASE.first, shell: null, charge: null, charged: false, hurt: 0, lured: 0,
+    tanks: Array.from({ length: CHASE.tanks }, (_, i) => { const wy = gate + 40 + i * CHASE.gap; return { id: 'al' + i, x: roadX(wy) + (i ? 0 : -9), wy, h: -PI / 2 + (i ? 0 : -0.5), ta: -PI / 2, k: i ? 'wait' : 'dead', off: 0, t: 0 }; }) };
+  if (F.gate && B.isDown(F.gate) === 2) breach('gate'); /* (shot down from afar, before anyone got there) */
+}
+const ROADERS = new Set(['tank', 'htank', 'truck', 'ftruck', 'acar', 'staff', 'moto']);
+/* what stands on the ground within `hit` is destroyed, as if the ship had shot it; bridges hold */
+function wreckAll(hit) { for (const e of world.enemies.slice()) if (e.ground && !e.dead && !e.dying && e.type !== 'bridge' && e.wx !== undefined && hit(e.wx, e.wy, e.hw || 6)) { if (e.type !== 'troop') ch.lured++; e.turDead = true; e.hp = 0; kill(e); }
+  for (const q of ch.tanks) if (q.k !== 'dead' && q.k !== 'away' && hit(q.x, q.wy, 8)) { q.k = 'dead'; q.t = ch.t; boom(q.x, q.wy + world.scroll, 18, 'g'); } }
+/* the fort's shut gate falls, and with it its guns; a shell or the Colossus takes the walls round where it struck (at) too */
+function breach(how, at) {
+  if (ch.open) return; ch.open = true; ch.how = how; ch.openT = ch.t; const w = worksAll(), g = w && w.of.get(run.sortie.plan.fort.gate); if (g && !g.dead) worksFall(g, false); if (how === 'guns' || how === 'gate') { if (how === 'gate') { addScore(1000); label(ch.box.x, ch.gate + world.scroll - 16, '+1000'); } return; }
+  const b = ch.box, y = b.wy + world.scroll; wreckAll((x, wy) => Math.hypot(x - at[0], wy - at[1]) < 60 || Math.abs(wy - ch.gate) < 20 && Math.abs(x - roadX(ch.gate)) < 44); B.events.push({ k: 'dmg', x: at[0], wy: at[1], r: 56, bare: true }, { k: 'breach', box: b, at }); worksBlast(at[0], at[1], 56);
+  for (const [dx, dy] of [[-24, -14], [22, 12], [-18, 16], [20, -16], [0, 0]]) boom(at[0] + dx, at[1] + dy + world.scroll, 13, 'g'); addScore(CHASE.fort); label(b.x, y - 20, '+' + CHASE.fort); checkExtend();
+}
+const hitShip = why => { if (player && !player.dead && !player.inv) { ch.hurt++; die(why); return true; } return false; };
+function shellTick() {
+  const s = ch.shell, sc = world.scroll, p = player; s.t++;
+  if (s.k === 'seek') { if (p && !p.dead) { s.x += (p.x - s.x) * 0.16; s.y += (p.y - s.y) * 0.16; } if (s.t >= CHASE.seek) { s.k = 'lock'; s.t = 0; [s.gx, s.gwy] = underShip(s.x, s.y); if (!muted && actx) tone(880, 0.12, 'square', 0.03, 660); } return; }
+  [s.x, s.y] = seenG(s.gx, s.gwy); if (s.t === CHASE.lock - 26 && !muted && actx) tone(1500, 0.42, 'sine', 0.035, 300);
+  if (s.t < CHASE.lock) return;
+  const d = p && !p.dead ? Math.hypot(p.x - s.x, p.y - s.y) : 999; ch.shell = null; ch.n++; ch.next = ch.t + CHASE.rest;
+  B.events.push({ k: 'shell', x: s.gx, wy: s.gwy, r: CHASE.crater, wet: B.water(s.gx, s.gwy) }); boom(s.x, s.y, 26, 'g'); feel.shake = Math.max(feel.shake, 14); sfx('bigboom'); haptic('big');
+  if (d < CHASE.r - 2) hitShip('shell'); else if (!s.show && d < CHASE.r + 24) { addScore(CHASE.near[0]); label(p.x, p.y - 18, '+' + CHASE.near[0]); }
+  worksBlast(s.gx, s.gwy, CHASE.crater); wreckAll((x, wy, w) => Math.hypot(x - s.gx, wy - s.gwy) < CHASE.r + w * 0.4);
+  const b = ch.box, ox = Math.max(0, Math.abs(s.gx - b.x) - b.w), oy = Math.max(0, Math.abs(s.gwy - b.wy) - b.h); if (Math.hypot(ox, oy) < CHASE.r * 0.6) breach('shell', [s.gx, s.gwy]);
+}
+function chargeTick() {
+  const c = ch.charge, sc = world.scroll, p = player; c.t++;
+  if (c.k === 'warn') {
+    if (c.t < CHASE.aim && p && !p.dead) { const wy = underShip(p.x, p.y)[1] - CHASE.lead; c.wy += (clamp(wy, ch.gate - 88, ch.gate + 122) - c.wy) * 0.14; }
+    c.y = seenG(vfCam() + SW / 2, c.wy)[1]; feel.shake = Math.max(feel.shake, 0.8 + 2.4 * c.t / CHASE.warn); if (c.t % 22 === 0 && !muted && actx) tone(58, 0.3, 'sawtooth', 0.05, 40);
+    if (c.t >= CHASE.warn) { c.k = 'run'; c.t = 0; sfx('bigboom'); } return; }
+  c.x += c.dir * CHASE.v; const [sx, sy] = seenG(clamp(c.x, 0, W), c.wy); c.y = sy; const px = sx + c.x - clamp(c.x, 0, W); feel.shake = Math.max(feel.shake, 4);
+  if (p && !p.dead) { const dx = Math.abs(p.x - px), dy = Math.abs(p.y - sy); if (dx < CHASE.hl - 4 && dy < CHASE.hw - 4) { if (hitShip('colossus')) c.hit = true; } else if (dx < CHASE.hl && dy < CHASE.hw + 26) c.near = true; }
+  wreckAll((x, wy, w) => Math.abs(x - c.x) < CHASE.hl + 2 && Math.abs(wy - c.wy) < CHASE.hw + w * 0.5);
+  const b = ch.box; if (Math.abs(c.x - b.x) < CHASE.hl + 8 && Math.abs(c.wy - b.wy) < CHASE.hw + b.h * 0.6) breach('charge', [clamp(c.x, b.x - b.w, b.x + b.w), clamp(c.wy, b.wy - b.h, b.wy + b.h)]); if (c.t % 8 === 0 && c.x > 0 && c.x < W) for (const d of [-26, 0, 26]) { B.events.push({ k: 'dmg', x: c.x + c.dir * 20, wy: c.wy + d, r: 34, bare: true }); worksBlast(c.x + c.dir * 20, c.wy + d, 34); } /* (whatever stands in its way is run down) */
+  if (c.dir > 0 ? c.x > W + 90 : c.x < -90) { if (c.near && !c.hit && p && !p.dead) { addScore(CHASE.near[1]); label(p.x, p.y - 18, '+' + CHASE.near[1]); } ch.charge = null; ch.next = ch.t + CHASE.rest; }
+}
+{ const real = encHeld; encHeld = function (k) { return real.apply(this, arguments) || (!!ch && (k === 'ground' ? ch.gate - 28 + world.scroll < H : !!(ch.shell || ch.charge))); }; }
+function chaseTick() {
+  const S = run.sortie; if (!S || S.level !== CHASE.level || !B.land3 || !S.plan || !S.plan.fort || world.bossSpawned) { ch = null; return; }
+  if (app.state !== 'play' || app.results || app.congrats || app.cont > 0 || app.resumeT > 0) return;
+  if (!ch) { if (B.auto && !chDone && player && !world.quiet) chaseStart(); return; }
+  const sc = world.scroll, b = ch.box, fy = ch.gate - 28 + sc, p = player; ch.t++;
+  for (const e of world.enemies) if (ROADERS.has(e.type) && !e.summit && !e.depot && !e.seenC && e.wy + sc < -12 && e.wy > b.wy - 200 && e.wy < ch.gate + 230) e.dead = true; /* (nobody comes down the road the tanks are on) */
+  if (ch.shell) shellTick(); if (ch.charge) chargeTick();
+  if (!ch.shell && !ch.charge && p && !p.dead && fy < H - 50) {
+    if (!ch.charged && fy > 150) { ch.charged = true; const dir = p.x > vfCam() + SW / 2 ? 1 : -1; ch.charge = { k: 'warn', t: 0, dir, x: dir > 0 ? -90 : W + 90, wy: underShip(p.x, p.y)[1] - CHASE.lead, y: p.y }; ch.charge.wy = clamp(ch.charge.wy, ch.gate - 88, ch.gate + 122); }
+    else if (ch.t >= ch.next && ch.n < CHASE.most && !(ch.open && ch.charged)) { const show = !ch.n; ch.shell = { k: show ? 'lock' : 'seek', t: show ? -26 : 0, show, x: p.x, y: p.y }; if (show) { ch.shell.gx = roadX(-sc + 130) - 40; ch.shell.gwy = -sc + 130; [ch.shell.x, ch.shell.y] = seenG(ch.shell.gx, ch.shell.gwy); } B.events.push({ k: 'gun' }); if (!muted && actx) tone(46, 0.7, 'sawtooth', 0.06, 30); }
+  }
+  /* the guns at the gate and the tanks: thin pale fire at each other, harmless */
+  const live = ch.guns.filter(g => !g.dead && !g.turDead && world.enemies.includes(g)), wait = ch.tanks.filter(q => q.k === 'wait'); ch.shots = ch.shots.filter(s => ++s.t < s.n);
+  const trace = (x, wy, a, d) => ch.shots.push({ x, wy, dx: Math.cos(a), dy: Math.sin(a), d, a, t: 0, n: Math.max(4, Math.round(d / 4.5)) });
+  if (!live.length && !ch.open) breach('guns');
+  if (wait.length) live.forEach((g, i) => { const q = wait[(Math.floor(ch.t / 60) + i) % wait.length], to = Math.atan2(q.wy - g.wy, q.x - g.wx); g.ga += clamp(angDiff(g.ga, to), -0.05, 0.05); if ((ch.t + i * 37) % 6 === 0 && (ch.t + i * 40) % 90 < 44) trace(g.wx + Math.cos(g.ga) * 9, g.wy + Math.sin(g.ga) * 9, g.ga + rnd(-0.05, 0.05), Math.hypot(q.x - g.wx, q.wy - g.wy) - rnd(9, 18)); });
+  ch.tanks.forEach((q, i) => {
+    if (q.k === 'dead' || q.k === 'away') return; const g = live[i % 2] || live[0];
+    if (q.k === 'wait') { if (g) { const to = Math.atan2(g.wy - q.wy, g.wx - q.x); q.ta += clamp(angDiff(q.ta, to), -0.03, 0.03); if ((ch.t + i * 47) % 130 === 0 && i < 3) trace(q.x + Math.cos(to) * 15, q.wy + Math.sin(to) * 15, to, Math.hypot(g.wx - q.x, g.wy - q.wy) - 22); } if (ch.open && ch.t > ch.openT + 60 + i * 24) q.k = 'go'; return; }
+    const ahead = ch.tanks.find(o => o !== q && o.k === 'go' && o.wy < q.wy && q.wy - o.wy < 25), block = ch.tanks.find(o => o.k === 'dead' && o.wy < q.wy + 24 && q.wy - o.wy < 46), charge = ch.charge && Math.abs(q.wy - ch.charge.wy) < 120 && q.wy > ch.charge.wy; /* (round a wreck; they wait for the Colossus to pass) */
+    if (ahead || charge) { q.still = true; return; } q.still = false; q.off += clamp((block ? (block.x > roadX(block.wy) + 2 ? -13 : 13) : 0) - q.off, -0.35, 0.35);
+    const x = roadX(q.wy - 1) + q.off, dx = clamp(x - q.x, -0.5, 0.5); q.wy -= 0.95; q.x += dx; q.h += clamp(angDiff(q.h, Math.atan2(-0.95, dx)), -0.03, 0.03); q.ta += clamp(angDiff(q.ta, q.h), -0.03, 0.03);
+    if (!q.paid && q.wy < b.wy - b.h) { q.paid = true; addScore(CHASE.pay); label(q.x, q.wy + sc - 12, '+' + CHASE.pay); } if (q.wy + sc < -40) q.k = 'away';
+  });
+  if (fy > H + 90 && !ch.shell && !ch.charge) ch = null;
+}
+B.chase = () => ch && ({ t: ch.t, open: ch.open, how: ch.how, n: ch.n, hurt: ch.hurt, lured: ch.lured, box: ch.box, gate: ch.gate, guns: ch.guns, tanks: ch.tanks, seek: CHASE.seek, lock: CHASE.lock, warn: CHASE.warn, r: CHASE.r, hw: CHASE.hw, shell: ch.shell && { ...ch.shell }, charge: ch.charge && { ...ch.charge },
+  shots: ch.shots.map(s => ({ x: s.x + s.dx * s.d * s.t / s.n, wy: s.wy + s.dy * s.d * s.t / s.n, a: s.a, end: s.t === s.n - 1 })) });
 
 /* the traffic (this page only): no vehicle runs through another. On the ground each brakes before it would touch the one ahead, and waits for a train that is
    coming; ships give way in good time, the smaller to the bigger (giveWay), and stop short; a submarine stays down while a hull is over it; planes whose

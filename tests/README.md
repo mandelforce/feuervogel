@@ -616,6 +616,12 @@ that a crowd of them costs only a few draws, and that the Allies' look has the s
 node tests/threejs-troop.mjs              # STARFALL_URL for another server or port
 ```
 
+`threejs-village.mjs` (under a minute) looks at what people built on the new land (`village.js`, `sites.js`) in the village, the port, the airfield and the fort: each building of the plan has its model, its damage shows, a blast leaves a heap, and the old land keeps its boxes. `sites.test.mjs` (Node only) builds every kind of building at every damage and checks its numbers.
+
+`threejs-works.mjs` (about two minutes) shoots down one building of each kind on the new land with the ship's own shots (port, sea platform, oil field, station, airfield, fort): it shows the damage, falls and pays, the shots fly on, fuel sets off its neighbour, a train has room under the station's roof, and the fort's gate shot down lets the tanks through. `sites.test.mjs` checks the layout (`bases.js`) over three seeds: nothing overlaps or stands on a road, track or gun, trains fit under every hall, bridge and crane, standing or fallen, and tanks fit through the fort.
+
+`threejs-chase.mjs` (13 checks, about two minutes) flies level 2's hunt on the new land (`?land=valley`, `CHASE` in `bridge.js`) sitting still, dodging, luring the shells onto the fort and shooting its guns: every shell and the charge are announced in time, kill inside their marks only, dig craters, open the fort; nothing of it elsewhere.
+
 `threejs-war.mjs` (8 checks, under a minute) flies the demo's level 2 to the pinned patrol, the scene on the ground beside the fight (`WAR` in `bridge.js`), once saving it and once not, and level 4, where it never comes.
 
 ```

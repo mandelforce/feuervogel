@@ -120,6 +120,7 @@ export default function showroom(api) {
     { key: 'moto', group: 'ROAD VEHICLES', name: 'MOTORCYCLE AND SIDECAR', note: 'The Gespann, built by hand: the motorcycle with its rider, the sidecar with its gunner.', make: rv('moto') },
     { key: 'tank', group: 'TANKS', name: 'TANK', note: 'The light tank, built by hand: crisp plates on a toy\'s proportions, as its sprite is drawn: broad tracks, a compact hull with two lamps, and a big camouflaged turret with a short stout gun that turns on its own.', make: tank('tank') },
     { key: 'htank', group: 'TANKS', name: 'HEAVY TANK', note: 'The heavy tank, built by hand: broad and pale grey, a thick gun with a double muzzle brake, spare links on its front.', make: tank('htank') },
+    { key: 'ally', group: 'TANKS', name: 'ALLIED TANK', note: 'The Allies\' tank, built by hand: a cast dome of a turret, pale sand with olive waves, a white star on its deck. In level 2 (new land) a column of them is held up before the fort.', make: tank('ally') },
     { key: 'drillG', group: 'TANKS', name: 'DRILLING', note: 'The Enigma Run\'s Drilling, built by hand: low and wide, skirts over its tracks, three guns side by side in one collar.', make: tank('drillG') },
     { key: 'drillS', group: 'TANKS', name: 'DRILLING (SILVER)', note: 'The Drilling in its silver finish.', make: tank('drillS') },
     { key: 'buechseD', group: 'TANKS', name: 'BUECHSE', note: 'The Enigma Run\'s Buechse, built by hand: narrow and long, a small turret with the range finder\'s arms out to both sides, and a very long gun.', make: tank('buechseD') },
