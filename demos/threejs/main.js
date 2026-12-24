@@ -54,6 +54,8 @@ import { createLanding } from './landing3d.js';
 import { createBroadside } from './broadside3d.js';
 import { createLeviathan } from './leviathan3d.js';
 import { shapeCoast, coastSegs } from './coast.js';
+import { shapeNight, nightSegs, nightParams } from './night.js';
+import { createNight } from './night-scenes.js';
 import { siteHeight } from './sites.js';
 import { coverGeo } from './coast3d.js';
 import { shapeForest, forestSegs } from './forest.js';
@@ -214,6 +216,7 @@ function playerModel(key = FORMS[qs.get('ship')] ? qs.get('ship') : STANDARD) {
 }
 
 /* ================= particles: fire (additive) and smoke */
+let warming = false; /* (warmUp draws everything once: also what is empty then) */
 class Particles {
   constructor(cap, additive) {
     this.cap = cap; this.p = [];
@@ -245,7 +248,7 @@ class Particles {
       this.col[i * 4] = c[0]; this.col[i * 4 + 1] = c[1]; this.col[i * 4 + 2] = c[2]; this.col[i * 4 + 3] = c[3];
       this.size[i] = lerp(q.s0, q.s1, f);
     }
-    const g = this.pts.geometry; g.setDrawRange(0, n); for (const k of ['position', 'color', 'size']) g.attributes[k].needsUpdate = true;
+    const g = this.pts.geometry; g.setDrawRange(0, n); this.pts.visible = n > 0 || warming; if (n) for (const k of ['position', 'color', 'size']) { const a = g.attributes[k]; a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; } /* (only what is in use is sent) */
   }
 }
 const fire = new Particles(2400, true), smoke = new Particles(1600, false);
@@ -283,12 +286,14 @@ const AIM = [
 async function bootGame() {
   const get = u => fetch(u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(u + ': ' + r.status); return r.text(); });
   let g, bridge;
-  try { [g, bridge] = await Promise.all([get('../../index.html'), get('./bridge.js')]); }
+  try { let night; [g, bridge, night] = await Promise.all([get('../../index.html'), get('./bridge.js'), get('./night-rules.js')]); bridge = bridge.replace('/* NIGHT RULES */', () => night); }
   catch (e) { loadText.textContent = 'CANNOT LOAD THE GAME: ' + e.message; return; }
   gameStyle(g); /* (its font and its panel frame, for the menu) */
   const swap = (a, b) => { if (!g.includes(a)) console.warn('3D demo: not found in the game:', a); g = g.replace(a, () => b); };
   swap('const LB_TEST = location.protocol', 'const LB_TEST = true || location.protocol'); /* (a test build: the hook, and nothing goes to the leaderboard) */
   swap('(e.castle ? AX(112) : 112)', 'AX(112)'); /* (the Ravens\' duel swings round the middle of this wider world; bridge.js brings the prototypes in there) */
+  /* the game paints its ground (still wanted here for its colours) in bands of 16 rows and more, each a hitch on a phone: here in bands of 4, a few a frame, there is time enough before it comes into view */
+  swap('Math.max(rows, 16)', 'Math.max(rows, 4)'); swap('lowFX ? 1.6 : 2.6', '1.2');
   for (const [a, b] of AIM) { if (!g.includes(a)) console.warn('3D demo: not found in the game:', a); g = g.split(a).join(b); }
   const base = new URL('../../', location.href).href;
   const tail = `<script>(function go() { if (!window.__sf) { setTimeout(go, 50); return; } window.__sf(${JSON.stringify(bridge).replace(/<\//g, '<\\/')}); })();<\/script>`;
@@ -403,19 +408,20 @@ function chunkTex(cv) {
   t.magFilter = opt.tex === 'pixel' ? THREE.NearestFilter : THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
   return t;
 }
-function terrainGeo(p, Hh) {
+function* terrainSteps(p, Hh) { /* (in parts, as chunkSteps) */
   const wy0 = -p * CH, ni = (W + 2 * XPAD) / 2 + 1, nj = 33, pos = new Float32Array(ni * nj * 3), nor = new Float32Array(ni * nj * 3), uv = new Float32Array(ni * nj * 2), idx = [], bed = [];
   const hh = (i, j) => { let x = i * 2 - XPAD; if (x < 0) x = -x; if (x > W) x = 2 * W - x; return Hh[clamp(j, 0, 32) * GW + clamp(Math.round(x / 2), 0, GW - 1)]; };
-  for (let j = 0; j < nj; j++) for (let i = 0; i < ni; i++) {
+  for (let j = 0; j < nj; j++) { if (j === 11 || j === 22) yield; for (let i = 0; i < ni; i++) {
     const x = i * 2 - XPAD, q = j * ni + i, h = hh(i, j);
     pos[q * 3] = X3(x); pos[q * 3 + 1] = h; pos[q * 3 + 2] = wy0 + j * 2;
     const dx = hh(i + 1, j) - hh(i - 1, j), dy = hh(i, j + 1) - hh(i, j - 1), l = Math.hypot(dx / 4, 1, dy / 4);
     nor[q * 3] = -dx / 4 / l; nor[q * 3 + 1] = 1 / l; nor[q * 3 + 2] = -dy / 4 / l;
     uv[q * 2] = x / W; uv[q * 2 + 1] = 1 - (j * 2) / CH;
-  }
+  } }
+  yield;
   for (let j = 0; j < nj - 1; j++) for (let i = 0; i < ni - 1; i++) { const a = j * ni + i, b = a + 1, c = a + ni, d = c + 1; let x = i * 2 - XPAD; if (x < 0) x = -x; if (x > W) x = 2 * W - x;
     const under = curLevel === 1 && Math.max(pos[a * 3 + 1], pos[b * 3 + 1], pos[c * 3 + 1], pos[d * 3 + 1]) < -0.3 && shoreField.at(p, clamp(x >> 1, 0, GW - 1), j) > 8; (under ? bed : idx).push(a, c, b, b, c, d); }
-  const land = idx.length; for (const v of bed) idx.push(v); /* (the open sea's bed last: the opaque sea hides it, so it need not be drawn) */
+  yield; const land = idx.length; for (const v of bed) idx.push(v); /* (the open sea's bed last: the opaque sea hides it, so it need not be drawn) */
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   g.setIndex(idx); g.computeBoundingSphere(); g.userData.land = land; return g;
@@ -547,26 +553,26 @@ function soften(cv, p) {
 /* level 1's islands before the new coast: the game's paint is far brighter than that coast, so here it fades towards the same dry, dusty tones (the shallows, blue, stay as they are) */
 const muted = () => curLevel === 1 && !!(canyon && canyon.land && canyon.land.coast);
 function mutePx(s) { const d = new Uint8ClampedArray(s); for (let o = 0; o < d.length; o += 4) { const r = s[o], g = s[o + 1], b = s[o + 2]; if (b > r && b > g * 0.92) continue; const l = 0.3 * r + 0.59 * g + 0.11 * b, k = g > r ? 0.5 : 0.66; d[o] = (l + (r - l) * k) * 0.97 + (g > r ? 7 : 0); d[o + 1] = (l + (g - l) * k) * 0.92; d[o + 2] = (l + (b - l) * k) * 0.84; } return d; }
-function mute(cv) { const x = cv.getContext('2d'), I = x.getImageData(0, 0, cv.width, cv.height); I.data.set(mutePx(I.data)); x.putImageData(I, 0, 0); }
+function mute(cv, px) { const x = cv.getContext('2d'), I = x.getImageData(0, 0, cv.width, cv.height); I.data.set(px || mutePx(I.data)); x.putImageData(I, 0, 0); }
 function* chunkSteps(p) {
   const c = B.chunk(p); if (!c) return false; lagRec.note('ground ' + p);
   const cv = copyChunk(c), px = cv.getContext('2d').getImageData(0, 0, W, CH).data;
   const rv = c._rv | 0; if (!raw.has(p)) raw.set(p, rawHeights(p, px));
   yield;
-  const above = B.chunk(p + 1); if (above && !raw.has(p + 1)) raw.set(p + 1, rawHeights(p + 1, copyChunk(above).getContext('2d').getImageData(0, 0, W, CH).data));
-  if (curLevel === 1) { const a = raw.get(p + 1), b = raw.get(p - 1); const ci = B.chunkInfo(p); shoreField.setChunk(p, a && a.land, raw.get(p).land, b && b.land, !(ci && ci.plan)); }
+  const above = B.chunk(p + 1); if (above && !raw.has(p + 1)) { raw.set(p + 1, rawHeights(p + 1, copyChunk(above).getContext('2d').getImageData(0, 0, W, CH).data)); yield; }
+  if (curLevel === 1) { const a = raw.get(p + 1), b = raw.get(p - 1); const ci = B.chunkInfo(p); yield* shoreField.chunkSteps(p, a && a.land, raw.get(p).land, b && b.land, !(ci && ci.plan)); }
   yield;
-  const newLand = canyon && canyon.chunkIn(p), dull = !newLand && muted(); if (dull) mute(cv); const soft = !!(canyon && canyon.land && canyon.land.place && !canyon.land.coast && B.chunkInfo(p) && B.chunkInfo(p).plan); if (soft) { soften(cv, p); yield; }
-  let h = chunkHeights(p); const tex = chunkTex(cv), old = h; if (soft) tex.magFilter = THREE.LinearFilter; if (newLand) h = canyon.heights(p, old, GW);
+  const newLand = canyon && canyon.chunkIn(p), dull = !newLand && muted(); let mpx = null; if (dull) { mpx = mutePx(px); yield; mute(cv, mpx); yield; } const soft = !!(canyon && canyon.land && canyon.land.place && !canyon.land.coast && B.chunkInfo(p) && B.chunkInfo(p).plan); if (soft) { soften(cv, p); yield; }
+  let h = chunkHeights(p); const tex = chunkTex(cv), old = h; if (soft) tex.magFilter = THREE.LinearFilter; if (newLand) { yield; h = canyon.heights(p, old, GW); }
   yield;
   const mat = newLand ? canyon.groundMat(tex) : new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92, metalness: 0 });
-  if (lvNight) { mat.emissiveMap = tex; mat.emissive = new THREE.Color(1, 1, 1); mat.emissiveIntensity = 0.75; }
+  if (lvNight && !newLand) { mat.emissiveMap = tex; mat.emissive = new THREE.Color(1, 1, 1); mat.emissiveIntensity = 0.75; }
   if (curLevel === 4 && !newLand) castleHole(mat);
-  const grp = new THREE.Group(), ter = new THREE.Mesh(newLand ? canyon.groundGeo(p, old, GW) : terrainGeo(p, h), mat); ter.receiveShadow = true; ter.castShadow = !!newLand && canyon.casts(p); grp.add(ter);
-  const rec = { soft, dull, mpx: dull ? mutePx(px) : null, grp, ter, tex, cv, rv, h, old, mat, extra: [] }; if (!newLand) seaBed(rec);
+  const grp = new THREE.Group(), ter = new THREE.Mesh(newLand ? yield* canyon.groundSteps(p, old, GW) : yield* terrainSteps(p, h), mat); ter.receiveShadow = true; ter.castShadow = !!newLand && canyon.casts(p); grp.add(ter);
+  const rec = { soft, dull, mpx, grp, ter, tex, cv, rv, h, old, mat, extra: [] }; if (!newLand) seaBed(rec);
   yield;
   if (curLevel === 1 || newLand) chunks.set(p, rec); /* (its heights known from here on: its buildings and plants stand on them) */
-  const bl = chunkBuildings(p, px);
+  const bl = chunkBuildings(p, px); yield;
   if (bl.length) {
     /* the roofs: this chunk and the ones above and below, stacked, so a roof that crosses a chunk line keeps its paint */
     const st = document.createElement('canvas'); st.width = W; st.height = CH * 3; const sx = st.getContext('2d');
@@ -579,9 +585,9 @@ function* chunkSteps(p) {
     }
   }
   yield;
-  if (newLand) { const L = chunkVillage(p); if (L.length) { const m = new THREE.Mesh(canyon.buildings(L), M.canyon); m.castShadow = m.receiveShadow = true; grp.add(m); rec.village = { m, list: L }; yield; } }
+  if (newLand) { const L = chunkVillage(p); if (L.length) { const m = new THREE.Mesh(canyon.buildings(L), canyon.matFor(M.canyon)); m.castShadow = m.receiveShadow = true; grp.add(m); rec.village = { m, list: L }; yield; } }
   if (curLevel === 1 && !newLand) { const w = land.build(p, px, c, rec); while (!w.next().done) yield; }
-  else if (newLand) canyon.props(p, rec);
+  else if (newLand) yield* canyon.props(p, rec);
   else { const tr = treesMesh(p, px, c); if (tr) { grp.add(tr); rec.trees = tr; } }
   chunks.set(p, rec); groundRoot.add(grp);
   return true;
@@ -675,6 +681,7 @@ function levPart(e, p) {
 }
 function placeCam(tx, twy, D) { camera.position.set(tx, FLY + D * Math.cos(tilt), twy + D * Math.sin(tilt)); camera.lookAt(tx, FLY, twy); camera.updateMatrixWorld(); }
 function solveRig() {
+  camera.fov = lerp(FOV, DIVE.fov, leanK()); camera.updateProjectionMatrix();
   let lo = 50, hi = 4000;
   for (let i = 0; i < 40; i++) { const D = (lo + hi) / 2; placeCam(0, 0, D); const a = onFly(-1, -1), b = onFly(1, -1); if (b.x - a.x > lerp(224, DIVE.wide, leanK())) hi = D; else lo = D; }
   rig.D = (lo + hi) / 2; placeCam(0, 0, rig.D);
@@ -860,7 +867,7 @@ function hammerGuns(o, e) {
     if (g.lens) { const s = F.spots[li++]; g.lens.material = !s ? lensOff : s[2] ? lensRed : lensMat; } });
   /* fired: the heat gone from full to nothing (the shell, the Hammer Blow), or the lock-on run out (its quick burst) */
   if (o.heat > 0.9 && F.heat < 0.2) { o.back = o.blow ? 13 : 10; hammerShot(o, e, o.blow ? 2 : 1); } else if (o.lock >= 0 && o.lock <= 2 && F.lock < 0) { o.back = 5; hammerShot(o, e, 0); }
-  if (dt) o.back *= 0.93; o.heat = F.heat; o.lock = F.lock; o.blow = F.blow; o.core.slide.position.x = -o.back - F.heat * (F.blow ? 2.2 : 1);
+  if (dt) o.back *= 0.93; o.heat = F.heat; o.lock = F.lock; o.blow = F.blow; o.core.m.yaw.rotation.order = 'YZX'; o.core.m.yaw.rotation.z = F.raise || 0; o.core.slide.position.x = -o.back - F.heat * (F.blow ? 2.2 : 1);
   const n = o.K.coils.length, worn = 0.12 + (1 - F.hp) * (0.5 + 0.2 * Math.sin(gf * 0.09)); /* (they never go quite dark, and glow more the more the core is worn down) */
   for (let i = 0; i < n; i++) { const k = clamp(F.heat * (n + 1.5) - i, 0, 1), w = k * F.heat * F.heat, u = o.back > 1 ? o.back / 13 : 0; o.coils.setColorAt(i, rC.setRGB(worn * 0.7 + k * 2.2 + u * 1.6, worn * 0.07 + k * 0.32 + w * 1.5 + u * 0.5, worn * 0.03 + k * 0.05 + w * 0.8 + u * 0.1)); } o.coils.instanceColor.needsUpdate = true;
   o.glow.visible = F.heat > 0.02; if (o.glow.visible) { const h = F.heat, b = h > 0.7 && (gf & 4) ? 1.5 : 1; o.glow.scale.setScalar(1.2 + h * (F.blow ? 5 : 3.4)); muzzleMat.color.setRGB(1.5 * b, (0.3 + h * 0.7) * b, (0.06 + h * h * 0.6) * b); }
@@ -1343,6 +1350,7 @@ const fortress = createFortress({ B: () => B, info: () => info, X3, FLY, W, smok
 /* the castle on the hill is seen long before the game has put it there: a stand-in, which it then takes over */
 function castleEarly() { const A = B.towAhead && B.towAhead(), f = A && !A.up && B.fort && B.fort(); if (castle3 || !f || f.real) return; const e = B.castle(); e.x = W / 2; e.wy = f.gate - 1120; e.cas.gate = f.gate; castle3 = castle(e); castle3.early = true; castle3.stand = [['gate', 0, 10], ['gate', 0, 432], ['foundry', f.works.foundry.x - W / 2, 0], ['airfield', f.works.airfield.x - W / 2, 0]].map(([k, x, u]) => { const K = yardKits[k] || (yardKits[k] = yardKit(k)), g = new THREE.Group(); if (!u) u = f.gate - f.works[k].wy; solid3(K, castle3.M2, g); g.position.set(x, FLOOR + wardAt(x, u), f.gate - u); playRoot.add(g); return g; }); }
 const broadside = createBroadside({ B: () => B, info: () => info, X3, FLY, hAt, smoke, fire, flash, splashAt, groundDamage, dig: (x, wy, r) => chase.dig(x, wy, r), hole: (x, wy, r) => remains.hole(x, wy, r) });
+const night3 = createNight({ B: () => B, info: () => info, X3, FLY, scene, camera, canyon: () => canyon, smoke, fire, flash, dig: (x, wy, r) => chase.dig(x, wy, r), get R() { return B.NIGHT.shell; } }); /* (level 3's scenes, and the dive on the Night Hammer) */
 const hoseCol = f => [0.75, 0.88, 1, 0.6 * (1 - f)];
 /* the Talons, the player's escort drones (models-talon.js). Each flies where the game has it (it is what stops the shots there), but just above the wing, along whose roll it moves, so that the two never touch;
    it is lifted straight toward the eye, so it is still seen where the game has it. A new one swoops down from above and docks in a ring of sparks. One to pick up turns in the air */
@@ -1392,6 +1400,7 @@ function spotsOff(from = 0) { for (let i = from; i < spots.length; i++) spots[i]
 function spotsFrame(list) {
   let n = 0;
   if (rail3 && !rail3.dead) { let li = 0; for (const g of rail3.guns) if (g.lens) { const s = rail3.e.rail.spots[li++]; if (!s) continue; g.m.yaw.updateWorldMatrix(true, false); spotPut(n++, g.m.yaw.localToWorld(rV.set(4, 5, 0)), X3(s[0]), s[1], 22, s[2]); } }
+  { const q = B.night3 && B.night3(); if (q) for (const l of q.lamps) spotPut(n++, rV.set(X3(l.gx), hAt(l.gx, l.wy) + 6, l.wy), X3(l.x), l.y - info.scroll, B.NIGHT.belt.r, l.red, l.on); }
   for (const e of list) if (e.lit) spotPut(n++, null, X3(e.x), e.wy, e.lit[0], e.lit[1], 0.8);
   spotsOff(n);
 }
@@ -1673,6 +1682,8 @@ function trainsSweep(seen) { for (const [id, o] of trains) if (!seen.has(id)) { 
 /* the overlay: shots, bullets, pickups, drawn by the game, at the flying height */
 const ov = document.createElement('canvas'); ov.width = W; ov.height = 512;
 const ovx = ov.getContext('2d');
+let ovInk = false, ovWas = true; /* (has the game drawn anything into it this frame? Most frames not, all is models: then nothing is sent to the graphics chip and no empty layer drawn) */
+for (const k of ['fillRect', 'strokeRect', 'fill', 'stroke', 'drawImage', 'fillText', 'strokeText', 'putImageData']) { const real = ovx[k]; ovx[k] = function () { ovInk = true; return real.apply(this, arguments); }; }
 const ovTex = new THREE.CanvasTexture(ov); ovTex.colorSpace = THREE.SRGBColorSpace; ovTex.magFilter = THREE.NearestFilter; ovTex.minFilter = THREE.LinearFilter; ovTex.generateMipmaps = false;
 const ovMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: ovTex, transparent: true, alphaTest: 0.04, depthWrite: false, color: new THREE.Color().setScalar(GAIN.overlay), fog: false }));
 ovMesh.renderOrder = 8; ovMesh.frustumCulled = false; scene.add(ovMesh);
@@ -2006,7 +2017,7 @@ function startLevel(n) {
   opt.level = n; opt.paused = false; menu.close(true); hud.reset();
   loadEl.style.display = 'flex'; loadText.textContent = 'BUILDING LEVEL ' + n;
   /* a frame for the message first: building a level's ground holds the page for a moment */
-  setTimeout(() => requestAnimationFrame(() => setTimeout(() => { B.god = opt.god; if (canyon) B.reshape = (S, P, K) => opt.land === 'valley' ? S.level === 1 ? shapeCoast(S, P, K) : S.forest3 ? shapeForest(S, P, K) : shapePlace(S, P, K) : reshape(S, P, K, opt.land === 'journey'); B.land3 = opt.land === 'valley'; B.mainland = coastSegs; B.woodland = forestSegs; if (opt.daily) { n = B.daily(opt.daily, opt.kit); opt.level = n; opt.daily = null; } else B.start(n, opt.loop); if (opt.at) { B.jump(opt.at); opt.at = 0; } onLevel(); keepChunks(99);
+  setTimeout(() => requestAnimationFrame(() => setTimeout(() => { B.god = opt.god; if (canyon) B.reshape = (S, P, K) => opt.land === 'valley' ? S.level === 1 ? shapeCoast(S, P, K) : S.level === 3 ? shapeNight(S, P, K) : S.forest3 ? shapeForest(S, P, K) : shapePlace(S, P, K) : reshape(S, P, K, opt.land === 'journey'); B.land3 = opt.land === 'valley'; B.mainland = coastSegs; B.woodland = forestSegs; B.night = { segs: nightSegs, params: nightParams }; if (opt.daily) { n = B.daily(opt.daily, opt.kit); opt.level = n; opt.daily = null; } else B.start(n, opt.loop); if (opt.at) { B.jump(opt.at); opt.at = 0; } onLevel(); keepChunks(99);
     /* (the game's sprites first: a model is made from them, once) */
     const t0 = performance.now(), go = () => { if (opt.level !== n) return; const ok = B.artReady(); if (!ok && performance.now() - t0 < 5000) { setTimeout(go, 20); return; } if (ok) warmUp(); loadEl.style.display = 'none'; }; go(); }, 0)), 30);
 }
@@ -2019,6 +2030,7 @@ const WARM = [
 const puffMat = new THREE.SpriteMaterial({ map: cloudTex, transparent: true, depthWrite: false, fog: false }); /* (kept: a shader goes with the last material that uses it) */
 function allyKit() { if (!ally3) { ally3 = troopBuild('allied'); tracer3 = new THREE.InstancedMesh(tracerGeo(), new THREE.MeshBasicMaterial({ vertexColors: true }), 24); tracer3.frustumCulled = false; tracer3.count = 0; } return tracer3; }
 function warmUp() {
+  B.warmArt(); chase.warm(); for (const k of ['bush', 'hay', 'net']) coverGeo(k); wakes.warm(renderer);
   const g = new THREE.Group(), mats = new Set([...Object.values(M), ...stackMats, cardMat, bossHit, trainHit, propMat, scorchMat, oilMat, stubMat, gunMat, lensMat, lensOff, burntMat, lampMat, novaMat, blinkMat, ...wreckMats, pedMat]);
   for (const [kit, build, keys] of WARM) for (const k of keys) { const K = kit(k); if (!K) continue; g.add(build(K)); for (const v of Object.values(K)) if (v && v.isMaterial) mats.add(v); }
   const one = new THREE.PlaneGeometry(1, 1); one.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12).fill(1), 3));
@@ -2028,7 +2040,7 @@ function warmUp() {
     const w = new THREE.InstancedMesh(one, M.tree, 1); w.setMatrixAt(0, new THREE.Matrix4()); w.setColorAt(0, new THREE.Color(1, 1, 1)); w.castShadow = w.receiveShadow = true; g.add(w);
     if (next) { const q = new THREE.Mesh(one, next); q.castShadow = true; g.add(q); } return w; });
   /* stand-ins for what the convoys, their tracks and the Landing will show (instanced where they are) */
-  for (const o of [...tracks.warm(), ...convoy3.warm(), allyKit(), remains.mesh, wreck3.mesh, ...(curLevel === 1 && canyon && canyon.land && canyon.land.coast ? [...landing.warm(), ...broadside.warm(), ...lev3.warm()] : [])]) {
+  for (const o of [...tracks.warm(), ...convoy3.warm(), allyKit(), remains.mesh, wreck3.mesh, ...(curLevel === 1 && canyon && canyon.land && canyon.land.coast ? [...landing.warm(), ...broadside.warm(), ...lev3.warm()] : []), ...(curLevel === 3 && nightLand() ? night3.warm() : [])]) {
     const q = o.isInstancedMesh ? new THREE.InstancedMesh(o.geometry, o.material, 1) : new THREE.Mesh(o.geometry, o.material); if (o.isInstancedMesh) { q.setMatrixAt(0, new THREE.Matrix4()); if (o.instanceColor || o === wreck3.mesh) q.setColorAt(0, new THREE.Color(1, 1, 1)); trees.push(q); } q.castShadow = o.castShadow; q.receiveShadow = o.receiveShadow; g.add(q); }
   if (curLevel === 1) { const e = B.ship(), o = leviathan(e); leviathanGuns(o, e); playRoot.remove(o.grp); g.add(o.grp, new THREE.Mesh(one, bossHit)); for (const k of ['ally', 'allyD']) { const K = tankKitFor(k); if (K) g.add(tankBuild(K).grp); } }
   if (curLevel === 2) { const o = colossus(B.fortress()); playRoot.remove(o.grp); mats.add(fortBurnt); g.add(o.grp, new THREE.Mesh(one, o.K.mats.hit), new THREE.Mesh(one, fortBurnt)); } /* (its skin takes a moment to paint: not in the middle of the fight) */
@@ -2043,7 +2055,7 @@ function warmUp() {
   g.add(new THREE.Sprite(puffMat));
   { const S = shotBuild(); for (const k of Object.keys(S.parts)) shotPut(S, k, 0, 0, 0, 0, 1, 1); shotSend(S); g.add(S.grp); }
   g.traverse(o => { o.visible = true; o.frustumCulled = false; }); g.position.set(X3(info.cam + 112), 5, -info.scroll + view.H * 0.45);
-  playRoot.add(g); draw(); draw(); /* (twice: the first frame's shadows are drawn before the lights are counted, with other shaders) */ playRoot.remove(g); for (const [q, v, f] of kept) { q.visible = v; q.frustumCulled = f; } if (kept.length) tower.reset(); one.dispose(); for (const w of trees) w.dispose();
+  warming = true; playRoot.add(g); draw(); draw(); warming = false; /* (twice: the first frame's shadows are drawn before the lights are counted, with other shaders) */ playRoot.remove(g); for (const [q, v, f] of kept) { q.visible = v; q.frustumCulled = f; } if (kept.length) tower.reset(); one.dispose(); for (const w of trees) w.dispose();
 }
 /* the other models of the small things, chosen in the menu: built and drawn once at that moment (the game stands still), so that none has to be in play; what is about takes its new model at the next frame (its kit is another) */
 function setModels(m) {
@@ -2052,11 +2064,12 @@ function setModels(m) {
   for (const k of curLevel === 1 || curLevel === 2 ? ['ally', 'allyD'] : []) g.add(tankBuild(tankKitFor(k)).grp);
   g.traverse(o => { o.visible = true; o.frustumCulled = false; }); g.position.set(X3(info.cam + 112), 5, -info.scroll + view.H * 0.45); playRoot.add(g); draw(); playRoot.remove(g); draw();
 }
+const NIGHT_SKY = 0x0b1526, nightLand = () => !!(canyon && canyon.land && canyon.land.night);
 function onLevel() {
   info = B.info(); curLevel = info.level; lastScroll = info.scroll; opt.level = curLevel || opt.level;
   if (!KH) { KK = B.K(); KH = kindHeights(KK); }
-  sea.wind = 0; sea.rings.length = 0; auto.t = auto.n = auto.slow = auto.good = 0; auto.need = 20; auto.up = false; auto.wait = 2.5; /* (a level's first moments are slow on any device: they do not count) */
-  setLook(info.night); view.H = info.H; lean = 0; tilt = TILT; camera.fov = FOV; camera.updateProjectionMatrix(); solveRig(); resetGround(); if (canyon) canyon.start(B.plan()); if (curLevel === 1 || (canyon && canyon.land)) land.reset(); chase.reset(); landing.reset(); broadside.reset(); tower.reset(); woods.reset(); fortress.reset(); tracks.reset(); convoy3.reset(); wreck3.clear();
+  sea.wind = 0; sea.rings.length = 0; auto.t = auto.n = auto.slow = auto.good = 0; auto.up = false; auto.wait = 2.5; /* (a level's first moments are slow on any device: they do not count) */
+  setLook(info.night); view.H = info.H; lean = 0; tilt = TILT; camera.fov = FOV; camera.updateProjectionMatrix(); solveRig(); resetGround(); if (canyon) canyon.start(B.plan()); if (nightLand()) { scene.background.set(NIGHT_SKY); scene.fog.color.set(NIGHT_SKY); } if (curLevel === 1 || (canyon && canyon.land)) land.reset(); chase.reset(); landing.reset(); broadside.reset(); tower.reset(); woods.reset(); fortress.reset(); tracks.reset(); convoy3.reset(); wreck3.clear();
   rs = 1989 + curLevel * 77;
 }
 function readEvents() {
@@ -2072,6 +2085,7 @@ function readEvents() {
     else if (e.k === 'shell' || e.k === 'gun' || e.k === 'breach') chase.event(e);
     else if (e.k[0] === 'L') landing.event(e);
     else if (e.k[0] === 'Q') broadside.event(e);
+    else if (e.k[0] === 'N') night3.event(e);
     else if (e.k === 'Crpg') convoy3.event(e);
     else if (e.k === 'nova') nova(e.x, e.wy, e.shots);
     else if (e.k === 'splash') splashAt(e.x, e.wy, e.size);
@@ -2188,20 +2202,30 @@ function seaFrame() {
   for (let i = 0; i < RINGS; i++) { const q = sea.rings[i], a = q ? (info.gf - q.gf) / 60 : -1; u.uRip.value[i].set(q ? q.x : 0, q ? q.z : 0, a > 5 ? -1 : a); }
 }
 
+/* the climb and the dive on the Night Hammer (night-scenes.js: pose): the camera leaves the rig for the ship's back; a wider lens, as close as keeps the ship its size */
+let highWas = false; const HIGH = { fov: 62, wide: 205, ahead: 46 };
+function highCam(q, sc, H) {
+  highWas = true; const p = info.p || { x: W / 2, y: H / 2 }, k = q.k, fov = lerp(FOV, HIGH.fov, k), T = Math.tan(fov * Math.PI / 360), D = lerp(rig.D, HIGH.wide / 2 / (T * camera.aspect), k), up = Math.cos(q.lean), h = B.night3().high, gx = X3(h.gx || W / 2);
+  const fx = lerp(X3(view.camX), gx + (X3(p.x) - gx) * 0.8, k), fz = lerp((H - sc) - rig.b, p.y - sc - HIGH.ahead * up, k), fy = FLY + q.alt; camera.fov = fov; camera.far = 12000; camera.updateProjectionMatrix();
+  const s = feelShake() * k; camera.position.set(fx + s, fy + D * Math.cos(q.lean), fz + D * Math.sin(q.lean) + s * 0.6); camera.rotation.set(q.lean - Math.PI / 2, 0, 0); camera.updateMatrixWorld();
+}
+const feelShake = () => B.shake ? B.shake() * (((info.gf * 7919) % 13) / 6 - 1) * 0.5 : 0;
+
 /* ================= drawing */
 function draw() {
   const sc = info.scroll, H = view.H;
   view.camX = lerp(view.camX, info.cam + 112, 0.3);
-  placeCam(X3(view.camX), (H - sc) - rig.b, rig.D); { const w = B.lev && B.lev(); if (w && w.bank) { camera.rotateZ(-0.3 * w.bank); camera.updateMatrixWorld(); } } /* (the plane turns by itself between two attacks on the Leviathan: the view banks with it) */ novaFrame();
+  const up3 = night3.pose(B.night3 && (B.night3() || {}).high, tilt), upK = up3 ? up3.k : 0; if (up3) highCam(up3, sc, H); else { if (highWas) { highWas = false; camera.fov = lerp(FOV, DIVE.fov, leanK()); camera.far = 3000; camera.updateProjectionMatrix(); } placeCam(X3(view.camX), (H - sc) - rig.b, rig.D); } { const w = B.lev && B.lev(); if (w && w.bank) { camera.rotateZ(-0.3 * w.bank); camera.updateMatrixWorld(); } } /* (the plane turns by itself between two attacks on the Leviathan: the view banks with it) */ novaFrame();
   const cx = X3(view.camX), cz = -sc + H * 0.45;
   sun.target.position.set(cx, 0, cz); { const k = canyon ? canyon.light(cz, sun, hemi, DAY) : 0, [a, b, d] = canyon ? canyon.sunAt(k) : [-260, 420, -220]; const low = 1 / (1 + (nearSea - 1) * 0.75); sun.position.set(cx + a * low, b, cz + d * low); if (canyon) water.visible = !canyon.gorgeIn(-sc - 160, -sc + H + 60) && !(chase.craters.length && !(canyon.land && canyon.land.coast));  if (canyon && canyon.land) { canyon.uT.value = info.gf / 60; for (const c of chunks.values()) if (c.span) c.span.visible = !B.spanDown(0); } } sun.castShadow = opt.shadows;
-  scene.fog.near = rig.D + 120; scene.fog.far = rig.D + 1100;
+  if (up3) water.visible = false; /* (its sheet ends in sight, and the far country has its water painted) */
+  scene.fog.near = lerp(rig.D + 120, 1700, upK); scene.fog.far = lerp(rig.D + 1100, 7000, upK); const lit0 = [hemi.intensity, sun.intensity]; if (night3.flash > 0) { hemi.intensity += night3.flash * 5; sun.intensity += night3.flash * 2.4; } /* (the great gun fires: for a moment the whole land is lit) */
   water.position.set(cx, seaY(), cz); if (!northOn()) water.material.normalMap.offset.set(info.gf * 0.0006, info.gf * 0.0011 + sc / 240);
   /* the game's art: enemies and bosses into the atlas, shots and bullets into the overlay */
   lagRec.mark('models'); const list = B.drawAtlas(actx);
   const CV = carrierFrame(); /* (the carrier first: the guns and planes on its deck stand on its heights) */
-  ovx.clearRect(0, 0, W, ov.height); B.drawOverlay(ovx, 0, 0);
-  ovTex.needsUpdate = true; shotsFrame(sc);
+  if (ovWas) ovx.clearRect(0, 0, W, ov.height); ovInk = false; B.drawOverlay(ovx, 0, 0);
+  if (ovInk) ovTex.needsUpdate = true; ovWas = ovInk; ovMesh.visible = (ovInk || warming) && !up3; shotsFrame(sc); shots3.grp.visible = !up3;
   ovMesh.scale.set(W, 1, ov.height); ovMesh.position.set(0, FLY + 1, -sc + ov.height / 2);
   lagRec.mark('art');
   const seen = new Set();
@@ -2264,7 +2288,7 @@ function draw() {
   lagRec.mark('models');
   if (cards.size) for (const e of list) if (cards.has(e.id)) sendSlot(e.sx, e.sy, e.s);
   lagRec.mark('send');
-  chase.frame(seen); landing.frame(seen); broadside.frame(playRoot); woods.frame(playRoot); lev3.frame(playRoot); for (const v of B.rollers()) tracks.roll('r' + v.id, v.x, v.wy, v.h, v.k); tracks.frame(playRoot); convoy3.frame(playRoot); villageFires();
+  chase.frame(seen); landing.frame(seen); broadside.frame(playRoot); woods.frame(playRoot); lev3.frame(playRoot); night3.frame(); for (const v of B.rollers()) tracks.roll('r' + v.id, v.x, v.wy, v.h, v.k); tracks.frame(playRoot); convoy3.frame(playRoot); villageFires();
   cvGunsSweep(seen);
   planesSweep(seen); tanksSweep(seen); trainsSweep(seen); boatsSweep(seen); defsSweep(seen); rvsSweep(seen); wrecksFrame();
   if (boss3 && !bossE) { boss3.sink = Math.max(boss3.sink, 0.01); boss3.grp.position.y -= 0.05; if (boss3.grp.position.y < seaY() - 14) { playRoot.remove(boss3.grp); boss3 = null; } }
@@ -2286,29 +2310,29 @@ function draw() {
     shipSpeed = lerp(shipSpeed, clamp((lastPY === null ? 0 : lastPY - p.y) / 2.2, -1, 1), 0.12); lastPY = p.y; shipHeat = lerp(shipHeat, p.fires ? 1 : 0, 0.05);
     if (ship.userData.pose) ship.userData.pose({ turn: shipBank, speed: shipSpeed, heat: shipHeat, t: info.gf });
     const lowY = CV ? CV_DT * CV.s + 2.5 : FLY; /* (on the carrier's deck, then climbing away as the game's altitude rises) */
-    ship.position.set(X3(p.x), lerp(lowY, FLY, p.alt) + Math.sin(info.gf * 0.05) * 0.5 * p.alt, wy);
+    ship.position.set(X3(p.x), lerp(lowY, FLY, p.alt) + Math.sin(info.gf * 0.05) * 0.5 * p.alt + (up3 ? up3.alt : 0), wy); ship.rotation.x = up3 ? up3.pitch : 0;
     ship.userData.body.rotation.set(0, -shipBank * 0.15, -shipBank * 0.6, 'YXZ');
     ship.visible = !p.dead && !p.out && !(p.inv > 0 && (info.gf >> 2) % 2);
     for (const f of ship.userData.flames) f.scale.set(1, 1, 0.7 + Math.sin(info.gf * 0.9 + f.position.x) * 0.25 + rnd(0, 0.2));
-    engineLight.position.set(X3(p.x), FLY - 4, wy + 14); engineLight.intensity = lvNight && ship.visible ? 900 : 0;
+    engineLight.position.set(X3(p.x), FLY - 4 + (up3 ? up3.alt : 0), wy + 14); engineLight.intensity = lvNight && ship.visible ? nightLand() ? 420 : 900 : 0;
   } else ship.visible = false;
   const show = !!p && !p.dead && !p.out && p.alt >= 1 && info.state === 'play' && !info.results, c = !p ? 0 : p.laser === 'fire' ? 1 : p.charge, over = !!p && p.laser === 'over';
   if (c < 1) chargedAt = -1; else if (chargedAt < 0) chargedAt = info.gf;
   const age = info.gf - chargedAt, flare = c < 1 ? 0 : Math.exp(-age / 14), breath = c < 1 ? 0 : Math.cos(age * 0.09); /* (ready: one soft flare, then a slow breath) */
   chargeU.value.set(p ? X3(p.x) : 0, p ? p.y - sc : 0, c, c <= 0 ? 0 : c < 1 ? 0.6 : 1.1 + 0.3 * breath + 1.2 * flare); chargeDim.value = over ? 1 : Math.min(1, c * 5);
-  heart.visible = show; halo.visible = show && c > 0;
+  heart.visible = show && !up3; halo.visible = show && c > 0 && !up3;
   if (show) { heart.position.set(X3(p.x), FLY + 1, p.y - sc); heart.material.opacity = over ? 0.7 : 0.94 + 0.06 * Math.sin(info.gf * 0.25); halo.position.copy(heart.position); halo.scale.setScalar(10 + 8 * c + 1.2 * breath + 5 * flare); halo.material.opacity = 0.5 * c + 0.08 * breath + 0.25 * flare; }
-  talonsFrame(p, sc);
+  talonsFrame(up3 ? null : p, sc);
   for (const f of flashes) { const k = f.t >= f.life ? 0 : 1 - f.t / f.life; f.l.intensity = f.i0 * k * k * (lvNight ? 1.6 : 1); }
   fire.write(); smoke.write();
   fire.mat.uniforms.scale.value = smoke.mat.uniforms.scale.value = dustP.mat.uniforms.scale.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
   /* the clouds over the strip beyond the game's top edge, where its enemies appear */
-  const top = new THREE.Vector3(cx, FLY, -sc).project(camera), f = clamp((1 - top.y) / 2, 0, 0.4); haze.draw(f * 0.5 + 0.03, lvNight, info.gf);
+  const top = new THREE.Vector3(cx, FLY, -sc).project(camera), f = clamp((1 - top.y) / 2, 0, 0.4); haze.draw(up3 ? 0 : f * 0.5 + 0.03, lvNight, info.gf);
   lagRec.mark('models');
   bloom.enabled = opt.bloom && Q.bloom;
   renderer.info.reset();
   if (sea.on) { const c = renderer.domElement; sea.on.pass(renderer, scene, camera, c.width, c.height, Math.min(1, Q.sea / renderer.getPixelRatio())); }
-  composer.render(); lagRec.mark('gl');
+  composer.render(); [hemi.intensity, sun.intensity] = lit0; lagRec.mark('gl');
 }
 
 /* ================= HUD */
@@ -2317,10 +2341,15 @@ const fpsEl = document.getElementById('fps'), hud = createHud(stage, matchMedia(
 /* a point of the game's world (screen y, as the game keeps it) in the picture, 0..1 across and down */
 const atScreen = (x, y) => { projV.set(X3(x), FLY, y - info.scroll).project(camera); return [(projV.x + 1) / 2, (1 - projV.y) / 2]; };
 let uiSteps = 0, frozen = false;
+/* what the dive on the Night Hammer needs to show: how high, where on the ground the ship is headed, where the gun is, whether it is time to pull out */
+function diveHud() {
+  const n = B.night3 && B.night3(), h = n && n.high; if (!h || h.st === 'out') return null; const D = B.NIGHT.dive, sc = info.scroll, at = (x, y, up) => { projV.set(X3(x), up, y - sc).project(camera); return [(projV.x + 1) / 2, (1 - projV.y) / 2]; };
+  const gun = at(h.gx, h.gy, 14), rim = at(h.gx + (h.r || 30), h.gy, 14); return { st: h.st, alt: h.alt, top: D.top, open: D.open, floor: D.floor, now: h.open, on: h.on, gun, rim: Math.abs(rim[0] - gun[0]), aim: info.p ? at(info.p.x, info.p.y, 14) : null, gf: info.gf, auto: n.boss && n.boss.dives === 1 };
+}
 function drawUI() {
   if (!info) return;
   const u = B.ui(), waits = !!(u.results || u.congrats || u.cont > 0 || u.state === 'over');
-  hud.draw(u, uiSteps, atScreen, { note: opt.fast && !waits ? 'FAST FORWARD' : '' }); uiSteps = 0;
+  hud.draw(u, uiSteps, atScreen, { note: opt.fast && !waits ? 'FAST FORWARD' : '', dive: diveHud() }); uiSteps = 0;
   menu.novas(u.bombs, B.uiArt().nova.c); stage.classList.toggle('busy', waits);
 }
 /* Freeze for a screenshot, as in the game: the menu and the buttons go, the game stands still; the next tap or key flies on */
@@ -2370,7 +2399,7 @@ function setQuality(k) {
   quality = clamp(k, 0, QUALITY.length - 1); Q = QUALITY[quality]; Object.assign(auto, { t: 0, n: 0, wait: 1, slow: 0, good: 0 });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, Q.dpr)); composer.setPixelRatio(renderer.getPixelRatio());
   for (const t of [composer.renderTarget1, composer.renderTarget2]) if (t.samples !== Q.aa) { t.samples = Q.aa; t.dispose(); }
-  resize();
+  resize(); if (opt.quality === 'auto') keep('autoQ', quality);
 }
 function autoQuality(dt) {
   if (opt.quality !== 'auto' || auto.held || SHOWROOM) return;
@@ -2428,6 +2457,8 @@ function loop(now) {
 }
 /* start or stop a recording; stopped, its report opens in the menu */
 function record() { if (lagRec.on) { lagRec.stop(); showFps(); menu.open('lag'); } else { lagRec.start(); fpsEl.hidden = false; if (menu.page) menu.close(); } }
+/* (AUTO starts where it ended the last time, and is slower to try more: each change makes new pictures to draw into, which can be seen as a hitch) */
+if (opt.quality === 'auto' && !SHOWROOM && +kept('autoQ') > 0) { setQuality(+kept('autoQ')); auto.need = 80; }
 if (opt.quality !== 'auto' && !SHOWROOM) setQuality({ high: 0, medium: 1, low: 3 }[opt.quality]);
 if (SHOWROOM) import('./showroom.js').then(m => m.default({ THREE, scene, camera, renderer, composer, bloom, stage, sun, hemi, get B() { return B; }, get water() { return water; }, loadEl, loadText, resize,
   playerModel, FORMS, STANDARD, planeKitFor, tankKitFor, tankBuild, tankHot, trainKitFor, trainBuild, boatKitFor, boatBuild, boatHot, defKitFor, defBuild, defHot, rvKitFor, rvBuild, rvHot, get models() { return opt.models; }, set models(m) { opt.models = m; }, lensMat, lensOff, carrierModel, aaMount, leviathan, setLook, M, atlas, actx, atlasTex, carrierLife, leviathanGuns, colossus, colossusGuns, fortBelts, hammer, hammerGuns, hammerDrive, castle, castleGuns, wolf, wolfFrame, sky, skyFrame, swingBuild, swingPose, smallKitFor, smallBuild, talonBuild, talonPose, troopBuild, troopPut, troopClear, troopSend, shotBuild, shotsPose, shotGain, mothBuild, mothPose, ravenBuild, ravenPose, CV_DT, playRoot, fire, smoke }));
@@ -2435,4 +2466,4 @@ else requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { tower, woods, fortress, covers, landing, broadside, lev3, get tilt() { return tilt; }, tracks, convoy3, remains, groundDamage, chargeU, chargeDim, halo, seenAt, targetY, heart, camera, tanks, defs, boats, trains, rvs, groundWork, land, canyon, chase, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smalls, talons, talonItems, get troop3() { return troop3; }, get shots3() { return shots3; }, ov, BLOOM, get ally3() { return ally3; }, get tracer3() { return tracer3; }, troopMen, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, setModels, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
+window.__fv3 = { tower, woods, fortress, lights: () => [hemi.intensity, sun.intensity, night3.flash], covers, landing, broadside, lev3, get tilt() { return tilt; }, tracks, convoy3, remains, night3, groundDamage, chargeU, chargeDim, halo, seenAt, targetY, heart, camera, tanks, defs, boats, trains, rvs, groundWork, land, canyon, chase, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smalls, talons, talonItems, get troop3() { return troop3; }, get shots3() { return shots3; }, ov, BLOOM, get ally3() { return ally3; }, get tracer3() { return tracer3; }, troopMen, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, setModels, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };

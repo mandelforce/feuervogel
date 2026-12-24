@@ -66,10 +66,10 @@ function kit() {
 }
 
 /* all that grows on a chunk, as coast3d.js's coastTrees gives it: { T, list } */
-export function forestTrees(plan, D, o) {
+export function* forestTrees(plan, D, o) { /* (in parts, as coastTrees) */
   const T = new Soft(), KT = kit(), list = [], { here, wyOf, X, hAt, field: F, at } = o, pick = (k, s) => KT[k][Math.floor(s * 2.99)], STEP = 8;
   const put = (k, x, y, hgt, wide, s, tint) => { const wy = wyOf(y), g = hAt(x, wy), a = T.size; if (g + hgt > 33.5) hgt = 33.5 - g; if (hgt < 3) return; T.stamp(pick(k, s), X(x), g - 0.4, wy, wide, s * TAU * 3, tint, hgt); list.push({ x, y: wy, r: 2.5, h: g, bush: true, a, b: T.size, k }); };
-  for (let l = STEP / 2; l < 64; l += STEP) for (let x = 3; x < plan.W; x += STEP) { const y = o.row0 - l, s = h2(x, y, 175), s2 = h2(y, x, 176), px = clamp(x + s * 7 - 3.5, 1, plan.W - 1), py = y + s2 * 7 - 3.5; if (!here(py)) continue;
+  for (let l = STEP / 2; l < 64; l += STEP, yield) for (let x = 3; x < plan.W; x += STEP) { const y = o.row0 - l, s = h2(x, y, 175), s2 = h2(y, x, 176), px = clamp(x + s * 7 - 3.5, 1, plan.W - 1), py = y + s2 * 7 - 3.5; if (!here(py)) continue;
     const w = at(F.wood, px, py), u = at(F.dU, px, py), d = at(F.dR, px, py), g = Math.hypot(at(F.nx, px, py), at(F.nz, px, py)), h = hAt(px, wyOf(py)); if (u < 7 || d < 4 || h < 1.4 || py < 60) continue;
     if (g > 0.95) { if (s2 > 0.9 && h > 3) { const a = T.size; T.stamp(pick('rock', s), X(px), h - 1, wyOf(py), 5 + 5 * s, s * 9, 1, 5 + 4 * s); list.push({ x: px, y: wyOf(py), r: 3, h, rock: true, a, b: T.size, k: 'rock' }); } continue; }
     const gold = h2(Math.floor(px / 58), Math.floor(py / 50), 177) * 0.6 + s * 0.4; /* (larches stand in groups) */

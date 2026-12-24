@@ -78,7 +78,7 @@ export function createHud(stage, touch) {
   const bar = { e: null, t: 0, hold: 0, hg: 1, ag: 1, lh: 1, la: 1 };
   const rows = { lives: { n: null, fx: [] }, bombs: { n: null, fx: [] } };
   const wpn = { key: '', t: 99 };
-  const msg = { id: 0, t: 0 }, chain = { id: 0, t: 0 };
+  const chain = { id: 0, t: 0 };
   function reset() { bar.e = null; rows.lives.n = rows.bombs.n = null; rows.lives.fx.length = rows.bombs.fx.length = 0; wpn.key = ''; wpn.t = 99; }
 
   /* a row of icons (the spare ships, the Novas): one gained drops in, one lost flares and fades */
@@ -131,7 +131,6 @@ export function createHud(stage, touch) {
       rect(x - 1, y - 1, w + 2, h + 2, OUT);
       seg(x, y, hw, h, Math.min(fh, r), Math.min(bar.hg, r), BAR_HP, fh < 0.25 && (gf >> 3) & 1);
       if (aw) seg(x + hw + 1, y, aw, h, Math.min(fa, r), Math.min(bar.ag, r), BAR_ARMOR, false);
-      if (b.name) text(b.name, x, y + h + 3, '#f48a60', 1, 'left', '#d84a34');
     });
   }
 
@@ -161,27 +160,6 @@ export function createHud(stage, touch) {
       text(w.name, 4, y, hot ? '#ffffff' : w.hud[0], 1, 'left', hot ? w.hud[0] : w.hud[1]); levelBlocks(4, y + 8, w, u.gf);
     }
     if (u.boss) bossBar(u.boss, safeT + (touch ? 29 : 24), u.gf, steps); else bar.e = null;
-  }
-
-  /* the game's messages: the level's name, STAGE CLEAR; WARNING on its red band with the morse edges */
-  function message(u, steps, TY) {
-    const m = u.msg; if (!m) return;
-    if (m.id !== msg.id) { msg.id = m.id; msg.t = 0; } else msg.t += steps;
-    const a = Math.min(ease(msg.t / 12), m.t / 14);
-    if (m.a === 'WARNING') {
-      const o = ease(msg.t / 12) * clamp(m.t / 10, 0, 1), y = 126 + TY - 20 * o, h = 40 * o; if (h < 1) return;
-      const l = g.createLinearGradient(0, 0, cv.width, 0); l.addColorStop(0, 'rgba(168,42,38,.25)'); l.addColorStop(0.5, 'rgba(168,42,38,.7)'); l.addColorStop(1, 'rgba(168,42,38,.25)'); rect(0, y, SW, h, l);
-      const segs = []; let pos = 0; for (const L of ['...', '---', '...']) { for (const c of L) { const n = c === '.' ? 1 : 3; segs.push([pos, n]); pos += n + 1; } pos += 2; } pos += 4;
-      const P = pos * 3; for (const [ry, dir] of [[y - 3, 1], [y + h, -1]]) { const off = (((u.gf * dir) % P) + P) % P; for (let k = -1; k * P < SW + P; k++) for (const [st, n] of segs) rect(k * P + st * 3 + off - P, ry, n * 3, 3, '#d84a34'); }
-      if (o > 0.9 && ((u.gf >> 3) & 1 || u.gf % 16 < 12)) textO('WARNING', SW / 2, y + 12.5, '#ffffff', 3, 'center', '#ffd0c8');
-      return;
-    }
-    alpha(a, () => {
-      const dy = (1 - ease(msg.t / 16)) * 6;
-      textO(m.a, SW / 2, 120 + TY - dy, '#fff0a0', 2, 'center', '#f8a83a');
-      if (m.b) text(m.b, SW / 2, 138 + TY + dy, '#ffffff', 1, 'center', '#c4c9ce');
-      if (m.c) { textO(m.c[0], SW / 2, 154 + TY, '#a8f6dc', 2, 'center', '#2a8f7a'); text(m.c[1], SW / 2, 172 + TY, '#ffffff', 1, 'center', '#c4c9ce'); }
-    });
   }
 
   function line(y) { const l = g.createLinearGradient(px(12), 0, px(SW - 12), 0); l.addColorStop(0, 'rgba(242,236,216,.15)'); l.addColorStop(0.5, '#f2ecd8'); l.addColorStop(1, 'rgba(242,236,216,.15)'); rect(12, y, SW - 24, 1, l); }
@@ -240,6 +218,16 @@ export function createHud(stage, touch) {
     if (u.overT > 60 && !u.leaving) blink(u.gf, go, 178 + TY);
   }
 
+  /* the dive on the Night Hammer: the gun's ring, the cross where the ship is headed, how high it is; PULL UP while there is time */
+  function dive(d) {
+    const x = SW - 20, y0 = H * 0.3, y1 = H * 0.7, Y = a => y1 - (y1 - y0) * clamp(a / d.top, 0, 1), beat = (d.gf >> 2) & 1, ringAt = (p, r, k, w) => { g.beginPath(); g.arc(p[0] * SW * S, p[1] * H * S, r * S, 0, TAU); g.strokeStyle = k; g.lineWidth = w * S; g.stroke(); };
+    rect(x, y0, 5, y1 - y0, 'rgba(10,14,26,.6)'); rect(x, Y(d.open), 5, Y(d.floor) - Y(d.open), '#f4d050'); rect(x, Y(d.floor), 5, y1 - Y(d.floor), '#d84a34'); rect(x - 4, Y(d.alt) - 1, 13, 3, '#ffffff'); text(Math.round(d.alt * 2 / 10) * 10, x + 8, y1 + 6, '#ffffff', 1, 'right', '#c4c9ce');
+    if (d.st !== 'dive' || !d.aim) return; const col = d.on ? '#a8f6dc' : '#ffb060', r = clamp(d.rim * SW, 7, 90); ringAt(d.gun, r, d.on ? 'rgba(168,246,220,.95)' : 'rgba(255,120,60,.9)', 1.2);
+    for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + d.gf * 0.02, c = Math.cos(a), s = Math.sin(a), q = r + 3; rect(d.gun[0] * SW + c * q - 1, d.gun[1] * H + s * q - 1, 2, 2, col); }
+    const X = d.aim[0] * SW, Z = d.aim[1] * H; for (const [a, b, w, h] of [[-9, -0.5, 6, 1], [3, -0.5, 6, 1], [-0.5, -9, 1, 6], [-0.5, 3, 1, 6]]) rect(X + a, Z + b, w, h, col);
+    if (d.now) { { const y = H * 0.24 + (beat ? 3 : 0), X = SW / 2; for (const [o, c] of [[1.5, '#0a0e1a'], [0, beat ? '#ffffff' : '#ffb0a0']]) for (const q of [0, 14]) for (let i = 0; i < 9; i++) for (const s of [-1, 1]) rect(X + s * (18 - i * 2) - 2 - o, y + q + i * 1.5 - o, 4 + 2 * o, 4 + 2 * o, c); } /* (two chevrons down, "pull": no words over the action) */ const k = clamp((d.alt - d.floor) / (d.open - d.floor), 0, 1); rect(SW / 2 - 50, H * 0.24 + 38, 100, 4, 'rgba(10,14,26,.6)'); rect(SW / 2 - 50, H * 0.24 + 38, 100 * k, 4, k > 0.53 ? '#ffffff' : k > 0.22 ? '#f4d050' : '#ff5a3a'); }
+  }
+
   /* u: FV3B.ui(); steps: how many of the game's frames went by since the last call; at(x, y): where a point of the game's world is on this canvas (0..1);
      o: { note (a line of the page's own at the bottom) } */
   function draw(u, steps, at, o = {}) {
@@ -253,11 +241,11 @@ export function createHud(stage, touch) {
     else if (u.state === 'over') gameOver(u, TY);
     else if (u.state === 'play' && u.cont > 0) askContinue(u, TY);
     else if (u.state === 'play') {
-      if (!u.resumeT) message(u, steps, TY);
       const c = u.chain; if (c) { if (c.id !== chain.id) { chain.id = c.id; chain.t = 0; } else chain.t += steps;
-        if (chain.t < 150 && !u.msg) alpha(Math.min(ease(chain.t / 10), (150 - chain.t) / 20), () => textO((c.rec ? 'BEST CHAIN x' : 'CHAIN x') + c.n, SW / 2, safeT + (u.boss ? 56 : 42), u.gf % 16 < 8 ? '#fff0a0' : '#ffffff', 2, 'center', '#f8a83a')); }
+        if (chain.t < 150) alpha(Math.min(ease(chain.t / 10), (150 - chain.t) / 20), () => textO('x' + c.n, SW / 2, safeT + (u.boss ? 56 : 42), u.gf % 16 < 8 ? '#fff0a0' : '#ffffff', 2, 'center', '#f8a83a')); }
       if (u.resumeT > 0) ready(u);
     }
+    if (o.dive && u.state === 'play' && !u.cont) dive(o.dive);
     if (o.note) text(o.note, SW / 2, H - safeB - 10, '#a8f6dc', 1, 'center', '#4ccfae');
     if (u.fade > 0) { g.fillStyle = `rgba(10,8,16,${u.fade})`; g.fillRect(0, 0, cv.width, cv.height); }
   }
