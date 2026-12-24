@@ -83,5 +83,7 @@ export function createLanding(c) {
   }
   /* their wakes (sea3d.js) */
   const wakes = put2 => { const w = c.B().landing && c.B().landing(); if (w) for (const b of w.boats) if (b.k !== 'sunk') put2(b.id, X3(b.x), b.wy, -Math.sin(b.h), -Math.cos(b.h), b.big ? 31 : 12.5, b.big ? 8.6 : 4.4, 1, c.info().gf); };
-  return { event, frame, reset, wakes, get guns() { return guns; }, get boats() { return boats; }, get lanes() { return lanes; }, get ring() { return ring; } };
+  /* all it can show, for main.js to draw once behind the loading screen */
+  function warm() { kit(); const g = gunBuild({ x: 0, cx: 0 }), L = [...K.small, ...K.big].map(q => new THREE.Mesh(q, K.mat)); L.forEach(m => { m.castShadow = m.receiveShadow = true; }); g.root.traverse(o => { if (o.isMesh) L.push(o); }); return [...L, ...lanes, ...shells, ring]; }
+  return { event, frame, reset, wakes, warm, get guns() { return guns; }, get boats() { return boats; }, get lanes() { return lanes; }, get ring() { return ring; } };
 }

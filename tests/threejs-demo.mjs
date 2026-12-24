@@ -271,9 +271,12 @@ check('the painted sea can be chosen, and the northern one again, also at night'
 const ql = await page.evaluate(() => {
   const f = window.__fv3, c = f.renderer.domElement, run = (ms, n) => { for (let i = 0; i < n; i++) f.autoQuality(ms / 1000); return f.quality; }, out = { w0: c.width };
   f.opt.quality = 'auto'; f.setQuality(0); out.fast = run(16.7, 300); out.slow = run(60, 70); run(60, 400); out.floor = f.quality; f.draw(); out.lowW = f.sea.on.rt.width;
+  /* a short dip leaves it alone, a longer one does not; smooth for 20 seconds it goes up a step; if that was too much it waits longer before the next try */
+  f.setQuality(0); run(16.7, 70); run(22, 45); out.dip = run(16.7, 100); out.long = run(22, 200); f.setQuality(3); out.wait = run(16.7, 900); out.back = run(16.7, 500); out.again = run(60, 70); out.wait2 = run(16.7, 1500); out.back2 = run(16.7, 1300); f.setQuality(0);
   f.setQuality(0); f.sea.on && f.draw(); run(33.3, 80); out.lpm1 = f.quality; run(33.3, 500); out.lpm = f.quality; f.opt.quality = 'high'; out.fixed = run(60, 300); f.setQuality(0); f.draw(); out.seaW = f.sea.on.rt.width; out.w = c.width;
   const beds = [...f.chunks.values()].map(q => [q.ter.geometry.drawRange.count, q.ter.geometry.index.count]); out.skipped = beds.reduce((s, b) => s + 1 - Math.min(1, b[0] / b[1]), 0); return out;
 });
+check('the quality stands a short dip, and climbs back when the frames are smooth again', ql.dip === 0 && ql.long >= 1 && ql.wait === 3 && ql.back === 2 && ql.again === 3 && ql.wait2 === 3 && ql.back2 === 2, ql);
 check('the quality steps down for a slow device only, and not for the low power mode', ql.fast === 0 && ql.slow === 1 && ql.floor === 3 && ql.lpm1 === 1 && ql.lpm === 0 && ql.fixed === 0 && ql.w === ql.w0 && ql.lowW < ql.seaW, ql);
 check('the sea bed under the sea is not drawn', ql.skipped > 0.5, ql);
 

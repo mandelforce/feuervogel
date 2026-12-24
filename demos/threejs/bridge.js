@@ -411,6 +411,7 @@ const castleOf = e => { const c = e.parts.find(p => p.k === 'core'), W2 = e.whee
 B.trackX = (side, wy) => castleTrackX(side, wy);
 B.castle = () => ({ id: -1, kind: 'castle', hd: 0, x: W / 2, wy: -1120, cas: { gate: 0, t: [0, -47], th: 1, hp: 1, open: false, wheel: null, spin: 0, awake: true, ruin: false, crows: [] }, bp: BOSS.castle.parts.map(p => ({ k: p.k, x: p.tw ? p.tw[0] : p.ox, y: p.tw ? p.tw[1] - 47 : p.oy, a: PI / 2, dead: false, hit: false, off: false })) });
 /* the same for the showroom, from the game's table: nothing of the running game is touched */
+B.ship = () => ({ id: -1, kind: 'ship', hd: 0, x: W / 2, wy: 0, dying: false, men: [[0, 0]], core: { dead: false, armored: true, hit: false }, bp: BOSS.ship.parts.map(p => ({ k: p.k, x: p.ox, y: p.oy, a: PI / 2, dead: false, hit: false, off: p.k === 'core' })) });
 B.fortress = () => ({ id: -1, kind: 'fortress', hd: 0, x: W / 2, wy: 0, fort: { hp: 1, last: false, qa: null }, bp: BOSS.fortress.parts.map(p => ({ k: p.k, x: p.ox, y: p.oy, a: PI / 2, dead: false, hit: false, off: false })) });
 B.bossArt = (A, sx, sy, s) => {
   spawnBoss();
@@ -1001,7 +1002,7 @@ function runsInto(e, x0, y0, h0) {
 /* The convoys (this page only, every level). They start and drive with room between them; once they see the ship each vehicle does something of its own, one after another down the line: it leaves the road and scatters over
    the open ground, stops while its people jump out and run, stops with a few of them firing from beside it, or drives for its life. Rifles and machine guns only draw thin tracers past the ship and hurt nobody;
    the one shot from a convoy's people that kills is the RPG: its man kneels under a blinking ring for CONVOY.wind frames, then the rocket flies straight on, and it can be shot down. The tanks' own guns stay what they were. */
-const CONVOY = { space: [54, 74], near: 14, free: 36, see: 330, men: 26, wind: 56, rest: 420, rpg: 0.55 };
+const CONVOY = { space: [54, 74], near: 24, free: 46, see: 330, men: 26, wind: 56, rest: 420, rpg: 0.55 };
 const CV_ROAD = new Set(['truck', 'staff', 'moto', 'acar', 'tank', 'htank']), CV_CAR = new Set(['truck', 'staff', 'moto', 'acar']);
 let cvLast = '', cvRpgAt = 0, pots = [], cvOf = null;
 B.convoys = { did: { scatter: 0, flee: 0, fight: 0, race: 0, hold: 0 }, rockets: 0, pots: 0 };

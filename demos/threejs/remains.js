@@ -27,5 +27,5 @@ export function createRemains(c) {
       if (s > 0 && o.t % (o.t < FLAMES ? 6 : 14) === 0) c.smoke.add({ x: o.x + rnd(-2, 2), y: o.y + 4, z: o.wy + rnd(-2, 2), vx: rnd(-0.02, 0.1), vy: rnd(0.25, 0.42), vz: rnd(-0.05, 0.02), life: rnd(50, 90), s0: 2.5, s1: 6 + 7 * s, c: c.blackSmoke, drag: 0.985 });
       else if (s <= 0 && o.t % 40 === 0 && o.t < SMOKE * 2) c.fire.add({ x: o.x + rnd(-4, 4), y: o.y + 1.4, z: o.wy + rnd(-4, 4), vx: 0, vy: 0.02, vz: 0, life: 36, s0: 1.4, s1: 0.6, c: f => [1, 0.35, 0.1, 0.55 * Math.sin(Math.PI * f)], drag: 1 }); }
   }
-  return { add, hole, frame, list, reset() { for (let i = 0; i < HOLES; i++) holes.setMatrixAt(i, GONE); holes.instanceMatrix.needsUpdate = true; for (const o of list) drop(o); list.length = 0; } };
+  return { add, hole, frame, list, mesh: holes, reset() { for (let i = 0; i < HOLES; i++) holes.setMatrixAt(i, GONE); holes.instanceMatrix.needsUpdate = true; for (const o of list) drop(o); list.length = 0; } };
 }

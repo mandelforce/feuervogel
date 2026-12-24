@@ -1,6 +1,10 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, from the owner's lag report of level 1's coast (an iPhone: 59.4 frames a second, but AUTO quality went from HIGH to LOW by 140 s, and a hitch of 99 ms as the Iron Leviathan came):
+  - **AUTO quality** lets a short dip pass (it steps down after 1.5 s below 50 frames, at once below 40), and after 20 smooth seconds tries one step up again; each time that is too much it waits twice as long before the next try.
+  - **Built behind the loading screen** too: the Iron Leviathan, the landing craft, the cliff guns and their marks, allied tanks and soldiers, the vehicles' tracks and what the convoys show. Test: `threejs-demo.mjs`.
+  - **Convoys** queue further apart behind one that has stopped (24 instead of 14 between the hulls).
 - Feuervogel 3D, the Shadow Wing (all levels; owner: "should be bigger when flying so that they become smaller (current size) when falling down. Otherwise it feels as if they are flying very low"): in the air it is 1.4 times its
   former size, with what can be hit and its muzzles to match (`WING_K` in `bridge.js`); shot down it shrinks to its former size as it falls. Test: `threejs-wing.mjs`. The 2D game is unchanged.
 - Feuervogel 3D, convoys (all levels; owner: "Convoys vehicles are driving too close to each other. When they see the player, they should have different options: scramble, stop and people flee, some might shoot (but those shots
