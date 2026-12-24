@@ -582,6 +582,8 @@ node tests/threejs-colossus.mjs        # STARFALL_URL for another server or port
 
 ```
 node tests/threejs-canyon.mjs          # STARFALL_URL for another server or port
+node tests/threejs-landing.mjs         # 8 checks: level 1's Landing (?land=valley): marked lanes, boats, the cliff, tanks, the Shadow Wing
+node tests/threejs-convoy.mjs          # 8 checks: convoys keep apart, react to the ship each in its own way, only the RPG can hit; tracks
 node tests/threejs-place.mjs           # 9 checks: the desert as one place (?land=valley): tanks, bridges, depots and what they pay, the ground past the plan's end, a Daily Sortie
 node --test tests/place.test.mjs       # its shape alone, no browser: six level 2 seeds and 14 composed sorties
 LAND=valley node tests/threejs-colossus.mjs   # level 2's boss on that land

@@ -1,6 +1,15 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, convoys (all levels; owner: "Convoys vehicles are driving too close to each other. When they see the player, they should have different options: scramble, stop and people flee, some might shoot (but those shots
+  don't harm the player unless it is a RPG)", "Tanks and other vehicles leave brown track marks on the ground"). Vehicles start 54 to 74 px apart and keep a gap while driving. When the ship is seen each does something of its own,
+  one after another down the line: leave the road and scatter, stop while the people run, stop with some of them firing, race off, or (tanks) halt. Rifles and machine guns are thin tracers that hurt nobody, also those of the
+  sidecar bikes and armoured cars on the road. The RPG kills: its man kneels under a blinking ring for about a second, the rocket flies straight and can be shot down; one at a time. The tanks' cannon fire is as it was.
+  Brown ruts lie behind every tank, lorry, car and bike (`tracks3d.js`). Rules: `CONVOY` in `bridge.js`; drawing: `convoy3d.js`. Test: `threejs-convoy.mjs`. The 2D game is unchanged.
+- Feuervogel 3D, level 1 on new land (`?level=1&land=valley`, first part): after the islands a chalk coast in calmer, more realistic colours, with bunkers, wire, trenches, dead trees and mud where the tanks went, and farmland
+  behind. The Landing: Allied landing craft run for the beach under two heavy guns in the cliffs. A gun turns, its lane is marked, then the shell kills whatever is in that lane, boat or ship. Shoot the gun, or the cracked chalk
+  beside it (slower, pays more): the cliff comes down on everything below. With the guns gone tank carriers land tanks, which roll up the road until the Shadow Wing comes and strikes them one by one, each strike marked; hit it
+  hard and it misses. Left alone the level goes on with fewer tanks. About 3:20 to the boss (was 2:42). Files: `coast.js`, `coast3d.js`, `landing3d.js`, `LAND` in `bridge.js`. Tests: `coast.test.mjs`, `threejs-landing.mjs`.
 - Feuervogel 3D, level 2 on the new land (`?land=valley`), after the owner's flight. The Sand Colossus is a danger from the side: it crosses firing its triple-barrel salvo (three aim lines, then three salvos of three); driving
   under the ship it no longer hurts it. Right before the boss fight it jumps in over a ridge at the ship: a lane shows where, who stays is hit, who leaves gets 1000; it lands in a big crater, fires and backs away. Hits during
   the hunt dent the boss (12% at most). Destroyed tanks, lorries, guns and trains stay as charred wrecks in a crater, with flames, then smoke (`remains.js`); fallen buildings leave darker rubble and craters, fuel a big one.
