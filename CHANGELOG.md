@@ -1,6 +1,15 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, level 3 made anew (`demos/threejs/?level=3&land=valley`; the 2D game is unchanged): one moonlit night land from the coast to the gun, about five minutes (4:23 to 4:33 with the test's pilot).
+  - **The land** (`night.js`, `night3d.js`): fortified beach, fields, power station, river with its bridges, airfield, burnt town, wood, small works, marshalling yard, and a heath that goes on for ever under the boss. Lamplight is baked on the
+    ground and falls on what stands there; the grid can go dark. A railway up the middle leads to the gun.
+  - **The Night Hammer reaches very far:** from the first minute its shells come from beyond the horizon, down a lane that shows first. They sweep away enemies in it too, dig craters, and pay when they pass close.
+  - **Power station and searchlight belt:** a beam that holds the ship brings the flak down on it. With the turbine hall shot down the country goes dark, and its gunners fire half as often.
+  - **An ammunition train** keeps level with the ship for a while; one car of shells sets off the next. Three cars or more burnt, and the gun fires fewer shells.
+  - **The boss:** a chase along the rails, then three attacks from ninety degrees above: up through the clouds, over the top with the horizon in sight, straight down between balloons, flak and the gun's own shell, and out at the last moment.
+    The later the pull-out (down key, dragging down, or the Nova's button, which costs no Nova), the more it pays: x1, x2, x3. Too late is a crash and a life; the first dive pulls out by itself. The third bomb goes down the barrel.
+  - Rules in `night-rules.js` (put into `bridge.js` when the page loads), drawn by `night-scenes.js`. New tests: `tests/threejs-night.mjs`, `tests/night.test.mjs`.
 - Feuervogel 3D, level 1 polished from start to end (owner: "this is the first level and it needs to feel extra polished"; `?land=valley`):
   - **The new coast shows when the level is begun normally.** It only did after a jump with `&at=`: the 3D page asked for the level's plan before the game had built it, so whoever flew from the start met the old bright fields under the
     Landing (`B.plan` in `bridge.js` builds it now, behind the loading screen).

@@ -31,7 +31,7 @@ export function nightMat(noise, uT, uP, far) {
     s.fragmentShader = `varying vec4 vR; varying vec2 vXZ; uniform sampler2D uN, uA, uB, uC;\n` + AT + `
 vec3 gN, gLamp; float gRough;
 vec3 land(){
-  float rw; vec2 uv = netAt(vXZ, rw); gLamp = lampAt(uv, rw);
+  float rw; vec2 uv = netAt(vXZ, rw); gLamp = lampAt(uv, rw) * smoothstep(370., 300., abs(vXZ.x)); /* (the map lies mirrored beyond its edges, but its lamps do not) */
   vec3 n1 = texture2D(uN, vXZ / 230.).rgb, n2 = texture2D(uN, vXZ / 61.).rgb, n3 = texture2D(uN, vXZ / 23.).rgb, n4 = texture2D(uN, vXZ / 9.3 + .37).rgb;
   vec4 A = texture2D(uA, uv), B = texture2D(uB, uv + (n3.rg - .5) * vec2(1.6 / uMap.z, 1.6 / uMap.w)), C = texture2D(uC, uv);
   float h = A.x, ao = (C.g - .5) * 16., wat = C.b * 48. - 16.; vec2 g = A.yz; gRough = .96;
@@ -53,7 +53,8 @@ vec3 land(){
   float bump = .30 + .55 * k; gN = normalize(vec3(-g.x * 1.35 + (n4.r - .5) * bump, 1., -g.y * 1.35 + (n4.g - .5) * bump));
   if (in_ > 0.) { vec2 q = vec2(texture2D(uN, vXZ / vec2(37., 19.) + uT * vec2(.021, .034)).g + texture2D(uN, vXZ / vec2(15., 8.) - uT * vec2(.05, .03)).b - 1., texture2D(uN, vXZ / vec2(31., 17.) - uT * vec2(.017, .029)).g + texture2D(uN, vXZ / vec2(12., 7.) + uT * vec2(.03, .06)).b - 1.); gN = normalize(mix(gN, normalize(vec3(q.x * .55 + .12, 1., q.y * .75 + .1)), in_)); }
   ${far ? `/* the country beyond the map, as it is seen from high up: big fields, woods, a road with a village on it here and there */
-  { float o = smoothstep(222., 262., abs(vXZ.x) + 30. * (n1.r - .5)); if (o > 0.) { vec2 p = vXZ + (n1.rg - .5) * 60., c = floor(p / vec2(118., 92.)); float i = fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5), j = fract(i * 57.3); vec2 f = abs(fract(p / vec2(118., 92.)) - .5); vec3 w = mix(vec3(.11, .15, .075), vec3(.30, .26, .15), step(.62, i)) * (.75 + .5 * j); w *= 1. + .1 * sin((j < .5 ? vXZ.x : vXZ.y) * 1.1); w = mix(w, vec3(.045, .065, .04), smoothstep(.47, .49, max(f.x, f.y))); float wd = smoothstep(.54, .6, texture2D(uN, vXZ / 1450. + .21).r); w = mix(w, vec3(.045, .065, .04) * (.6 + .8 * n3.g), wd);
+  { float t = abs(abs(abs(vXZ.x) - 19.) - 3.); col = mix(col, vec3(.55, .6, .7), 1. - smoothstep(.35, .8, t)); } /* (its rails, where none are built) */
+  { float o = smoothstep(404., 440., abs(vXZ.x) + 10. * n1.r); if (o > 0.) { vec2 p = vXZ + (n1.rg - .5) * 60., c = floor(p / vec2(118., 92.)); float i = fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5), j = fract(i * 57.3); vec2 f = abs(fract(p / vec2(118., 92.)) - .5); vec3 w = mix(vec3(.11, .15, .075), vec3(.30, .26, .15), step(.62, i)) * (.75 + .5 * j); w *= 1. + .1 * sin((j < .5 ? vXZ.x : vXZ.y) * 1.1); w = mix(w, vec3(.045, .065, .04), smoothstep(.47, .49, max(f.x, f.y))); float wd = smoothstep(.54, .6, texture2D(uN, vXZ / 1450. + .21).r); w = mix(w, vec3(.045, .065, .04) * (.6 + .8 * n3.g), wd);
     float rd = abs(mod(vXZ.y + 90. * (texture2D(uN, vXZ / 1900.).g - .5) * 6., 760.) - 380.); w = mix(w, vec3(.17), 1. - smoothstep(5., 7., rd)); col = mix(col, w, o); gN = mix(gN, vec3(0., 1., 0.), o); gRough = mix(gRough, .96, o); vec2 lc = floor(vXZ / 24.), lp = fract(vXZ / 24.) - .5; float li = fract(sin(dot(lc, vec2(269.5, 183.3))) * 43758.5); vec3 far = vec3(1., .62, .28) * step(.90, li) * smoothstep(90., 20., rd) * smoothstep(.48, .62, texture2D(uN, vXZ / 900.).b) * exp(-dot(lp, lp) * 40.) * 5.; gLamp = mix(gLamp, far * gridOn(rw), o); } }` : ''}
   return col;
 }
