@@ -40,9 +40,9 @@ export function createBroadside(c) {
   }
   /* a gun of the ship's side: the flash, a tongue of flame, and the powder smoke that rolls out over the water */
   const POWDER = f => [0.62 + 0.1 * f, 0.6 + 0.1 * f, 0.56 + 0.12 * f, 0.5 * (1 - f)], EARTH = f => [0.3 + 0.12 * f, 0.23 + 0.1 * f, 0.15 + 0.08 * f, 0.8 * (1 - f)], DUST = f => [0.56, 0.48, 0.36, 0.5 * (1 - f) * Math.min(1, f * 8)], CLOD = f => [0.12, 0.085, 0.055, Math.min(1, 3 * (1 - f))];
-  function gun(e) { const X = X3(e.x), u = Math.cos(e.a), v = Math.sin(e.a); c.flash(e.x, e.wy, 16, 2200, 9);
-    for (let i = 0; i < 7; i++) { const s = rnd(0.4, 1.9), w = rnd(-0.22, 0.22); fire.add({ x: X + u * i, y: 8, z: e.wy + v * i, vx: (u - v * w) * s, vy: rnd(0, 0.15), vz: (v + u * w) * s, life: rnd(7, 14), s0: rnd(4, 8), s1: 2, c: GLOW, drag: 0.88 }); }
-    for (let i = 0; i < 12; i++) { const s = rnd(0.2, 1.5), w = rnd(-0.35, 0.35); smoke.add({ x: X + u * rnd(0, 8), y: 8, z: e.wy + v * rnd(0, 8), vx: (u - v * w) * s, vy: rnd(0.02, 0.14), vz: (v + u * w) * s, life: rnd(50, 95), s0: rnd(4, 7), s1: rnd(16, 27), c: POWDER, drag: 0.93 }); } }
+  function gun(e) { const Y = e.up ? c.FLY : 8, X = X3(e.x), u = Math.cos(e.a), v = Math.sin(e.a); c.flash(e.x, e.wy, Y + 8, 2200, 9);
+    for (let i = 0; i < 7; i++) { const s = rnd(0.4, 1.9), w = rnd(-0.22, 0.22); fire.add({ x: X + u * i, y: Y, z: e.wy + v * i, vx: (u - v * w) * s, vy: rnd(0, 0.15), vz: (v + u * w) * s, life: rnd(7, 14), s0: rnd(4, 8), s1: 2, c: GLOW, drag: 0.88 }); }
+    for (let i = 0; i < 12; i++) { const s = rnd(0.2, 1.5), w = rnd(-0.35, 0.35); smoke.add({ x: X + u * rnd(0, 8), y: Y, z: e.wy + v * rnd(0, 8), vx: (u - v * w) * s, vy: rnd(0.02, 0.14), vz: (v + u * w) * s, life: rnd(50, 95), s0: rnd(4, 7), s1: rnd(16, 27), c: POWDER, drag: 0.93 }); } }
   /* on land: the crater, earth thrown up in a fan, clods that fall back, and dust that drifts off */
   function land(e) { const X = X3(e.x), y = Math.max(0.6, c.hAt(e.x, e.wy)); if (e.big) c.dig(e.x, e.wy, e.r * 0.8); else c.hole(e.x, e.wy, e.r * 0.75); c.groundDamage(e.x, e.wy, e.r, true); c.flash(e.x, e.wy, 12, 1800, 8);
     for (let i = 0; i < 6; i++) fire.add({ x: X + rnd(-3, 3), y: y + 2, z: e.wy + rnd(-3, 3), vx: rnd(-0.5, 0.5), vy: rnd(0.3, 1), vz: rnd(-0.5, 0.5), life: rnd(6, 12), s0: rnd(5, 9), s1: 2, c: GLOW, drag: 0.9 });

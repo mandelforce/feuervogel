@@ -37,15 +37,15 @@ let skinArt = null;
 function art() {
   if (skinArt) return skinArt;
   const { c, x, gc, g, poly, line, inField, plates, rust, soot } = brushes(AW, AH);
-  const vein = (P, w = 0.55) => { line(P, '#0b0c10', w * 3.4); line(P, '#3a0d0c', w * 1.7); line(P, '#9c2214', w * 0.6); line(P, 'rgba(255,20,6,0.08)', w * 4.5, g); line(P, 'rgba(230,24,10,0.6)', w * 0.8, g); };
+  const vein = () => {}; /* (no lines of power: a ship of its time) */
   const BASE = '#4a5661', PALE = '#8796a3', DEEP = '#252d37', MID = '#5f6e7b';
 
   /* the deck */
   inField(40 * S, 120 * S, S, 480, AH, 0, 0, () => {
-    x.fillStyle = BASE; x.fillRect(-40, -120, 80, 240);
-    /* the dazzle: broad bands swept back from the bow, crossing at the centre line like a monster's stripes, each side a little out of step */
-    for (const s of [1, -1]) { const o = s > 0 ? 0 : 7; for (const [z, w0, w1, d, col] of [[124, 12, 20, 34, DEEP], [104, 7, 15, 34, PALE], [84, 10, 17, 38, DEEP], [58, 6, 16, 32, MID], [44, 11, 19, 38, PALE], [22, 9, 18, 36, DEEP], [-4, 6, 13, 34, PALE], [-20, 9, 16, 38, MID], [-42, 10, 19, 32, DEEP], [-58, 7, 16, 36, PALE], [-80, 9, 18, 30, DEEP]]) { const P = [[0, z - o], [s * 41, z - d - o], [s * 41, z - d - w1 - o], [0, z - w0 - o]]; poly(P, col); line([P[0], P[1]], 'rgba(12,16,22,0.45)', 0.3); } }
-    plates(-40, 40, -120, 120, 5.35, 13);
+    /* the deck: planks of weathered teak, grey with salt; bow and stern dark, a dark band across before and behind the turrets */
+    x.fillStyle = '#7b715f'; x.fillRect(-40, -120, 80, 240); plates(-40, 40, -120, 120, 1.35, 15, 0.8);
+    for (const [z0, z1] of [[93, 121], [-121, -99]]) { x.fillStyle = 'rgba(36,43,51,0.9)'; x.fillRect(-40, z0, 80, z1 - z0); line([[-40, z0 > 0 ? z0 : z1], [40, z0 > 0 ? z0 : z1]], '#a9b2b8', 0.5); }
+    x.fillStyle = '#4d5862'; x.fillRect(-17.4, -37.4, 34.8, 75.4);
     /* the keel strake, a dark spine down the middle; the walkway round the edge, its pale line; frames running in from the edge */
     poly([[-2.2, -114], [2.2, -114], [2.2, 100], [0, 112], [-2.2, 100]], 'rgba(18,23,30,0.72)'); for (let z = -112; z < 104; z += 4) line([[-2.2, z], [2.2, z]], 'rgba(150,166,178,0.35)', 0.22);
     const edge = d => [...Array.from({ length: 78 }, (_, i) => [max(0, half(-115 + i * 3) - d), -115 + i * 3]), ...Array.from({ length: 78 }, (_, i) => [-max(0, half(116 - i * 3) - d), 116 - i * 3])];
@@ -105,39 +105,54 @@ export function leviathanKit() {
   const Z = Array.from({ length: 78 }, (_, i) => -116 + i * 3).concat(116.8), [hg] = skin(Z.map(ring), W1, 0.5), hull = field(rim(white(hg), 0.75), 'hull');
   const sup = [], add = (...L) => sup.push(...L), slab = (R, c, k = 0.3, t = 0.3) => add(...rim(skin(R, c, k), t));
 
-  /* the bow: a beast's armoured head, low enough for the guns to sweep over: a ridged brow, eyes that burn, spines swept back along the cheeks, a ram */
-  slab([[92.8, 11.4, 0.4], [95.4, 12, 1.7], [99.5, 10.6, 2.3], [105, 7.4, 2.5], [112, 3.1, 2.2], [118.6, 0.5, 0.9]].map(([z, w, h]) => { const y = deckY(min(z, 114)) + 0.1; return [[w, y], [w * 0.62, y + h * 0.72], [w * 0.2, y + h], [-w * 0.2, y + h], [-w * 0.62, y + h * 0.72], [-w, y], [0, y - 1.5]].map(([a, b]) => [a, b, z]); }), (i, k) => k === 2 ? BONE : k === 1 || k === 3 ? (i % 2 ? N.tur : HULL) : i === 3 ? N.turLow : DARKER);
-  add(...both(s => [...rim([new THREE.BoxGeometry(6.6, 1.5, 2.2).rotateZ(-s * 0.2).rotateY(s * 0.62).translate(s * 6.2, deckY(100) + 2.5, 98.6), DARKER], 0.25), [new THREE.BoxGeometry(5.2, 0.9, 1.3).rotateZ(-s * 0.2).rotateY(s * 0.62).translate(s * 6.6, deckY(100) + 2.35, 100.1), W1, 'hot'],
-    ...[[86, 17.6, 6.4], [92, 14.6, 5.6], [98, 11.4, 4.8], [104, 7.8, 4]].flatMap(([z, a, l]) => rim(skin([[0, 1.5, 1.7], [l * 0.55, 1.2, 1.3], [l, 0.12, 0.15]].map(([t, w, h]) => { const y = deckY(z) + 0.2 + t * 0.12, px = a + t * 0.3; return [[w, 0], [0, h], [-w, 0]].map(([p, q]) => [s * (px + p), y + q, z - t]); }), (i, k) => i ? BONE : N.tur, 0.3), 0.22)),
-    ...Array.from({ length: 7 }, (_, i) => box(0.8, 0.45, 1.6, s * (3 + i * 0.1), deckY(108) + 1.9 - i * 0.05, 101 + i * 1.7, i % 2 ? STEEL : DARK))]));
+  /* the bow: anchors in their hawse pipes, capstans, the jackstaff */
+  add(...both(s => [...rim(cyl(1.5, 1.8, 1.5, s * 4.6, deckY(97) + 0.8, 97, N.steel, 1, 1, 12), 0.22), cyl(1.9, 1.9, 0.3, s * 4.6, deckY(97) + 1.6, 97, STEEL, 1, 1, 12), ...rim(box(1.5, 3, 1, s * 10.4, deckY(98) - 2.6, 105.2, STEEL, s * 0.95), 0.2), box(3.6, 0.9, 1, s * 10.6, deckY(98) - 4.1, 105.4, STEEL, s * 0.95)]), box(0.3, 5, 0.3, 0, deckY(113) + 2.4, 113.4, N.turLow));
 
   /* the turrets' barbettes: the outer pair low; the inner pair on tall narrow towers of armour, wider only under the turret */
   const round = (r, y, z) => Array.from({ length: 16 }, (_, i) => [sin((i + 0.5) * PI / 8) * r, y, z + cos((i + 0.5) * PI / 8) * r]);
   for (const z of TUR) { const y = deckY(z); if (!high(z)) { add(...rim(cyl(9, 9.8, 0.6, 0, y + 0.3, z, HULL, 1, 1, 16), 0.4)); continue; }
     add(...rim(skin([round(7.4, y - 0.2, z), round(7.1, y + 1, z), round(6.9, y + 6.4, z), round(8.2, y + HIGH - 0.6, z)], (i, k) => i === 2 ? N.edge : i === 0 ? N.turLow : k % 4 === 0 ? N.steel : HULL, 0.3), 0.2)); }
-  /* the deckhouse and the tower: storey on storey, each narrower, leaning back, with buttresses up its corners */
-  const tier = (w, z0, z1, c, y0, h, top, k = 0.95, lean = 0.8) => add(...block(w, z0, z1, c, DK + y0, h, k, lean, top));
-  tier(16.4, -27.5, 34.5, 5, -0.2, 5.4, N.roof); tier(12.4, -7.6, 15.4, 3.4, 5, 4.4, N.turTop); tier(10, -7, 14.4, 3, 9.2, 4.4, N.roof, 0.93, 1); tier(7.8, -6, 12.6, 2.6, 13.4, 4, N.turTop, 0.92, 1); tier(5.8, -3.4, 10.6, 2, 17.2, 3.6, N.roof, 0.9, 1); tier(3.8, -1, 8, 1.4, 20.6, 2.6, N.turTop, 0.86, 0.6);
-  add(...windows(7.6, DK + 7.8, 15.2, 0.12), ...windows(5.8, DK + 12, 13.9, 0.16), ...windows(4.4, DK + 16, 12, 0.18), ...windows(3.2, DK + 19.6, 9.9, 0.18));
-  add(...both(s => [
-    ...rim(skin([[5, 15.6, 1.5], [10, 12.6, 1.3], [15, 9.6, 1.05], [20.4, 6.6, 0.7]].map(([y, a, w]) => [[-w, 4.4], [w, 4.4], [w, -4.4], [-w, -4.4]].map(([p, q]) => [s * (a + p), DK + y, 6.4 + q * (1 - (y - 5) * 0.034) - (y - 5) * 0.12])), (i, k) => k === 0 ? N.turTop : k === 1 ? N.house : N.turLow, 0.3), 0.3),
-    box(0.5, 1.6, 3.4, s * 13.9, DK + 8.6, 6.2, W1).concat('hot'), box(0.5, 1.3, 2.8, s * 11, DK + 13.2, 5.6, W1).concat('hot'),
-    ...rim(box(6, 0.8, 5.4, s * 14.6, DK + 10, 0.6, N.roof), 0.25), ...rim(cyl(2.3, 2.5, 1.6, s * 15.4, DK + 11, 0.6, N.tur, 1, 1, 12), 0.25), rod(1.5, 1.5, 1.5, s * 15.4, DK + 12.6, 0.2, N.turLow, 12), rod(1.2, 1.2, 0.15, s * 15.4, DK + 12.6, 1.65, N.amber, 12),
-    ...[-22, -15, -8, -1, 6, 13, 21].map((z, i) => box(0.4, 1, 1.8, s * 16.35, DK + 2.6, z, i % 2 ? W1 : DARK).concat(i % 2 ? 'lamp' : undefined)), box(0.5, 0.4, 54, s * 15.6, DK + 5.4, 1, N.edge)]));
-  /* the range finder on top, like a hammerhead; the mast behind the tower */
-  add(...rim(cyl(2.8, 3.2, 1.6, 0, DK + 23.6, 3.4, N.tur, 1, 1, 14), 0.25), ...rim(skin([-9.6, -7.4, -2.4, 2.4, 7.4, 9.6].map(a => { const e = abs(a) > 9 ? 0.75 : abs(a) > 7 ? 1.25 : 0.95; return [[-e, -e], [-e, e], [e, e], [e, -e]].map(([p, q]) => [a, DK + 25 + p, 3.8 + q]); }), i => i === 0 || i === 4 ? N.turLow : N.tur, 0.3), 0.28), ...both(s => rod(0.8, 0.8, 0.3, s * 8.6, DK + 25, 4.9, W1, 10).concat('hot')));
-  add(cyl(0.5, 1, 16, 0, DK + 23, -5.4, N.turLow, 1, 1, 8), box(19, 0.5, 0.6, 0, DK + 26.6, -5.4, N.turLow), box(11, 0.5, 0.6, 0, DK + 29.4, -5.4, N.turLow),  [new THREE.SphereGeometry(0.9, 8, 6).translate(0, DK + 31.6, -5.4), W1, 'hot']);
-  /* two funnels, raked, fire deep inside; pipes from the reactor to them along the deckhouse */
-  for (const [z, h, r] of [[-14.5, 11, 4.9], [-27.4, 13, 4.9]]) { const b = DK + 5, oct = (q, y, o) => Array.from({ length: 12 }, (_, i) => { const a = (i + 0.5) / 12 * 2 * PI; return [cos(a) * r * q, b + y, z + sin(a) * r * 1.2 * q - o]; });
-    add(...rim(skin([oct(1.25, 0, 0), oct(1.18, 1.8, 0), oct(1, 2.4, 0.2), oct(0.94, h * 0.62, 1.1), oct(1, h * 0.64, 1.1), oct(1, h * 0.8, 1.5), oct(1.12, h * 0.84, 1.6), oct(1.05, h + 1.6, 2.2)], (i, k) => i === 4 ? RED : i > 4 ? DARK : i < 2 ? N.steel : k % 4 === 0 ? N.steel : N.house, 0.5), 0.4));
-    const T = b + h + 1.7; add([new THREE.CircleGeometry(1, 16).rotateX(-PI / 2).scale(r * 0.88, 1, r * 1.06).translate(0, T, z - 2.2), INK], [new THREE.CircleGeometry(1, 14).rotateX(-PI / 2).scale(r * 0.52, 1, r * 0.66).translate(0, T + 0.08, z - 2.2), W1, 'hot'], ...[-1, 0, 1].map(i => box(r * 1.7, 0.35, 0.9, 0, T + 0.3, z - 2.2 + i * r * 0.52, DARK)), ...both(s => cyl(0.45, 0.45, h, s * (r + 0.7), b + h / 2 + 1, z - 1, N.turLow, 1, 1, 7))); }
-  add(...both(s => [...rim(rod(1.2, 1.2, 40, s * 13.8, DK + 6, -25, N.turLow, 10), 0.2), ...[-22, -14, -6, 2, 10].map(z => rod(1.5, 1.5, 0.9, s * 13.8, DK + 6, z, STEEL, 10)), box(0.5, 0.35, 30, s * 13.8, DK + 7.25, -6, W1).concat('hot')]));
+  /* the superstructure, after the big German ships of the time: two long decks of houses; on them, from the bow aft, the armoured command tower, the bridge with its open wings, the tower mast (one tall round tube with
+     galleries round it, the foretop and its great range finder), one broad raked funnel, the catapult with its floatplane, the after command post. The mast and the funnel can be shot down: lists of their own */
+  const tall = [], stack = [], level = (w, z0, z1, c, y0, h, top, L = sup, k = 0.985, lean = 0.3) => L.push(...block(w, z0, z1, c, DK + y0, h, k, lean, top));
+  const tube = (r0, r1, y0, y1, z, c, sz = 0.88, n = 22) => rim(cyl(r0, r1, y1 - y0, 0, DK + (y0 + y1) / 2, z, c, 1, sz, n), 0.3);
+  const gallery = (r, y, z, sz = 0.88) => [...rim(cyl(r, r - 0.5, 0.55, 0, DK + y, z, N.steel, 1, sz, 24), 0.25), ...[0.65, 1.15].map(h => [new THREE.TorusGeometry(r - 0.15, 0.09, 4, 28).rotateX(PI / 2).scale(1, 1, sz).translate(0, DK + y + 0.3 + h, z), BONE]), ...Array.from({ length: 14 }, (_, i) => box(0.14, 1.2, 0.14, sin(i * PI / 7) * (r - 0.15), DK + y + 0.85, z + cos(i * PI / 7) * (r - 0.15) * sz, BONE))];
+  const ports = (w, y, z0, z1, n) => both(s => Array.from({ length: n }, (_, i) => [new THREE.CylinderGeometry(0.42, 0.42, 0.25, 9).rotateZ(PI / 2).translate(s * w, DK + y, z0 + (z1 - z0) * i / (n - 1)), hash(i, w * 3) < 0.4 ? W1 : INK, hash(i, w * 3) < 0.4 ? 'lamp' : undefined]));
+  level(15.4, -35.4, 36, 4.6, -0.2, 5.4, N.roof); level(10.8, -33.4, 13.4, 3, 5.1, 4.2, N.roof); add(...ports(15.5, 2.8, -29, 30, 17), ...ports(10.9, 7.4, -28, 9, 12));
+  for (const [z, r] of [[0, 5.2], [-15.5, 5.6]]) add([new THREE.CircleGeometry(1, 20).rotateX(-PI / 2).scale(r, 1, r).translate(0, DK + 9.45, z), INK]);
+  /* the command tower: a drum of thick armour with a sight slit, its own small range finder */
+  add(...rim(cyl(3.7, 3.9, 4.2, 0, DK + 11.2, 9, N.tur, 1, 0.92, 20), 0.35), cyl(3.82, 3.82, 0.45, 0, DK + 12.4, 9, INK, 1, 0.92, 20), ...rim(cyl(3.2, 3.8, 0.7, 0, DK + 13.6, 9, N.turTop, 1, 0.92, 20), 0.2), ...rim([new THREE.CylinderGeometry(0.7, 0.7, 8.6, 10).rotateZ(PI / 2).translate(0, DK + 14.6, 8.6), N.tur], 0.2));
+  /* the bridge: a broad house before the mast, a long row of windows, the open wings out to the ship's sides on struts, a lookout's cab at each end */
+  level(7.2, -6.2, 5.6, 2, 9.2, 4, N.roof, tall); tall.push(box(11.6, 1.05, 0.3, 0, DK + 12, 5.72, INK), ...Array.from({ length: 9 }, (_, i) => box(0.92, 0.7, 0.34, (i - 4) * 1.24, DK + 12, 5.78, W1).concat(i % 3 === 1 ? undefined : 'lamp')), box(12.6, 0.3, 1, 0, DK + 12.75, 6, N.turLow));
+  tall.push(...both(s => [...rim(box(8, 0.5, 3.6, s * 10.8, DK + 10.9, 1.6, N.steel), 0.22), ...[0, 3.2].map(z => box(8, 0.12, 0.12, s * 10.8, DK + 12.2, z, BONE)), ...[0, 1, 2, 3].flatMap(i => [0, 3.2].map(z => box(0.14, 1.3, 0.14, s * (7.6 + i * 2.3), DK + 11.7, z, BONE))), ...rim(cyl(1.25, 1.25, 2, s * 14, DK + 12.1, 1.6, N.tur, 1, 1, 12), 0.2), box(0.35, 0.35, 5.4, s * 11.6, DK + 9.6, 1.6, N.turLow)]));
+  /* the tower mast */
+  tall.push(...tube(4.2, 4.6, 13, 25.2, 0, N.house), ...gallery(6.1, 16.6, 0), ...gallery(5.8, 21.2, 0), ...[18.8, 23.2].flatMap(y => [-0.62, -0.2, 0.2, 0.62].map(a => box(1, 0.8, 0.3, sin(a) * 4.45, DK + y, cos(a) * 3.95, a * y > 4 ? W1 : INK, a).concat(a * y > 4 ? 'lamp' : undefined))), ...both(s => [box(0.5, 11.6, 0.5, s * 4.5, DK + 19, -1.6, N.turLow), ...rim(rod(0.95, 0.95, 1.4, s * 5, DK + 18.2, 2, N.tur, 12), 0.18), rod(0.75, 0.75, 0.15, s * 5, DK + 18.2, 3.4, N.white, 12)]));
+  tall.push(...tube(5.7, 4.7, 25.2, 28.4, 0, N.tur), ...tube(5.9, 5.9, 26.8, 27.35, 0, INK), ...tube(5.2, 5.8, 28.4, 29, 0, N.turTop), ...tube(3.3, 3.6, 29, 31.8, 0, N.tur), ...tube(2.7, 3.2, 31.8, 32.4, 0, N.turTop),
+    ...rim([new THREE.CylinderGeometry(0.95, 0.95, 17, 12).rotateZ(PI / 2).translate(0, DK + 30.4, 0.6), N.tur], 0.25), ...both(s => [...rim([new THREE.CylinderGeometry(1.35, 1.35, 1.8, 12).rotateZ(PI / 2).translate(s * 8.4, DK + 30.4, 0.6), N.turLow], 0.2), rod(0.55, 0.55, 0.2, s * 8.4, DK + 30.4, 1.85, INK, 10)]),
+    /* the radar's lattice before the range finder's drum */
+    ...Array.from({ length: 7 }, (_, i) => box(0.16, 3, 0.16, (i - 3) * 1.2, DK + 33.6, 2.9, BONE)), ...[32.2, 33.6, 35].map(y => box(7.4, 0.16, 0.16, 0, DK + y, 2.9, BONE)), box(0.4, 0.4, 2.6, 0, DK + 32.4, 1.7, N.turLow),
+    cyl(0.28, 0.55, 17, 0, DK + 34.5, -4.4, N.turLow, 1, 1, 8), box(11, 0.32, 0.32, 0, DK + 38.2, -4.4, N.turLow), box(5, 0.26, 0.26, 0, DK + 41, -4.4, N.turLow), box(0.5, 0.5, 4, 0, DK + 27, -5, N.turLow));
+  /* the funnel: broad, oval, raked, with a black cap cut on the slant; pipes up its front, searchlight platforms at its sides */
+  { const oct = (q, y, o, t = 0) => Array.from({ length: 24 }, (_, i) => { const a = (i + 0.5) / 24 * 2 * PI; return [cos(a) * 4.9 * q, DK + y + sin(a) * t, -14.8 + sin(a) * 6.6 * q - o]; });
+    stack.push(...rim(skin([oct(1.12, 9.2, 0), oct(1.08, 10.6, 0.1), oct(1, 11.2, 0.1), oct(1, 19.6, 1.1), oct(1.07, 20, 1.2), oct(1.07, 20.7, 1.2), oct(1.01, 21, 1.3), oct(1.03, 23.4, 1.6, 0.7), oct(0.9, 24.4, 1.8, 0.8)], (i, k) => i > 5 ? DARK : i > 2 ? N.edge : i < 2 ? N.steel : k % 6 === 0 ? N.steel : N.house, 0.5), 0.35),
+      [new THREE.CircleGeometry(1, 24).rotateX(-PI / 2).scale(4.3, 1, 5.8).rotateX(-0.12).translate(0, DK + 24.2, -16.6), INK], [new THREE.CircleGeometry(1, 20).rotateX(-PI / 2).scale(2.6, 1, 3.6).rotateX(-0.12).translate(0, DK + 24.32, -16.6), W1, 'hot'], ...[-2, -1, 0, 1, 2].map(i => box(8, 0.3, 0.45, 0, DK + 24.5 - i * 0.26, -16.6 + i * 2.1, DARK)),
+      ...[-1.5, 0, 1.5].map(x => cyl(0.42, 0.42, 14, x, DK + 16.6, -8.1 - abs(x) * 0.2, N.turLow, 1, 1, 7)),
+      ...both(s => [...rim(cyl(2.7, 2.4, 0.5, s * 7.2, DK + 13.6, -14.6, N.steel, 1, 1, 14), 0.2), box(0.4, 4, 0.4, s * 7.2, DK + 11.4, -14.6, N.turLow), ...rim(rod(1.45, 1.45, 1.9, s * 7.2, DK + 15.6, -15.4, N.tur, 14), 0.2), rod(1.2, 1.2, 0.15, s * 7.2, DK + 15.6, -13.5, N.white, 14)])); }
+  /* the flak's directors: white-grey balls on posts, beside the bridge and aft */
+  add(...both(s => [[8.6, 9.6], [7.6, -29.6]].flatMap(([x, z]) => [cyl(1, 1.3, 2.4, s * x, DK + 10.4, z, N.tur, 1, 1, 10), ...rim([new THREE.SphereGeometry(2, 14, 10).translate(s * x, DK + 12.8, z), N.steel], 0.2), box(3.6, 0.35, 0.4, s * x, DK + 13, z + 0.6, N.turLow)])));
+  /* the catapult across the ship, a grey floatplane on it, and the two cranes */
+  add(...rim(box(34, 0.5, 1.9, 0, DK + 10.2, -25.4, N.steel), 0.2), ...[-1, 1].map(q => box(34, 0.9, 0.2, 0, DK + 9.8, -25.4 + q * 0.9, N.turLow)), ...rim([new THREE.CapsuleGeometry(0.75, 6.4, 4, 10).rotateZ(PI / 2).translate(0, DK + 13, -25.4), N.house], 0.18), ...rim(box(1.9, 0.25, 9.4, 1.5, DK + 13.2, -25.4, N.tur), 0.15), box(0.9, 0.2, 3.2, -3.6, DK + 13.3, -25.4, N.tur), box(1, 1.3, 0.2, -3.6, DK + 14, -25.4, N.tur), ...[-1.5, 1.5].map(z => [new THREE.CapsuleGeometry(0.4, 4, 3, 8).rotateZ(PI / 2).translate(0.6, DK + 11.3, -25.4 + z), N.steel]),
+    ...both(s => [cyl(0.7, 0.9, 5, s * 12.6, DK + 7.6, -8, N.turLow, 1, 1, 9), box(0.55, 0.55, 12, s * 12.6, DK + 10.6, -13, N.turLow, 0, 0.12), box(0.12, 3, 0.12, s * 12.6, DK + 9.6, -18.6, BONE)]));
+  /* the after command post, its range finder, the short mainmast */
+  add(...rim(cyl(3, 3.3, 2.8, 0, DK + 10.6, -30.2, N.tur, 1, 0.8, 18), 0.3), cyl(3.12, 3.12, 0.4, 0, DK + 11.2, -30.2, INK, 1, 0.8, 18), ...rim([new THREE.CylinderGeometry(0.8, 0.8, 10.4, 10).rotateZ(PI / 2).translate(0, DK + 12.8, -30.2), N.tur], 0.2), ...rim(cyl(1.9, 2.2, 1.6, 0, DK + 12.8, -30.2, N.turTop, 1, 1, 14), 0.2));
 
   /* the reactor: a crater of armour in the deckhouse's roof, its crystal, eight petals hinged round it (closed while the turrets shield it) */
-  add(...rim(skin([[11, 0], [10.2, 2], [8.8, 2.3], [8, 0.4]].map(([r, h]) => Array.from({ length: 16 }, (_, i) => { const a = (i + 0.5) * PI / 8; return [sin(a) * r, CY - 0.4 + h, CORE + cos(a) * r]; })), (i, k) => i === 0 ? (k % 2 ? HULL : N.turLow) : i === 1 ? N.edge : DARKER, 0.3), 0.35), [new THREE.CircleGeometry(8.2, 24).rotateX(-PI / 2).translate(0, CY + 0.12, CORE), DARKER], [new THREE.RingGeometry(6.1, 6.9, 32).rotateX(-PI / 2).translate(0, CY + 0.2, CORE), W1, 'hot']);
+  add(...rim(skin([[11, 0], [10.2, 2], [8.8, 2.3], [8, 0.4]].map(([r, h]) => Array.from({ length: 16 }, (_, i) => { const a = (i + 0.5) * PI / 8; return [sin(a) * r, CY - 0.4 + h, CORE + cos(a) * r]; })), (i, k) => i === 0 ? (k % 2 ? HULL : N.turLow) : i === 1 ? N.edge : DARKER, 0.3), 0.35), [new THREE.CircleGeometry(8.2, 24).rotateX(-PI / 2).translate(0, CY + 0.12, CORE), DARKER], [new THREE.RingGeometry(6.1, 6.9, 32).rotateX(-PI / 2).translate(0, CY + 0.2, CORE), N.steel]);
   for (let i = 0; i < 8; i++) add(...move(rim(box(1.5, 2.6, 2.6, 0, 0.9, 10.1, i % 2 ? N.steel : N.tur), 0.22), 0, CY, CORE, i * PI / 4 + PI / 8));
-  const core = new THREE.IcosahedronGeometry(5.7, 1).scale(1, 0.72, 1).translate(0, CY + 0.6, CORE).toNonIndexed(), cc = []; for (let i = 0; i < core.attributes.position.count / 3; i++) { const k = 0.42 + hash(i, 5) * 0.75; for (let v = 0; v < 3; v++) cc.push(k, k, k); } core.setAttribute('color', new THREE.Float32BufferAttribute(cc, 3));
-  const petal = dress([...rim(skin([[0.6, 2.75, 0.5], [-2, 2.5, 0.65], [-4.8, 1.35, 0.55], [-6.7, 0.35, 0.3]].map(([z, w, h]) => [[-w, -0.3], [-w, h * 0.5], [0, h + 0.35], [w, h * 0.5], [w, -0.3]].map(([a, b]) => [a, b, z])), (i, k) => k === 1 || k === 2 ? (i === 2 ? BONE : i ? N.tur : N.house) : N.turLow, 0.3), 0.2), box(0.3, 0.3, 3.4, 0, 1, -1.8, W1).concat('hot')]);
+  /* the fire of its boilers under a flat iron grating */
+  const lit = k => [k, k, k], flat = L => merge(L.map(([g, c]) => [g.index ? g.toNonIndexed() : g, c])), core = flat([[new THREE.CircleGeometry(2.6, 24).rotateX(-PI / 2).translate(0, CY + 1.62, CORE), lit(1.15)], [new THREE.RingGeometry(2.6, 5.8, 28, 1).rotateX(-PI / 2).translate(0, CY + 1.6, CORE), lit(0.72)],
+    ...[-4, -2, 0, 2, 4].flatMap(q => { const l = 2 * Math.sqrt(5.8 ** 2 - q * q); return [[new THREE.BoxGeometry(0.5, 0.5, l).translate(q, CY + 1.9, CORE), lit(0.03)], [new THREE.BoxGeometry(l, 0.5, 0.5).translate(0, CY + 1.9, CORE + q), lit(0.03)]]; }), [new THREE.TorusGeometry(5.8, 0.45, 5, 28).rotateX(PI / 2).translate(0, CY + 1.8, CORE), lit(0.05)]]);
+  const petal = dress([...rim(skin([[0.6, 2.75, 0.5], [-2, 2.5, 0.65], [-4.8, 1.35, 0.55], [-6.7, 0.35, 0.3]].map(([z, w, h]) => [[-w, -0.3], [-w, h * 0.5], [0, h + 0.35], [w, h * 0.5], [w, -0.3]].map(([a, b]) => [a, b, z])), (i, k) => k === 1 || k === 2 ? (i === 2 ? BONE : i ? N.tur : N.house) : N.turLow, 0.3), 0.2)]);
   const petals = Array.from({ length: 8 }, (_, i) => [i * PI / 4, 7.6, CY + 0.7]); /* [angle about the core, how far out, height] */
 
   /* the flak's tubs, boats on their davits, casemates, hatches, bollards, depth charges, the ensign */
@@ -148,14 +163,13 @@ export function leviathanKit() {
     for (const [x, z, w, l] of [[23, -92, 7, 6], [23, -52, 7, 6.6], [20.6, 64, 5, 5]]) add(...rim(box(w, 2, l, s * x, deckY(z) + 0.9, z, N.house), 0.3), box(w * 0.72, 0.3, l * 0.72, s * x, deckY(z) + 2, z, N.turTop), box(w * 0.72, 0.2, 0.4, s * x, deckY(z) + 2.2, z, N.turLow));
     add(...[-104, -76, 58, 72].map(z => cyl(0.7, 0.8, 1, s * (half(z) - 3.8), deckY(z) + 0.5, z, N.turLow, 1, 1, 8)), ...rim(box(4, 0.8, 12, s * 15, deckY(-106) + 0.5, -105, N.turLow), 0.25), ...[0, 1, 2, 3, 4].map(i => [new THREE.CylinderGeometry(1, 1, 3.4, 10).rotateZ(PI / 2).translate(s * 15, deckY(-106) + 1.8, -109.6 + i * 2.3), i === 2 ? N.red : N.steel]));
   }
-  add(box(26, 0.8, 0.9, 0, deckY(41) + 0.6, 40.6, N.turLow), box(0.4, 7, 0.4, 0, DK + 4, -112, N.turLow), box(4.6, 2.6, 0.2, 2.5, DK + 6.4, -112, RED), box(4.6, 0.7, 0.24, 2.5, DK + 6.4, -112, N.white));
+  add(box(26, 0.8, 0.9, 0, deckY(41) + 0.6, 40.6, N.turLow), box(0.4, 7, 0.4, 0, DK + 4, -112, N.turLow));
   /* the broadside: a port in an armoured frame, the lid over it, and the gun that runs out of it, along +x from the hull's side (main.js places them) */
-  const side = { port: dress([...[-4.1, 4.1].flatMap(z => rim(box(2.4, 5, 1.3, 0.3, 0, z, N.turLow), 0.25)), ...rim(box(2.4, 1, 9.5, 0.3, 2.6, 0, N.steel), 0.25), box(0.5, 4.4, 7.2, 0.1, 0, 0, INK), box(0.2, 0.7, 6, 0.45, -1.4, 0, W1).concat('hot')]), lid: dress(rim(box(0.9, 4.4, 7.4, 1.2, 0, 0, N.tur), 0.25)),
+  const side = { port: dress([...[-4.1, 4.1].flatMap(z => rim(box(2.4, 5, 1.3, 0.3, 0, z, N.turLow), 0.25)), ...rim(box(2.4, 1, 9.5, 0.3, 2.6, 0, N.steel), 0.25), box(0.5, 4.4, 7.2, 0.1, 0, 0, INK), box(0.2, 0.7, 6, 0.45, -1.4, 0, N.steel)]), lid: dress(rim(box(0.9, 4.4, 7.4, 1.2, 0, 0, N.tur), 0.25)),
     gun: dress([[new THREE.CylinderGeometry(1.7, 2.4, 23, 12).rotateZ(-PI / 2).translate(6.5, 0, 0), GUN], ...rim([new THREE.CylinderGeometry(2.7, 2.7, 3.6, 12).rotateZ(-PI / 2).translate(17, 0, 0), STEEL], 0.3), ...rim([new THREE.CylinderGeometry(3.2, 3.5, 5, 12).rotateZ(-PI / 2).translate(4.4, 0, 0), N.tur], 0.3), [new THREE.CircleGeometry(1.7, 12).rotateY(PI / 2).translate(18.85, 0, 0), INK]]) };
-  /* the tower and the two funnels come off (leviathan3d.js): their parts, told by where they stand, each a geometry of its own, and where each breaks */
-  const lots = [[], [], [], []]; for (const q of sup) { const g = q[0]; g.computeBoundingBox(); const b = g.boundingBox, x = max(-b.min.x, b.max.x); lots[x < 17 && b.min.z > -8 && b.max.z < 16 && b.min.y > DK + 4.5 && b.max.y > DK + 9.2 && (b.min.y > DK + 8.8 || b.max.y > DK + 18) && !(x > 13.9 && b.max.y < DK + 14) ? 1 : x < 8 && b.max.z < -8 && b.min.z > -38 && b.min.y > DK + 4.5 && b.max.y > DK + 6.5 ? (b.min.z + b.max.z > -45 ? 2 : 3) : 0].push(q); }
-  const falls = [[lots[1], [0, DK + 9, 3]], [lots[2], [0, DK + 5, -14.5]], [lots[3], [0, DK + 5, -27.4]]].map(([L, at]) => ({ geo: dress(L).translate(-at[0], -at[1], -at[2]), at }));
-  return { side, falls, ...wreckage(), detail: dress(details()), hull: dress(hull), sup: dress(lots[0]), mat: skinMat(), core, petal, petals, core0: CORE, at: z => deckY(z) + (high(z) ? HIGH : abs(z) < 30 ? 1.3 : 0.6), half };
+  /* the mast and the funnel come off (leviathan3d.js): each a geometry of its own, and where it breaks */
+  const falls = [[tall, [0, DK + 9.2, 0]], [stack, [0, DK + 9.2, -15]]].map(([L, at]) => ({ geo: dress(L).translate(-at[0], -at[1], -at[2]), at }));
+  return { side, falls, ...wreckage(), detail: dress(details()), hull: dress(hull), sup: dress(sup), mat: skinMat(), core, petal, petals, core0: CORE, at: z => deckY(z) + (high(z) ? HIGH : abs(z) < 30 ? 1.3 : 0.6), half };
 }
 /* what is seen only from close above: a railing round the deck, hatches with their wheels, ladders up the barbettes, shells in their racks, cable drums, chains to the bow, gratings, white marks */
 function details() {
@@ -189,7 +203,7 @@ export function bigTurretKit(long) {
   const reach = long ? 21.4 : 15.7;
   const P = [[6.2, 8.2], [9.6, 3.4], [10.4, -1.4], [9.2, -7.6], [5.4, -11.2]], plan = [...P, ...P.slice().reverse().map(([x, z]) => [-x, z])], X = [-3.9, 0, 3.9], [g] = shell(plan, 0.5, [[0, 0.94], [1.2, 1], [3.4, 0.97], [5.3, 0.8], [5.9, 0.6]], W1, 1.4);
   const L = [...field(rim(white(g), 0.4), 'tur'), cyl(8.6, 9, 0.9, 0, 0.15, -1, DARK, 1, 1, 18), ...rim(skin([[6.8, 7.4, 2.4], [8.6, 6.4, 1.8]].map(([z, w, h]) => [[w, 1.1], [w, 1.1 + h], [-w, 1.1 + h], [-w, 1.1]].map(([a, b]) => [a, b, z])), N.turLow, 0.3), 0.25),
-    ...both(s => [...rim(skin([[8.8, 1.6, 1.5], [11.4, 1.3, 1.3], [12.6, 0.8, 0.8]].map(([x, a, b]) => [[-a, -b], [-a, b], [a, b], [a, -b]].map(([p, q]) => [s * x, 3.4 + q, -5 + p])), i => i ? N.turLow : N.tur, 0.3), 0.25), rod(0.7, 0.7, 0.3, s * 11.4, 3.4, -3.8, W1, 10).concat('hot'), ...rim(box(2.4, 0.9, 5, s * 6.9, 5.3, -3, N.turLow, 0, 0), 0.2)]),
+    ...both(s => [...rim(skin([[8.8, 1.6, 1.5], [11.4, 1.3, 1.3], [12.6, 0.8, 0.8]].map(([x, a, b]) => [[-a, -b], [-a, b], [a, b], [a, -b]].map(([p, q]) => [s * x, 3.4 + q, -5 + p])), i => i ? N.turLow : N.tur, 0.3), 0.25), rod(0.7, 0.7, 0.3, s * 11.4, 3.4, -3.8, INK, 10), ...rim(box(2.4, 0.9, 5, s * 6.9, 5.3, -3, N.turLow, 0, 0), 0.2)]),
     ...rim(cyl(1.7, 2, 0.6, -3, 5.9, -4.6, N.tur, 1, 1, 12), 0.22), box(2, 0.2, 0.5, -3, 6.25, -3.4, DARK), ...rim(box(3, 0.5, 3, 2.7, 5.9, -4.8, N.house), 0.2), box(0.4, 0.3, 2.6, 2.7, 6.2, -4.8, N.turLow), ...rim(box(9.6, 2.6, 2.2, 0, 3, -11.4, N.turLow), 0.25),
     ...X.flatMap(x => [...rim([new THREE.SphereGeometry(1.95, 10, 7).scale(1, 1, 1.2).translate(x, 3, 7.6), lin(0x4a4238)], 0.2), ...stout(x, 3, 7.6, reach - 7.6, long ? 1.35 : 1.5)])];
   return { ring: dress([cyl(8.6, 8.8, 0.8, 0, 0.2, 0, DARK, 1, 1, 22)]), yaw: dress(L).rotateY(PI / 2), pitch: null, y: 3, z: 8, X, len: reach - 8, mat: skinMat() };

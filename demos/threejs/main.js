@@ -289,7 +289,7 @@ async function bootGame() {
   frame.srcdoc = g;
   loadText.textContent = 'STARTING THE GAME';
   await new Promise(res => { const t = setInterval(() => { const w = frame.contentWindow; if (w && w.FV3B && w.FV3B.ready) { clearInterval(t); res(); } }, 50); });
-  B = frame.contentWindow.FV3B; frame.contentWindow.fvSeen = seenAt;
+  B = frame.contentWindow.FV3B; frame.contentWindow.fvSeen = seenAt; frame.contentWindow.fvPart = levPart; frame.contentWindow.fvPose = levPose;
   if (B.warn.length) console.warn('3D demo bridge:', B.warn);
   if (SHOWROOM) return;
   hud.setArt(B.uiArt());
@@ -588,7 +588,7 @@ function groundWork() {
   if (job && job.it.next().done) job = null;
 }
 /* the chunks in view, first and last */
-function groundSpan() { const sc = info.scroll; return [-Math.floor((view.H - sc + 80) / CH), -Math.floor((-sc - Math.max(0, rig.b - rig.t - view.H) - 60) / CH)]; }
+function groundSpan() { const sc = info.scroll; return [-Math.floor((view.H - sc + 80) / CH), -Math.floor((-sc - clamp(rig.b - rig.t - view.H, 0, 900) - 60) / CH)]; }
 function dropChunk(p) {
   const c = chunks.get(p); if (!c) return;
   groundRoot.remove(c.grp);
@@ -644,12 +644,23 @@ function groundDamage(x, wy, r, bare) { /* (bare: no small crater on the spot) *
 /* ================= the camera rig: a tilted view of the game's screen; its bottom edge shows the screen's 224 px, its bottom row is the screen's */
 const ray = new THREE.Raycaster(), flyPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -FLY), hitV = new THREE.Vector3();
 function onFly(nx, ny) { ray.setFromCamera(new THREE.Vector2(nx, ny), camera); return ray.ray.intersectPlane(flyPlane, hitV) ? { x: hitV.x, y: hitV.z } : null; }
-function placeCam(tx, twy, D) { camera.position.set(tx, FLY + D * Math.cos(TILT), twy + D * Math.sin(TILT)); camera.lookAt(tx, FLY, twy); camera.updateMatrixWorld(); }
+/* the view leans forward for the run over the Leviathan's deck, until the horizon is in sight, and back when the ship is gone: by one step a game frame. The width of the view at its lower edge stays, so the ship keeps its size there */
+const DIVE = { at: 64 * Math.PI / 180, n: 150, fov: 62, wide: 176, sea: -60 }; /* (a wider lens from closer by: things near and high loom; the sea lies far below) */ let tilt = TILT, lean = 0;
+function leanStep(want) { const was = lean; lean = clamp(lean + clamp((want ? 1 : 0) - lean, -1 / DIVE.n, 1 / DIVE.n), 0, 1); if (lean === was) return; const k = leanK(); tilt = lerp(TILT, Math.max(TILT, DIVE.at), k); camera.fov = lerp(FOV, DIVE.fov, k); camera.updateProjectionMatrix(); solveRig(); }
+const leanK = () => lean * lean * (3 - 2 * lean), seaY = () => DIVE.sea * leanK();
+/* the Leviathan in that run: how it stands in the space below the ship: its scale each way (it is as tall as it should be only here: from straight above, height does not show), how deep its waterline lies */
+function levPose(K) { const k = leanK(); return { x: K * (1 - 0.04 * k), y: lerp(1 + (K - 1) * 0.2, 4, k), z: K * (1 + 0.32 * k), up: seaY() }; }
+/* where a part of it is seen on the plane the ship and all shots fly in, for the rules (bridge.js, placeTankParts): [x, y, how large against its own units]. What is taller than that plane stands in the way where it cuts it */
+function levPart(e, p) {
+  const s = levPose(e.lv.K), x = e.x + p.bx * s.x, y = e.y + p.by * s.z; if (p.k === 'tower' || p.k === 'funnel') return [x, y, s.x, s.z]; if (!bossKit) return null;
+  const h = s.up + s.y * (p.k === 'core' ? 15.4 : p.k === 'side' ? 6.4 : bossKit.at(p.by)) + (p.k === 'core' || p.k === 'side' ? 0 : 3 * s.x), cy = rig.D * Math.cos(tilt), k = (cy - 1) / (cy + FLY - h), x0 = B.camX(), y0 = view.H - rig.b + rig.D * Math.sin(tilt); return [x0 + (x - x0) * k, y0 + (y - y0) * k, k * s.x, k * s.x];
+}
+function placeCam(tx, twy, D) { camera.position.set(tx, FLY + D * Math.cos(tilt), twy + D * Math.sin(tilt)); camera.lookAt(tx, FLY, twy); camera.updateMatrixWorld(); }
 function solveRig() {
   let lo = 50, hi = 4000;
-  for (let i = 0; i < 40; i++) { const D = (lo + hi) / 2; placeCam(0, 0, D); const a = onFly(-1, -1), b = onFly(1, -1); if (b.x - a.x > 224) hi = D; else lo = D; }
+  for (let i = 0; i < 40; i++) { const D = (lo + hi) / 2; placeCam(0, 0, D); const a = onFly(-1, -1), b = onFly(1, -1); if (b.x - a.x > lerp(224, DIVE.wide, leanK())) hi = D; else lo = D; }
   rig.D = (lo + hi) / 2; placeCam(0, 0, rig.D);
-  const bl = onFly(-1, -1), br = onFly(1, -1), t = onFly(0, 1), tl = onFly(-1, 1), tr = onFly(1, 1);
+  const bl = onFly(-1, -1), br = onFly(1, -1), far = { x: 0, y: bl.y - 6000 }, t = onFly(0, 1) || far, tl = onFly(-1, 1) || far, tr = onFly(1, 1) || far; /* (leaning forward it sees over the horizon) */
   Object.assign(rig, { b: bl.y, t: t.y, wB: br.x - bl.x, wT: tr.x - tl.x });
 }
 
@@ -668,8 +679,9 @@ function targetY(e, x, wy, part) {
   const c = cards.get(id); return c ? c.grp.position.y : floor();
 }
 function seenAt(e, x, y, part) {
+  if (e.lv && e.lv.run === 3) return [x, y]; /* (its parts are kept where they are seen: levPart) */
   const h = targetY(e, x, y - (B.info ? lastScroll : 0), part); if (h === FLY + 1) return [x, y];
-  const cy = rig.D * Math.cos(TILT), k = (cy - 1) / (cy + FLY - h), x0 = B.camX(), y0 = view.H - rig.b + rig.D * Math.sin(TILT);
+  const cy = rig.D * Math.cos(tilt), k = (cy - 1) / (cy + FLY - h), x0 = B.camX(), y0 = view.H - rig.b + rig.D * Math.sin(tilt);
   return [x0 + (x - x0) * k, y0 + (y - y0) * k];
 }
 
@@ -724,10 +736,10 @@ function leviathan(e) {
   const crew = crewMesh(24), side = {}; for (const k of ['port', 'lid', 'gun']) { const m = side[k] = new THREE.InstancedMesh(K.side[k], K.mat, 16); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; grp.add(m); } grp.add(crew);
   return lev3.fit({ id: e.id, grp, sink: 0, hw: 36.6, bow: { y: -115 }, stern: { y: 116 }, e, guns, hull, core, crew, K, petals, side, open: -1 }, solidMesh);
 }
-const sideTilt = new THREE.Matrix4(), bossHit = new THREE.MeshStandardMaterial({ ...HIT, color: 0x8a8074 }) /* (its skin is a texture this one does not have: a plain warm tone) */;
+const sideTilt = new THREE.Matrix4(), bossHit = new THREE.MeshStandardMaterial({ ...HIT, color: 0x8a8074 }) /* (its skin is a texture this one does not have: a plain warm tone) */, bossHit3 = bossHit.clone(); bossHit3.color.set(0x7a7f86); bossHit3.emissiveIntensity *= 0.25; /* (close up a turret fills much of the screen: a dimmer flash) */
 function leviathanGuns(o, e) {
   const W3 = B.lev && B.lev(), gf = info ? info.gf : 0, c = e.core, k = !c || c.dead ? 0 : c.armored ? 0.35 : 1.5 + 0.7 * Math.sin(gf * 0.18);
-  if (c && c.hit && (gf & 2)) o.core.material.color.setRGB(3, 3, 3); else o.core.material.color.setRGB(0.05 + k * 1.5, 0.02 + k * 0.3, 0.015 + k * 0.05);
+  if (c && c.hit && (gf & 2)) o.core.material.color.setRGB(...(e.K > 1 ? [1.9, 1.1, 0.6] : [3, 3, 3])); else o.core.material.color.setRGB(0.05 + k * 1.5, 0.02 + k * 0.3, 0.015 + k * 0.05);
   /* the petals: 0 shut .. 1 open, over a good second; the ship's lines of power glow up with them */
   const want = !c || c.armored ? 0 : 1, was = o.open; o.open = was < 0 ? want : was + clamp(want - was, -0.014, 0.014);
   if (o.open !== was) { const k = o.open * o.open * (3 - 2 * o.open), m = new THREE.Matrix4(), t = new THREE.Matrix4(); o.K.petals.forEach(([a, r, y], i) => { m.makeTranslation(0, y, o.K.core0).multiply(t.makeRotationY(a)).multiply(t.makeTranslation(0, 0, r)).multiply(t.makeRotationX(0.52 + k * 1.5)); o.petals.setMatrixAt(i, m); }); o.petals.instanceMatrix.needsUpdate = true; }
@@ -740,7 +752,7 @@ function leviathanGuns(o, e) {
   (e.bp || []).forEach((p, i) => { const g = o.guns[i]; if (!g) return;
     g.m.grp.visible = !p.dead && !p.off; g.stub.visible = p.dead;
     g.m.yaw.rotation.y = (e.hd || 0) - p.a; /* (the mount's barrels lie along +X; in the hull, turned by -hd, the game's screen angle a is hd - a) */
-    for (const [q, mat] of g.meshes) q.material = p.hit && (gf & 2) ? bossHit : mat; });
+    for (const [q, mat] of g.meshes) q.material = p.hit && (gf & 2) ? (e.K > 2 ? bossHit3 : bossHit) : mat; });
 }
 
 /* the Sand Colossus: a model of its own (models-colossus.js), nothing of its art drawn: the hull, the running tracks (each at the speed of the ground under it), its guns turned to the
@@ -1297,7 +1309,7 @@ const tracks = createTracks({ info: () => info, hAt, X3, wet: (x, wy) => B.water
 const landing = createLanding({ settle, B: () => B, info: () => info, hAt, X3, FLY, W, smoke, fire, flash, groundDamage, splashAt, tankFrame, canyon, chunks, GW, renderer, root: () => playRoot });
 /* how near the sea is (1: as always): its waves grow and pass faster, and the ship's shadow comes in under it */
 let nearSea = 1;
-const lev3 = createLeviathan({ B: () => B, info: () => info, X3, FLY, smoke, fire, hitMat: bossHit, near: k => { nearSea = k; } });
+const lev3 = createLeviathan({ B: () => B, info: () => info, X3, FLY, smoke, fire, hitMat: bossHit, near: k => { nearSea = k; }, pose: levPose, leaning: () => lean, sea: seaY });
 const broadside = createBroadside({ B: () => B, info: () => info, X3, FLY, hAt, smoke, fire, flash, splashAt, groundDamage, dig: (x, wy, r) => chase.dig(x, wy, r), hole: (x, wy, r) => remains.hole(x, wy, r) });
 const hoseCol = f => [0.75, 0.88, 1, 0.6 * (1 - f)];
 /* the Talons, the player's escort drones (models-talon.js). Each flies where the game has it (it is what stops the shots there), but just above the wing, along whose roll it moves, so that the two never touch;
@@ -2011,7 +2023,7 @@ function onLevel() {
   info = B.info(); curLevel = info.level; lastScroll = info.scroll; opt.level = curLevel || opt.level;
   if (!KH) { KK = B.K(); KH = kindHeights(KK); }
   sea.wind = 0; sea.rings.length = 0; auto.t = auto.n = auto.slow = auto.good = 0; auto.need = 20; auto.up = false; auto.wait = 2.5; /* (a level's first moments are slow on any device: they do not count) */
-  setLook(info.night); view.H = info.H; solveRig(); resetGround(); if (canyon) canyon.start(B.plan()); if (curLevel === 1 || (canyon && canyon.land)) land.reset(); chase.reset(); landing.reset(); broadside.reset(); tracks.reset(); convoy3.reset(); wreck3.clear();
+  setLook(info.night); view.H = info.H; lean = 0; tilt = TILT; camera.fov = FOV; camera.updateProjectionMatrix(); solveRig(); resetGround(); if (canyon) canyon.start(B.plan()); if (curLevel === 1 || (canyon && canyon.land)) land.reset(); chase.reset(); landing.reset(); broadside.reset(); tracks.reset(); convoy3.reset(); wreck3.clear();
   rs = 1989 + curLevel * 77;
 }
 function readEvents() {
@@ -2099,6 +2111,7 @@ function step() {
   sea.wind = clamp(sea.wind + (boss3 && !boss3.sink && !boss3.e.dying ? 1 : -1) / 600, 0, 1); /* (the breeze freshens over 10 s when the Iron Leviathan comes, not for the Shadow Wing, and falls again once it is beaten) */
   if (curLevel === 1) land.step(info.scroll, view.H);
   stormFrame();
+  leanStep(lev3.over());
   fire.step(dz); smoke.step(dz);
   for (const f of flashes) if (f.t < f.life) f.t++;
   if (opt.clouds && info.gf % 150 === 0 && clouds.length < 9) {
@@ -2125,7 +2138,7 @@ function step() {
   if (boss3 && !boss3.sink && info.gf % 3 === 0 && !northOn()) {
     const e = boss3.e, c = Math.cos(e.hd), s = Math.sin(e.hd); /* (foam at the bow and along the sides, turned with the hull) */
     for (const sgn of [-1, 1]) { const lx = sgn * rnd(2, 10) * (e.K || 1), ly = (boss3.bow.y + rnd(0, 30)) * (e.K || 1), vl = sgn * rnd(0.1, 0.35), vf = rnd(0.1, 0.4);
-      smoke.add({ x: X3(e.x) + lx * c - ly * s, y: 0.6, z: e.wy + lx * s + ly * c, vx: vl * c - vf * s, vy: 0.02, vz: vl * s + vf * c, life: rnd(50, 90), s0: 4, s1: 14, c: foamCol, drag: 0.98 }); }
+      smoke.add({ x: X3(e.x) + lx * c - ly * s, y: 0.6 + seaY(), z: e.wy + lx * s + ly * c, vx: vl * c - vf * s, vy: 0.02, vz: vl * s + vf * c, life: rnd(50, 90), s0: 4, s1: 14, c: foamCol, drag: 0.98 }); }
   }
 }
 
@@ -2133,9 +2146,9 @@ function step() {
 function seaFrame() {
   const u = sea.on.mat.uniforms; u.uZoom.value.set(1 + (nearSea - 1) * 0.8, water.position.x, water.position.z); u.uT.value = info.gf / 60; u.uWind.value = sea.wind * sea.wind * (3 - 2 * sea.wind);
   if (carrier3 && carrier3.grp.visible && carrier3.C) { const C = carrier3.C; wakes.put('carrier', X3(C.x + CVM * C.s), C.wy, 0, -1, 185 * C.s, cvHullW(0) * C.s, 1, info.gf, { steady: 0.15 }); } /* (at sea long before the level starts) */
-  if (boss3 && boss3.e && !boss3.sink) { const e = boss3.e; wakes.put('boss' + e.id, X3(e.x), e.wy, -Math.sin(e.hd), Math.cos(e.hd), boss3.stern.y * (e.K || 1), boss3.hw * (1 + ((e.K || 1) - 1) * 0.25), 1, info.gf, { tip: 0.2, steady: e.K > 1 ? 0.35 * e.K : 0 }); } /* (its stem points down the screen; in the fight it goes astern, up the screen) */
+  if (boss3 && boss3.e && !boss3.sink) { const e = boss3.e; wakes.put('boss' + e.id, X3(e.x), e.wy, -Math.sin(e.hd), Math.cos(e.hd), boss3.stern.y * boss3.grp.scale.z, boss3.hw * (1 + ((e.K || 1) - 1) * 0.25), 1, info.gf, { tip: 0.2, steady: e.K > 1 ? 0.35 * e.K : 0 }); } /* (its stem points down the screen; in the fight it goes astern, up the screen) */
   for (const o of boats.values()) if (o.e && !o.sink && o.gf === info.gf) { const K = boatKitFor(o.key), s = o.grp.scale.x; wakes.put(o.e.id, o.grp.position.x, o.grp.position.z, Math.cos(o.e.bh), Math.sin(o.e.bh), K.len * s / 2, K.wid * s / 2, o.wet ? 1 : 0, info.gf); }
-  landing.wakes((...a) => wakes.put(...a)); wakes.draw(renderer, water.position.x, water.position.z - 20, 400, view.H + 260, info.gf); u.uWake.value = wakes.rt.texture; u.uBox.value.copy(wakes.box);
+  landing.wakes((...a) => wakes.put(...a)); wakes.draw(renderer, water.position.x, water.position.z - 20 - 400 * lean, 400, view.H + 260 + 800 * lean, info.gf); /* (leaning forward, one sees further) */ u.uWake.value = wakes.rt.texture; u.uBox.value.copy(wakes.box);
   for (let i = 0; i < RINGS; i++) { const q = sea.rings[i], a = q ? (info.gf - q.gf) / 60 : -1; u.uRip.value[i].set(q ? q.x : 0, q ? q.z : 0, a > 5 ? -1 : a); }
 }
 
@@ -2147,7 +2160,7 @@ function draw() {
   const cx = X3(view.camX), cz = -sc + H * 0.45;
   sun.target.position.set(cx, 0, cz); { const k = canyon ? canyon.light(cz, sun, hemi, DAY) : 0, [a, b, d] = canyon ? canyon.sunAt(k) : [-260, 420, -220]; const low = 1 / (1 + (nearSea - 1) * 0.75); sun.position.set(cx + a * low, b, cz + d * low); if (canyon) water.visible = !canyon.gorgeIn(-sc - 160, -sc + H + 60) && !(chase.craters.length && !(canyon.land && canyon.land.coast));  if (canyon && canyon.land) { canyon.uT.value = info.gf / 60; for (const c of chunks.values()) if (c.span) c.span.visible = !B.spanDown(0); } } sun.castShadow = opt.shadows;
   scene.fog.near = rig.D + 120; scene.fog.far = rig.D + 1100;
-  water.position.set(cx, 0, cz); if (!northOn()) water.material.normalMap.offset.set(info.gf * 0.0006, info.gf * 0.0011 + sc / 240);
+  water.position.set(cx, seaY(), cz); if (!northOn()) water.material.normalMap.offset.set(info.gf * 0.0006, info.gf * 0.0011 + sc / 240);
   /* the game's art: enemies and bosses into the atlas, shots and bullets into the overlay */
   lagRec.mark('models'); const list = B.drawAtlas(actx);
   const CV = carrierFrame(); /* (the carrier first: the guns and planes on its deck stand on its heights) */
@@ -2187,8 +2200,8 @@ function draw() {
       bossE = e;
       if (!boss3 || boss3.id !== e.id) { if (boss3) playRoot.remove(boss3.grp); boss3 = leviathan(e); }
       if (boss3) {
-        boss3.e = e; leviathanGuns(boss3, e); boss3.grp.position.set(X3(e.x), 0, e.wy); boss3.grp.rotation.y = -e.hd; { const w = B.lev && B.lev(); if (w) lev3.ship(boss3, w, info.gf); } /* (the game turns by e.hd on screen, y down: the same turn in 3D, Z down the screen, is -e.hd about Y) */
-        if (e.dying) { boss3.sink = Math.min(1, boss3.sink + 0.002); boss3.grp.position.y = -boss3.sink * 9; boss3.grp.rotation.z = boss3.sink * 0.22; }
+        boss3.e = e; leviathanGuns(boss3, e); boss3.grp.position.set(X3(e.x), seaY(), e.wy); boss3.grp.rotation.y = -e.hd; { const w = B.lev && B.lev(); if (w) lev3.ship(boss3, w, info.gf); } /* (the game turns by e.hd on screen, y down: the same turn in 3D, Z down the screen, is -e.hd about Y) */
+        if (e.dying) { boss3.sink = Math.min(1, boss3.sink + 0.002); boss3.grp.position.y = seaY() - boss3.sink * 9 * (1 + 3 * lean); boss3.grp.rotation.z = boss3.sink * 0.22; }
         continue;
       }
     }
@@ -2214,7 +2227,7 @@ function draw() {
   chase.frame(seen); landing.frame(seen); broadside.frame(playRoot); lev3.frame(playRoot); for (const v of B.rollers()) tracks.roll('r' + v.id, v.x, v.wy, v.h, v.k); tracks.frame(playRoot); convoy3.frame(playRoot); villageFires();
   cvGunsSweep(seen);
   planesSweep(seen); tanksSweep(seen); trainsSweep(seen); boatsSweep(seen); defsSweep(seen); rvsSweep(seen); wrecksFrame();
-  if (boss3 && !bossE) { boss3.sink = Math.max(boss3.sink, 0.01); boss3.grp.position.y -= 0.05; if (boss3.grp.position.y < -14) { playRoot.remove(boss3.grp); boss3 = null; } }
+  if (boss3 && !bossE) { boss3.sink = Math.max(boss3.sink, 0.01); boss3.grp.position.y -= 0.05; if (boss3.grp.position.y < seaY() - 14) { playRoot.remove(boss3.grp); boss3 = null; } }
   if (fort3 && !fortE) { if (fort3.e.dying) fortWreck(fort3); else { playRoot.remove(fort3.grp); fort3 = null; } }
   if (rail3 && !railE) { if (rail3.e.dying) hammerWreck(rail3); else { playRoot.remove(rail3.grp); rail3 = null; } }
   if (wolf3 && !wolfE) { if (wolf3.e.dying) wolfWreck(wolf3); else { playRoot.remove(wolf3.grp); wolf3 = null; } }
@@ -2380,4 +2393,4 @@ else requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { landing, broadside, lev3, tracks, convoy3, remains, groundDamage, chargeU, chargeDim, halo, seenAt, targetY, heart, camera, tanks, defs, boats, trains, rvs, groundWork, land, canyon, chase, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smalls, talons, talonItems, get troop3() { return troop3; }, get shots3() { return shots3; }, ov, BLOOM, get ally3() { return ally3; }, get tracer3() { return tracer3; }, troopMen, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, setModels, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
+window.__fv3 = { landing, broadside, lev3, get tilt() { return tilt; }, tracks, convoy3, remains, groundDamage, chargeU, chargeDim, halo, seenAt, targetY, heart, camera, tanks, defs, boats, trains, rvs, groundWork, land, canyon, chase, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smalls, talons, talonItems, get troop3() { return troop3; }, get shots3() { return shots3; }, ov, BLOOM, get ally3() { return ally3; }, get tracer3() { return tracer3; }, troopMen, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, setModels, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
