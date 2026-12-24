@@ -10,7 +10,8 @@
   - **In the way:** an arch to fly through, steel bridges to pass between the pylons, three burnt towers and a crane that fall across the way; the free lane is marked, and what falls takes the tanks under it along.
   - **The flak tower** on the square: tanks circle it; its four guns first, then the great one in the middle.
   - **The boss is Goliath, a Black Fortress of 380 px span** (`GOL` in `bridge-city.js`, `goliath3d.js`), announced twice by its shadow: it comes over from behind and is chased up the avenue, low over the roofs, while it lays walls of fire with one lane free and drops tanks on
-    parachutes; it pulls up, comes back nose on, and the ship flies over its back; through the blown hatch into it, between bulkheads, to the reactor; then it falls into the avenue and ploughs up the street. Each act goes on by itself after a while.
+    parachutes; it pulls up, comes back nose on, and the ship flies over its back; through the blown hatch down its **mechanical throat** (owner: "It should feel like a mechanical throat and feuervogel is gonna attack the orb at the center"): steel rings that swallow in waves, jaws with fangs, and at the end, in sight all the way, the glowing orb, held in
+    three turning rings that break away as it weakens; then it falls into the avenue and ploughs up the street. Each act goes on by itself after a while.
   - **About five minutes:** 4:55 with a strong weapon, 5:05 with the starting one, flown by a simple pilot. **Faster than the old city:** at most 200 draws and about 220,000 triangles a frame (215 to 271 and 570,000 to 650,000 before): 128 rows of houses are one mesh with one material.
   - New tests: `tests/threejs-city.mjs`, `tests/city.test.mjs`.
 - Feuervogel 3D, level 1 polished from start to end (owner: "this is the first level and it needs to feel extra polished"; `?land=valley`):

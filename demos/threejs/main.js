@@ -2288,7 +2288,7 @@ function draw() {
   fire.write(); smoke.write();
   fire.mat.uniforms.scale.value = smoke.mat.uniforms.scale.value = dustP.mat.uniforms.scale.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
   /* the clouds over the strip beyond the game's top edge, where its enemies appear */
-  const top = new THREE.Vector3(cx, FLY, -sc).project(camera), f = clamp((1 - top.y) / 2, 0, 0.4); haze.draw(f * 0.5 + 0.03, lvNight, info.gf);
+  const top = new THREE.Vector3(cx, FLY, -sc).project(camera), f = clamp((1 - top.y) / 2, 0, 0.4); haze.draw(city.inside() ? 0 : f * 0.5 + 0.03, lvNight, info.gf);
   lagRec.mark('models');
   bloom.enabled = opt.bloom && Q.bloom;
   renderer.info.reset();
