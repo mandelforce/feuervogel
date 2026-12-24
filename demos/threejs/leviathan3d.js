@@ -36,6 +36,7 @@ export function createLeviathan(c) {
     if (!w.dying || tick(2)) { w.guns.forEach((q, i) => { if (!q.dead) return; const p = o.e.bp[i], main = q.k === 'main', y = o.K.at(p.y) + 2, age = gf - q.at; if ((gf + i * 5) % (main ? 2 : 4) === 0 && fresh) burn(o, p.x, y, p.y, main ? 1.1 : 0.7); if ((gf + i * 7) % (age < 200 ? 3 : main ? 6 : 11) === 0 && fresh) reek(o, p.x, y, p.y, main ? 1 : 0.6); });
       w.sides.forEach((q, i) => { if (q.dead && fresh && (gf + i * 3) % 6 === 0) { const z = c.B().SIDE.z[q.i], x = q.s * (o.K.half(z) + 1); burn(o, x, 7, z, 0.7); if ((gf + i * 3) % 18 === 0) reek(o, x, 7, z, 0.6); } });
       if (many && fresh) { const i = gf % 20; if (i < many && i % 3 !== 1) { burn(o, SPOTS[i][0], 9.6, SPOTS[i][1], 0.8); if (i % 2 && gf % 40 < 20) reek(o, SPOTS[i][0], 9.6, SPOTS[i][1], 0.7); } } }
+    if (w.dying && fresh) for (let i = 0; i < 3; i++) { const z = rnd(-104, 100), x = rnd(-0.85, 0.85) * o.K.half(z); burn(o, x, o.K.at(z) > 15 ? 10 : o.K.at(z) + 1, z, 1.5); if (i === 0) reek(o, x, 11, z, 1.3); }
     was = gf;
   }
   /* the gun i of the side s: whole, or hanging broken out of its port. [how far out, how far down, how far round] */
