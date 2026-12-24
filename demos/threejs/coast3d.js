@@ -78,10 +78,27 @@ function kit() {
   const bare = s => t => { const h = 0.95 + 0.3 * rn(s, 1), lx = 0.1 * (rn(s, 2) - 0.5); t.rod([0, -0.1, 0], [lx, h * 0.55, 0], 0.09, 0.06, CHAR); t.rod([lx, h * 0.55, 0], [lx * 2.5, h, 0.05], 0.06, 0.018, CHAR, 4); for (let i = 0; i < 6; i++) { const a = i * 1.15 + s, y = h * (0.4 + 0.09 * i), l = 0.36 * (1 - i * 0.09), e = [lx + Math.cos(a) * l, y + 0.2, Math.sin(a) * l]; t.rod([lx, y, 0], e, 0.045, 0.02, CHAR, 3); t.rod(e, [e[0] + Math.cos(a + 0.8) * 0.17, e[1] + 0.1, e[2] + Math.sin(a + 0.8) * 0.17], 0.02, 0.008, CHAR, 3); } };
   const stump = s => t => { const h = 0.24 + 0.3 * rn(s, 1); t.rod([0, -0.1, 0], [0.02, h, 0], 0.085, 0.065, CHAR); t.rod([0.02, h, 0], [0.05, h + 0.12, 0.01], 0.05, 0.005, PALE, 4); const a = s * 2.1; t.rod([Math.cos(a) * 0.15, 0.06, Math.sin(a) * 0.15], [Math.cos(a) * 0.95, 0.09, Math.sin(a) * 0.95], 0.065, 0.03, CHAR, 5); t.rod([Math.cos(a) * 0.6, 0.08, Math.sin(a) * 0.6], [Math.cos(a + 0.5) * 0.9, 0.2, Math.sin(a + 0.5) * 0.9], 0.025, 0.008, CHAR, 3); };
   return KIT = { oak: set(oak), apple: set(apple), thorn: set(thorn), bare: set(bare), stump: set(stump),
-    beech: set(s => t => { t.lump(0, 0.66, 0, 0.42, 0.42, G(0.030, 0.044, 0.014), G(0.118, 0.142, 0.043), s, 0, 0.6, 0, 0); for (let i = 0; i < 2; i++) { const a = s * 2 + i * 2.7; t.lump(Math.cos(a) * 0.24, 0.62 + 0.14 * i, Math.sin(a) * 0.24, 0.28, 0.3, G(0.030, 0.044, 0.014), mul(G(0.135, 0.155, 0.048), 0.85 + 0.35 * rn(s, i)), s + i, 0, 0.5, 0, 0); } }),
+    beech: set(s => t => { t.lump(0, 0.66, 0, 0.42, 0.42, G(0.030, 0.044, 0.014), G(0.118, 0.142, 0.043), s, 0, 0.6, 0, 0); for (let i = 0; i < 1; i++) { const a = s * 2 + i * 2.7; t.lump(Math.cos(a) * 0.24, 0.72 + 0.14 * i, Math.sin(a) * 0.24, 0.28, 0.3, G(0.030, 0.044, 0.014), mul(G(0.135, 0.155, 0.048), 0.85 + 0.35 * rn(s, i)), s + i, 0, 0.5, 0, 0); } }),
     poplar: set(s => t => { for (let i = 0; i < 4; i++) t.lump(0.03 * Math.sin(i * 2 + s), 0.45 + i * 0.52, 0.03 * Math.cos(i * 2 + s), 0.31 - i * 0.055, 0.62, G(0.034, 0.052, 0.018), mul(G(0.14, 0.165, 0.06), 0.8 + 0.1 * i), s + i, 0, 0, 0, i < 2 ? 1 : 0); }),
     willow: set(s => t => { t.lump(0, 0.62, 0, 0.36, 0.3, G(0.07, 0.085, 0.036), G(0.21, 0.225, 0.105), s); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + s, d = 0.34; t.lump(Math.cos(a) * d, 0.4, Math.sin(a) * d, 0.17, 0.4, G(0.06, 0.075, 0.03), mul(G(0.185, 0.2, 0.095), 0.85 + 0.3 * rn(s, i)), s + i, 0, 0.5, 0, 0); } }),
     pine: set(s => t => { t.rod([0, -0.1, 0], [0.18, 0.7, -0.12], 0.06, 0.035, BARK); for (let i = 0; i < 4; i++) t.lump(0.18 + 0.26 * (rn(s, i) - 0.2), 0.66 + 0.1 * i, -0.12 - 0.3 * (rn(s, i + 4) - 0.3), 0.27 - 0.03 * i, 0.13, G(0.028, 0.042, 0.022), G(0.085, 0.108, 0.05), s + i, 0, 0.5, 0, 0); }) };
+}
+
+/* a wood's trees stand far closer than their crowns are wide (over a thousand on one chunk): of those only so many are built that the crowns still close, each a little wider. Which: once for the whole plan */
+const THIN = 7.2, thinned = new WeakMap();
+function thinWood(plan, wooded) {
+  let S = thinned.get(plan); if (S) return S; S = new Set(); thinned.set(plan, S); const grid = new Map(), C = THIN, near = (x, y) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (const q of grid.get(((x / C | 0) + i) + ',' + ((y / C | 0) + j)) || []) if ((q.x - x) ** 2 + (q.y - y) ** 2 < C * C) return true; return false; };
+  for (const t of plan.trees) if (!t.fruit && wooded(t)) { if (near(t.x, t.y)) { S.add(t); continue; } const k = (t.x / C | 0) + ',' + (t.y / C | 0); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(t); }
+  return S;
+}
+/* what hides a gun until it is close (the game's 'camo'): a thicket, a haystack, a net over poles; about its art's size across */
+const COVERS = {};
+export function coverGeo(k) {
+  if (COVERS[k]) return COVERS[k]; const t = new Soft(), rn = (i, j) => h2(i, j, 6);
+  if (k === 'bush') { const A = G(0.036, 0.052, 0.017), C = G(0.135, 0.155, 0.05); t.lump(0, 3, 0, 7, 6.5, A, C, 1, 0, 2, 0); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU, d = 8 + 1.6 * rn(i, 1), q = 4 + 1.4 * rn(i, 2); t.lump(Math.cos(a) * d, 1.6, Math.sin(a) * d * 0.9, q, q * 1.05, mul(A, 0.9 + 0.2 * rn(i, 3)), mul(C, 0.85 + 0.35 * rn(i, 4)), i, 0, 1, 0); } }
+  else if (k === 'hay') { const A = G(0.17, 0.12, 0.045), C = G(0.43, 0.325, 0.135); t.lump(0, 2.4, 0, 8.6, 8, A, C, 2, 0, 1, 0); t.lump(0.4, 6.4, 0, 5, 4.4, mul(A, 1.5), mul(C, 1.12), 4, 0, 1, 0); for (let i = 0; i < 7; i++) { const a = i / 7 * TAU, d = 8.4; t.lump(Math.cos(a) * d, 0.3, Math.sin(a) * d, 2.4, 1.6, A, mul(C, 0.8 + 0.3 * rn(i, 5)), i, 0, 0, 0, 0); } }
+  else { const A = G(0.085, 0.078, 0.042), C = G(0.2, 0.18, 0.1); for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + 0.7; t.rod([Math.cos(a) * 10, -1, Math.sin(a) * 10], [Math.cos(a) * 9, 6, Math.sin(a) * 9], 0.35, 0.3, BARK, 4); } t.lump(0, 3.2, 0, 13, 4.2, A, C, 3, 0, 0, 0); for (let i = 0; i < 11; i++) { const a = i * 2.4, d = 2.4 + 0.8 * i; t.lump(Math.cos(a) * d, 5.4 - d * 0.22, Math.sin(a) * d, 2.2 + rn(i, 7), 1.1, mul(C, 0.6), i % 3 ? G(0.125, 0.14, 0.055) : mul(C, 1.15), i, 0, 0, 0, 0); } }
+  return COVERS[k] = t.geo();
 }
 
 /* all that grows on a chunk. rec: plants to burn: { x, y (row on the map), r, a, b } */
@@ -91,7 +108,8 @@ export function coastTrees(plan, D, o) {
     if (dead > 0.62) { if (s2 < 0.4) return; const t = dead > 0.95 || s > 0.6 ? 'stump' : 'bare', q = kind === 'poplar' ? 11 : clamp(r * 3.2, 7.5, 12); T.stamp(pick(t, s), X(x), g, wy, q, yaw, 1, t === 'bare' ? q * 1.1 : q); return; }
     const a = T.size, q = kind === 'poplar' ? 7.4 + 2.6 * s2 : r * 2.35, sy = kind === 'poplar' ? 6.2 + 1.8 * s : kind === 'thorn' ? q * 0.8 : Math.min(q * (0.92 + 0.2 * s), 13); if (kind === 'oak' && q > 6) T.rod([X(x), g - 1, wy], [X(x), g + sy * 0.6, wy], q * 0.07, q * 0.05, BARK, 4);
     const w = (0.10 * dead + 0.12 * (s2 - 0.5)), c = T.size; T.stamp(pick(kind, s), X(x), g, wy, q, yaw, 0.86 + 0.28 * s2, sy, w); list.push({ x, y: wy, r: q * 0.4, h: g, bush: true, a: c, b: T.size }); };
-  for (const t of plan.trees) if (here(t.y)) { const d = at(F.dR, t.x, t.y), s = h2(Math.round(t.x), Math.round(t.y), 73); tree(t.fruit ? 'apple' : at(F.wood, t.x, t.y) > 0.4 ? (s < 0.2 ? 'oak' : 'beech') : d < 26 ? 'willow' : 'oak', t.x, t.y, t.fruit ? Math.max(2, t.r || 2) : clamp((t.r || 3) * 1.12, 2.6, 5)); }
+  const wooded = t => at(F.wood, t.x, t.y) > 0.4, thin = thinWood(plan, wooded);
+  for (const t of plan.trees) if (here(t.y) && !thin.has(t)) { const d = at(F.dR, t.x, t.y), s = h2(Math.round(t.x), Math.round(t.y), 73), w = !t.fruit && wooded(t); tree(t.fruit ? 'apple' : w ? (s < 0.08 ? 'oak' : 'beech') : d < 26 ? 'willow' : 'oak', t.x, t.y, t.fruit ? Math.max(2, t.r || 2) : clamp((t.r || 3) * (w ? 1.4 : 1.12), w ? 3.7 : 2.6, 5.2)); }
   for (const t of D.poplars) if (here(t.y)) tree('poplar', t.x, t.y, 3);
   for (const t of D.hedges) if (here(t.y)) { const s = h2(t.x | 0, t.y | 0, 74), wy = wyOf(t.y), g = hAt(t.x, wy), k = D.kill(t.x, t.y); if (k > 0.72 || k > 0.35 && s < k) continue; if (t.tree) { tree('oak', t.x, t.y, 3.2 + 1.4 * s); continue; } const a = T.size; T.stamp(pick('thorn', s), X(t.x), g - 0.2, wy, 5.2 + 1.2 * s, (t.v ? Math.PI / 2 : 0) + 0.3 * (s - 0.5), 0.85 + 0.3 * s, 4.4 + 2.2 * s, 0.08 * s); list.push({ x: t.x, y: wy, r: 3, h: g, bush: true, a, b: T.size }); }
   /* along the river; on the cliffs, bent by the wind; tufts and bushes on the open slopes */

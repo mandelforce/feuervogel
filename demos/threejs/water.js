@@ -40,7 +40,7 @@ const FRAG = `
 #include <shadowmap_pars_fragment>
 #include <shadowmask_pars_fragment>
 varying vec2 vP; varying vec3 vView;
-uniform float uT, uWind, uNight; uniform vec3 uZoom; /* how much nearer the sea is than usual, about which point (the dives of the Leviathan's fight) */
+uniform float uT, uWind, uNight; uniform float uOpen; /* 1: open sea as far as one can see (the field only knows what is near) */ uniform vec4 uRot; /* the waves' pattern turned: cos, sin, and moved by */ uniform vec3 uZoom; /* how much nearer the sea is than usual, about which point (the dives of the Leviathan's fight) */
 uniform sampler2D uField, uNoise;
 uniform vec3 uSea, uSurf[2], uGlint, uRip[${RINGS}];
 uniform sampler2D uWake; uniform vec4 uBox; /* the wakes' picture, and where on the water it lies: x, z, width, height */
@@ -49,7 +49,7 @@ vec4 cell(vec2 i){ return texelFetch(uNoise, ivec2(mod(i, 256.)), 0); }
 float vn(vec2 p){ vec2 i = floor(p), f = p - i; f = f*f*(3. - 2.*f); vec4 c = cell(i); return mix(mix(c.x, c.y, f.x), mix(c.z, c.w, f.x), f.y); }
 float fbm(vec2 p){ return vn(p)*.55 + vn(p*2.03+7.1)*.3 + vn(p*4.1+3.7)*.15; }
 /* x: the distance to the shore in game pixels: 0 on land and on enclosed ponds; y: 1 on a stream, 0 on the sea */
-vec2 field(vec2 p){ float x = p.x + 224.; x = x < 0. ? -x : x > 448. ? 896. - x : x; return texture2D(uField, vec2((x*.5 + .5)/${FIELD_W}., (p.y*.5 + .5)/${FIELD_CH * 32}.)).rg * vec2(255.*.5, 1.); }
+vec2 field(vec2 p){ if (uOpen > .5) return vec2(64., 0.); float x = p.x + 224.; x = x < 0. ? -x : x > 448. ? 896. - x : x; return texture2D(uField, vec2((x*.5 + .5)/${FIELD_W}., (p.y*.5 + .5)/${FIELD_CH * 32}.)).rg * vec2(255.*.5, 1.); }
 float shore(vec2 p){ return field(p).x; }
 /* the ships' wakes (wake.js draws them): x the bow wave's arms, y the churned water */
 vec2 wake(vec2 p){ vec2 q = (p - uBox.xy)/uBox.zw; return q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1. ? vec2(0.) : texture2D(uWake, q).rg; }
@@ -69,7 +69,7 @@ float hn(vec2 q, float d, float t){
   h *= .35 + .65*smoothstep(0., 38., d);
   return h + pow(.5 + .5*sin(d*.33 + t*1.35 + vn(q*.03)*4.), 2.)*exp(-d/17.)*(.7 + .5*uWind); }
 void main(){
-  vec2 p = vP, q = uZoom.yz + (p - uZoom.yz)/uZoom.x; float t = uT, d0 = shore(p); if (d0 < .02) { gl_FragColor = vec4(0.); return; } /* (a pond, or under the land: the painted ground shows) */
+  vec2 p = vP, q = uZoom.yz + (p - uZoom.yz)/uZoom.x; q = vec2(uRot.x*q.x - uRot.y*q.y, uRot.y*q.x + uRot.x*q.y) + uRot.zw; vec2 ex = 1.3*uRot.xy, ez = 1.3*vec2(-uRot.y, uRot.x); float t = uT, d0 = shore(p); if (d0 < .02) { gl_FragColor = vec4(0.); return; } /* (a pond, or under the land: the painted ground shows) */
   float dk = mix(1., .3, uNight); vec2 rp = rip(p), wk = wake(p);
   if (field(p).y > .5) { /* a stream: no surf; clear at its banks, blue-green in the middle, fine ripples running down it */
     float k = smoothstep(.5, 5.5, d0), a = vn(vec2(p.x*.11 - t*.9, p.y*.42)), b = vn(vec2(p.x*.32 - t*1.7, p.y*.8 + 9.));
@@ -78,7 +78,7 @@ void main(){
     float m = min(c.r, min(c.g, c.b)); c += (m < .04 ? sqrt(m/6.25) : m + .04) - m; gl_FragColor = vec4(c, 1.);
     #include <fog_fragment>
     return; }
-  float h = hn(q, d0, t); vec2 s = (vec2(hn(q+vec2(1.3,0.), shore(p+vec2(1.3,0.)), t), hn(q+vec2(0.,1.3), shore(p+vec2(0.,1.3)), t)) - h)/1.3; s += (vec2(rip(p+vec2(1.,0.)).x, rip(p+vec2(0.,1.)).x) - rp.x)*.5;
+  float h = hn(q, d0, t); vec2 s = (vec2(hn(q+ex, shore(p+vec2(1.3,0.)), t), hn(q+ez, shore(p+vec2(0.,1.3)), t)) - h)/1.3; s += (vec2(rip(p+vec2(1.,0.)).x, rip(p+vec2(0.,1.)).x) - rp.x)*.5;
   /* (the bed as the slopes bend the view of it) */
   vec2 b = p + s*8., bq = b; float d = max(shore(b), 0.);
   /* the bed: grey-brown shingle, stones, dark weed */
@@ -132,7 +132,7 @@ export function makeSea(night, field) {
 function northernSea(night, field) {
   const L = LOOK[night ? 1 : 0], u = {
     ...THREE.UniformsUtils.merge([THREE.UniformsLib.lights, THREE.UniformsLib.fog]),
-    uT: { value: 0 }, uZoom: { value: new THREE.Vector3(1, 0, 0) }, uWind: { value: 0 }, uNight: { value: night ? 1 : 0 }, uField: { value: field }, uNoise: { value: noise },
+    uT: { value: 0 }, uZoom: { value: new THREE.Vector3(1, 0, 0) }, uOpen: { value: 0 }, uRot: { value: new THREE.Vector4(1, 0, 0, 0) }, uWind: { value: 0 }, uNight: { value: night ? 1 : 0 }, uField: { value: field }, uNoise: { value: noise },
     uSea: { value: hex(L.sea) }, uSurf: { value: L.surf.map(hex) }, uGlint: { value: hex(L.glint) },
     uWake: { value: null }, uBox: { value: new THREE.Vector4(0, 0, 1, 1) },
     uRip: { value: Array.from({ length: RINGS }, () => new THREE.Vector3(0, 0, -1)) },

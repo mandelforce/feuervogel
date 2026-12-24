@@ -225,7 +225,7 @@ export function createLand(c) {
   function* build(p, px, cv, rec) {
     const PL = planOf(p); rec.trees = new THREE.Group(); rec.grp.add(rec.trees);
     const list = treeList(p, cv, PL); yield; list.push(...hedgeList(p, PL)); yield;
-    plantMeshes(p, list, px, rec); yield; deco(p, px, list, PL, rec);
+    plantMeshes(p, list, rec.mpx || px, rec); rec.mpx = null; yield; deco(p, px, list, PL, rec);
   }
   const crater = (x, wy, r) => { const y = hAt(x, wy); if (y > -3 && x > 0 && x < W && !c.B().water(x, wy)) mark(craters, nC++ % CRATERS, x, wy, y + 0.1, clamp(r * 0.42, 3, 8), clamp(r * 0.3, 2.4, 5)); }; /* (the canyon's: its ground does not show the game's painted ones) */
   return { build, hill, burn, crater, ruin, roll, dust, step, reset, falling, smokes, get marks() { return { craters: nC, stumps: nS }; } };
