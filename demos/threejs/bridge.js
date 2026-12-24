@@ -9,6 +9,7 @@
      FV3B.hunt(kind, side)   level 1's hunting tanks ('side', 'rear', 'break': out of a convoy; side -1 or 1); FV3B.hunters() lists them
      FV3B.dive(kind)         planes that dive from high above ('peel', 'side', 'rear'); FV3B.divers() lists them
      FV3B.fleet(kind, side)  level 1's ships under way in formation ('line', 'wedge', 'chase', 'escort'); FV3B.fleets() lists the ships that steer
+     FV3B.warStart()         level 2's scene on the ground, the pinned patrol (WAR); FV3B.war() what is going on in it, null while there is none
      FV3B.traffic            the traffic: vehicles that brake, give way, pass over each other or crash (TRAFFIC, every level); FV3B.clipList() names any that overlap
      FV3B.reshape        what the 3D page does to a level's plan before the game reads it (landform.js); FV3B.jump(scroll) flies on to a place along the level
      FV3B.events         what happened since the last read: explosions (boom), ground damage, the Nova, splashes, a boat sunk (sink)
@@ -57,19 +58,19 @@ B.keys = keys;
 B.artReady = () => ENIG_ART.on;
 B.start = (level, loops) => { /* (loops: 1 for the Campaign's second loop, with The Moth) */
   if (app.booting) finishBoot();
-  settings.diff = 1; VF.level = level; vfSetup(); startEnigma(level, false, loops || 0);
+  warOff(); settings.diff = 1; VF.level = level; vfSetup(); startEnigma(level, false, loops || 0);
   acc = -1e15; app.paused = false; B.events.length = 0;
 };
 /* a Daily Sortie (?daily=2026-12-24&kit=desert): the composer's own sortie of that date, in the wide world */
 B.daily = (date, kit) => {
   if (app.booting) finishBoot();
-  settings.diff = 1; const C = SortieCompose.composeDaily(date, kit || undefined); VF.level = C.level; vfSetup(); startComposed(C);
+  warOff(); settings.diff = 1; const C = SortieCompose.composeDaily(date, kit || undefined); VF.level = C.level; vfSetup(); startComposed(C);
   acc = -1e15; app.paused = false; B.events.length = 0; return C.level;
 };
 B.step = () => {
   if (app.state !== 'play' && app.state !== 'over') return app.state;
   if (app.paused) { app.paused = false; app.blurPaused = false; }
-  update(); landGuns(); if (B.auto) { huntTick(); diveTick(); sailTick(); } trafficTick(); acc = -1e15;
+  update(); landGuns(); if (B.auto) { huntTick(); diveTick(); sailTick(); } warTick(); trafficTick(); acc = -1e15;
   return app.state;
 };
 /* Enter, a click or a tap while the game waits for one: the results, the congratulations, the continue countdown, game over. False: it was not waiting */
@@ -209,6 +210,7 @@ B.planeProps = key => key === 'fighter' || key === 'fighterL' ? [[0, 9, 4]] : ke
 /* the standard Feuervogel, level flight (the game builds it at boot; the 3D page lofts its model from these pixels) */
 B.shipSprite = () => { const s = SPR.playerSet[1]; return { c: s.c, w: s.w, h: s.h }; };
 B.houses = p => chunkHouses.get(p) || null;
+B.camX = () => (VF.on ? vfCam() : 0) + SW / 2; /* (the middle of the view, for the page's aim: main.js, seenAt) */
 B.info = () => {
   const S = run.sortie, p = player;
   return {
@@ -220,6 +222,7 @@ B.info = () => {
     storm: world.stormK > 0 ? [world.stormK, world.stormStreaks[0] ? world.stormStreaks[0].d : 1] : null, /* (the Sand Colossus's sandstorm: how thick, which way) */
     p: p ? { x: p.x, y: p.y, dead: !!p.dead, inv: p.inv | 0, out: !!p.out, alt: p.alt === undefined ? 1 : p.alt, deck: !!p.deck, fires: gf - firedAt >= 0 && gf - firedAt < 20,
       /* its Talons (the escort drones), left one first; dcd: the frames to their next shot; bonus: a third one was just picked up */
+      charge: !beam && overheatT === 0 && p.charge > 8 ? Math.min(1, p.charge / 100) : 0, laser: beam ? 'fire' : overheatT > 0 ? 'over' : '', /* (the laser: charge 1 = ready) */
       talons: p.dead || p.out ? [] : p.dr.slice(0, p.drones).map(d => ({ x: d.x, y: d.y })), dcd: p.dcd || 0, bonus: glowsOf(1).some(g => g.kind === 'bonus' && g.t < 10) } : null,
     talonItems: world.items.filter(i => i.kind === 'T').map(i => { if (!talonIds.has(i)) talonIds.set(i, ++talonN); return { id: talonIds.get(i), x: i.x, y: i.y, t: i.t }; }),
   };
@@ -280,9 +283,60 @@ try {
   if (a < 0 || b0 < 0 || m0 < 0) throw new Error('renderMain has changed: the overlay cut is not found');
   let body = src.slice(m0, a) + src.slice(a, b0 + "for (const it of world.items) if (it.kind !== 'M' && it.kind !== 'A') drawItem(it);".length);
   for (const f of ['drawStorm(); drawGust2();', 'drawP2();', 'drawPlayer();', "drawParts('a');", 'drawHitbox();', 'drawHiClouds();', 'drawDust();']) body = body.split(f).join('');
-  { const a1 = "it.kind !== 'A') drawItem(it);"; if (!body.includes(a1)) throw new Error('drawItem has changed: the Talon pickups would show twice'); body = body.replace(a1, "it.kind !== 'A' && it.kind !== 'T') drawItem(it);"); } /* (a Talon to pick up is a model) */
+  /* (what is picked up is a model: B.shots, a Talon talonItems; only Survival's crates and kits, which the Campaign has not, would still be drawn) */
+  for (const [a1, b1] of [["it.kind !== 'A') drawItem(it);", "!ITEM3[it.kind]) drawItem(it);"], ["if (it.kind === 'M' || it.kind === 'A') drawMedal(it);", 'if (false) drawMedal(it);']]) { if (body.split(a1).length !== 2) throw new Error('the pickups would show twice: ' + a1); body = body.replace(a1, b1); }
+  /* the shots and bullets are models too (models-shots.js, B.shots): their pictures, the soft disc under each bullet and the great laser's column are left out; the marks on the ground (danger zones, where a mortar's
+     shell will land) and the overheated muzzle stay */
+  for (const [a1, b1] of [['for (const s of world.shots) {', 'for (const s of world.shots) { if (SHOT3[s.k]) continue;'], ['drawBeam();', 'if (player && !player.dead) drawBeamOf(null, beam ? Object.assign({}, player, { charge: 0 }) : player, laserHeat, overheatT);'], ['drawPlayerArcs();', ''],
+    ["if (b.kind !== 'mortar' && b.kind !== 'zone') dk(", 'if (false) dk('], ['for (const b of world.ebul) if (b.big) {', 'for (const b of world.ebul) if (false) {'], ['for (const b of world.ebul) {\n', "for (const b of world.ebul) { if (b.kind !== 'mortar' && b.kind !== 'zone') continue;\n"],
+    ['ctx.drawImage(SPR.mortarShell.c,', '0 && ctx.drawImage(SPR.mortarShell.c,']]) {
+    if (body.split(a1).length !== 2) throw new Error('renderMain has changed: ' + a1); body = body.replace(a1, () => b1); }
   overlayFn = eval('(function () {' + body + '\n})');
 } catch (err) { B.warn.push('overlay: ' + err.message); }
+/* everything fired, for the 3D page's models: [model, x, y (the screen's), heading, width, length, extra] with sizes in the art's pixels. extra: { t: age or phase, lv, wing (an outer dart of the Scatter), tail: length of
+   its trail, blink, up: height above flying height } */
+const ITEM3 = { M: 'medal', A: 'gem', S: 'spark', W: 'weapon', B: 'nova', T: 'talon' };
+const SHOT3 = { s: 1, l: 1, h: 1 }, EB3 = { B: 'big', shell: 'shell', flak: 'flak', rocket: 'rocket', srocket: 'salvo', mega: 'mega', amine: 'mine', fbomb: 'bomb' }, EB_SIZE = { orb: [5, 5], big: [7, 7], shell: [3, 7], flak: [5, 5], rocket: [3, 8], salvo: [4, 8], mega: [12, 12], mine: [7, 7], bomb: [5, 9] };
+B.shots = () => {
+  const mine = [], foe = [], up = -PI / 2;
+  for (const s of world.shots) {
+    if (s.k === 's') {
+      if (s.hl && !s.drone) { const g = SEEK_LASER[s.hl]; mine.push(['laser', s.x, s.y, up, g.w, g.len, { lv: s.hl, t: s.t || 0, tail: s.hl > 2 ? g.w : 0 }]); }
+      else if (s.sl && !s.drone) { const k = scatClass(s.sl, s.rk); mine.push(['dart', s.x, s.y, s.a, k.body === WPN.S.ramp[2] || s.sl < 2 ? 2.6 : 3 + (s.sl > 4 ? 1.4 : 0), k.len + 1, { lv: s.sl, wing: s.rk > 0.6, tail: k.tl }]); }
+      else mine.push(['bolt', s.x, s.y, s.a, 2, 9, { lv: 1, teal: true }]);
+    } else if (s.k === 'l') {
+      if (s.drone) mine.push(['bolt', s.x, s.y, up, Math.max(2, s.w), 14, { lv: 1 }]);
+      else { const L = Math.min(s.lv || 1, 5); mine.push(['lance', s.x, s.y - L, Math.atan2(s.vy, s.vx), [7, 9, 11, 11, 17][L - 1], 15 + 2 * L, { lv: L, t: s.t || 0, tail: Math.min(Math.round((s.t || 0) * 1.2), 4 + L * 3) }]); }
+    } else if (s.k === 'h') { const L = s.lv || 1, R = SEEK_ROWS[L]; mine.push(['seeker', s.x, s.y, Math.atan2(s.vy, s.vx), Math.min(R[0].length, 9) * 0.9, R.length, { lv: L, tail: SEEK[L].fl }]); }
+  }
+  for (const b of world.ebul) {
+    if (b.kind === 'zone') continue;
+    if (b.kind === 'mortar') { const h = Math.sin((1 - b.life / b.max) * PI), z = 6 * (1 + h * 1.4); foe.push(['mortar', b.x, b.y, Math.atan2(b.ty - b.sy, b.tx - b.sx), z * 0.85, z, { up: h * 40, dive: Math.cos((1 - b.life / b.max) * PI) }]); continue; }
+    if (b.kind === 'amine' && !(b.life > 40 || (gf >> 2) & 1)) continue; /* (about to go off: it flickers, as the game's) */
+    const k = EB3[b.kind] || 'orb', [w, l] = EB_SIZE[k], z = b.big ? 1.4 : 1;
+    foe.push([k, b.x, b.y, b.a || 0, w * z, l * z, { t: gf + b.x * 0.3, blink: b.kind === 'amine' ? ((gf + Math.round(b.x) * 7 + Math.round(b.y) * 3) >> 3) & 1 : b.kind === 'fbomb' ? (b.fuse >> 2) & 1 : 0 }]);
+  }
+  /* the great laser: from the nose to the picture's edge, or to where it meets the boss's */
+  const L = beam && player && !player.dead ? { x: player.x, y0: player.y - 18, y1: Math.round(beam.clashY ?? 0), w: beam.w * (0.6 + 0.4 * beam.t / beam.max), f: beam.t / beam.max, gf } : null;
+  /* what is picked up: [model, x, y, its clock, the weapon's letter]; a spark about to go out flickers */
+  const items = [];
+  for (const i of world.items) { const k = ITEM3[i.kind]; if (k && k !== 'talon' && !(k === 'spark' && i.life < 60 && (i.life >> 2) & 1)) items.push([k, i.x, i.y, i.t || 0, WPN[i.w] ? i.w : 'S']); }
+  /* the bosses' beams, where the game's drawSkyLaser and drawSkyLance have them: { k, x, y, a, w, l, env (0..1: how far it is lit), clash: [x, y, radius] where the fire laser meets the player's }; and the second loop's rocket
+     salvo at the Night Hammer */
+  const beams = [];
+  for (const e of world.enemies) { if (e.type !== 'boss' || e.dying) continue;
+    if (e.kind === 'railgun' && e.nr) for (const z of e.nr.zones) if (z.ph === 1) { const f = Math.min(1, z.t / NR.FLY), [x, y] = nrPos(z, f), [x2, y2] = nrPos(z, Math.min(1, f + 0.04)); foe.push(['salvo', x, y, Math.atan2(y2 - y + 0.001, x2 - x), 4.5, 13, { t: gf }]); }
+    if (e.kind !== 'skyfort' || e.phase !== 'fight') continue;
+    const F = e.fl, N = e.ln, core = e.parts.find(p => p.k === 'core');
+    if (F && F.ph === 'fire' && core && !core.dead) { const C = F.clash, x = e.x + core.ox, y = e.y + core.oy, px = (F.who === p2 && p2 ? p2 : player).x, env = C ? 1 : clamp(Math.min(F.t / 24, (FL_FIRE - F.t) / 8), 0, 1);
+      beams.push({ k: 'fire', x, y, a: F.a, w: 22 * env, l: C ? Math.hypot(px - x, C.y - y) - 6 : 700, env, clash: C ? [px, C.y, 13 + gf % 3 + 4 * C.t / 60] : null }); }
+    if (N && N.ph === 'fire') { const ends = lanceEnds(e, N), env = clamp(Math.min(N.t / 10, (LANCE.close + LANCE.hold + LANCE.fade - N.t) / LANCE.fade), 0, 1);
+      for (const p of lancePods(e)) { const x = e.x + p.ox, y = e.y + p.oy; beams.push({ k: 'lance', x, y: y + 8, a: Math.atan2(H + 40 - y, ends[p.ox < 0 ? '-1' : '1'] - x), w: 5, l: 700, env }); } } }
+  return { mine, foe, beam: L, arcs: arcLines(), items, beams, gf };
+};
+/* the Arc's lightning: the game's own drawing of it, listened to instead of painted: its strokes as [points, colour, width, strength] */
+const arcPen = { lines: null, P: null, globalAlpha: 1, strokeStyle: '', lineWidth: 1, lineCap: '', lineJoin: '', fillStyle: '', beginPath() { this.P = []; }, moveTo(x, y) { this.P.push([x, y]); }, lineTo(x, y) { this.P.push([x, y]); }, stroke() { this.lines.push([this.P, this.strokeStyle, this.lineWidth, this.globalAlpha]); }, fillRect() {} };
+function arcLines() { if (!arcs.length) return []; const keep = ctx; arcPen.lines = []; ctx = arcPen; try { drawArcs(); } finally { ctx = keep; } return arcPen.lines; }
 B.drawOverlay = (A, ox, oy) => {
   if (!overlayFn) return;
   const keep = ctx, keepW = W; ctx = A; W = VF.on ? VF.W : W;
@@ -446,12 +500,13 @@ function fortMarks(A) {
 /* the Black Fortress's beams, as the game draws them: the fire laser with its ring and warning line, the lances (their pods are models) */
 function skyMarks(A) {
   for (const e of world.enemies) { if (e.type !== 'boss' || e.kind !== 'skyfort' || e.dying || e.phase !== 'fight') continue;
-    A.save(); try { drawSkyLaser(e); if (e.ln && e.parts.some(p => p.k === 'lance' && !p.off)) { const pod = drawLancePod; drawLancePod = () => {}; try { drawSkyLance(e); } finally { drawLancePod = pod; } } } finally { A.restore(); } }
+    /* (the warnings only: the beams themselves are models, B.shots) */
+    A.save(); try { if (e.fl && e.fl.ph === 'charge') drawSkyLaser(e); if (e.ln && e.ln.ph === 'charge' && e.parts.some(p => p.k === 'lance' && !p.off)) { const pod = drawLancePod; drawLancePod = () => {}; try { drawSkyLance(e); } finally { drawLancePod = pod; } } } finally { A.restore(); } }
 }
 /* the Night Hammer winding up its shell: the game's aim line from the muzzle (BOSS_LOOKS.railgun draws it with the art); in the first loop its rockets and their red areas */
 function hammerMarks(A) {
   for (const e of world.enemies) { if (e.type !== 'boss' || e.kind !== 'railgun') continue;
-    if (run.sortie && run.sortie.moon) { drawNRzones(e); drawNRrockets(e, false); }
+    if (run.sortie && run.sortie.moon) { drawNRzones(e); /* (its rockets are models: B.shots) */ }
     const p = e.parts.find(q => q.k === 'core'); if (!(e.chargeT > 0) || p.dead || e.dying) continue;
     const c = Math.cos(p.ang), s = Math.sin(p.ang), x = e.x + p.ox, y = e.y + p.oy; A.fillStyle = (gf >> 1) & 1 ? '#ff5a3a' : '#ffd08a'; for (let d = 66; d < 420; d += 6) A.fillRect(Math.round(x + c * d) - 1, Math.round(y + s * d) - 1, 2, 2); }
 }
@@ -527,7 +582,7 @@ function diveTick() {
   if (diveAt > gf + DIVE.gap[1] || diveAt < gf - 60) diveAt = gf + 420; /* (a new run, or a long wait) */
   if (gf < diveAt) return;
   diveAt = gf + 40;
-  if (world.enemies.some(e => e.type === 'boss' || e.type === 'wing' || e.dive) || world.enemies.reduce((n, e) => n + (!e.ground && !e.surface && !e.dead ? 1 : 0), 0) > 7) return;
+  if (war || world.enemies.some(e => e.type === 'boss' || e.type === 'wing' || e.dive) || world.enemies.reduce((n, e) => n + (!e.ground && !e.surface && !e.dead ? 1 : 0), 0) > 7) return;
   if (B.dive(['peel', 'side', 'rear'][diveN % 3])) { diveN++; diveAt = gf + rnd(DIVE.gap[0], DIVE.gap[1]) | 0; }
 }
 B.divers = () => divers().map(e => ({ id: e.rs0, kind: e.dive.kind, st: e.dive.st, a: e.dive.a, p: e.dive.p, r: e.dive.r, x: e.x, y: e.y, h: e.h, fired: e.dive.fired, safe: !!e.untarget, ghost: !!e.ghost }));
@@ -609,6 +664,53 @@ function sailTick() {
   for (let i = 0; i < 4; i++) { const k = kinds[(sailN + i) % 4], sd = Math.random() < 0.5 ? -1 : 1; if (B.fleet(k, sd) || B.fleet(k, -sd)) { sailN += i + 1; sailAt = gf + rnd(SAIL.gap[0], SAIL.gap[1]) | 0; return; } }
 }
 B.fleets = () => sailors().map(e => ({ id: e.rs0, type: e.type, kind: e.sail.kind, lead: !e.sail.lead, x: e.x, y: e.y, wy: e.wy, hd: e.hd, hw: e.hw, hh: e.hh, go: e.sail.go, fleet: e.sail.fleet }));
+
+/* the war on the ground (this page only, level 2): a scene beside the fight, not part of it. An Allied patrol crosses open ground, a machine gun in a bunker catches it: some fall, the rest lie
+   flat. Shoot the gun off or the bunker down and they get up, run on past it and are worth WAR.pay each; leave it and they stay where they are, nothing lost. Fair play: the gun fires at the
+   patrol only, its tracers cannot hit the ship, the men are no targets and in nobody's way (they are not in world.enemies), and no planes dive while it goes on. It comes once, between shares
+   from and to of the level, where a lane of clear ground comes up; without one it is left out. */
+const WAR = { level: 2, from: 0.13, to: 0.33, men: 12, fall: 4, gap: 78, pay: 200, hold: 260 };
+let war = null, warDone = false, manN = 0;
+const warOff = () => { war = null; warDone = false; };
+{ const real = ENT.bunker.update; ENT.bunker.update = function (e) { if (e.war) { groundPos(e); return; } return real.apply(this, arguments); }; } /* (its gun is turned and fired below) */
+/* all clear from behind the patrol to beyond the bunker, wide enough for the men */
+const warLane = (x, wy) => { for (let y = wy - 60; y <= wy + WAR.gap + 60; y += 12) for (const d of [-20, 0, 20]) if (!huntFree(x + d, y)) return false; return placeOK(x, wy, 16); };
+B.warStart = () => {
+  if (war || !player) return false;
+  const cam = vfCam(), wy = -(WAR.gap + 90) - Math.floor(world.scroll), left = player.x > cam + SW / 2; /* (the side the ship is not on first: out of the way) */
+  const xs = [72, 60, 84, 48, 96, 108, 36].flatMap(d => left ? [cam + d, cam + SW - d] : [cam + SW - d, cam + d]), x = xs.find(q => warLane(q, wy)); if (x === undefined) return false;
+  const gun = G('bunker', x, wy, { war: true, far: 260, ga: PI / 2, cd: 9999, hp: 10, maxhp: 10 }); world.enemies.push(gun);
+  war = { st: 'march', t: 0, x, wy, gun, saved: 0, shots: [], men: Array.from({ length: WAR.men }, (_, i) => ({ id: ++manN, x: x + ((i % 4) - 1.5) * 11 + rnd(-2, 2), wy: wy + WAR.gap + 26 + Math.floor(i / 4) * 12 + rnd(-3, 3), h: -PI / 2, way: i * 0.4, k: 'walk', mg: i % 4 === 1, t: 0, v: rnd(0.9, 1.1) })) };
+  war.order = war.men.map((m, i) => i).sort(() => Math.random() - 0.5); return true;
+};
+/* room for it to be seen: the game's own timers for ground units stand still from its start, those for planes and pods from just before the bunker shows, both until it is decided or WAR.hold frames after the
+   first shot (never longer, or the air is dead); they go on from where they stood, as in an encounter */
+{ const real = encHeld; encHeld = function (k) { return real.apply(this, arguments) || (!!war && warHolds(k)); }; }
+const warHolds = k => war.st === 'march' ? k === 'ground' || war.gun.wy + world.scroll > -50 : war.st === 'caught' || (war.st === 'pinned' && war.t < WAR.hold);
+const warQuiet = () => !world.enc && !world.enemies.some(e => e.type === 'boss' || e.type === 'wing' || e.dive);
+const walk = (m, v) => { m.x += Math.cos(m.h) * v; m.wy += Math.sin(m.h) * v; m.way += v; };
+function warTick() {
+  const S = run.sortie; if (!S || S.level !== WAR.level || world.bossSpawned) { if (war) war = null; return; }
+  if (app.state !== 'play' || app.results || app.congrats || app.cont > 0 || app.resumeT > 0) return;
+  if (!war) { const u = world.ARC_U || 0; if (B.auto && !warDone && u > WAR.from && u < WAR.to && gf % 6 === 0 && player && !player.dead && !world.quiet && warQuiet()) warDone = B.warStart(); return; }
+  const w = war, sc = world.scroll, g = w.gun, out = g.dead || g.dying || g.turDead || !world.enemies.includes(g), up = w.men.filter(m => m.k !== 'dead'); w.t++;
+  w.shots = w.shots.filter(s => ++s.t < s.n);
+  if (w.st === 'free') w.men = w.men.filter(m => m.wy + sc > -30); /* (away over the top edge) */
+  if (w.men.every(m => m.wy + sc > H + 40)) { war = null; return; }
+  if (out && w.st !== 'free') { w.st = 'free'; w.t = 0; w.saved = up.length; const x = up.reduce((n, m) => n + m.x, 0) / up.length, y = up.reduce((n, m) => n + m.wy, 0) / up.length + sc; addScore(up.length * WAR.pay); label(x, y - 12, '+' + up.length * WAR.pay); }
+  if (w.st === 'march') { if (g.wy + sc > -75) for (const m of up) walk(m, 0.13 * m.v); if (g.wy + sc > 14) { w.st = 'caught'; w.t = 0; } }
+  else if (w.st === 'caught') { /* they run for it; one after another is hit; then all are down */
+    for (const m of up) { m.k = 'run'; walk(m, 0.3 * m.v); }
+    if (w.t % 16 === 10 && w.men.length - up.length < WAR.fall) { const m = w.men[w.order[w.men.length - up.length]]; m.k = 'dead'; m.t = gf; }
+    if (w.t > 76) { w.st = 'pinned'; w.t = 0; for (const m of w.men) if (m.k === 'run') m.k = 'prone'; }
+  } else if (w.st === 'free') { for (const m of up) { if (w.t < 14 + (m.id % 5) * 7) continue; if (m.k !== 'charge') m.k = 'charge'; const side = m.x < g.wx ? -1 : 1, near = Math.abs(m.x - g.wx) < 17 && m.wy > g.wy - 14 && m.wy < g.wy + 34; m.h += clamp(angDiff(m.h, near ? -PI / 2 + side * 0.9 : -PI / 2), -0.09, 0.09); if (huntFree(m.x + Math.cos(m.h) * 5, m.wy + Math.sin(m.h) * 5)) walk(m, 0.85 * m.v); else m.k = 'prone'; } }
+  /* the gun: bursts, swept across them; it falls silent below the ship's reach */
+  if (!out && w.st !== 'march' && up.length) {
+    const a = up[Math.floor(w.t / 34) % up.length], to = Math.atan2(a.wy - g.wy, a.x - g.wx); g.ga += clamp(angDiff(g.ga, to), -0.05, 0.05);
+    if (w.t % 5 === 0 && w.t % 70 < 40 && g.wy + sc < H + 10) { const d = Math.hypot(a.x - g.wx, a.wy - g.wy) + (w.st === 'pinned' ? rnd(-22, -7) : rnd(-8, 12)), q = g.ga + rnd(-0.05, 0.05), c = Math.cos(q), s = Math.sin(q); w.shots.push({ x: g.wx + c * 9, wy: g.wy + s * 9, dx: c, dy: s, d: d - 9, a: q, t: 0, n: Math.max(4, Math.round(d / 4.5)) }); if (!muted && actx && w.t % 10 === 0) tone(170, 0.05, 'square', 0.012, 80); }
+  }
+}
+B.war = () => war && ({ st: war.st, t: war.t, saved: war.saved, gun: { x: war.gun.wx, wy: war.gun.wy, dead: !!war.gun.dead, turDead: !!war.gun.turDead }, men: war.men, shots: war.shots.map(s => ({ x: s.x + s.dx * s.d * s.t / s.n, wy: s.wy + s.dy * s.d * s.t / s.n, a: s.a, end: s.t === s.n - 1 })) });
 
 /* the traffic (this page only): no vehicle runs through another. On the ground each brakes before it would touch the one ahead, and waits for a train that is
    coming; ships give way in good time, the smaller to the bigger (giveWay), and stop short; a submarine stays down while a hull is over it; planes whose

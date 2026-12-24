@@ -6,7 +6,7 @@
    subPose(e, o)     where the submarine is in its dive: { y, pitch, D: frames into the dive, R: frames into the rise }
    createWrecks(c)   sinking: add(o, K, p) starts one, step(o, K, gf) moves it, debris(gf) the flotsam; a destroyer breaks in two */
 import * as THREE from 'three';
-import { merge, lin, rim, N, PLATE, SEAM, hash } from './models.js';
+import { merge, lin, rim, hitMat, N, PLATE, SEAM, hash } from './models.js';
 
 const { PI, sin, cos, min, max, abs, sqrt } = Math;
 const clamp = (v, a, b) => max(a, min(b, v)), smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
@@ -40,7 +40,7 @@ export function subKit() {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.3, envMapIntensity: 0.6 });
   for (const g of [hull, sup, fit, scope]) { g.scale(1.42, 1.15, 1); g.computeVertexNormals(); } gun.scale(1.3, 1.15, 1.2); barrels.scale(1.5, 1.2, 1.1); /* (as wide as the game's own submarine: its lines alone would be a needle at this size) */
   return { key: 'sub', len: 43, wid: 11, hull, hullMat: mat, sup, supMat: mat, grey: mat, fit, scope, gun, gunMat: mat, barrels, nBarrels: 1, mounts: [{ x: 0, z: 10, y: 2, aim: 'ta' }], dive: DEEP, funnelTop: null,
-    hit: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.8 }) };
+    hit: hitMat() };
 }
 /* the dive. The game: 45 frames going down (it can still be hit), then under; and 45 frames coming up, from when it can be hit again. Seen here it takes
    longer: it keeps sinking for a while after the game has it under, and is on its way up, a dark shape in the water, before the game brings it up.

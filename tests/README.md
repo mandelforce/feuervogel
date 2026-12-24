@@ -20,9 +20,26 @@ If you change `worker.js`, run this first. The tests check the rules, not live d
 
 ## Smoke test (runs automatically)
 
-`smoke.mjs` runs on every pull request through GitHub Actions. It loads the game on desktop and phone sizes, checks the title screen, plays Stage 1 for a few seconds and fails on any error or missing file.
+`smoke.mjs` runs through GitHub Actions on pull requests that change the game. It loads the game on desktop and phone sizes, checks the title screen, plays Stage 1 for a few seconds and fails on any error or missing file.
 
-The workflow (`.github/workflows/smoke.yml`) runs its checks as parallel jobs: the unit tests, the city generator in four shards, one job per browser test, and the performance check. The `smoke` job at the end passes only when all of them (the performance check apart) pass.
+### What runs when
+
+The workflow (`.github/workflows/smoke.yml`) runs its checks as parallel jobs, and on a pull request only those that the changed files need. `scripts/ci-select.mjs` holds the rules:
+
+| Changed | Checks on the pull request |
+|---|---|
+| Documents, settings, tests run by hand | none |
+| `demos/threejs/` | the 3D version's quick test (`threejs-ui.mjs`) |
+| `index.html` | unit tests, embedded copies, and the smoke, layout, Enigma Run, Fortress Run, jitter, Retro Run, Vogelfrei and quick 3D tests |
+| `tools/citygen.js`, `tools/sortie-compose.js` | the same, plus the city generator, the composer and the Daily Sortie test |
+| A CI test's own file | that test (for `threejs-demo.mjs`, the quick 3D test) |
+| The workflow, or a file no rule knows | everything |
+
+Every check, with the full 3D test (`threejs-demo.mjs`) and the performance check, runs nightly on `main` if it changed that day, and by hand: Actions > Smoke test > Run workflow, on any branch. Merging to `main` starts no run of its own. The `smoke` job at the end passes when no check failed (the performance check apart). To see what a change would run:
+
+```
+git diff --name-only --no-renames origin/main | node scripts/ci-select.mjs
+```
 
 ## Layout test (runs automatically)
 
@@ -400,6 +417,8 @@ node tests/compose.mjs --kit desert --verbose   # one kit, with example sequence
 node tests/compose.mjs --shard 2/4     # as CI runs it
 ```
 
+A kit's median plan time over its limit fails the test, except on GitHub Actions, where it is a yellow warning (the runners' speed varies too much).
+
 ## Daily Sortie test (runs in CI, blocking)
 
 `daily.mjs` checks the Daily Sortie in the game (`docs/daily-sortie-plan.md`, section 8; since build 1.2.6.45 also the twists, section 8 of the test and plan 11.10: the draw, and each of the seven twists on its own day and off on a day without it): with the test link `?daily=YYYY-MM-DD` START flies that day's composed level (the composer's segments, the kit level's boss, not ranked), `&kit` and `&sub` force a kit and a sub-seed, and without the link START is the Campaign; the plan is the one Node makes from the composer's output and the ground types are the plan's; one sortie per kit flown to its end in two pages with different `Math.random` gives the same spawns, score and end, the boss dies, the Shadow Wing comes, every planned encounter runs to its end, and the run ends at the title; it never counts (board, best, loops, play data); a run saved mid-flight goes on exactly in a fresh page, and a record of another composer version is not resumed; and Campaign levels flown afterwards in the same page play as in a fresh page. About a minute:
@@ -590,11 +609,24 @@ and that snow does not glow.
 node tests/threejs-wolf.mjs            # STARFALL_URL for another server or port
 ```
 
-`threejs-troop.mjs` (13 checks, under a minute) sets soldiers at all they do into the demo's level 3 and checks their 3D models: places, turn, strides, what each has in his arms, the thrown, the parachutists, the dead,
-and that a crowd of them costs only a few draws.
+`threejs-troop.mjs` (14 checks, under a minute) sets soldiers at all they do into the demo's level 3 and checks their 3D models: places, turn, strides, what each has in his arms, the thrown, the parachutists, the dead,
+that a crowd of them costs only a few draws, and that the Allies' look has the same parts and is paler than the enemy from above.
 
 ```
 node tests/threejs-troop.mjs              # STARFALL_URL for another server or port
+```
+
+`threejs-war.mjs` (8 checks, under a minute) flies the demo's level 2 to the pinned patrol, the scene on the ground beside the fight (`WAR` in `bridge.js`), once saving it and once not, and level 4, where it never comes.
+
+```
+node tests/threejs-war.mjs                # STARFALL_URL for another server or port
+```
+
+`threejs-aim.mjs` (10 checks, under a minute) puts tanks, bunkers and flak all over the demo's screen and checks that shots, seekers and the Arc take them where the camera shows them, a ground boss's guns too, that planes
+are hit where they were, and that the ship's hit dot sits where a bullet hurts and the laser's charge shows on the ship.
+
+```
+node tests/threejs-aim.mjs                # STARFALL_URL for another server or port
 ```
 
 `threejs-talon.mjs` (10 checks, under a minute) picks up two Talons in the demo's level 3 and checks their 3D models: the pickup, the docking, their place in the picture, the gap to the ship in hard turns, the claw as
@@ -602,6 +634,12 @@ they fire and change speed, the gold flash of a third one, and that they go when
 
 ```
 node tests/threejs-talon.mjs              # STARFALL_URL for another server or port
+```
+
+`threejs-shots.mjs` (16 checks, under a minute) fires every kind of enemy bullet and every weapon of the player's on level 3, lays out every pickup (the weapons with and without their letters), and checks their 3D models (place, heading, nothing left painted, a pickup under a bullet), and that sixty bullets, a dozen pickups, a hit and a big blast do not whiten the picture.
+
+```
+node tests/threejs-shots.mjs              # STARFALL_URL for another server or port
 ```
 
 `threejs-small.mjs` (10 checks, under a minute) puts the weapon pod, missiles, the Black Fortress's drones and a star shell into level 3 and checks their 3D models: place, size, heading, a missile's climb from the ground,
@@ -618,7 +656,7 @@ nothing, the glow before each attack, the kick as they fire; on the first level 
 node tests/threejs-wing.mjs 135           # levels 1, 3 and 5; STARFALL_URL for another server or port
 ```
 
-`threejs-skyfort.mjs` (16 checks, about a minute and a half) runs level 6 up to the Black Fortress and checks its 3D model through the whole fight: on its pad, the lift-off, engines, guns and core in the
+`threejs-skyfort.mjs` (20 checks, about a minute and a half; its beams, the fire laser and the lances, are held against the game's own lines) runs level 6 up to the Black Fortress and checks its 3D model through the whole fight: on its pad, the lift-off, engines, guns and core in the
 game's places, guns that touch nothing, the bay, an engine shot out, the beak and the core, the lances, the break-up and the wreck.
 
 ```
@@ -658,7 +696,7 @@ node tests/threejs-hunt.mjs            # STARFALL_URL for another server or port
 node tests/threejs-attacks.mjs         # STARFALL_URL for another server or port
 ```
 
-`threejs-ui.mjs` (27 checks, about a minute; one is the lag recorder) checks that demo's in-game UI on a PC and on a phone: the HUD and its numbers, the medal chain, the messages, the boss bar, the pause menu by keyboard and touch, GET READY, the continue countdown, the results and the way to the next level, game over, the Nova button and Freeze for screenshot. `--shots=<folder>` saves a picture of each screen.
+`threejs-ui.mjs` (28 checks, about a minute; one is the lag recorder) checks that demo's in-game UI on a PC and on a phone: the HUD and its numbers, the medal chain, the messages, the boss bar, the pause menu by keyboard and touch, GET READY, the continue countdown, the results and the way to the next level, game over, the Nova button and Freeze for screenshot. `--shots=<folder>` saves a picture of each screen.
 
 ```
 node tests/threejs-ui.mjs              # STARFALL_URL for another server or port
