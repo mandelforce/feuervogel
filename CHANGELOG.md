@@ -10,7 +10,7 @@
     core is shut but for its howls, it shoots snow down from the walls and lets bomb wagons roll back. Cornices on the rim can be shot down on the trains.
   - **The avalanche:** Omega's end brings the mountain down. The plane swings round, the whole gorge turning about it, and flies back the way it came: past the wrecks, boulders, slides and curtains of ice with one weak pillar, the snow behind it
     reaching for the ship. Over the open lake it turns once more and sees the avalanche burst out of the mouth.
-  - Flown by a simple pilot from start to end: about 4:55 with a strong weapon, 5:35 with the starting one. New tests: `tests/winter.test.mjs`, `tests/threejs-gorge.mjs`.
+  - Flown by a simple pilot from start to end: about 5:10, with the starting weapon as with a stronger one (it varies by some 20 seconds from flight to flight). New tests: `tests/winter.test.mjs`, `tests/threejs-gorge.mjs`.
 - Feuervogel 3D, level 1 polished from start to end (owner: "this is the first level and it needs to feel extra polished"; `?land=valley`):
   - **The new coast shows when the level is begun normally.** It only did after a jump with `&at=`: the 3D page asked for the level's plan before the game had built it, so whoever flew from the start met the old bright fields under the
     Landing (`B.plan` in `bridge.js` builds it now, behind the loading screen).

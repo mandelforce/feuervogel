@@ -2132,7 +2132,7 @@ function step() {
   if (curLevel === 1) land.step(info.scroll, view.H);
   stormFrame();
   leanStep(lev3.over() || !!(B.gw && B.gw() && B.gw().lean));
-  { const w = B.gw && B.gw(), f = w && !w.held && w.ph !== 'turn' && w.ph !== 'turn2' ? w.v : 0; fire.step(dz, f); smoke.step(dz, f); if (w && f) for (const q of [fire, smoke]) for (const o of q.p) if (o.air) o.z += f * 0.35; if (curLevel === 5 && canyon && canyon.land && info.gf % 24 === 0) gorge3.idle(); } /* (in the gorge the ground goes by though the game's stands still) */
+  { const w = B.gw && B.gw(), f = w && !w.held && w.ph !== 'turn' && w.ph !== 'turn2' ? w.v : 0; fire.step(dz, f); smoke.step(dz, f); if (w && f) for (const q of [fire, smoke]) for (const o of q.p) if (o.air) o.z += f * 0.35; if (curLevel === 5 && canyon && canyon.land && info.gf % 60 === 0) gorge3.idle(); } /* (in the gorge the ground goes by though the game's stands still) */
   for (const f of flashes) if (f.t < f.life) f.t++;
   if (opt.clouds && info.gf % 150 === 0 && clouds.length < 9) {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, transparent: true, opacity: lvNight ? 0.14 : 0.34, depthWrite: false, fog: false, color: lvNight ? 0x5a6a8a : 0xffffff }));
