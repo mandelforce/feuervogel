@@ -4,14 +4,17 @@
 - Feuervogel 3D, the fight with the **Iron Leviathan in three attack runs** (owner: "The ship should go broadside after a short while. The player could actually fly over it and attack several times", "Maybe the attacks are from
   different heights, and close attacks feel especially exciting", "Also build the damaged parts"; `LEV` in `bridge.js`, `leviathan3d.js`):
   - **High:** the whole ship, bow on; ten seconds after it has arrived it comes about and fires its broadside. **Lower:** half as big again, across the player's way, with the guns of the other side. **Over the deck:** two and
-    a half times as big, flown along from the stern to the bow, the core open at the end; that run comes again until the ship is beaten. The player always flies up the screen.
+    a half times as big, passing below from the bow to the stern, the core open; that run comes again until the ship is beaten. The player always flies up the screen.
   - **Between the runs** the ship drops astern, about four seconds of open sea follow, then the horn and an arrow show where it comes back. The sea comes nearer with each run: bigger waves that pass faster, the shadow closer.
   - **Fair:** hit areas grow with the ship; no gun fires from beyond the screen, close up none from behind or before it points at the player, and shots are fewer. The tower and the two funnels stand in the way over the deck; a
     dashed outline shows just what kills. The big turrets are still while the broadside is fired.
   - **Damage** is there to see, and stays through every run: torn turrets and flak mounts with bent barrels, embers, low flames and smoke; side guns hanging from their ports (they can now be shot off, as can the tower and the
     funnels, which fall over); holes in the deck, more as the ship weakens, and scorched plating. Close up the deck has railings, hatches, ladders, shell racks and chains.
-  - **The view leans forward** for the run over the deck (owner: "Can the flyover be from a more tilted angle, looking almost forward, making it feel more immersive?"): from 18 to 65 degrees during the dive, until the horizon is
-    in sight; the ship comes up out of the haze ahead, and no planes join in. The view leans back when the ship has sunk (`DIVE` in `main.js`).
+  - **The view leans forward** for the run over the deck (owner: "Can the flyover be from a more tilted angle, looking almost forward, making it feel more immersive?"): from 18 to 64 degrees during the dive, with a wider lens
+    from closer by, until the horizon is in sight; the ship comes up out of the haze, no planes join in, and the view leans back when it has sunk (`DIVE` in `main.js`).
+  - **A battleship's height** there (owner: "it lacks the height of a real battleship. Feel free to rework the model drastically"): the sea lies far below, the hull is high, and the tower rises over five railed bridge decks with lit
+    windows to a tripod mast; stepped side blocks with twin guns, an after command post, anchors. It comes bow on, the tower like a wall behind the core, and passes below from end to end. Guns, shots and hits are where they are
+    seen (`levPart`); the tower and the funnels stand higher than the player flies and must be flown round.
   - Test: `threejs-leviathan.mjs`. The 2D game is unchanged.
 - Feuervogel 3D, the **Iron Leviathan's own broadside** in the boss fight (owner: "Make the boss ship movement more believable when it goes for the broadside. Also have guns come out of the sides"; `SIDE` in `bridge.js`):
   - **The turn** is a ship's: it falls back while the horn sounds, gathers way, swings with the stern skidding round, leans outward, rocks as it fires, and drops astern when it has fired; its wake lies where it went.

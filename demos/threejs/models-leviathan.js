@@ -154,8 +154,33 @@ export function leviathanKit() {
     gun: dress([[new THREE.CylinderGeometry(1.7, 2.4, 23, 12).rotateZ(-PI / 2).translate(6.5, 0, 0), GUN], ...rim([new THREE.CylinderGeometry(2.7, 2.7, 3.6, 12).rotateZ(-PI / 2).translate(17, 0, 0), STEEL], 0.3), ...rim([new THREE.CylinderGeometry(3.2, 3.5, 5, 12).rotateZ(-PI / 2).translate(4.4, 0, 0), N.tur], 0.3), [new THREE.CircleGeometry(1.7, 12).rotateY(PI / 2).translate(18.85, 0, 0), INK]]) };
   /* the tower and the two funnels come off (leviathan3d.js): their parts, told by where they stand, each a geometry of its own, and where each breaks */
   const lots = [[], [], [], []]; for (const q of sup) { const g = q[0]; g.computeBoundingBox(); const b = g.boundingBox, x = max(-b.min.x, b.max.x); lots[x < 17 && b.min.z > -8 && b.max.z < 16 && b.min.y > DK + 4.5 && b.max.y > DK + 9.2 && (b.min.y > DK + 8.8 || b.max.y > DK + 18) && !(x > 13.9 && b.max.y < DK + 14) ? 1 : x < 8 && b.max.z < -8 && b.min.z > -38 && b.min.y > DK + 4.5 && b.max.y > DK + 6.5 ? (b.min.z + b.max.z > -45 ? 2 : 3) : 0].push(q); }
+  lots[1].push(...pagoda()); lots[0].push(...flanks());
   const falls = [[lots[1], [0, DK + 9, 3]], [lots[2], [0, DK + 5, -14.5]], [lots[3], [0, DK + 5, -27.4]]].map(([L, at]) => ({ geo: dress(L).translate(-at[0], -at[1], -at[2]), at }));
   return { side, falls, ...wreckage(), detail: dress(details()), hull: dress(hull), sup: dress(lots[0]), mat: skinMat(), core, petal, petals, core0: CORE, at: z => deckY(z) + (high(z) ? HIGH : abs(z) < 30 ? 1.3 : 0.6), half };
+}
+/* what gives it its height, seen from ahead: the tower's bridge decks, each hanging out over the one below on brackets, railed, a row of lit windows under it; range finders and searchlights on their ends; two tripod legs, the
+   fighting top, yards and aerials */
+function pagoda() {
+  const L = [], RAIL = (w, z0, z1, y) => { for (const [x, z, a, b] of [[0, z1, 2 * w, 0.16], [0, z0, 2 * w, 0.16], [w, (z0 + z1) / 2, 0.16, z1 - z0], [-w, (z0 + z1) / 2, 0.16, z1 - z0]]) L.push(box(a, 0.12, b, x, y + 1.1, z, BONE), box(a, 0.1, b, x, y + 0.6, z, STEEL)); for (const x of [-w, -w / 2, 0, w / 2, w]) for (const z of [z0, z1]) L.push(box(0.16, 1.1, 0.16, x, y + 0.55, z, BONE)); };
+  for (const [w, z0, z1, y, k] of [[13.6, 4, 19, 9.6, 5], [11, 3, 17.6, 13.8, 4], [9, 2.4, 15.6, 17.6, 4], [7.2, 1.4, 13.4, 21, 3], [5.4, 0, 11, 23.8, 2]]) { const Y = DK + y, m = (z0 + z1) / 2;
+    L.push(...rim(box(2 * w, 0.55, z1 - z0, 0, Y, m, N.steel), 0.25), box(1.72 * w, 1.1, 0.4, 0, Y - 1.5, z1 - 2.6, INK)); for (let i = -k; i <= k; i++) L.push(box(w / k * 0.55, 0.62, 0.3, i * w * 0.8 / k, Y - 1.5, z1 - 2.36, W1).concat('lamp'));
+    for (const s of [-1, 1]) { L.push(box(0.5, 0.5, 4.2, s * w * 0.7, Y - 1.3, z1 - 2, N.turLow), box(0.3, 1.1, (z1 - z0) * 0.6, s * (w - 2.2), Y - 1.5, m, N.turLow)); if (w > 7) L.push(...rim(rod(1.15, 1.15, 1.7, s * (w - 1.3), Y + 1.5, z1 - 1.6, N.tur, 12), 0.2), rod(0.9, 0.9, 0.2, s * (w - 1.3), Y + 1.5, z1 - 0.7, W1, 12).concat('lamp')); }
+    RAIL(w - 0.2, z0, z1, Y + 0.3); }
+  const leg = (x0, y0, z0, x1, y1, z1, r, c) => { const d = new THREE.Vector3(x1 - x0, y1 - y0, z1 - z0), g = new THREE.CylinderGeometry(r * 0.7, r, d.length(), 8).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); L.push([g, c]); };
+  for (const s of [-1, 1]) leg(s * 5, DK + 9.5, -7, 0, DK + 34, -3, 0.75, N.turLow); leg(0, DK + 25, 1, 0, DK + 34, -3, 0.7, N.turLow); leg(0, DK + 34, -3, 0, DK + 44, -3.4, 0.45, STEEL);
+  L.push(...rim(cyl(2.6, 2, 2.2, 0, DK + 34.6, -3, N.tur, 1, 1, 12), 0.25), ...rim(box(12, 0.5, 0.6, 0, DK + 38.4, -3.2, STEEL), 0.15), box(7, 0.4, 0.5, 0, DK + 41.4, -3.3, STEEL)); for (const s of [-1, 1]) leg(s * 5.8, DK + 38.4, -3.2, s * 9.6, DK + 25, 3.8, 0.12, BONE);
+  L.push([new THREE.SphereGeometry(0.8, 8, 6).translate(0, DK + 44.4, -3.4), W1, 'hot']); return L;
+}
+/* beside the tower and behind the funnels: armoured steps with twin guns, ladders up their fronts; the after command post; the anchors */
+function flanks() {
+  const L = [];
+  for (const s of [-1, 1]) {
+    for (const [x, z, w, l, h] of [[18, -2.4, 4.4, 13, 3.2], [16.6, -2.4, 3, 9, 6]]) L.push(...rim(box(w, h, l, s * x, DK + h / 2, z, h > 4 ? N.house : HULL), 0.35), box(0.3, 0.7, l * 0.8, s * (x + w / 2 + 0.1), DK + h * 0.62, z, INK), ...[-0.3, 0, 0.3].map(q => box(0.34, 0.44, l * 0.13, s * (x + w / 2 + 0.16), DK + h * 0.62, z + q * l, W1).concat('lamp')));
+    for (const [x, y, z] of [[16.7, 6, -4.6], [16.7, 6, 0.4]]) { L.push(...rim(cyl(1.5, 1.7, 1.5, s * x, DK + y + 0.7, z, N.tur, 1, 1, 10), 0.2)); for (const q of [-0.5, 0.5]) L.push([new THREE.CylinderGeometry(0.22, 0.28, 4.6, 7).rotateZ(-s * PI / 2.4).translate(s * (x + 2.6), DK + y + 1.5, z + q), GUN]); }
+    L.push(...rim(box(1.6, 3.2, 1.2, s * 11, deckY(98) - 2.4, 104.6, STEEL, s * 0.95), 0.2), box(3.4, 0.9, 1, s * 11.2, deckY(98) - 4, 104.8, STEEL, s * 0.95));
+  }
+  L.push(...rim(box(13, 3.6, 8, 0, DK + 1.8, -40.4, HULL), 0.35), ...rim(box(9, 2.6, 6, 0, DK + 4.8, -39.8, N.house), 0.3), box(7.6, 0.7, 0.3, 0, DK + 5, -42.9, INK), ...[-2.4, 0, 2.4].map(x => box(1.2, 0.45, 0.3, x, DK + 5, -43, W1).concat('lamp')), ...rim(cyl(1.9, 2.1, 1.2, 0, DK + 6.6, -39.6, N.tur, 1, 1, 12), 0.2));
+  return L;
 }
 /* what is seen only from close above: a railing round the deck, hatches with their wheels, ladders up the barbettes, shells in their racks, cable drums, chains to the bow, gratings, white marks */
 function details() {
