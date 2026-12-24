@@ -12,14 +12,14 @@ const t0 = Date.now(), check = (name, ok, info) => { if (VERBOSE) console.log(((
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), page = await browser.newPage({ viewport: { width: 300, height: 480 } }), errors = [];
 page.on('pageerror', e => errors.push(e.message));
 page.on('console', m => { if (m.type() === 'error' && !/leaderboard|workers\.dev|Failed to load resource|net::ERR/i.test(m.text())) errors.push(m.text()); });
-await page.goto(BASE + 'demos/threejs/?level=2&god=1&sound=0&clouds=0' + (process.env.FRONT ? '&front=' + process.env.FRONT : ''));
+await page.goto(BASE + 'demos/threejs/?level=2&god=1&sound=0&clouds=0' + (process.env.LAND ? '&land=' + process.env.LAND : '') + (process.env.FRONT ? '&front=' + process.env.FRONT : ''));
 await page.waitForFunction(() => { const f = window.__fv3; return f && f.info && f.info.level === 2 && f.info.state === 'play' && document.getElementById('loading').style.display === 'none'; }, null, { timeout: 90000 });
 
 const at = await page.evaluate(() => {
   const f = window.__fv3; f.opt.paused = true; let n = 0; while (!f.info.boss && n < 20000) { f.step(100); n += 100; }
   window.sf = document.querySelector('iframe').contentWindow.__sf; window.boss = () => window.sf("world.enemies.find(e => e.type === 'boss')");
   /* (its armour holds until the test wants it down) */
-  window.go = (n, each) => { for (let i = 0; i < n; i++) { const b = window.boss(); if (b && !b.dying) b.parts.forEach(p => { if (!p.dead) p.hp = Math.max(p.hp, p.keep === undefined ? p.maxhp : p.keep); }); f.step(1); if (i % 8 === 0 || i === n - 1) f.draw(); if (each) each(i); } };
+  window.go = (n, each) => { for (let i = 0; i < n; i++) { const b = window.boss(); if (b && !b.dying) b.parts.forEach(p => { if (!p.dead) p.hp = Math.max(p.hp, p.keep === undefined ? p.maxhp : p.keep); }); f.step(1); f.groundWork(); f.groundWork(); if (i % 8 === 0 || i === n - 1) f.draw(); if (each) each(i); } };
   window.go(260); const o = f.fort3, b = window.boss(); return { n, kind: b && b.kind, model: !!o, cards: f.cards.has(o ? o.id : -1), warn: f.B.warn.slice() };
 });
 check("level 2's boss is the Sand Colossus and has its 3D model, not a picture", at.kind === 'fortress' && at.model && !at.cards, at);
@@ -41,8 +41,9 @@ check('its guns can turn all the way round and touch neither each other nor the 
 
 const run = await page.evaluate(() => {
   const f = window.__fv3, o = f.fort3, b = window.boss(), r0 = o.run.slice(), g0 = b.y - f.info.scroll; window.go(120);
-  const under = { standing: 0, flat: 0 }, hd = b.hd || 0, c = Math.cos(hd), s = Math.sin(hd), wy = b.y - f.info.scroll;
-  for (const rec of f.chunks.values()) if (rec.trees) for (const m of rec.trees.children) for (const t of m.userData.trees) { if (t.flat) under.flat++; const dx = t.x - b.x, dy = t.y - wy; if (!t.gone && Math.abs(dx * c + dy * s) < 44 && Math.abs(dy * c - dx * s) < 52) under.standing++; }
+  const flat = () => [...f.chunks.values()].some(r => (r.trees ? r.trees.children.flatMap(m => m.userData.trees) : []).concat(r.plants ? r.plants.list : []).some(t => t.flat)); for (let i = 0; i < 6 && !flat(); i++) window.go(80); /* (sparse scrub on the new land: on until it has met some) */
+  const under = { standing: 0, flat: 0, all: 0 }, hd = b.hd || 0, c = Math.cos(hd), s = Math.sin(hd), wy = b.y - f.info.scroll;
+  for (const rec of f.chunks.values()) for (const t of [...(rec.trees ? rec.trees.children.flatMap(m => m.userData.trees) : []), ...(rec.plants ? rec.plants.list : [])]) { under.all++; if (t.flat) under.flat++; const dx = t.x - b.x, dy = t.y - wy; if (!t.gone && Math.abs(dx * c + dy * s) < 44 && Math.abs(dy * c - dx * s) < 52) under.standing++; }
   return { ran: o.run.map((v, i) => +(v - r0[i]).toFixed(1)), ground: +(wy - g0).toFixed(1), under };
 });
 check('its tracks run with the ground (it backs away up the screen)', run.ground < -20 && run.ran.every(v => Math.abs(v - run.ground) < 12), run);

@@ -1,0 +1,34 @@
+/* The Three.js demo (demos/threejs/), the desert as one place (?land=valley: place.js, place3d.js), in the game itself (tests/place.test.mjs checks the shape alone).
+   Level 2 flown from its salt lake to the crest behind the gorge; the depots at the map's edges and what they pay; the ground past the plan's end; a Daily Sortie's desert.
+   node tests/threejs-place.mjs   (STARFALL_URL for another server) */
+import { chromium } from 'playwright';
+
+const BASE = (process.env.STARFALL_URL || 'http://localhost:8000/').replace(/\/?$/, '/'), VERBOSE = process.argv.includes('--verbose');
+let pass = 0, fail = 0;
+const check = (name, ok, info) => { if (ok) { pass++; if (VERBOSE) console.log('ok   ' + name + '  ' + JSON.stringify(info)); } else { fail++; console.log('FAIL ' + name + '  ' + JSON.stringify(info)); } };
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), errors = [];
+async function open(q, from = 3040) {
+  const page = await browser.newPage({ viewport: { width: 240, height: 420 } }); page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/leaderboard|workers\.dev|Failed to load resource|net::ERR/i.test(m.text())) errors.push(m.text()); });
+  await page.goto(BASE + 'demos/threejs/?level=2&god=1&sound=0&clouds=0&quality=low&at=' + from + q);
+  await page.waitForFunction(() => { const f = window.__fv3; return f && f.info && f.info.state === 'play' && document.getElementById('loading').style.display === 'none'; }, null, { timeout: 90000 }); await page.evaluate(() => { window.__fv3.opt.paused = true; }); return page;
+}
+{ const pg = await open('&land=valley', 2780), v = await pg.evaluate(() => { const f = window.__fv3, sf = document.querySelector('iframe').contentWindow.__sf, P = sf('run.sortie.plan'), y0 = sf('run.sortie.planY0'), K = f.B.K(), D = P.land3, T = D.tanks.filter(q => q.y > 3150), got = new Set(), o = { want: T.length, steps: 0, up: 99, low: 99, stuck: [], draws: 0 };
+    while (f.info.scroll < 3960 && o.steps < 6000 && f.info.state === 'play') { sf('player.x = W / 2; world.ebul.length = 0; 0'); f.step(1); f.groundWork(); f.groundWork(); o.steps++; if (o.steps % 12) continue; if (f.info.boss) sf("world.enemies = world.enemies.filter(e => e.type !== 'boss'); 0"); if (!(o.steps % 480)) { f.draw(); o.draws = Math.max(o.draws, f.renderer.info.render.calls); }
+      for (const e of sf('world.enemies.filter(e => e.wy !== undefined && e.ground).map(e => ({ t: e.type, x: e.wx, y: e.wy }))')) { if (e.y < -f.info.scroll) continue; const h = f.hAt(e.x, e.y), i = T.findIndex(q => q.t === e.t && Math.hypot(q.x - e.x, y0 - q.y - e.y) < 3); if (i >= 0) { got.add(i); o.up = Math.min(o.up, h); continue; } const k = P.K[Math.round(y0 - e.y) * P.W + Math.round(e.x)]; if (k === K.BRIDGE || k === K.RBRIDGE) o.low = Math.min(o.low, h); else if (e.t !== 'troop' && e.t !== 'bridge' && Math.abs(h - 2.2) > 2.7) o.stuck.push([e.t, Math.round(e.x), Math.round(y0 - e.y), Math.round(h)].join()); } }
+    f.draw(); o.stuck = [...new Set(o.stuck)].slice(0, 8); o.got = got.size; o.houses = D.houses.length; o.bad = f.renderer.info.programs.filter(p => p.diagnostics && !p.diagnostics.runnable).length; return o; });
+  check('the valley: its tanks stand on their ridges', v.got === v.want && v.up > 11, v); check('the valley: what crosses the gorge stands on a bridge', v.low > 2.2 && v.low < 90, v); check('the valley: no other vehicle stands on a slope or in the river', v.stuck.length === 0, v); check('the valley: its ground draws', v.bad === 0 && v.draws > 20, v); await pg.close(); }
+/* a depot: its three lorries and its gun come, stand still, and pay once when the lorries are wrecked */
+{ const pg = await open('&land=valley', 100), v = await pg.evaluate(() => { const f = window.__fv3, w = document.querySelector('iframe').contentWindow, sf = w.__sf, o = sf('run.sortie.plan.land3.depots').slice().sort((a, b) => a.y - b.y)[0], at = o.y - sf('run.sortie.planY0') - 90; w.FV3B.jump(at); if (f.jumped) f.jumped(); f.step(1); sf('world.shots.length = 0; 0');
+    const mine = () => sf('world.enemies.filter(e => e.depot && !e.dead).map(e => [e.wx, e.wy])'); for (let i = 0; i < 640; i++) { f.step(1); sf('player.x = W / 2; world.shots.length = 0; 0'); } const a = mine(), s0 = sf('run.score'), m0 = sf('world.items.length'); f.step(60); const b = mine(); sf('for (const e of world.enemies) if (e.depot) kill(e); 0'); f.step(3); const s1 = sf('run.score'); f.step(3);
+    return { lorries: a.length, moved: a.some((q, i) => !b[i] || Math.hypot(q[0] - b[i][0], q[1] - b[i][1]) > 0.01), gun: sf('world.enemies').some(e => e.type === 'flak' && Math.hypot(e.wx - o.x, sf('run.sortie.planY0') - o.y - e.wy) < 40), paid: s1 - s0, again: sf('run.score') - s1, items: sf('world.items.length') - m0 }; });
+  check('a depot: three lorries and a gun wait in it', v.lorries === 3 && !v.moved && v.gun, v); check('a depot pays once', v.paid >= 3000 && v.again < 1000 && v.items >= 7, v);
+  /* past the plan's end */
+  const e = await pg.evaluate(() => { const f = window.__fv3, w = document.querySelector('iframe').contentWindow, sf = w.__sf, L = sf('run.sortie.plan.L'), y0 = sf('run.sortie.planY0'); w.FV3B.jump(L + 1500); if (f.jumped) f.jumped(); f.step(1); for (let i = 0; i < 700; i++) f.groundWork(); f.draw(); let lo = 99, hi = -99, step = 0; for (let y = 0; y < 300; y += 3) for (let x = 10; x < 440; x += 10) { const wy = y - f.info.scroll, h = f.hAt(x, wy); lo = Math.min(lo, h); hi = Math.max(hi, h); step = Math.max(step, Math.abs(h - f.hAt(x, wy + 2))); } return { lo, hi, step, bad: f.renderer.info.programs.filter(p => p.diagnostics && !p.diagnostics.runnable).length }; });
+  check('past the plan the dunes go on', e.lo > 1.5 && e.hi > 4 && e.hi < 16 && e.step < 3 && e.bad === 0, e); await pg.close(); }
+/* a Daily Sortie of the desert: the composer's own list of stretches, the same land */
+{ const pg = await open('&land=valley&daily=2026-12-27', 2500), v = await pg.evaluate(() => { const f = window.__fv3, sf = document.querySelector('iframe').contentWindow.__sf, D = sf('run.sortie.plan.land3'); f.step(300); for (let i = 0; i < 700; i++) f.groundWork(); f.draw(); return { daily: !!sf('run.sortie.compose'), W: sf('W'), segs: sf('run.sortie.segs.map(s => s.t).join()'), place: !!(D && D.place), river: !!(D && D.river), depots: D && D.depots.length, draws: f.renderer.info.render.calls, state: f.info.state }; });
+  check("a Daily Sortie's desert is flown over the same kind of land, 448 wide", v.daily && v.W === 448 && v.place && v.river && v.depots > 0 && v.draws > 20 && v.state === 'play', v); await pg.close(); }
+check('no page errors', errors.length === 0, errors.slice(0, 5));
+await browser.close();
+console.log(fail ? `${fail} FAILED, ${pass} passed` : `all ${pass} passed`);
+process.exit(fail ? 1 : 0);
