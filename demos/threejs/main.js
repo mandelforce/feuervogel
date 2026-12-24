@@ -289,7 +289,7 @@ async function bootGame() {
   frame.srcdoc = g;
   loadText.textContent = 'STARTING THE GAME';
   await new Promise(res => { const t = setInterval(() => { const w = frame.contentWindow; if (w && w.FV3B && w.FV3B.ready) { clearInterval(t); res(); } }, 50); });
-  B = frame.contentWindow.FV3B; frame.contentWindow.fvSeen = seenAt; frame.contentWindow.fvPart = levPart;
+  B = frame.contentWindow.FV3B; frame.contentWindow.fvSeen = seenAt; frame.contentWindow.fvPart = levPart; frame.contentWindow.fvPose = levPose;
   if (B.warn.length) console.warn('3D demo bridge:', B.warn);
   if (SHOWROOM) return;
   hud.setArt(B.uiArt());
@@ -649,7 +649,7 @@ const DIVE = { at: 64 * Math.PI / 180, n: 150, fov: 62, wide: 176, sea: -60 }; /
 function leanStep(want) { const was = lean; lean = clamp(lean + clamp((want ? 1 : 0) - lean, -1 / DIVE.n, 1 / DIVE.n), 0, 1); if (lean === was) return; const k = leanK(); tilt = lerp(TILT, Math.max(TILT, DIVE.at), k); camera.fov = lerp(FOV, DIVE.fov, k); camera.updateProjectionMatrix(); solveRig(); }
 const leanK = () => lean * lean * (3 - 2 * lean), seaY = () => DIVE.sea * leanK();
 /* the Leviathan in that run: how it stands in the space below the ship: its scale each way (it is as tall as it should be only here: from straight above, height does not show), how deep its waterline lies */
-function levPose(K) { const k = leanK(); return { x: K * (1 + 0.1 * k), y: lerp(1 + (K - 1) * 0.2, 4, k), z: K * (1 + 0.32 * k), up: seaY() }; }
+function levPose(K) { const k = leanK(); return { x: K * (1 - 0.04 * k), y: lerp(1 + (K - 1) * 0.2, 4, k), z: K * (1 + 0.32 * k), up: seaY() }; }
 /* where a part of it is seen on the plane the ship and all shots fly in, for the rules (bridge.js, placeTankParts): [x, y, how large against its own units]. What is taller than that plane stands in the way where it cuts it */
 function levPart(e, p) {
   const s = levPose(e.lv.K), x = e.x + p.bx * s.x, y = e.y + p.by * s.z; if (p.k === 'tower' || p.k === 'funnel') return [x, y, s.x, s.z]; if (!bossKit) return null;
@@ -739,7 +739,7 @@ function leviathan(e) {
 const sideTilt = new THREE.Matrix4(), bossHit = new THREE.MeshStandardMaterial({ ...HIT, color: 0x8a8074 }) /* (its skin is a texture this one does not have: a plain warm tone) */, bossHit3 = bossHit.clone(); bossHit3.color.set(0x7a7f86); bossHit3.emissiveIntensity *= 0.25; /* (close up a turret fills much of the screen: a dimmer flash) */
 function leviathanGuns(o, e) {
   const W3 = B.lev && B.lev(), gf = info ? info.gf : 0, c = e.core, k = !c || c.dead ? 0 : c.armored ? 0.35 : 1.5 + 0.7 * Math.sin(gf * 0.18);
-  if (c && c.hit && (gf & 2)) o.core.material.color.setRGB(3, 3, 3); else o.core.material.color.setRGB(0.05 + k * 1.5, 0.02 + k * 0.3, 0.015 + k * 0.05);
+  if (c && c.hit && (gf & 2)) o.core.material.color.setRGB(...(e.K > 1 ? [1.9, 1.1, 0.6] : [3, 3, 3])); else o.core.material.color.setRGB(0.05 + k * 1.5, 0.02 + k * 0.3, 0.015 + k * 0.05);
   /* the petals: 0 shut .. 1 open, over a good second; the ship's lines of power glow up with them */
   const want = !c || c.armored ? 0 : 1, was = o.open; o.open = was < 0 ? want : was + clamp(want - was, -0.014, 0.014);
   if (o.open !== was) { const k = o.open * o.open * (3 - 2 * o.open), m = new THREE.Matrix4(), t = new THREE.Matrix4(); o.K.petals.forEach(([a, r, y], i) => { m.makeTranslation(0, y, o.K.core0).multiply(t.makeRotationY(a)).multiply(t.makeTranslation(0, 0, r)).multiply(t.makeRotationX(0.52 + k * 1.5)); o.petals.setMatrixAt(i, m); }); o.petals.instanceMatrix.needsUpdate = true; }
