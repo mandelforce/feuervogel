@@ -10,7 +10,7 @@ const check = (name, ok, info) => { if (ok) { pass++; if (VERBOSE) console.log('
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), errors = [];
 async function fly(mode, frames) {
   const page = await browser.newPage({ viewport: { width: 200, height: 360 } }); page.on('pageerror', e => errors.push(e.stack.slice(0, 300)));
-  await page.goto(BASE + 'demos/threejs/?level=1&land=valley&at=1960&god=1&sound=0&quality=low&clouds=0');
+  await page.goto(BASE + 'demos/threejs/?level=1&land=valley&at=2344&god=1&sound=0&quality=low&clouds=0');
   await page.waitForFunction(() => { const f = window.__fv3; return f && f.info && f.info.state === 'play' && document.getElementById('loading').style.display === 'none'; }, null, { timeout: 90000 });
   const r = await page.evaluate(([mode, frames]) => {
     const f = window.__fv3, B = f.B, sf = document.querySelector('iframe').contentWindow.__sf, o = { st: [], fired: 0, short: 0, boats: 0, tanksMax: 0, marks: 0, wing: 0, wingBefore: 0, hitIn: 0, hitOut: 0, minScroll: 9 }; f.opt.paused = true;
@@ -31,7 +31,7 @@ async function fly(mode, frames) {
 /* the lane, seen from the ship: hold it inside, then outside */
 async function lane() {
   const page = await browser.newPage({ viewport: { width: 200, height: 360 } }); page.on('pageerror', e => errors.push(e.stack.slice(0, 300)));
-  await page.goto(BASE + 'demos/threejs/?level=1&land=valley&at=2080&god=1&sound=0&quality=low&clouds=0');
+  await page.goto(BASE + 'demos/threejs/?level=1&land=valley&at=2464&god=1&sound=0&quality=low&clouds=0');
   await page.waitForFunction(() => { const f = window.__fv3; return f && f.info && f.info.state === 'play' && document.getElementById('loading').style.display === 'none'; }, null, { timeout: 90000 });
   const r = await page.evaluate(() => {
     const f = window.__fv3, B = f.B, sf = document.querySelector('iframe').contentWindow.__sf, out = { in: [], beside: [] }; f.opt.paused = true; sf('window.hits = 0; die = function (k) { if (k === "cliffgun") window.hits++; }; 0'); let shots = 0, was = [0, 0];

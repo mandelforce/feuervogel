@@ -1,6 +1,10 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, level 1's **Broadside** (`?level=1&land=valley`, `&at=1960` starts just before it; owner: "Yes, build the Broadside"; `BROAD` in `bridge.js`, `broadside3d.js`): on the open sea before the chalk coast the Leviathan, still out of sight, fires at the Allies' boats.
+  - Every shell has its ring for well over a second, and kills in just that ring as its column shoots up. **Rows** walk down the screen, each with a wide gap; **hunting salvos** follow the ship, then lock, and sink the enemy's boats when lured over them.
+  - The standing columns stop bullets. Eight boats sail along and swerve; each that comes through pays, and they are the first at the beach in the Landing. The open sea is 384 px longer; the boss comes at about 3:45.
+  - Tests: `threejs-broadside.mjs` (a pilot who flies for the gaps is not hit); the convoy test judges the room between vehicles on the move.
 - Feuervogel 3D, from the owner's lag report of level 1's coast (an iPhone: 59.4 frames a second, but AUTO quality went from HIGH to LOW by 140 s, and a hitch of 99 ms as the Iron Leviathan came):
   - **AUTO quality** lets a short dip pass (it steps down after 1.5 s below 50 frames, at once below 40), and after 20 smooth seconds tries one step up again; each time that is too much it waits twice as long before the next try.
   - **Built behind the loading screen** too: the Iron Leviathan, the landing craft, the cliff guns and their marks, allied tanks and soldiers, the vehicles' tracks and what the convoys show. Test: `threejs-demo.mjs`.
