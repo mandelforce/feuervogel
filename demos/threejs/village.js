@@ -43,7 +43,7 @@ export function villageHouse(T, o) {
     for (let z = z0, i = 0; z < z1 - 0.3; z += 0.85, i++) box(x0 - 0.3 * rn(), y + 3.3, z, x1 + 0.4 * rn(), y + 3.75, z + 0.72, mul(STRAW, 0.6), mul(STRAW, 0.8 + 0.45 * rn())); return; }
 
   if (o.dmg === 4) { /* a heap: stumps of wall at the corners */
-    patch(o.x, o.z, y + 0.3, w * 0.56, d * 0.56, mix(FOOT, SOOT, burnt ? 0.6 : 0.25)); for (const [x, z, a, b] of [[x0, z0, 1, 1], [x1, z0, -1, 1], [x0, z1, 1, -1], [x1, z1, -1, -1]]) if (rn() < 0.7) { const l = 1.5 + 2.5 * rn(), m = 1.5 + 2.5 * rn(), h = 1 + H * 0.45 * rn(); box(Math.min(x, x + a * l), y - 1, Math.min(z, z + b), Math.max(x, x + a * l), y + h, Math.max(z, z + b), K, LIP); box(Math.min(x, x + a), y - 1, Math.min(z, z + b * m), Math.max(x, x + a), y + h * 0.7, Math.max(z, z + b * m), K, LIP); }
+    patch(o.x, o.z, y + 0.24, w * 0.72, d * 0.7, mix(FOOT, SOOT, 0.45)); patch(o.x, o.z, y + 0.3, w * 0.55, d * 0.54, mix(FOOT, SOOT, burnt ? 0.85 : 0.68)); for (const [x, z, a, b] of [[x0, z0, 1, 1], [x1, z0, -1, 1], [x0, z1, 1, -1], [x1, z1, -1, -1]]) if (rn() < 0.7) { const l = 1.5 + 2.5 * rn(), m = 1.5 + 2.5 * rn(), h = 1 + H * 0.45 * rn(); box(Math.min(x, x + a * l), y - 1, Math.min(z, z + b), Math.max(x, x + a * l), y + h, Math.max(z, z + b), K, LIP); box(Math.min(x, x + a), y - 1, Math.min(z, z + b * m), Math.max(x, x + a), y + h * 0.7, Math.max(z, z + b * m), K, LIP); }
     rubble(x0 + 1, z0 + 1, x1 - 1, z1 - 1, y, Math.min(80, 10 + w * d / 5), 1.3); for (let i = 0; i < 3; i++) beam(x0 + w * (0.25 + 0.5 * rn()), z0 + d * (0.25 + 0.5 * rn()), y + 1.6, 3 + 3 * rn(), rn() < 0.5, burnt ? SOOT : WOOD); return; }
 
   /* walls that broke off unevenly round an open floor: a whole house (3) or its fallen end (2). skip: the side that still stands */

@@ -197,6 +197,8 @@ const BOATS = new Set(['pt', 'destroyer', 'sub']);
 const RVS = new Set(['truck', 'acar', 'moto', 'staff', 'ftruck']);
 B.rvSprite = key => { const s = SPR[key]; return !s ? null : Array.isArray(s) ? s[dirIdx(PI / 2)] : s; };
 B.boatSprites = key => { const one = s => s ? { c: s.c, w: s.w, h: s.h } : null; return { hull: one(SPR[key]), gun: one((key === 'destroyer' ? SPR.dGun : SPR.ptGun)[dirIdx(PI / 2)]) }; };
+/* what is destroyed on the ground leaves its wreck (remains.js), as the game's own decals do */
+{ const real = killE; killE = function (e) { const was = e.dead, r = real.apply(this, arguments); if (!was && e.dead && e.ground && !e.surface && e.type !== 'troop' && e.type !== 'bridge' && e.wx !== undefined) B.events.push({ k: 'wreck', id: e.__fv, t: e.type, x: e.wx, wy: e.wy, r: Math.max(e.hw || 6, e.hh || 6) }); return r; }; }
 for (const t of BOATS) { const real = ENT[t].wreck; ENT[t].wreck = function (e) { B.events.push({ k: 'sink', id: e.__fv }); return real.apply(this, arguments); }; }
 /* the ground defences: which art each draws (its base, and its gun unturned, pointing south), as the game picks it: the Enigma Run's twin
    flak (2 and 4 barrels) sits in a sandbag pit; the SAM's rack has a second picture with one missile gone (just fired) */
@@ -490,6 +492,7 @@ function huntTick() {
 /* the arrow at the screen's edge while a hunter is still outside */
 /* the Sand Colossus's wind-up in its last stand: the game's aim lines from the three barrel tips (BOSS_LOOKS.fortress draws them with the art) */
 function fortMarks(A) {
+  for (const h of [ch && ch.charge, lp]) if (h && h.aim > 0) { const f = 1 - h.aim / CHASE.aimT, c = Math.cos(h.ang), s = Math.sin(h.ang); for (const l of [-6, 0, 6]) { const ox = h.px + c * 38 - s * l, oy = h.py + s * 38 + c * l, dot = (r, col) => { A.fillStyle = col; A.beginPath(); A.arc(ox, oy, r, 0, TAU); A.fill(); }; A.fillStyle = (gf >> 1) & 1 ? '#ff5a3a' : '#ffd08a'; for (let d = 6; d < 300; d += 5) A.fillRect(Math.round(ox + c * d) - 1, Math.round(oy + s * d) - 1, 2, 2); A.globalAlpha = 0.35 + 0.3 * f; dot(3 + f * 3, '#ff6a1a'); A.globalAlpha = 1; dot(1 + f * 2, f > 0.7 && (gf & 2) ? '#ffffff' : '#ffd060'); } } /* (level 2's hunt: the same three lines) */
   for (const e of world.enemies) { if (e.type !== 'boss' || e.kind !== 'fortress' || !(e.wind > 0) || !e.last || !run.sortie || e.dying) continue;
     const p = e.parts.find(q => q.k === 'core'); if (p.dead) continue;
     const qa = dirIdx(p.ang) * TAU / 16, c = Math.cos(qa), s = Math.sin(qa), f = 1 - e.wind / 25;
@@ -715,11 +718,11 @@ B.war = () => war && ({ st: war.st, t: war.t, saved: war.saved, gun: { x: war.gu
 /* what can be shot down on the new land (this page only, ?land=valley): the plan's works, warehouses, tanks and stations and all of bases.js: fort, halls, hangars, derricks, platforms; not the houses and holy places of
    the people who live there, which fall to a blast alone. The ship's shots strike them where they are SEEN and fly on, so no roof shields an enemy from them. Half shot down, a building shows it; fuel and shells blow up,
    hurt what stands near and set each other off. main.js is told by events: 'chip' (a hit), 'hurt', 'raze' */
-const WORKS = { hp: 8, per: 15, most: 70, beam: 0.9, arc: 0.35, reach: 130 };
+const WORKS = { soft: 0.42, /* (of the hit points written in bases.js: the first gun brings a derrick down in about two seconds, a platform in four) */ hp: 8, per: 15, most: 70, beam: 0.9, arc: 0.35, reach: 130 };
 let works = null;
 function worksAll() {
   const S = run.sortie, P = S && S.plan; if (!P || !P.land3 || !B.land3) return works = null; if (works && works.P === P && works.run === run) return works;
-  const list = []; for (const it of [...P.items, ...(P.built || [])]) { if (it.gone || it.t === 'gone' || !(it.w > 1 && it.h > 1) || it.dmg === 4) continue; const own = it.t === 'built', hit = own ? it.part !== 'house' : (it.t === 'works' || it.t === 'station' || it.label === 'Station') && it.dmg !== 3, hp = it.hp || Math.min(WORKS.most, WORKS.hp + it.w * it.h / WORKS.per);
+  const list = []; for (const it of [...P.items, ...(P.built || [])]) { if (it.gone || it.t === 'gone' || !(it.w > 1 && it.h > 1) || it.dmg === 4) continue; const own = it.t === 'built', hit = own ? it.part !== 'house' : (it.t === 'works' || it.t === 'station' || it.label === 'Station') && it.dmg !== 3, hp = WORKS.soft * (it.hp || Math.min(WORKS.most, WORKS.hp + it.w * it.h / WORKS.per));
     list.push({ it, hit, x: it.x0 + it.w / 2, wy: S.planY0 - it.y0 - it.h / 2 + 1, hw: it.w / 2, hh: it.h / 2, hp, max: hp, fuel: it.fuel || (it.part === 'tank' ? 26 : 0), dead: false, half: false }); }
   return works = { P, run, list, of: new Map(list.map(b => [b.it, b])), late: [], t: 0, lost: 0 };
 }
@@ -728,17 +731,17 @@ function worksFall(b, mine) {
   if (b.dead) return; b.dead = true; const sc = world.scroll, y = b.wy + sc, m = Math.max(b.hw, b.hh); works.lost++; B.events.push({ k: 'raze', it: b.it, x: b.x, wy: b.wy, fuel: b.fuel }); if (b.it.part === 'fortgate' && !b.it.open && ch && !ch.open) breach('gate');
   if (b.fuel) { boom(b.x, y, b.fuel, 'g'); feel.shake = Math.max(feel.shake, 6); for (const e of world.enemies) if (e.ground && !e.dead && !e.dying && e.type !== 'boss' && e.type !== 'bridge' && !e.war && Math.hypot(e.x - b.x, e.y - y) < b.fuel * 0.8 + (e.hw || 6)) damage(e, 14); }
   else { const n = Math.min(5, 1 + (m / 9 | 0)); for (let i = 0; i < n; i++) boom(b.x + (n > 1 ? rnd(-0.7, 0.7) * b.hw : 0), y + (n > 1 ? rnd(-0.7, 0.7) * b.hh : 0), i ? 11 : 13, 'g'); }
-  if (mine) { const v = Math.max(1, Math.round(b.max / 10)) * 100; addScore(v); if (v >= 500) label(b.x, y - 10, '+' + v); checkExtend(); }
+  if (mine) { const v = Math.max(1, Math.round(b.max / 4)) * 100; addScore(v); if (v >= 500) label(b.x, y - 10, '+' + v); checkExtend(); }
 }
 /* a blast on the ground (the same reach as main.js's groundDamage has): fuel it catches goes up a moment later */
 function worksBlast(x, wy, r) { const w = worksAll(); if (!w) return; for (const b of w.list) if (!b.dead && Math.abs(b.wy - wy) < b.hh + r && Math.hypot(Math.max(0, Math.abs(b.x - x) - b.hw), Math.max(0, Math.abs(b.wy - wy) - b.hh)) < r * 0.7) { if (b.fuel) w.late.push([w.t + 9, b]); else { b.dead = true; w.lost++; if (b.it.part === 'fortgate' && !b.it.open && ch && !ch.open) breach('gate'); } } }
 function worksTick() {
   const w = worksAll(); if (!w || app.state !== 'play') return; const sc = world.scroll, p = player; w.t++; for (const q of w.late.filter(q => q[0] <= w.t)) worksFall(q[1], true); w.late = w.late.filter(q => q[0] > w.t);
   if (!world.shots.length && !beam && !(p && p.wpn === 'A')) return; const on = []; for (const b of w.list) if (b.hit && !b.dead) { const y = b.wy + sc; if (y > 2 && y - b.hh < H) { [b.sx, b.sy] = seenG(b.x, b.wy); on.push(b); } } if (!on.length) return;
-  const strike = (b, d, x, y) => { b.hp -= d; if (w.t % 3 === 0 || d >= 1 && w.t % 2) B.events.push({ k: 'chip', x: clamp(x + b.x - b.sx, b.x - b.hw, b.x + b.hw), wy: clamp(y + b.wy - b.sy, b.wy - b.hh, b.wy + b.hh), it: b.it }); if (b.hp <= 0) worksFall(b, true); else if (!b.half && b.max >= 20 && b.hp < b.max / 2) { b.half = true; B.events.push({ k: 'hurt', it: b.it, x: b.x, wy: b.wy }); } };
+  const strike = (b, d, x, y) => { b.hp -= d; if (w.t % 3 === 0 || d >= 1 && w.t % 2) B.events.push({ k: 'chip', x: clamp(x + b.x - b.sx, b.x - b.hw, b.x + b.hw), wy: clamp(y + b.wy - b.sy, b.wy - b.hh, b.wy + b.hh), it: b.it }); if (b.hp <= 0) worksFall(b, true); else if (!b.half && b.max >= 9 && b.hp < b.max / 2) { b.half = true; B.events.push({ k: 'hurt', it: b.it, x: b.x, wy: b.wy }); } };
   for (const s of world.shots) { if (s.dead || s.y < 4) continue; for (const b of on) if (!b.dead && Math.abs(s.x - b.sx) < b.hw + (s.w || 3) / 2 && Math.abs(s.y - b.sy) < b.hh + (s.h || 6) / 2) { const got = s.fw || (s.fw = new Set()); if (got.has(b)) continue; got.add(b); strike(b, s.dmg || 1, s.x, s.y); } }
   if (p && !p.dead) { if (beam) for (const b of on) if (!b.dead && b.sy < p.y && Math.abs(b.sx - p.x) < b.hw + beam.w / 2) strike(b, WORKS.beam * (0.5 + beam.pw || 1), p.x, b.sy);
-    if (p.wpn === 'A' && gf - firedAt < 12) { const t = on.filter(b => !b.dead && b.sy < p.y - 6 && p.y - b.sy - b.hh < WORKS.reach && Math.abs(b.sx - p.x) < b.hw + 12).sort((a, b) => b.sy - a.sy)[0]; if (t) strike(t, WORKS.arc * (p.lv || 1), p.x, t.sy); } }
+    if (p.wpn === 'A' && gf - firedAt < 12) { const t = on.filter(b => !b.dead && b.sy < p.y - 6 && p.y - b.sy - b.hh < WORKS.reach && Math.abs(b.sx - p.x) < b.hw + 12).sort((a, b) => b.sy - a.sy)[0]; if (t) strike(t, WORKS.arc * (p.lvl || 1), p.x, t.sy); } }
 }
 
 /* the hunt (this page only, level 2 on the new land, ?land=valley): the Sand Colossus is after the ship and can be used against its own side. In the last third, between the gorge and the fort on its crest: Allied tanks
@@ -747,9 +750,10 @@ function worksTick() {
    gate is shut: broken in by a shell or the charge, shot down, or opened once its two guns are silent, it lets the tanks drive on through, CHASE.pay each. Never a shell and the charge at once; no waves set out while either is on its way. Getting out late pays (near).
    The land goes on scrolling under the ship: the lane is laid `lead` px ahead of it, so that it is over the ship when the Colossus gets there.
    Where things on the ground are SEEN from the flying height counts, as for the shots (AIM in main.js). B.land3: the page has the land for it */
-const CHASE = { level: 2, tanks: 6, gap: 32, r: 30, crater: 27, seek: 50, lock: 64, rest: 130, first: 70, most: 7, warn: 110, aim: 60, lead: 38, v: 2.7, hl: 56, hw: 48, gun: 150, pay: 500, near: [500, 1000], fort: 3000 };
+const CHASE = { level: 2, tanks: 6, gap: 32, r: 30, crater: 27, seek: 50, rest: 130, first: 70, most: 7, warn: 110, aim: 60, lead: 170, v: 2.1, hl: 56, hw: 48, gun: 150, pay: 500, near: [500, 1000], fort: 3000,
+  lock: 64, gunR: 0.045, aimT: 36, again: 62, fan: 0.15, fast: 1.45, hit: 10, dent: 0.12, leap: { before: 250, warn: 110, aim: 64, air: 66, up: 58, lead: 34, r: 30 } };
 let ch = null, chDone = false;
-const chaseOff = () => { ch = null; chDone = false; };
+let lp = null, lpDone = false, dents = 0; const chaseOff = () => { ch = null; chDone = false; lp = null; lpDone = false; dents = 0; };
 const seenG = (x, wy) => window.fvSeen({ ground: true, type: 'spot' }, x, wy + world.scroll);
 const underShip = (x, y) => { let gx = x, gy = y; for (let i = 0; i < 4; i++) { const s = seenG(gx, gy - world.scroll); gx += x - s[0]; gy += y - s[1]; } return [clamp(gx, 4, W - 4), gy - world.scroll]; };
 function chaseStart() {
@@ -762,15 +766,44 @@ function chaseStart() {
 }
 const ROADERS = new Set(['tank', 'htank', 'truck', 'ftruck', 'acar', 'staff', 'moto']);
 /* what stands on the ground within `hit` is destroyed, as if the ship had shot it; bridges hold */
-function wreckAll(hit) { for (const e of world.enemies.slice()) if (e.ground && !e.dead && !e.dying && e.type !== 'bridge' && e.wx !== undefined && hit(e.wx, e.wy, e.hw || 6)) { if (e.type !== 'troop') ch.lured++; e.turDead = true; e.hp = 0; kill(e); }
-  for (const q of ch.tanks) if (q.k !== 'dead' && q.k !== 'away' && hit(q.x, q.wy, 8)) { q.k = 'dead'; q.t = ch.t; boom(q.x, q.wy + world.scroll, 18, 'g'); } }
+function wreckAll(hit) { for (const e of world.enemies.slice()) if (e.ground && !e.dead && !e.dying && e.type !== 'bridge' && e.wx !== undefined && hit(e.wx, e.wy, e.hw || 6)) { if (e.type !== 'troop' && ch) ch.lured++; e.turDead = true; e.hp = 0; kill(e); }
+  if (ch) for (const q of ch.tanks) if (q.k !== 'dead' && q.k !== 'away' && hit(q.x, q.wy, 8)) { q.k = 'dead'; q.t = ch.t; boom(q.x, q.wy + world.scroll, 18, 'g'); } }
 /* the fort's shut gate falls, and with it its guns; a shell or the Colossus takes the walls round where it struck (at) too */
 function breach(how, at) {
   if (ch.open) return; ch.open = true; ch.how = how; ch.openT = ch.t; const w = worksAll(), g = w && w.of.get(run.sortie.plan.fort.gate); if (g && !g.dead) worksFall(g, false); if (how === 'guns' || how === 'gate') { if (how === 'gate') { addScore(1000); label(ch.box.x, ch.gate + world.scroll - 16, '+1000'); } return; }
   const b = ch.box, y = b.wy + world.scroll; wreckAll((x, wy) => Math.hypot(x - at[0], wy - at[1]) < 60 || Math.abs(wy - ch.gate) < 20 && Math.abs(x - roadX(ch.gate)) < 44); B.events.push({ k: 'dmg', x: at[0], wy: at[1], r: 56, bare: true }, { k: 'breach', box: b, at }); worksBlast(at[0], at[1], 56);
   for (const [dx, dy] of [[-24, -14], [22, 12], [-18, 16], [20, -16], [0, 0]]) boom(at[0] + dx, at[1] + dy + world.scroll, 13, 'g'); addScore(CHASE.fort); label(b.x, y - 20, '+' + CHASE.fort); checkExtend();
 }
-const hitShip = why => { if (player && !player.dead && !player.inv) { ch.hurt++; die(why); return true; } return false; };
+/* the Colossus on its way (c: x, wy the ground under it, up its height over the land, hd its heading, ang its turret): where a point h high on it, (ox, oy) from its middle, is seen on the screen of the flying height */
+const hunterAt = (c, ox = 0, oy = 0, h = 26) => { const s = Math.sin(c.hd), k = Math.cos(c.hd), x = c.x + ox * k - oy * s, wy = c.wy + ox * s + oy * k, g = seenG(clamp(x, 0, W), wy), f = clamp((h + (c.up || 0)) / 36, 0, 1.4); return [lerp(g[0] + x - clamp(x, 0, W), x, f), lerp(g[1], wy + world.scroll, f)]; };
+/* its three barrels, as in its last stand as a boss: the turret follows the ship, locks (aim: the lines show where), and lets go three salvos of three, the second and third to either side */
+function hunterGun(c) {
+  const p = player, [px, py] = hunterAt(c, 0, -6), on = px > vfCam() + 26 && px < vfCam() + SW - 26 && py > 6 && py < H - 40; c.px = px; c.py = py;
+  if (c.salvo) { const v = c.salvo; if (v.t++ % 8 === 0) { const a = c.ang + [0, CHASE.fan, -CHASE.fan][v.n], k = Math.cos(a), s = Math.sin(a); if (hasT()) for (const l of [-6, 0, 6]) eshot(px + k * 38 - s * l, py + s * 38 + k * l, a, bspeed() * CHASE.fast, 'B'); flash(px + k * 40, py + s * 40, 6); feel.shake = Math.max(feel.shake, 6); sfx('cannon'); if (++v.n > 2) { c.salvo = null; c.cd = CHASE.again; c.volleys++; } } return; }
+  if (c.aim > 0) { if (--c.aim === 0) c.salvo = { t: 0, n: 0 }; return; }
+  if (!p || p.dead) return; const to = Math.atan2(p.y - py, p.x - px); c.ang += clamp(angDiff(c.ang, to), -CHASE.gunR, CHASE.gunR); if (c.cd > 0) c.cd--; if (on && c.cd <= 0 && Math.abs(angDiff(c.ang, to)) < 0.06) { c.aim = CHASE.aimT; sfx('charge'); }
+}
+/* the ship's shots ring on its armour; what they do is kept for the fight (dents) */
+function hunterHit(c) { const [x, y] = hunterAt(c, 0, 0, 18); for (const s of world.shots) if (!s.dead && Math.abs(s.x - x) < CHASE.hl - 6 && Math.abs(s.y - y) < CHASE.hw - 6) { s.dead = true; dents += s.dmg || 1; addScore(CHASE.hit); if ((++c.rung | 0) % 2 === 0 || !c.rung) { c.rung = c.rung || 0; B.events.push({ k: 'clang', x: s.x, y: s.y }); } } }
+/* before the last fight: it comes once more, over the ridge at the map's edge, and jumps at the ship. A lane shows its way through the air at the flying height; it comes down where the ship was, digs its crater, turns to face the
+   ship and backs away up the screen, firing. There the boss fight begins. Only in the air does it ram: on the ground the ship flies over it */
+function leapStart() { const p = player, dir = p.x > vfCam() + SW / 2 ? 1 : -1; lp = { leap: true, k: 'warn', t: 0, dir, x: dir > 0 ? -90 : W + 90, hd: dir > 0 ? -PI / 2 : PI / 2, ang: dir > 0 ? 0 : PI, up: 0, aim: 0, cd: 20, volleys: 0, wy: underShip(p.x, p.y)[1] - CHASE.leap.lead, tx: p.x, y: p.y }; }
+function leapTick() {
+  const c = lp, L = CHASE.leap, p = player, off = c.dir > 0 ? -60 : W + 60, sc = world.scroll; c.t++;
+  if (c.k === 'warn') {
+    if (c.t < L.aim && p && !p.dead) { c.wy += (underShip(p.x, p.y)[1] - L.lead - c.wy) * 0.16; c.tx += ((c.dir > 0 ? clamp(p.x, 170, W - 80) : clamp(p.x, 80, W - 170)) - c.tx) * 0.16; }
+    c.x0 = off; c.y = seenG(vfCam() + SW / 2, c.wy)[1]; feel.shake = Math.max(feel.shake, 0.8 + 2.6 * c.t / L.warn); if (c.t % 18 === 0 && !muted && actx) tone(58 + c.t * 0.2, 0.3, 'sawtooth', 0.05, 40);
+    if (c.t >= L.warn) { c.k = 'air'; c.t = 0; sfx('roar'); } return; }
+  if (c.k === 'air') {
+    const f = c.t / L.air; c.x = lerp(c.x0, c.tx, f); c.up = 4 * L.up * f * (1 - f) + 18 * (1 - f); c.y = seenG(clamp(c.x, 0, W), c.wy)[1]; hunterHit(c); feel.shake = Math.max(feel.shake, 2);
+    if (p && !p.dead) { const dx = Math.abs(p.x - c.x), dy = Math.abs(p.y - c.y); if (dx < CHASE.hl - 4 && dy < CHASE.hw - 4) { if (hitShip('colossus')) c.hit = true; } else if (dx < CHASE.hl + 10 && dy < CHASE.hw + 26) c.near = true; }
+    if (f >= 1) { c.k = 'down'; c.t = 0; c.up = 0; B.events.push({ k: 'shell', x: c.x, wy: c.wy, r: L.r, wet: B.water(c.x, c.wy) }); boom(c.x, c.y, 26, 'g'); feel.shake = Math.max(feel.shake, 20); sfx('bigboom'); haptic('big'); worksBlast(c.x, c.wy, 40); wreckAll((x, wy, w) => Math.abs(x - c.x) < CHASE.hl && Math.abs(wy - c.wy) < CHASE.hw + w * 0.5); if (c.near && !c.hit && p && !p.dead) { addScore(CHASE.near[1]); label(p.x, p.y - 18, '+' + CHASE.near[1]); } }
+    return; }
+  /* down: it slides, swings round and backs away up the screen */
+  c.x = clamp(c.x + c.dir * 2.4 * Math.max(0, 1 - c.t / 26), 62, W - 62); if (c.t > 22) c.hd += clamp(angDiff(c.hd, 0), -0.035, 0.035); if (c.t > 48) c.wy -= world.scrollV + Math.min(1.5, (c.t - 48) * 0.03);
+  c.y = seenG(c.x, c.wy)[1]; if (c.t > 40) hunterGun(c); hunterHit(c); wreckAll((x, wy, w) => Math.abs(x - c.x) < CHASE.hl - 6 && Math.abs(wy - c.wy) < CHASE.hw + w * 0.5); if (c.wy + sc < -100 || c.t > 520) lp = null;
+}
+const hitShip = why => { if (player && !player.dead && !player.inv) { if (ch) ch.hurt++; die(why); return true; } return false; };
 function shellTick() {
   const s = ch.shell, sc = world.scroll, p = player; s.t++;
   if (s.k === 'seek') { if (p && !p.dead) { s.x += (p.x - s.x) * 0.16; s.y += (p.y - s.y) * 0.16; } if (s.t >= CHASE.seek) { s.k = 'lock'; s.t = 0; [s.gx, s.gwy] = underShip(s.x, s.y); if (!muted && actx) tone(880, 0.12, 'square', 0.03, 660); } return; }
@@ -788,22 +821,23 @@ function chargeTick() {
     if (c.t < CHASE.aim && p && !p.dead) { const wy = underShip(p.x, p.y)[1] - CHASE.lead; c.wy += (clamp(wy, ch.gate - 88, ch.gate + 122) - c.wy) * 0.14; }
     c.y = seenG(vfCam() + SW / 2, c.wy)[1]; feel.shake = Math.max(feel.shake, 0.8 + 2.4 * c.t / CHASE.warn); if (c.t % 22 === 0 && !muted && actx) tone(58, 0.3, 'sawtooth', 0.05, 40);
     if (c.t >= CHASE.warn) { c.k = 'run'; c.t = 0; sfx('bigboom'); } return; }
-  c.x += c.dir * CHASE.v; const [sx, sy] = seenG(clamp(c.x, 0, W), c.wy); c.y = sy; const px = sx + c.x - clamp(c.x, 0, W); feel.shake = Math.max(feel.shake, 4);
-  if (p && !p.dead) { const dx = Math.abs(p.x - px), dy = Math.abs(p.y - sy); if (dx < CHASE.hl - 4 && dy < CHASE.hw - 4) { if (hitShip('colossus')) c.hit = true; } else if (dx < CHASE.hl && dy < CHASE.hw + 26) c.near = true; }
+  c.x += c.dir * CHASE.v * (c.aim > 0 ? 0.35 : 1); c.y = seenG(clamp(c.x, 0, W), c.wy)[1]; feel.shake = Math.max(feel.shake, 1.5); hunterGun(c); hunterHit(c);
   wreckAll((x, wy, w) => Math.abs(x - c.x) < CHASE.hl + 2 && Math.abs(wy - c.wy) < CHASE.hw + w * 0.5);
   const b = ch.box; if (Math.abs(c.x - b.x) < CHASE.hl + 8 && Math.abs(c.wy - b.wy) < CHASE.hw + b.h * 0.6) breach('charge', [clamp(c.x, b.x - b.w, b.x + b.w), clamp(c.wy, b.wy - b.h, b.wy + b.h)]); if (c.t % 8 === 0 && c.x > 0 && c.x < W) for (const d of [-26, 0, 26]) { B.events.push({ k: 'dmg', x: c.x + c.dir * 20, wy: c.wy + d, r: 34, bare: true }); worksBlast(c.x + c.dir * 20, c.wy + d, 34); } /* (whatever stands in its way is run down) */
-  if (c.dir > 0 ? c.x > W + 90 : c.x < -90) { if (c.near && !c.hit && p && !p.dead) { addScore(CHASE.near[1]); label(p.x, p.y - 18, '+' + CHASE.near[1]); } ch.charge = null; ch.next = ch.t + CHASE.rest; }
+  if (c.dir > 0 ? c.x > W + 90 : c.x < -90) { ch.charge = null; ch.next = ch.t + CHASE.rest; }
 }
-{ const real = encHeld; encHeld = function (k) { return real.apply(this, arguments) || (!!ch && (k === 'ground' ? ch.gate - 28 + world.scroll < H : !!(ch.shell || ch.charge))); }; }
+{ const real = encHeld; encHeld = function (k) { return real.apply(this, arguments) || (!!ch && (k === 'ground' ? ch.gate - 28 + world.scroll < H : !!(ch.shell || ch.charge))) || !!lp; }; }
 function chaseTick() {
-  const S = run.sortie; if (!S || S.level !== CHASE.level || !B.land3 || !S.plan || !S.plan.fort || world.bossSpawned) { ch = null; return; }
+  const S = run.sortie; if (!S || S.level !== CHASE.level || !B.land3 || !S.plan || !S.plan.fort || world.bossSpawned) { ch = lp = null;
+    if (dents && world.bossSpawned) { const e = world.enemies.find(e => e.type === 'boss' && e.kind === 'fortress'), c = e && e.parts.find(p => p.k === 'core'); if (c) { c.hp -= c.maxhp * Math.min(CHASE.dent, dents * 0.001); dents = 0; } } /* (what it was hit with on its way here still shows) */ return; }
   if (app.state !== 'play' || app.results || app.congrats || app.cont > 0 || app.resumeT > 0) return;
+  if (lp) { leapTick(); return; } if (!ch && !lpDone && B.auto && S.bossAt != null && player && !player.dead && !world.enc) { const at = (S.bossAt + Math.ceil(XH / CH) + world.stageBaseP) * CH - 114 - CHASE.leap.before; if (world.scroll >= at) { lpDone = true; if (world.scroll < at + 60) leapStart(); return; } }
   if (!ch) { if (B.auto && !chDone && player && !world.quiet) chaseStart(); return; }
   const sc = world.scroll, b = ch.box, fy = ch.gate - 28 + sc, p = player; ch.t++;
   for (const e of world.enemies) if (ROADERS.has(e.type) && !e.summit && !e.depot && !e.seenC && e.wy + sc < -12 && e.wy > b.wy - 200 && e.wy < ch.gate + 230) e.dead = true; /* (nobody comes down the road the tanks are on) */
   if (ch.shell) shellTick(); if (ch.charge) chargeTick();
   if (!ch.shell && !ch.charge && p && !p.dead && fy < H - 50) {
-    if (!ch.charged && fy > 150) { ch.charged = true; const dir = p.x > vfCam() + SW / 2 ? 1 : -1; ch.charge = { k: 'warn', t: 0, dir, x: dir > 0 ? -90 : W + 90, wy: underShip(p.x, p.y)[1] - CHASE.lead, y: p.y }; ch.charge.wy = clamp(ch.charge.wy, ch.gate - 88, ch.gate + 122); }
+    if (!ch.charged && fy > 150) { ch.charged = true; const dir = p.x > vfCam() + SW / 2 ? 1 : -1; ch.charge = { k: 'warn', t: 0, dir, x: dir > 0 ? -90 : W + 90, hd: dir > 0 ? -PI / 2 : PI / 2, ang: dir > 0 ? 0 : PI, aim: 0, cd: 24, volleys: 0, wy: underShip(p.x, p.y)[1] - CHASE.lead, y: p.y }; ch.charge.wy = clamp(ch.charge.wy, ch.gate - 88, ch.gate + 122); }
     else if (ch.t >= ch.next && ch.n < CHASE.most && !(ch.open && ch.charged)) { const show = !ch.n; ch.shell = { k: show ? 'lock' : 'seek', t: show ? -26 : 0, show, x: p.x, y: p.y }; if (show) { ch.shell.gx = roadX(-sc + 130) - 40; ch.shell.gwy = -sc + 130; [ch.shell.x, ch.shell.y] = seenG(ch.shell.gx, ch.shell.gwy); } B.events.push({ k: 'gun' }); if (!muted && actx) tone(46, 0.7, 'sawtooth', 0.06, 30); }
   }
   /* the guns at the gate and the tanks: thin pale fire at each other, harmless */
@@ -821,6 +855,7 @@ function chaseTick() {
   });
   if (fy > H + 90 && !ch.shell && !ch.charge) ch = null;
 }
+B.leap = () => lp && { ...lp };
 B.chase = () => ch && ({ t: ch.t, open: ch.open, how: ch.how, n: ch.n, hurt: ch.hurt, lured: ch.lured, box: ch.box, gate: ch.gate, guns: ch.guns, tanks: ch.tanks, seek: CHASE.seek, lock: CHASE.lock, warn: CHASE.warn, r: CHASE.r, hw: CHASE.hw, shell: ch.shell && { ...ch.shell }, charge: ch.charge && { ...ch.charge },
   shots: ch.shots.map(s => ({ x: s.x + s.dx * s.d * s.t / s.n, wy: s.wy + s.dy * s.d * s.t / s.n, a: s.a, end: s.t === s.n - 1 })) });
 
