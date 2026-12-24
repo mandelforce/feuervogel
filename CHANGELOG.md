@@ -1,6 +1,9 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, the new land (`?land=valley`): the village's houses are models now, no longer boxes with the game's painted roofs (owner: "houses and many other elements could look better"). Terraces with an upper room and
+  stairs, domes, rows of barrel vaults, houses round a courtyard; blue doors and shutters, awnings, washing, dates laid out to dry, reed lean-tos. The village's damage is built too: holed roofs, fallen ends, burnt-out
+  shells with small flames, heaps; a house that is hit falls to a heap that stays. The oasis village has the same houses (`demos/threejs/village.js`). Test: `tests/threejs-village.mjs`.
 - Feuervogel 3D, level 2 on the new land: the hunt, a first scene to try (owner: "feeling the big weapons and their impact- they can also kill the player", "should leave big craters"): `demos/threejs/?level=2&land=valley&at=3500`.
   Between the gorge and the fort the Sand Colossus, still out of sight, shells the ship: a ring follows it, locks, and a second later the shell comes down; the first falls beside. Then it breaks through the ridges and
   charges across the map in a marked lane, once. Both kill the ship and wreck whatever else is there, so they can be turned on the fort that holds up a column of Allied tanks: broken open by a shell (3,000 points) or with

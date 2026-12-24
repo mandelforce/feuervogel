@@ -5,6 +5,7 @@
      bridges    the stone viaduct and the track's girder bridge over the gorge, and the river far below
      light      a low warm sun on this stretch, blended in and out along the level
    c: what main.js lends { W, XPAD, CH, clamp, wall (material), B() } */
+import { villageHouse } from './village.js';
 import * as THREE from 'three';
 import { placeField, LOOP } from './place.js';
 import { placeTextures, placeMat } from './place3d.js';
@@ -191,10 +192,10 @@ vec3 ground(vec3 painted){
       T.quad(P(a, 1, 0.55), P(b, 1, 0.55), P(b, 0.8, 0), P(a, 0.8, 0), mul(k, 0.6)); T.quad(P(b, -1, 0.55), P(a, -1, 0.55), P(a, -0.8, 0), P(b, -0.8, 0), mul(k, 0.8));
       T.quad(P(a, 1, 0.3, 1.3), P(b, 1, 0.3, 1.3), P(b, -1, 0.3, 1.3), P(a, -1, 0.3, 1.3), INK); } } /* (its outline: a dark strip a little wider, under it) */
 
-  /* a flat-roofed house of clay and lime, its parapet round the roof, a dark door to the south; one has a dome */
-  const house = (T, o, wy, y) => { const x = X3(o.x), a = o.w / 2, b = o.d / 2, s = h2(o.x, o.y, 9), K1 = lin(s < 0.6 ? 0xd9c39c : 0xc9a878), RF = mul(K1, 0.8), IN = lin(0x4a3322); T.box(x - a - 0.7, y - 3, wy - b - 0.7, x + a + 0.7, y + 0.5, wy + b + 0.7, IN, IN); T.box(x - a, y - 3, wy - b, x + a, y + o.h - 0.9, wy + b, mul(K1, 0.92), RF);
-    for (const [x0, z0, x1, z1] of [[-a, -b, a, -b + 1], [-a, b - 1, a, b], [-a, -b, -a + 1, b], [a - 1, -b, a, b]]) T.box(x + x0, y + o.h - 1, wy + z0, x + x1, y + o.h, wy + z1, K1, mul(K1, 1.22)); T.box(x + (s - 0.5) * a - 1, y, wy + b - 0.1, x + (s - 0.5) * a + 1, y + 3.2, wy + b + 0.25, IN, IN);
-    if (o.dome) T.turn(x, wy, [[y + o.h - 1, a * 0.62, K1], [y + o.h + 1.2, a * 0.6, mul(K1, 1.1)], [y + o.h + 3, a * 0.4, mul(K1, 1.25)], [y + o.h + 3.8, a * 0.12, mul(K1, 1.35)]], 10, 0.2, 0); else if (s > 0.5) T.box(x - a + 2, y + o.h - 1, wy - b + 2, x - a + 2 + a * 0.8, y + o.h + 1.8, wy - b + 2 + b * 0.9, K1, mul(K1, 1.15)); };
+  /* a small house at the oasis (village.js builds it) */
+  const house = (T, o, wy, y) => villageHouse(T, { x: X3(o.x), z: wy, w: o.w, d: o.d, y, h: o.h * 0.85, seed: Math.floor(h2(o.x, o.y, 9) * 1e6), wash: h2(o.x, o.y, 10) < 0.6 ? 0 : 1, age: 0.25, dome: o.dome, court: false });
+  /* the plan's village, a chunk's houses together: { x0, wy0, w, h, ht, y, it } */
+  const village = list => { const T = new Plates(); for (const b of list) { const q = b.it; villageHouse(T, { x: X3(b.x0 + b.w / 2), z: b.wy0 + b.h / 2, w: b.w, d: b.h, y: b.y, h: b.ht, wash: q.wash, seed: q.seed, age: q.age, dmg: b.fell ? 4 : q.dmg, fire: q.fire, lean: q.lean, cut: q.cut, long: q.ori === 'h' ? 'x' : 'z' }); } return T.geo(); };
   /* a hidden depot: a long tent, stacks of crates and drums round the lorries' stand, a net on poles over one end */
   const depot = (T, o, wy) => { const X = X3(o.x), y = o.z, g = o.sg, IN = lin(0x33261a), CL = lin(0x8a7a50), WD = lin(0x7d5a34), DR = [lin(0x6d6a45), lin(0x7a4a30)], tx = X + g * 6, tz = wy - 25;
     T.box(tx - 10, y - 2, tz - 6, tx + 10, y + 0.4, tz + 6, IN, IN); for (const s of [-1, 1]) T.quad(...(s < 0 ? [[tx - 9, y + 6.5, tz], [tx + 9, y + 6.5, tz], [tx + 9, y + 0.4, tz - 5.4], [tx - 9, y + 0.4, tz - 5.4]] : [[tx - 9, y + 0.4, tz + 5.4], [tx + 9, y + 0.4, tz + 5.4], [tx + 9, y + 6.5, tz], [tx - 9, y + 6.5, tz]]), mul(CL, s < 0 ? 0.85 : 1.25)); T.box(tx - 9.4, y + 6.2, tz - 0.5, tx + 9.4, y + 7, tz + 0.5, IN, mul(CL, 0.6));
@@ -273,7 +274,7 @@ vec3 ground(vec3 painted){
     sun.color.set(base.sun).lerp(new THREE.Color(S[0]), k); sun.intensity = base.power + (S[1] - base.power) * k; hemi.color.set(base.sky).lerp(new THREE.Color(H[0]), k); hemi.groundColor.set(base.ground).lerp(new THREE.Color(H[1]), k); hemi.intensity = base.amb + (H[2] - base.amb) * k; return k;
   }
   const sunAt = k => [-260 + (LOOK.sun[2] + 260) * k, 420 + (LOOK.sun[3] - 420) * k, -220 + (LOOK.sun[4] + 220) * k];
-  return { start, dig, strip, freshen, chunkIn, heights, groundGeo, groundMat, props, burn, light, sunAt, uT, get field() { return F; }, get land() { return D; }, over: wy => F && inRows(planY0 - wy),
+  return { start, village, dig, strip, freshen, chunkIn, heights, groundGeo, groundMat, props, burn, light, sunAt, uT, get field() { return F; }, get land() { return D; }, over: wy => F && inRows(planY0 - wy),
     /* is the gorge (on the journey: any of it) in the picture (world rows a .. b)? The painted levels' water sheet would lie over it */
     gorgeIn: (a, b) => { if (!F) return false; const [lo, hi] = D.place ? D.deep || [1, 0] : D.scenes ? [D.y0, D.y1] : D.ravine ? [D.ravine.y0 - 40, D.ravine.y1 + 40] : [1, 0]; return hi > lo && planY0 - a >= lo && planY0 - b <= hi; } };
 }

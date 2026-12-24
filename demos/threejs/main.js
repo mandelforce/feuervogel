@@ -430,6 +430,22 @@ function buildingsGeo(list, sy0, sh) {
   g.addGroup(0, n, 0); g.addGroup(n, m, 1); g.computeVertexNormals();
   return g;
 }
+/* the new land's village: its houses are models (village.js), a mesh of their own. The heights differ from house to house, so a packed block steps up and down */
+const isVillage = (it, wy) => it.t === 'cube' && !!canyon && !!(canyon.land && canyon.land.place) && canyon.over(wy);
+function chunkVillage(p) {
+  const PL = B.plan(), wy0 = -p * CH, out = []; if (!PL || !canyon) return out;
+  for (const it of PL.plan.items || []) { const wy = PL.planY0 - it.y0 - it.h + 1, cy = wy + it.h / 2; if (it.gone || cy < wy0 || cy >= wy0 + CH || !isVillage(it, cy)) continue; out.push({ x0: it.x0, wy0: wy, w: it.w, h: it.h, ht: 4.6 + ((it.seed >>> 3) % 8) * 0.42 + Math.min(it.w, it.h) * 0.04, y: hAt(it.x0 + it.w / 2, cy), it, fell: false }); }
+  return out;
+}
+/* the houses the plan has burning: small flames low between the walls and thin smoke; a house that just fell smokes for a while */
+let villageGf = 0;
+function villageFires() {
+  const gf = info.gf; if (gf === villageGf || gf % 4) return; villageGf = gf;
+  for (const rec of chunks.values()) if (rec.village) for (const b of rec.village.list) { const lit = b.it.fire && !b.fell, sy = b.wy0 + info.scroll; if (!lit && !(b.till > gf) || sy < -50 || sy > view.H + 20) continue;
+    const x = X3(b.x0 + b.w * rnd(0.3, 0.7)), z = b.wy0 + b.h * rnd(0.3, 0.7); if (lit) fire.add({ x, y: b.y + 2, z, vx: rnd(-0.03, 0.03), vy: rnd(0.08, 0.2), vz: rnd(-0.05, 0), life: rnd(16, 28), s0: rnd(3, 5.5), s1: 1, c: fireCol, drag: 0.98 });
+    if (gf % 12 === 0) smoke.add({ x, y: b.y + 6, z, vx: rnd(0.05, 0.16), vy: rnd(0.12, 0.24), vz: rnd(-0.06, 0.02), life: rnd(70, 110), s0: 4, s1: rnd(14, 22), c: villageSmoke, drag: 0.99 }); }
+}
+const villageSmoke = f => [0.2, 0.175, 0.155, 0.34 * (1 - f) * Math.min(1, f * 5)];
 /* the buildings whose middle is in chunk p: the plan's (in plan chunks) and the older ground's houses */
 function chunkBuildings(p, px) {
   const wy0 = -p * CH, out = [], ci = B.chunkInfo(p);
@@ -439,6 +455,7 @@ function chunkBuildings(p, px) {
     if (PL) for (const it of PL.plan.items || []) {
       if (it.t === 'gone' || it.gone || !(it.w > 1 && it.h > 1)) continue;
       const wy = PL.planY0 - it.y0 - it.h + 1, cy = wy + it.h / 2; if (cy < wy0 || cy >= wy0 + CH) continue;
+      if (isVillage(it, cy)) continue;
       let ht = (BH[it.t] || 6) * (0.85 + (((it.seed | 0) * 37) % 10) / 30);
       if (it.t === 'church' && it.part === 'tower') ht = 18;
       if (it.t === 'block' || it.t === 'civic') ht += Math.min(it.w, it.h) * 0.15;
@@ -514,6 +531,7 @@ function* chunkSteps(p) {
     }
   }
   yield;
+  if (newLand) { const L = chunkVillage(p); if (L.length) { const m = new THREE.Mesh(canyon.village(L), M.canyon); m.castShadow = m.receiveShadow = true; grp.add(m); rec.village = { m, list: L }; yield; } }
   if (curLevel === 1) { const w = land.build(p, px, c, rec); while (!w.next().done) yield; }
   else if (newLand) canyon.props(p, rec);
   else { const tr = treesMesh(p, px, c); if (tr) { grp.add(tr); rec.trees = tr; } }
@@ -563,6 +581,10 @@ function groundDamage(x, wy, r, bare) { /* (bare: no small crater on the spot) *
         const g = buildingsGeo(keep, -(p + 1) * CH, CH * 3); rec.bld.geometry.dispose();
         if (g) { rec.bld.geometry = g; rec.bld.userData.list = keep; } else { rec.grp.remove(rec.bld); rec.bld = null; }
       }
+    }
+    if (rec.village) { /* a house of the village falls to a heap and stays there */
+      const hit = rec.village.list.filter(b => !b.fell && b.it.dmg !== 4 && Math.hypot(Math.max(0, Math.abs(b.x0 + b.w / 2 - x) - b.w / 2), Math.max(0, Math.abs(b.wy0 + b.h / 2 - wy) - b.h / 2)) < r * 0.7);
+      if (hit.length) { for (const b of hit) { b.fell = true; b.till = info.gf + 900; explodeAt(b.x0 + b.w / 2, b.wy0 + b.h / 2, b.y + 4, 10, true); } fell = true; rec.village.m.geometry.dispose(); rec.village.m.geometry = canyon.village(rec.village.list); }
     }
     if (rec.trees && !l1) for (const m of rec.trees.children) {
       const L = m.userData.trees, z = new THREE.Matrix4().makeScale(0, 0, 0); let ch = false;
@@ -2107,7 +2129,7 @@ function draw() {
   lagRec.mark('models');
   if (cards.size) for (const e of list) if (cards.has(e.id)) sendSlot(e.sx, e.sy, e.s);
   lagRec.mark('send');
-  chase.frame(seen);
+  chase.frame(seen); villageFires();
   cvGunsSweep(seen);
   planesSweep(seen); tanksSweep(seen); trainsSweep(seen); boatsSweep(seen); defsSweep(seen); rvsSweep(seen); wrecksFrame();
   if (boss3 && !bossE) { boss3.sink = Math.max(boss3.sink, 0.01); boss3.grp.position.y -= 0.05; if (boss3.grp.position.y < -14) { playRoot.remove(boss3.grp); boss3 = null; } }
@@ -2272,4 +2294,4 @@ else requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { chargeU, chargeDim, halo, seenAt, targetY, heart, camera, tanks, defs, boats, trains, rvs, groundWork, land, canyon, chase, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smalls, talons, talonItems, get troop3() { return troop3; }, get shots3() { return shots3; }, ov, BLOOM, get ally3() { return ally3; }, get tracer3() { return tracer3; }, troopMen, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
+window.__fv3 = { groundDamage, chargeU, chargeDim, halo, seenAt, targetY, heart, camera, tanks, defs, boats, trains, rvs, groundWork, land, canyon, chase, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smalls, talons, talonItems, get troop3() { return troop3; }, get shots3() { return shots3; }, ov, BLOOM, get ally3() { return ally3; }, get tracer3() { return tracer3; }, troopMen, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
