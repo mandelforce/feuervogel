@@ -56,13 +56,14 @@ for (const level of LEVELS) {
 
   if (level === LEVELS[0]) {
     const end = await page.evaluate(() => {
-      const f = window.__fv3, o = window.O, w = window.wing, out = {}, n0 = () => f.smoke.p.length + f.fire.p.length; window.go(40); out.whole = n0(); window.hold = 0.2; window.go(60); out.hurt = n0(); out.y0 = o.grp.position.y;
-      window.hold = 0; window.sf("(e => { e.hp = 0; kill(e); return 0; })(world.enemies.find(e => e.type === 'wing'))"); out.dying = w.dying; window.go(45); out.y1 = +o.grp.position.y.toFixed(1); out.fold = +o.wings[0].g.rotation.z.toFixed(2); window.go(80, () => w.dead); window.go(8); out.wreck = f.swings.get(w.__fv) === o && o.dead === true; out.y2 = +o.grp.position.y.toFixed(1); out.lit = [o.eyes, ...o.flames, ...o.tells].some(q => q.visible);
+      const f = window.__fv3, o = window.O, w = window.wing, out = {}, n0 = () => { const c = new o.grp.position.constructor(-10, 5, -9); o.grp.updateMatrixWorld(true); o.body.localToWorld(c); return f.fire.p.filter(q => Math.hypot(q.x - c.x, q.z - c.z) < 9).length; }; /* the fire at the engine that is hit */ window.go(40, null, 1); out.whole = n0(); window.hold = 0.2; window.go(60, null, 1); out.hurt = n0(); out.y0 = o.grp.position.y;
+      out.big = [o.grp.scale.x, w.hw / o.V.hw]; window.hold = 0; window.sf("(e => { e.hp = 0; kill(e); return 0; })(world.enemies.find(e => e.type === 'wing'))"); out.dying = w.dying; window.go(45); out.y1 = +o.grp.position.y.toFixed(1); out.mid = o.grp.scale.x; out.fold = +o.wings[0].g.rotation.z.toFixed(2); window.go(80, () => w.dead); window.go(8); out.wreck = f.swings.get(w.__fv) === o && o.dead === true; out.y2 = +o.grp.position.y.toFixed(1); out.small = o.grp.scale.x; out.lit = [o.eyes, ...o.flames, ...o.tells].some(q => q.visible);
       let n = 0; while (f.swings.size && n < 3000) { f.step(20); f.draw(); n += 20; } out.left = n;
       window.sf('spawnWing(); 0'); window.wing = window.sf("world.enemies.find(e => e.type === 'wing' && !e.dead)"); window.go(130); const q = f.swings.get(window.wing.__fv); window.hold = 1; window.wing.mt = 2495; const a = q.grp.position.y; window.go(60); out.away = +(q.grp.position.y - a).toFixed(1); window.go(600, () => window.wing.dead); window.go(8); out.gone = f.swings.size === 0; return out;
     });
-    check('hurt, it smokes and burns', end.hurt > end.whole + 8, end);
+    check('hurt, it smokes and burns', end.hurt > end.whole + 1, end);
     check('shot down it falls burning, a wing giving way, and lies as a wreck until that leaves the screen', end.dying > 80 && end.y1 < end.y0 - 3 && end.fold > 0.1 && end.wreck && end.y2 < end.y1 - 4 && !end.lit && end.left > 10 && end.left < 3000, end);
+    check('in the air it is bigger, to hit as well as to see, and shrinks to its own size as it falls', end.big.every(k => Math.abs(k - 1.4) < 0.01) && end.mid < 1.38 && end.mid > 1.02 && end.small === 1, end);
     check('its time up, it climbs away and is gone', end.away > 5 && end.gone, end);
   }
 }

@@ -1,6 +1,8 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, the Shadow Wing (all levels; owner: "should be bigger when flying so that they become smaller (current size) when falling down. Otherwise it feels as if they are flying very low"): in the air it is 1.4 times its
+  former size, with what can be hit and its muzzles to match (`WING_K` in `bridge.js`); shot down it shrinks to its former size as it falls. Test: `threejs-wing.mjs`. The 2D game is unchanged.
 - Feuervogel 3D, convoys (all levels; owner: "Convoys vehicles are driving too close to each other. When they see the player, they should have different options: scramble, stop and people flee, some might shoot (but those shots
   don't harm the player unless it is a RPG)", "Tanks and other vehicles leave brown track marks on the ground"). Vehicles start 54 to 74 px apart and keep a gap while driving. When the ship is seen each does something of its own,
   one after another down the line: leave the road and scatter, stop while the people run, stop with some of them firing, race off, or (tanks) halt. Rifles and machine guns are thin tracers that hurt nobody, also those of the

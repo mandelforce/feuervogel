@@ -1133,7 +1133,7 @@ function ravensSweep(seen) {
 /* the Shadow Wing (models-wing.js), the ship of its level. It dives in from high above and climbs away when it leaves, leans into its swing from side to side; its eyes burn, brighter as it winds up; the muzzles that
    will fire glow in the game's colour for what is coming, and each gun kicks back with its own shots; the turret on its back turns with its rings and spirals, the heavy gun after the ship. Hurt, an engine smokes, then
    burns. Shot down, one wing gives way and it spins burning to the ground, where it lies until it leaves the screen, or sinks */
-const swings = new Map(), swingKs = [], SWY = FLY - 10.6, swGlow = new THREE.SphereGeometry(1, 12, 8), swHalo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), turnTo = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
+const swings = new Map(), swingKs = [], swGlow = new THREE.SphereGeometry(1, 12, 8), swHalo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), turnTo = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 const haloTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), q = x.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.35, 'rgba(255,255,255,0.4)'); q.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = q; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
 function swingBuild(v) {
   const V = B.WING_V[v], K = swingKs[v] || (swingKs[v] = wingKit(V, v)), grp = new THREE.Group(), body = new THREE.Group(), skins = [], glow = c => new THREE.MeshBasicMaterial({ color: c }), eyeMat = glow(0xff2a10); grp.add(body); playRoot.add(grp);
@@ -1158,9 +1158,9 @@ function swingPose(o, m, n, fold = 0) {
 function swingFrame(e) {
   const m = e.wing, gf = info.gf; let o = swings.get(e.id); if (!o) { o = swingBuild(m.v); swings.set(e.id, o); Object.assign(o, { gf: gf - 1, x: e.x, out: 0 }); }
   const n = clamp(gf - o.gf, 0, 8), dx = n > 0 ? (e.x - o.x) / n : 0, dying = m.die >= 0; o.gf = gf; o.e = e; o.x = e.x; if (n > 0) { const k = 1 - 0.92 ** n; o.bank = lerp(o.bank, clamp(-dx * 0.3, -0.2, 0.2), k); o.out = lerp(o.out, m.leave ? 1 : 0, 1 - 0.985 ** n); }
-  const inn = m.mt ? 0 : clamp((66 - m.y) / 96, 0, 1), up = inn * inn * 44 + o.out * o.out * 40; let y = SWY + up + Math.sin(gf * 0.04) * 0.6, roll = o.bank, pitch = inn * 0.3 - o.out * 0.3, fold = 0, yaw = 0;
-  if (dying) { const f = clamp(m.die / 90, 0, 1), gy = Math.max(hAt(e.x, e.wy), 0.5) + 3.4; o.y0 = o.y0 === undefined ? o.grp.position.y : o.y0; y = lerp(o.y0, gy, f ** 1.9); roll -= f * f * 0.42 + Math.sin(m.die * 0.19) * 0.09 * (1 - f); pitch += 0.26 * Math.sin(Math.PI * f); fold = f * f * 0.62; yaw = f * f * 0.75; }
-  o.grp.position.set(X3(e.x), y, e.wy); o.grp.rotation.y = yaw; o.body.rotation.set(pitch, 0, roll); swingPose(o, m, n, fold);
+  const inn = m.mt ? 0 : clamp((66 - m.y) / 96, 0, 1), up = inn * inn * 44 + o.out * o.out * 40; let size = B.WING_K, y = FLY - 10.6 * size + up + Math.sin(gf * 0.04) * 0.6, roll = o.bank, pitch = inn * 0.3 - o.out * 0.3, fold = 0, yaw = 0;
+  if (dying) { const f = clamp(m.die / 90, 0, 1), gy = Math.max(hAt(e.x, e.wy), 0.5) + 3.4; o.y0 = o.y0 === undefined ? o.grp.position.y : o.y0; y = lerp(o.y0, gy, f ** 1.9); roll -= f * f * 0.42 + Math.sin(m.die * 0.19) * 0.09 * (1 - f); pitch += 0.26 * Math.sin(Math.PI * f); fold = f * f * 0.62; yaw = f * f * 0.75; size = lerp(size, 1, 1 - (1 - f) ** 1.6); } /* (bigger the higher it is) */
+  o.grp.position.set(X3(e.x), y, e.wy); o.grp.scale.setScalar(size); o.grp.rotation.y = yaw; o.body.rotation.set(pitch, 0, roll); swingPose(o, m, n, fold);
   const q = e.hit > 0 && !dying && (gf & 6) === 0 ? o.K.mats.hit : o.K.mats.skin; /* (a flicker: it is under fire nearly all the time) */ for (const s of o.skins) s.material = q; const fl = (0.85 + ((gf >> 1) & 1) * 0.15 + inn * 0.7 + (m.leave ? 1 : 0)); o.flames.forEach((f, i) => { f.visible = !(dying && i !== 1) && !(m.hp < 0.25 && i === 0); f.scale.set(1, 1, fl * rnd(0.9, 1.1)); });
   if (n > 0) swingSmoke(o, m);
 }
@@ -1173,7 +1173,7 @@ function swingSmoke(o, m) {
 }
 function swingsSweep(seen) {
   for (const [id, o] of swings) { if (seen.has(id)) continue; const e = o.e; if (e.wing.die < 60 || e.wy + info.scroll > view.H + 60 || o.sunk > 110) { playRoot.remove(o.grp); swings.delete(id); continue; }
-    if (!o.dead) { o.dead = true; o.wet = !!B.water(e.x, e.wy); o.sunk = 0; o.gf = info.gf; for (const s of o.skins) s.material = fortBurnt; for (const q of [o.eyes, ...o.flames, ...o.tells, ...o.lamps.map(l => l.q)]) q.visible = false; o.y = o.wet ? 0.8 : Math.max(hAt(e.x, e.wy), 0.5) + 2.6; o.grp.position.y = o.y; o.body.rotation.set(-0.05, 0, -0.1); o.wings[0].g.rotation.z = 0.3; o.wings[1].g.rotation.z = -0.05; }
+    if (!o.dead) { o.dead = true; o.grp.scale.setScalar(1); o.wet = !!B.water(e.x, e.wy); o.sunk = 0; o.gf = info.gf; for (const s of o.skins) s.material = fortBurnt; for (const q of [o.eyes, ...o.flames, ...o.tells, ...o.lamps.map(l => l.q)]) q.visible = false; o.y = o.wet ? 0.8 : Math.max(hAt(e.x, e.wy), 0.5) + 2.6; o.grp.position.y = o.y; o.body.rotation.set(-0.05, 0, -0.1); o.wings[0].g.rotation.z = 0.3; o.wings[1].g.rotation.z = -0.05; }
     const n = info.gf - o.gf; if (n <= 0) continue; o.gf = info.gf; if (o.wet) { o.sunk += n; o.grp.position.y = o.y - o.sunk * 0.13; }
     const x = o.grp.position.x + rnd(-24, 24), z = e.wy + rnd(-9, 9); if (info.gf % 4 === 0) smoke.add({ x, y: o.y + 4, z, vx: rnd(-0.05, 0.15), vy: rnd(0.3, 0.5), vz: rnd(-0.05, 0.05), life: rnd(70, 110), s0: 6, s1: rnd(18, 28), c: o.wet ? foamCol : blackSmoke, drag: 0.988 });
     if (!o.wet && info.gf % 3 === 0) fire.add({ x, y: o.y + 2, z, vx: 0, vy: rnd(0.15, 0.35), vz: 0, life: rnd(14, 24), s0: 5, s1: 1, c: fireCol, drag: 0.9 }); }
