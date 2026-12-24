@@ -1,6 +1,16 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, level 5 rebuilt as one place with a new boss fight inside a gorge (`?level=5&land=valley`; `&at=3180` the dam, `&at=3560` the gorge). The game file and the 2D level 5 are not changed:
+  - **The land** (`winter.js`, `winter3d.js`): a frozen fjord, its harbour and village under snow, a valley with spurs, gullies and fir woods, a dam over the last lake, and behind it the mountains close to the gorge.
+  - **On the way** (`winter-rules.js`, `snow3d.js`): submarines break up through the ice and leave open water; slabs of snow marked with orange poles hang over the road and bury the convoy below when shot down; a whiteout with gusts over the
+    woods and the airfield; the grey train runs over the dam, guns blazing, and escapes into the gorge.
+  - **The gorge** (`gorge.js` its shape, `gorge-rules.js` the fight, `gorge3d.js` the drawing): the view leans forward and the ship flies between the walls, with a frozen river far below and rails on both ledges that change sides over trestle bridges.
+    **Alpha** flees ahead: its wagons are shot off and fall into the gorge, a cut in the middle takes all behind it, and the locomotive comes back alone and charges down its rails. **Omega** comes from behind, passes with broadsides, then holds ahead; its
+    core is shut but for its howls, it shoots snow down from the walls and lets bomb wagons roll back. Cornices on the rim can be shot down on the trains.
+  - **The avalanche:** Omega's end brings the mountain down. The plane swings round, the whole gorge turning about it, and flies back the way it came: past the wrecks, boulders, slides and curtains of ice with one weak pillar, the snow behind it
+    reaching for the ship. Over the open lake it turns once more and sees the avalanche burst out of the mouth.
+  - Flown by a simple pilot from start to end: about 4:55 with a strong weapon, 5:35 with the starting one. New tests: `tests/winter.test.mjs`, `tests/threejs-gorge.mjs`.
 - Feuervogel 3D, level 1 polished from start to end (owner: "this is the first level and it needs to feel extra polished"; `?land=valley`):
   - **The new coast shows when the level is begun normally.** It only did after a jump with `&at=`: the 3D page asked for the level's plan before the game had built it, so whoever flew from the start met the old bright fields under the
     Landing (`B.plan` in `bridge.js` builds it now, behind the loading screen).

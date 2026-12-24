@@ -593,6 +593,12 @@ node --test tests/place.test.mjs       # its shape alone, no browser: six level 
 LAND=valley node tests/threejs-colossus.mjs   # level 2's boss on that land
 ```
 
+`threejs-gorge.mjs` (15 checks, about a minute) plays level 5 on its winter land (`?land=valley`): the snow slopes, the train on the dam, and the whole fight in the gorge up to the results: the order of its phases, wagons cut off, Omega's shut core, walls, slides and the avalanche, the length of the way out, draws and triangles. `winter.test.mjs` checks the shapes of that land and of the gorge without a browser.
+
+```
+node tests/threejs-gorge.mjs           # STARFALL_URL for another server or port
+```
+
 `threejs-hammer.mjs` (13 checks, about a minute and a half) plays level 3 to its boss, the Night Hammer, and checks its 3D model: place, size and aim as in the game, guns that touch nothing however they turn (the great barrel at each angle it swings to), wheels that turn with its way, the searchlights' and star shells' pools where the game catches the ship, the rings that light up as it winds up a shot, the recoil, the stubs and the wreck.
 
 ```bash

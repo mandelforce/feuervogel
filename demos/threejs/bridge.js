@@ -100,6 +100,8 @@ B.K = () => CityGen.K;
   const isl = sortiePlanIslands; sortiePlanIslands = function (S) { if (!S.coast) return isl.apply(this, arguments);
     const n = S.len, L = n * CH, seg = t => S.segs.find(g => g.t === t), ch = seg('island_chain'), ab = seg('island_airbase'), params = { L, W, chain: [ch.start / n, (ch.start + ch.n) / n], big: [ab.start / n, (ab.start * CH + 620) / L], segs: S.segs.map(g => ({ ...g })) }; if (S.timeOfDay === 'sunset') params.burn = true;
     S.plan = CityGen.generate({ seed: (S.rng(61) * 2147483647) | 0, preset: 'islands', params }); S.planC0 = 0; S.planC1 = n; S.planY0 = -world.stageBaseP * CH + CH - 1; S.planBiome = planBiomeOf(S.plan, n); return S.plan; }; }
+/* level 5's winter land (winter.js): its stretches shorter, the fight in the gorge longer (gorge-rules.js) */
+{ const real = buildSortie; buildSortie = function (level, seed, C) { const S = real.apply(this, arguments); if (level !== 5 || C || !B.land3 || !B.winterland) return S; const M = B.winterland(); S.segs = M.segs; S.len = M.len; S.arcLen = M.len - 1; S.bossAt = M.bossAt; S.winterLand = true; S.ud = sortieUD(M.segs, M.len); return S; }; }
 { const build = sortiePlanBuild; sortiePlanBuild = S => { const P = build(S); if (P && B.reshape) B.reshape(S, P, CityGen.K); return P; }; }
 /* on to a place along the level (the scroll in px), as the game's own bossJump does it: for a trial flight (?at=) and the tests */
 B.jump = sc => {
@@ -258,7 +260,7 @@ B.drawAtlas = A => {
   const used = { boss: 0, big: 0, small: 0 }, out = [];
   try {
     for (const e of world.enemies) {
-      if (e.type === 'troop' || e.lg) continue; /* (the soldiers are models: B.troops; the cliff guns: landing3d.js) */
+      if (e.type === 'troop' || e.lg || e.type === 'gwthing') continue; /* (the soldiers are models: B.troops; the cliff guns: landing3d.js) */
       const boss = e.type === 'boss';
       const cls = boss ? 'boss' : (e.big || e.hw > 13 || e.hh > 13 || e.surface || e.long) ? 'big' : 'small';
       let L = LAYOUT[cls], i = used[cls];
@@ -373,7 +375,7 @@ B.hammer = () => ({ id: -1, kind: 'railgun', hd: 0, x: W / 2, wy: 0, rail: { hp:
 /* the Winter Wolf: its two trains, for each its four cars, the locomotive first ([x, y from the boss's middle, the way it is turned]), its guns (at: the part's number, the car it stands on, where in the car's own
    frame), how much of its core is left, that core's countdown to its next shot (it fires as this jumps up), its Wolf Pack (pack: its frames, the rockets gone) and its avalanche mortar winding up (av) */
 const wolfTrain = (e, t, ti) => { const f = t.flip ? -1 : 1, vcs = YARD_CARS.map(o => t.flip ? -146 - o : o), core = e.parts.findIndex(p => p.tr === ti && p.k === 'core'), c = e.parts[core];
-  return { on: !!t.on, dead: !!t.dead, white: !!t.flip, ready: !!t.ready, core, hp: c.dead ? 0 : c.hp / c.maxhp, cd: c.cd, pack: t.pack ? [t.pack.t, t.pack.n] : null, av: !!t.av, cars: vcs.map(v => { const P = yardPose(t, t.y + v); return [P.x - e.x, t.y + v - e.y, P.a + (t.flip ? PI : 0)]; }),
+  return { on: !!t.on, dead: !!t.dead, white: !!t.flip, ready: !!t.ready, core, hp: c.dead ? 0 : c.hp / c.maxhp, cd: c.cd, pack: t.pack ? [t.pack.t, t.pack.n] : null, av: !!t.av, ...(e.gw ? { white: !!t.white, st: t.cars.map(c => c.st === 'on' && !t.hidden), shut: !!t.shut, ram: t.ram === 1 || t.ram === 2 } : null), cars: e.gw ? B.wolfCars(e, t) : vcs.map(v => { const P = yardPose(t, t.y + v); return [P.x - e.x, t.y + v - e.y, P.a + (t.flip ? PI : 0)]; }),
     guns: e.parts.flatMap((p, i) => { if (p.tr !== ti || p.k === 'core') return []; const n = vcs.reduce((b, o, j) => Math.abs(o - p.ly) < Math.abs(vcs[b] - p.ly) ? j : b, 0); return [{ at: i, car: n, x: f * p.lx, z: f * (p.ly - vcs[n]) }]; }) }; };
 const wolfOf = e => e.trains ? e.trains.map((t, i) => wolfTrain(e, t, i)) : [];
 /* the Ravens' prototypes: which hull (moth: The Moth), where (pad, fly: past from behind, duel), its phase, its engines (flare: 0 to 1 through a lunge; blink: just before it),

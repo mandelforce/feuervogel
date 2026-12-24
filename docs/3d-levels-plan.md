@@ -75,7 +75,7 @@ Not more than one of these a screen, never two opposite each other: the choice i
 | 2 Desert | Southern Tunisia: salt lake, oases, worn red hills | The river from the gorge to the lake | The gorge with its viaduct |
 | 3 Night | A wide industrial river plain | The river, seen by the lights along it | The power works, the one bright place |
 | 4 Forest | Wooded low mountains with lakes | A logging railway up the valley | The waterfall, then the castle |
-| 5 Winter | A northern fjord and the plateau above it | The line from the ice harbour up to the pass | The dam above the frozen lake |
+| 5 Winter | A northern fjord and the plateau above it | The line from the ice harbour up to the pass | The dam above the frozen lake, then the gorge of the two trains |
 | 6 City | A port city on a river | The river and its bridges | The cathedral square |
 
 ### Budget
@@ -104,7 +104,7 @@ Flying upstream: port, the first hills with a dry wadi, village, station, salt l
 ## 5. Order of work
 
 1. Try level 2 on a real phone.
-2. Level 4, then 5: the longest dull stretches.
+2. Level 4. (Level 5 is built: `winter.js`, and its boss fight in the gorge, `gorge.js` and `gorge-rules.js`.)
 3. Level 1's mainland, then level 3 (mostly light), then level 6 (mostly buildings, the least like the others).
 
 Each level ends with pictures before and after, a count of draws and triangles, its own test, and its climate's Daily Sorties.
