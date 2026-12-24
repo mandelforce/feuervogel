@@ -1,6 +1,13 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, the new land (`?land=valley`): bigger bases, and they can be shot down (owner: "The fort is too small, tanks need to be able to go through, the station is too simple, also in the harbor area (make it so that
+  trains fit underneath, same for the airport which needs to look better. All need several destructible buildings", "Oil rigs need to be 3D and also destructible"). The fort is about 125 x 104 px now, was 64 x 40: eight towers, two
+  gates 36 px wide and more, a yard with quarters, command house, magazine and fuel, the road through it free. Its gate is shut and is a third way to help the tank column: shoot it down. In the hunt a shell or the Colossus takes
+  only the walls it strikes. Both stations have halls of iron and glass that stand over the tracks, open at both ends, the trains run through; the desert's has a foot bridge, a loading crane, goods sheds, a signal box and fuel.
+  The airfield has a wider runway, aprons with open hangars, a terminal with its tower, radar, workshops, quarters, a fuel dump and more parked planes. Derricks, pumps, a refinery and the platforms at sea are models. The ship's
+  shots strike all of these where they are seen and fly on; half shot down a building shows it, then it falls; fuel blows up, hurts what stands near and sets off its neighbours. Houses and holy places fall to a blast alone.
+  Layout: `bases.js`; models: `works3d.js`; rules: `WORKS` in `bridge.js`. Tests: `tests/threejs-works.mjs`, `tests/sites.test.mjs`. The 2D game is unchanged.
 - Feuervogel 3D, the new land (`?land=valley`): everything else people built is a model too, no longer the game's painted ground: the port with its ships, cranes, warehouses and works, the trench line with its wire, mines and
   tank ditch, the airfield, the fort, the ponds, the railway's other tracks and wagons, the oil field (`demos/threejs/sites.js`). What stays painted there is smoothed. Tests: `tests/sites.test.mjs`, `tests/threejs-village.mjs`.
 - Feuervogel 3D, the new land (`?land=valley`): the village's houses are models now, no longer boxes with the game's painted roofs (owner: "houses and many other elements could look better"). Terraces with an upper room and

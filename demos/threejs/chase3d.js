@@ -9,7 +9,7 @@ const EARTH = f => [0.42, 0.29, 0.16, 0.85 * (1 - f)], DUST = f => [0.62, 0.48, 
 export const PIT = { deep: 11, rim: 4.8 };
 
 export function createChase(c) {
-  const { X3, FLY, W, hAt, smoke, fire } = c, craters = [], stale = new Set(); let ring = null, zero, lane, soot, shell, tracer, heap = null, col = null, last = 0, carved = null, runT = 0;
+  const { X3, FLY, W, hAt, smoke, fire } = c, craters = [], stale = new Set(); let ring = null, zero, lane, soot, shell, tracer, col = null, last = 0, carved = null, runT = 0;
   function build() {
     const N = 256, circ = (g, r, w, k) => { g.lineWidth = w; g.strokeStyle = k; g.beginPath(); g.arc(N / 2, N / 2, r, 0, TAU); g.stroke(); };
     ring = flat(canvas(N, N, g => { const q = g.createRadialGradient(128, 128, 20, 128, 128, 116); q.addColorStop(0, 'rgba(255,60,20,0.10)'); q.addColorStop(1, 'rgba(255,50,15,0.42)'); g.fillStyle = q; g.beginPath(); g.arc(128, 128, 116, 0, TAU); g.fill(); circ(g, 116, 15, 'rgba(50,8,4,0.75)'); circ(g, 116, 8, '#ff5a26');
@@ -22,7 +22,7 @@ export function createChase(c) {
     shell = new THREE.Mesh(new THREE.CapsuleGeometry(2.6, 15, 4, 10).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.1, 0.5), toneMapped: false })); shell.renderOrder = 7.5; shell.visible = false; shell.frustumCulled = false;
     tracer = new THREE.InstancedMesh(c.tracerGeo(), new THREE.MeshBasicMaterial({ vertexColors: true }), 32); tracer.frustumCulled = false; tracer.count = 0;
   }
-  function reset() { for (const q of craters) { q.m.removeFromParent(); q.m.geometry.dispose(); } craters.length = 0; stale.clear(); if (heap) { heap.removeFromParent(); heap.geometry.dispose(); heap = null; } carved = null; if (col) { col.grp.removeFromParent(); col = null; } if (ring) for (const m of [ring, zero, lane, shell]) m.visible = false; }
+  function reset() { for (const q of craters) { q.m.removeFromParent(); q.m.geometry.dispose(); } craters.length = 0; stale.clear(); carved = null; if (col) { col.grp.removeFromParent(); col = null; } if (ring) for (const m of [ring, zero, lane, shell]) m.visible = false; }
   const later = L => { for (const p of L) stale.add(p); };
 
   /* ---------- a crater: a deep bowl, a rim of thrown earth, soot in rays; it smokes for a while */
@@ -35,14 +35,8 @@ export function createChase(c) {
   /* the soot follows the ground once that has been built anew */
   function lay(o) { const g = o.m.geometry, a = g.attributes.position; if (!o.flat) o.flat = a.array.slice(); const k = o.r * 3.6; for (let i = 0; i < a.count; i++) { const x = o.x + o.flat[i * 3] * k, wy = o.wy + o.flat[i * 3 + 2] * k; a.setXYZ(i, X3(x), hAt(clamp(x, 0, W), wy) + 0.35, wy); } a.needsUpdate = true; g.computeVertexNormals(); o.laid = true; }
 
-  /* the fort fallen: its paint gone, broken blocks where its walls stood, the road between them clear */
-  const block = new THREE.BoxGeometry(1, 1, 1), stone = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }), HUES = [0xa99b84, 0x8d816e, 0xc0b299, 0x5a5148].map(h => new THREE.Color(h));
-  function rubble(e) {
-    const b = e.box, L = []; if (c.canyon && c.canyon.land) { c.canyon.pit(b.x, b.wy, 27); later([0, 1].map(k => -Math.floor((b.wy - 20 + k * 40) / 64))); c.canyon.strip(b.x - b.w - 4, b.wy - b.h - 4, b.x + b.w + 4, b.wy + b.h + 6, c.renderer); }
-    for (let k = 0; k < 230; k++) { const side = k % 4, u = rnd(-1, 1), x = b.x + (side < 2 ? u * b.w : (side === 2 ? -1 : 1) * b.w * 0.86) + rnd(-7, 7), wy = b.wy + (side < 2 ? (side ? 1 : -1) * b.h * 0.72 : u * b.h) + rnd(-6, 6); if (Math.abs(x - e.road) < 12) continue; L.push([x, wy, rnd() < 0.16 ? rnd(4, 7) : rnd(1.2, 3.6)]); }
-    if (heap) heap.removeFromParent(); heap = new THREE.InstancedMesh(block, stone, L.length); heap.castShadow = heap.receiveShadow = true; heap.frustumCulled = false; const o = new THREE.Object3D();
-    L.forEach(([x, wy, s], i) => { o.position.set(X3(x), hAt(x, wy) + s * 0.25, wy); o.rotation.set(rnd(-0.5, 0.5), rnd(TAU), rnd(-0.5, 0.5)); o.scale.set(s * rnd(0.8, 1.6), s * rnd(0.5, 1), s); o.updateMatrix(); heap.setMatrixAt(i, o.matrix); heap.setColorAt(i, HUES[i % 7 === 0 ? 3 : i % 3]); }); c.root().add(heap);
-  }
+  /* the fort broken open: its walls fall where they were struck (bridge.js, WORKS); here only the dust that rolls out of it */
+  function rubble(e) { const [x, wy] = e.at, y = Math.max(0.5, hAt(clamp(x, 0, W), wy)); for (let k = 0; k < 60; k++) { const a = rnd(TAU), s = rnd(0.6, 2.4); smoke.add({ x: X3(x) + Math.cos(a) * rnd(4, 30), y: y + rnd(1, 8), z: wy + Math.sin(a) * rnd(4, 30), vx: Math.cos(a) * s, vy: rnd(0.05, 0.4), vz: Math.sin(a) * s, life: rnd(50, 100), s0: rnd(6, 11), s1: rnd(18, 32), c: DUST, drag: 0.94, air: true }); } }
   function event(e) {
     const i = c.info(); if (!ring) build();
     if (e.k === 'breach') { rubble(e); return; }

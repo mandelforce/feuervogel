@@ -435,7 +435,7 @@ function buildingsGeo(list, sy0, sh) {
 const isVillage = (it, wy) => !!canyon && !!(canyon.land && canyon.land.place) && canyon.over(wy);
 function chunkVillage(p) {
   const PL = B.plan(), wy0 = -p * CH, out = []; if (!PL || !canyon) return out;
-  for (const it of PL.plan.items || []) { const wy = PL.planY0 - it.y0 - it.h + 1, cy = wy + it.h / 2; if (it.gone || it.t === 'gone' || !(it.w > 1 && it.h > 1) || cy < wy0 || cy >= wy0 + CH || !isVillage(it, cy)) continue; out.push({ x0: it.x0, wy0: wy, w: it.w, h: it.h, ht: siteHeight(it), y: Math.max(0.6, hAt(it.x0 + it.w / 2, cy)), it, fell: false, gun: (PL.plan.slots || []).some(s => s.on === 'roof' && s.x > it.x0 && s.x < it.x0 + it.w && s.y > it.y0 && s.y < it.y0 + it.h) }); }
+  for (const it of [...(PL.plan.items || []), ...(PL.plan.built || [])]) { const wy = PL.planY0 - it.y0 - it.h + 1, cy = wy + it.h / 2; if (it.gone || it.t === 'gone' || !(it.w > 1 && it.h > 1) || cy < wy0 || cy >= wy0 + CH || !isVillage(it, cy)) continue; out.push({ x0: it.x0, wy0: wy, w: it.w, h: it.h, ht: siteHeight(it), y: Math.max(0.6, hAt(it.x0 + it.w / 2, cy)), it, fell: B.isDown(it) === 2, hurt: B.isDown(it) === 1, gun: (PL.plan.slots || []).some(s => s.on === 'roof' && s.x > it.x0 && s.x < it.x0 + it.w && s.y > it.y0 && s.y < it.y0 + it.h) }); }
   return out;
 }
 /* the houses the plan has burning: small flames low between the walls and thin smoke; a house that just fell smokes for a while */
@@ -445,7 +445,7 @@ function roofGun(x, wy) { for (const k of [0, 1, -1]) { const rec = chunks.get(-
 function villageFires() {
   const gf = info.gf; if (gf === villageGf || gf % 4) return; villageGf = gf;
   const PL = B.plan(); if (canyon && canyon.land && canyon.land.place && PL) for (const f of PL.plan.fires || []) if (f.item < 0) { const wy = PL.planY0 - f.y, sy = wy + info.scroll; if (sy < -50 || sy > view.H + 20) continue; const x = X3(f.x) + rnd(-2, 2), y = hAt(f.x, wy) + 1.5, z = wy + rnd(-2, 2); fire.add({ x, y, z, vx: rnd(-0.03, 0.03), vy: rnd(0.1, 0.24), vz: rnd(-0.05, 0), life: rnd(18, 32), s0: rnd(3.5, 6), s1: 1, c: fireCol, drag: 0.98 }); if (gf % 12 === 0) smoke.add({ x, y: y + 5, z, vx: rnd(0.05, 0.16), vy: rnd(0.14, 0.26), vz: rnd(-0.06, 0.02), life: rnd(80, 120), s0: 5, s1: rnd(16, 26), c: villageSmoke, drag: 0.99 }); }
-  for (const rec of chunks.values()) if (rec.village) for (const b of rec.village.list) { const lit = b.it.fire && !b.fell, sy = b.wy0 + info.scroll; if (!lit && !(b.till > gf) || sy < -50 || sy > view.H + 20) continue;
+  for (const rec of chunks.values()) if (rec.village) for (const b of rec.village.list) { const lit = b.it.fire && !b.fell || b.it.burn && !b.fell || b.lit > gf, sy = b.wy0 + info.scroll; if (!lit && !(b.till > gf) || sy < -50 || sy > view.H + 20) continue;
     const x = X3(b.x0 + b.w * rnd(0.3, 0.7)), z = b.wy0 + b.h * rnd(0.3, 0.7); if (lit) fire.add({ x, y: b.y + 2, z, vx: rnd(-0.03, 0.03), vy: rnd(0.08, 0.2), vz: rnd(-0.05, 0), life: rnd(16, 28), s0: rnd(3, 5.5), s1: 1, c: fireCol, drag: 0.98 });
     if (gf % 12 === 0) smoke.add({ x, y: b.y + 6, z, vx: rnd(0.05, 0.16), vy: rnd(0.12, 0.24), vz: rnd(-0.06, 0.02), life: rnd(70, 110), s0: 4, s1: rnd(14, 22), c: villageSmoke, drag: 0.99 }); }
 }
@@ -590,6 +590,12 @@ function keepChunks(budget) {
     if (c && (c._rv | 0) !== rec.rv) { rec.rv = c._rv | 0; rec.cv.getContext('2d').drawImage(c, 0, 0); if (rec.soft) soften(rec.cv, k); rec.tex.needsUpdate = true; }
   }
 }
+/* a building of the new land that was shot down, or half (bridge.js, WORKS): its chunk's houses are built anew; what burns goes on burning (villageFires) */
+function razed(e) { for (const rec of chunks.values()) { const b = rec.village && rec.village.list.find(q => q.it === e.it); if (!b) continue; const X = X3(e.x), n = Math.min(30, 8 + b.w * b.h / 40); if (e.k === 'raze') { b.fell = true; b.till = info.gf + (e.fuel ? 2400 : 900); b.lit = e.fuel ? info.gf + 1500 : 0; } else { b.hurt = true; b.till = info.gf + 2400; }
+  for (let i = 0; i < (e.k === 'raze' ? n : 7); i++) { const u = X + rnd(-0.5, 0.5) * b.w, v = e.wy + rnd(-0.5, 0.5) * b.h; smoke.add({ x: u, y: b.y + rnd(1, b.ht * 0.6), z: v, vx: rnd(-0.5, 0.5), vy: rnd(0.1, 0.5), vz: rnd(-0.5, 0.5), life: rnd(40, 80), s0: rnd(4, 8), s1: rnd(12, 22), c: villageDust, drag: 0.95 }); } rec.village.stale = true; return; } }
+const villageDust = f => [0.62, 0.52, 0.38, 0.4 * (1 - f)];
+/* the houses of a chunk drawn anew after a hit: one chunk a frame, the nearest to the ship's row first */
+function villageAnew() { for (const rec of chunks.values()) if (rec.village && rec.village.stale) { rec.village.stale = false; rec.village.m.geometry.dispose(); rec.village.m.geometry = canyon.buildings(rec.village.list); return; } }
 /* the game's ground damage: buildings in the blast fall, trees there burn away */
 function groundDamage(x, wy, r, bare) { /* (bare: no small crater on the spot) */
   const l1 = curLevel === 1; let fell = false;
@@ -606,7 +612,7 @@ function groundDamage(x, wy, r, bare) { /* (bare: no small crater on the spot) *
     }
     if (rec.village) { /* a house of the village falls to a heap and stays there */
       const hit = rec.village.list.filter(b => !b.fell && b.it.dmg !== 4 && Math.hypot(Math.max(0, Math.abs(b.x0 + b.w / 2 - x) - b.w / 2), Math.max(0, Math.abs(b.wy0 + b.h / 2 - wy) - b.h / 2)) < r * 0.7);
-      if (hit.length) { for (const b of hit) { b.fell = true; b.till = info.gf + 900; explodeAt(b.x0 + b.w / 2, b.wy0 + b.h / 2, b.y + 4, 10, true); } fell = true; rec.village.m.geometry.dispose(); rec.village.m.geometry = canyon.buildings(rec.village.list); }
+      if (hit.length) { for (const b of hit) { b.fell = true; b.till = info.gf + 900; explodeAt(b.x0 + b.w / 2, b.wy0 + b.h / 2, b.y + 4, 10, true); } fell = true; rec.village.stale = true; }
     }
     if (rec.trees && !l1) for (const m of rec.trees.children) {
       const L = m.userData.trees, z = new THREE.Matrix4().makeScale(0, 0, 0); let ch = false;
@@ -1970,6 +1976,8 @@ function readEvents() {
   for (const e of ev) {
     if (e.k === 'boom') { if (budget-- <= 0) continue; const g = e.layer === 'g'; explodeAt(e.x, e.wy, g ? Math.max(0.5, hAt(e.x, e.wy)) + 3 : FLY, e.size, g); }
     else if (e.k === 'dmg') groundDamage(e.x, e.wy, e.r, e.bare);
+    else if (e.k === 'raze' || e.k === 'hurt') razed(e);
+    else if (e.k === 'chip') { const y = Math.max(0.6, hAt(e.x, e.wy)) + siteHeight(e.it) * 0.6; fire.add({ x: X3(e.x), y, z: e.wy, vx: rnd(-0.3, 0.3), vy: rnd(0.2, 0.6), vz: rnd(-0.3, 0.3), life: rnd(5, 9), s0: rnd(3, 5), s1: 1, c: fireCol, drag: 0.9 }); smoke.add({ x: X3(e.x), y, z: e.wy, vx: rnd(-0.3, 0.3), vy: rnd(0.2, 0.5), vz: rnd(-0.2, 0.2), life: rnd(18, 34), s0: 2, s1: rnd(5, 9), c: villageDust, drag: 0.94 }); }
     else if (e.k === 'shell' || e.k === 'gun' || e.k === 'breach') chase.event(e);
     else if (e.k === 'nova') nova(e.x, e.wy, e.shots);
     else if (e.k === 'splash') splashAt(e.x, e.wy, e.size);
@@ -2038,7 +2046,7 @@ function step() {
   over = info.state === 'over'; ending = false;
   if (info.level !== curLevel || info.scroll < lastScroll - 50) onLevel();
   const dz = -(info.scroll - lastScroll); lastScroll = info.scroll;
-  readEvents();
+  readEvents(); villageAnew();
   sea.wind = clamp(sea.wind + (boss3 && !boss3.sink && !boss3.e.dying ? 1 : -1) / 600, 0, 1); /* (the breeze freshens over 10 s when the Iron Leviathan comes, not for the Shadow Wing, and falls again once it is beaten) */
   if (curLevel === 1) land.step(info.scroll, view.H);
   stormFrame();

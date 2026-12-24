@@ -196,7 +196,7 @@ vec3 ground(vec3 painted){
   /* a small house at the oasis (village.js builds it) */
   const house = (T, o, wy, y) => villageHouse(T, { x: X3(o.x), z: wy, w: o.w, d: o.d, y, h: o.h * 0.85, seed: Math.floor(h2(o.x, o.y, 9) * 1e6), wash: h2(o.x, o.y, 10) < 0.6 ? 0 : 1, age: 0.25, dome: o.dome, court: false });
   /* the plan's buildings, a chunk's together (sites.js): { x0, wy0, w, h, ht, y, it, fell, gun } */
-  const buildings = list => { const T = new Plates(), f = plan && plan.fort; for (const b of list) siteBuilding(T, { x: X3(b.x0 + b.w / 2), z: b.wy0 + b.h / 2, w: b.w, d: b.h, y: b.y, H: b.ht, it: b.it, fell: b.fell, gun: b.gun, cx: f ? X3(f.x) : 0, cz: f ? planY0 - f.y : 0 }); return T.geo(); };
+  const buildings = list => { const T = new Plates(), f = plan && plan.fort; for (const b of list) siteBuilding(T, { x: X3(b.x0 + b.w / 2), z: b.wy0 + b.h / 2, w: b.w, d: b.h, y: b.y, H: b.ht, it: b.hurt && b.it.dmg < 1 ? { ...b.it, dmg: 1 } : b.it, fell: b.fell, gun: b.gun, cx: f ? X3(f.x) : 0, cz: f ? planY0 - f.y : 0 }); return T.geo(); };
   /* and all that is no building; made once a level, drawn chunk by chunk */
   let things = null; const thingsIn = (wy0, wy1) => { if (!things) things = siteThings(plan, { K: c.K(), X: X3, Z: y => planY0 - y, hAt: (x, y) => { const wy = planY0 - y; return c.chunks().has(-Math.floor(wy / CH)) ? c.hAt(x, wy) : heightAt(x, wy); }, land: plan.land ? plan.land.y0 : 0, railAt: y => { const wy = planY0 - y; return 224 - at(F.rail, 224, wy); } }); return things.filter(t => planY0 - t.y >= wy0 && planY0 - t.y < wy1); };
   /* a hidden depot: a long tent, stacks of crates and drums round the lorries' stand, a net on poles over one end */

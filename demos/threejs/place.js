@@ -6,6 +6,7 @@
    Rules (tests/place.test.mjs): nothing higher than TOP; the road, the railway and all the plan has built lie level; the leaning view hides neither road nor gun.
    Plan rows count up the map. */
 import { h2, vn, TOP, LEAN } from './landform.js';
+import { furnish } from './bases.js';
 export const FLOOR = 2.2;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, Hypot = Math.hypot;
 
@@ -49,14 +50,14 @@ export const LOOP = 512;
 const SEASIDE = /^(open_sea|island|harbour|beach)/;
 export function shapePlace(S, P, K) {
   const first = S.segs.findIndex(g => !SEASIDE.test(g.t)); if (S.level !== 2 || first < 0 || !P.wallL) return null;
-  const { W, L } = P, seed = P.seed | 0, land0 = S.segs[first].start * 64, y0 = S.segs[Math.max(0, S.segs.findIndex(g => !/^(open_sea|island)/.test(g.t)))].start * 64, y1 = Math.floor(L / 64) * 64 + 64 + LOOP, /* (past the plan's end the last LOOP rows come round again: the boss's ground, however long the fight) */ D = P.land3 = { place: true, y0, y1, land0, fade: 24, depots: [], ravine: null, buttes: [], valleys: [], oases: [], arches: [], tanks: [], posts: [], palms: [], houses: [], tracks: [], lake: null, river: null };
+  const { W, L } = P, seed = P.seed | 0, land0 = (furnish(P, K), S.segs[first].start * 64), y0 = S.segs[Math.max(0, S.segs.findIndex(g => !/^(open_sea|island)/.test(g.t)))].start * 64, y1 = Math.floor(L / 64) * 64 + 64 + LOOP, /* (past the plan's end the last LOOP rows come round again: the boss's ground, however long the fight) */ D = P.land3 = { place: true, y0, y1, land0, fade: 24, depots: [], ravine: null, buttes: [], valleys: [], oases: [], arches: [], tanks: [], posts: [], palms: [], houses: [], tracks: [], lake: null, river: null };
   const w = W / 2 + 1, n = (y1 - y0) / 2 + 1, N = w * n, row = j => Math.min(L - 1, y0 + j * 2), mx = y => P.mx[clamp(Math.round(y), 0, L - 1)], KA = (x, y) => P.K[clamp(Math.round(y), 0, L - 1) * W + clamp(Math.round(x), 0, W - 1)];
   const rv = (P.ravines || []).find(r => r.y0 >= land0) || null, yR = rv ? (rv.y0 + rv.y1) / 2 : 0; if (rv) D.ravine = { y0: rv.y0, y1: rv.y1 };
 
   /* 1. what stays level: the road, the railway, everything built (the bridges are not ground: the gorge runs on under them). dU: px to the nearest of it; dC: to the plan's own rock; dS: to the sea */
   const used = new Uint8Array(N), rock = new Uint8Array(N), sea = new Uint8Array(N), wadi = new Uint8Array(N), dry = new Uint8Array(N), block = (x0, Y0, x1, Y1) => { for (let j = Math.max(0, (Y0 - y0) >> 1); j <= Math.min(n - 1, (Y1 - y0) / 2); j++) for (let k = Math.max(0, x0 >> 1); k <= Math.min(w - 1, x1 / 2); k++) used[j * w + k] = 1; };
   const OPEN = new Set([K.DESERT, K.CLIFF, K.RAVINE, K.BRIDGE, K.RBRIDGE, K.WADI]); for (let j = 0; j < n; j++) for (let k = 0; k < w; k++) { const q = j * w + k, x = Math.min(W - 1, k * 2), y = row(j), t = P.K[y * W + x]; if (!OPEN.has(t) || Math.abs(x - mx(y)) < 8 && t !== K.BRIDGE) used[q] = 1; if (t === K.CLIFF || t === K.RAVINE) rock[q] = 1; if (t === K.SEA || t === K.BEACH) sea[q] = 1; if (t === K.WADI) wadi[q] = 1; else dry[q] = 1; }
-  for (const k of ['slots', 'pits', 'nets', 'sangars', 'obstacles', 'posts', 'wells', 'caravans', 'derricks']) for (const q of P[k] || []) { const r = (q.r || q.rx || 6) + 4; block(q.x - r, q.y - r, q.x + r, q.y + r); } for (const q of P.items) block(q.x0 - 5, q.y0 - 5, q.x0 + q.w + 5, q.y0 + q.h + 5);
+  for (const k of ['slots', 'pits', 'nets', 'sangars', 'obstacles', 'posts', 'wells', 'caravans', 'derricks']) for (const q of P[k] || []) { const r = (q.r || q.rx || 6) + 4; block(q.x - r, q.y - r, q.x + r, q.y + r); } for (const q of [...P.items, ...P.built, ...P.slabs]) block(q.x0 - 5, q.y0 - 5, q.x0 + q.w + 5, q.y0 + q.h + 5); if (P.fort) block(P.fort.x - P.fort.w / 2, P.fort.y - P.fort.h / 2, P.fort.x + P.fort.w / 2, P.fort.y + P.fort.h / 2); if (P.airbase && P.airbase.wide) block(P.airbase.rx - 20, P.airbase.y0 - 8, P.airbase.rx + 20, P.airbase.y1 + 8);
   const dU = dist(used, w, n), dC = dist(rock, w, n), dS = dist(sea, w, n), dW = dist(wadi, w, n), dIn = dist(dry, w, n), at = (M, x, y) => M[clamp(Math.round((y - y0) / 2), 0, n - 1) * w + clamp(Math.round(x / 2), 0, w - 1)];
   const swell = new Float32Array(N); for (let q = 0; q < N; q++) { const j = (q / w) | 0, k = q - j * w; if (dC[q] > 150) continue; swell[q] = (1 - ss(4, 92, dC[q] + (vn(k / 37, j / 37, seed + 1) - 0.5) * 100)) * ss(30, 90, dS[q]); }
 
@@ -129,6 +130,7 @@ export function shapePlace(S, P, K) {
   const shut = (x, y) => { x = Math.round(x); y = Math.round(y); if (x >= 0 && x < W && y >= 0 && y < L && P.K[y * W + x] === K.DESERT) P.K[y * W + x] = K.CLIFF; };
   for (let j = 1; j < n - 1; j++) for (let k = 0; k < w; k++) if (H[j * w + k] < FLOOR - 2.6 || H[j * w + k] > FLOOR + 2.6 && swell[j * w + k] > 0.02) for (let e = 0; e < 4; e++) shut(k * 2 + (e & 1), y0 + j * 2 + (e >> 1));
   for (const o of D.houses) for (let y = o.y - o.d / 2; y < o.y + o.d / 2; y++) for (let x = o.x - o.w / 2; x < o.x + o.w / 2; x++) shut(x, y);
+  for (const o of P.built) if (!/^(trainshed|footbridge|gantry|fortgate|rig)$/.test(o.part)) for (let y = o.y0; y < o.y0 + o.h; y++) for (let x = o.x0; x < o.x0 + o.w; x++) shut(x, y);
   for (const k of ['trees', 'tufts']) if (P[k]) P[k] = P[k].filter(q => { if (q.y < land0) return true; const c = clamp(Math.round((q.y - y0) / 2), 0, n - 1) * w + clamp(Math.round(q.x / 2), 0, w - 1); return H[c] > FLOOR - 2 && H[c] < FLOOR + 5 && !veg[c] && salt[c] < 0.3; });
   D.F = { w, h: n, y0, y1: D.y1, H, flow, veg, salt, dR, half, wet, dU, dS, dC }; return D;
 }
