@@ -1,6 +1,11 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, a second, simpler set of models for the small things (all levels; owner: "create a simpler version of small objects as suggested but keep the detailed one. We might need it later"): tanks, ground defences, boats and
+  the submarine, and the road vehicles beside them. A few big calm shapes in place of rivets, grilles, rails and camouflage, which blur on a phone: turrets lighter than hulls, light roofs, one thick gun, the same dark outline.
+  The detailed models are unchanged and stay the default. Menu, Picture, Small models switches in flight and is remembered; `?models=simple` or `?models=detailed` in the address; the showroom shows both side by side (button BOTH).
+  Same sizes, pivots and muzzles, so nothing plays differently. A frame of the Landing has 19% fewer triangles (426k, now 346k), about as many draws. Planes, trains, landing craft, bosses, the Shadow Wing and the player's ship
+  have no simple version. File: `models-simple.js`. Test: `threejs-simple.mjs`. The 2D game is unchanged.
 - Feuervogel 3D, from the owner's lag report of level 1's coast (an iPhone: 59.4 frames a second, but AUTO quality went from HIGH to LOW by 140 s, and a hitch of 99 ms as the Iron Leviathan came):
   - **AUTO quality** lets a short dip pass (it steps down after 1.5 s below 50 frames, at once below 40), and after 20 smooth seconds tries one step up again; each time that is too much it waits twice as long before the next try.
   - **Built behind the loading screen** too: the Iron Leviathan, the landing craft, the cliff guns and their marks, allied tanks and soldiers, the vehicles' tracks and what the convoys show. Test: `threejs-demo.mjs`.
