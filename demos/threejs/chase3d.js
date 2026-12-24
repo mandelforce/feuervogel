@@ -55,18 +55,18 @@ export function createChase(c) {
     later(c.canyon.dig(x0, wy - 74, x1, wy + 74, (X, Y, h, k) => { const d = Math.abs(Y - wy) + n(X), low = 2 + 0.5 * Math.sin(X * 0.4 + Y * 0.7); let v = d < 52 ? Math.min(h, low) : Math.min(h, low + (d - 52) * 2.4); if (h > 6 && d > 50 && d < 62) v += 2.2; const t = Math.abs(Y - wy); if (t > 31 && t < 47) v -= (1.5 + 0.5 * Math.sign(Math.sin(X * 0.785))) * k; return Math.max(-0.4, v); }, c.renderer));
   }
   function colossusFrame(q, gf) {
-    if (!q || q.k !== 'run') { if (col) { col.grp.removeFromParent(); col = null; } carved = null; return; }
-    const B = c.B(), e = Object.assign(B.fortress(), { id: 'hunter', x: q.x, wy: q.wy, hd: q.dir > 0 ? -Math.PI / 2 : Math.PI / 2, moving: true, dying: false }); for (const p of e.bp) p.a = e.hd + Math.PI / 2;
-    const front = clamp(q.x + q.dir * 96, 0, W), from = q.dir > 0 ? 0 : W; if (carved === null) carved = from;
+    if (!q || q.k === 'warn') { if (col) { col.grp.removeFromParent(); col = null; } carved = null; return; }
+    const B = c.B(), e = Object.assign(B.fortress(), { id: 'hunter', x: q.x, wy: q.wy, hd: q.hd, up: q.up || 0, pitch: q.k === 'air' ? -0.42 * (1 - 2 * Math.min(1, q.t / 66)) : 0, moving: q.k !== 'air', dying: false }); for (const p of e.bp) p.a = p.k === 'core' ? q.ang : e.hd + Math.PI / 2;
+    if (!q.leap) { const front = clamp(q.x + q.dir * 96, 0, W), from = q.dir > 0 ? 0 : W; if (carved === null) carved = from;
     if (c.canyon && c.canyon.land && Math.abs(front - carved) > 40 || (front !== carved && (front === 0 || front === W))) { carve(q, Math.min(carved, front), Math.max(carved, front)); /* (the ridge flies apart) */
-      for (let k = 0; k < 26; k++) { const x = front - q.dir * rnd(40), wy = q.wy + rnd(-52, 52); smoke.add({ x: X3(x), y: hAt(clamp(x, 0, W), wy) + rnd(2, 10), z: wy, vx: q.dir * rnd(0.4, 2.4), vy: rnd(0.4, 1.5), vz: rnd(-0.9, 0.9), life: rnd(40, 75), s0: rnd(4, 8), s1: rnd(12, 24), c: k % 3 ? DUST : EARTH, drag: 0.95, rise: -0.02 }); } carved = front; }
+      for (let k = 0; k < 26; k++) { const x = front - q.dir * rnd(40), wy = q.wy + rnd(-52, 52); smoke.add({ x: X3(x), y: hAt(clamp(x, 0, W), wy) + rnd(2, 10), z: wy, vx: q.dir * rnd(0.4, 2.4), vy: rnd(0.4, 1.5), vz: rnd(-0.9, 0.9), life: rnd(40, 75), s0: rnd(4, 8), s1: rnd(12, 24), c: k % 3 ? DUST : EARTH, drag: 0.95, rise: -0.02 }); } carved = front; } }
     if (!col) { col = c.colossus(e); } c.colossusGuns(col, e); c.fortDrive(col, e);
-    if (gf !== runT) { runT = gf; for (let k = 0; k < 4; k++) { const s = k % 2 ? 1 : -1; smoke.add({ x: X3(q.x - q.dir * rnd(48, 60)), y: 4, z: q.wy + s * rnd(28, 48), vx: -q.dir * rnd(0.1, 0.5), vy: rnd(0.1, 0.4), vz: s * rnd(0.05, 0.4), life: rnd(50, 90), s0: 8, s1: rnd(22, 34), c: DUST, drag: 0.98 }); } }
+    if (gf !== runT && q.k !== 'air') { runT = gf; for (let k = 0; k < 4; k++) { const s = k % 2 ? 1 : -1; smoke.add({ x: X3(q.x - q.dir * rnd(48, 60)), y: 4, z: q.wy + s * rnd(28, 48), vx: -q.dir * rnd(0.1, 0.5), vy: rnd(0.1, 0.4), vz: s * rnd(0.05, 0.4), life: rnd(50, 90), s0: 8, s1: rnd(22, 34), c: DUST, drag: 0.98 }); } }
   }
 
   function frame(seen) {
-    const B = c.B(), i = c.info(), gf = i.gf, w = B.chase && B.chase(), fresh = gf !== last; last = gf; if (!w && !ring) return; if (!ring) build();
-    const root = c.root(); if (tracer.parent !== root) root.add(ring, zero, lane, shell, tracer); let n = 0; const s = w && w.shell, q = w && w.charge;
+    const B = c.B(), i = c.info(), gf = i.gf, w = B.chase && B.chase(), leap = B.leap && B.leap(), fresh = gf !== last; last = gf; if (!w && !leap && !ring) return; if (!ring) build();
+    const root = c.root(); if (tracer.parent !== root) root.add(ring, zero, lane, shell, tracer); let n = 0; const s = w && w.shell, q = leap || w && w.charge;
     /* two chunks of dug-up ground a frame */
     for (const p of [...stale].slice(0, 2)) { stale.delete(p); const rec = c.chunks.get(p); if (rec && rec.old) { c.canyon.freshen(p, rec, c.GW); c.settle(p); } }
     ring.visible = zero.visible = !!s; shell.visible = false;
@@ -74,8 +74,9 @@ export function createChase(c) {
       ring.position.set(X3(s.x), FLY, z); ring.scale.set(2 * R * pop, 1, 2 * R * pop); ring.rotation.y = lock ? Math.PI / 4 : gf * 0.05; ring.material.opacity = lock ? (f > 0.6 && (gf >> 2) & 1 ? 0.7 : 1) : 0.62;
       const k = lock ? 1 - f : 1.5 - 0.5 * clamp(s.t / w.seek, 0, 1); zero.position.copy(ring.position); zero.scale.set(2 * R * k, 1, 2 * R * k); zero.material.opacity = lock ? 1 : 0.45;
       if (lock && s.t > w.lock - 16) { const u = (w.lock - s.t) / 16; shell.visible = true; shell.position.set(X3(s.x) + 40 * u, FLY + 60 * u, z - 330 * u); shell.lookAt(X3(s.x), FLY, z); } }
-    lane.visible = !!q && q.k === 'warn';
-    if (lane.visible) { const m = lane.material, set = q.t > 60; m.opacity = (0.35 + 0.65 * clamp(q.t / 60, 0, 1)) * (set && (gf >> 2) & 1 ? 0.65 : 1); m.map.repeat.set(5 * q.dir, 1); m.map.offset.x = -gf * 0.03 * q.dir * q.dir; lane.position.set(0, FLY, q.y - i.scroll); lane.scale.set(W, 1, w.hw * 2);
+    lane.visible = !!q && q.leap && (q.k === 'warn' || q.k === 'air'); /* (only where it comes through the air: on the ground its guns are the danger) */
+    if (lane.visible) { const m = lane.material, set = q.t > 64 || q.k === 'air', far = q.tx + q.dir * 62, a0 = q.dir > 0 ? 0 : far, a1 = q.dir > 0 ? far : W; m.opacity = (q.k === 'air' ? 1 - 0.6 * q.t / 66 : 0.35 + 0.65 * clamp(q.t / 60, 0, 1)) * (set && (gf >> 2) & 1 ? 0.65 : 1); m.map.repeat.set(5 * q.dir * (a1 - a0) / W, 1); m.map.offset.x = -gf * 0.03 * q.dir * q.dir; lane.position.set(X3((a0 + a1) / 2), FLY, q.y - i.scroll); lane.scale.set(a1 - a0, 1, 96); }
+    if (q && q.k === 'warn') {
       if (fresh && gf % 2 === 0) { const e = B.camX() - q.dir * 118, wy = q.wy + rnd(-44, 44); smoke.add({ x: X3(e), y: 30, z: wy, vx: q.dir * rnd(0.2, 1.1), vy: rnd(0.1, 0.5), vz: rnd(-0.2, 0.2), life: rnd(36, 60), s0: 9, s1: rnd(20, 32), c: DUST, drag: 0.97 }); } }
     colossusFrame(q, gf);
     if (w) {
@@ -87,5 +88,7 @@ export function createChase(c) {
     tracer.count = n; tracer.visible = n > 0; if (n) tracer.instanceMatrix.needsUpdate = true;
     for (const o of craters) { if (!o.laid && !stale.size) lay(o); o.m.visible = o.laid && Math.abs(o.wy + i.scroll - i.H / 2) < 400; if (fresh && ++o.t < 500 && gf % 5 === 0) smoke.add({ x: X3(o.x) + rnd(-6, 6), y: hAt(o.x, o.wy) + 1, z: o.wy + rnd(-6, 6), vx: 0.08, vy: rnd(0.25, 0.45), vz: -0.05, life: rnd(60, 110), s0: 5, s1: 18, c: f => { const k = BLACK(f); k[3] *= 0.7 * (1 - o.t / 500); return k; }, drag: 0.985 }); }
   }
-  return { event, frame, reset, craters, stale, get ring() { return ring; }, get lane() { return lane; }, get col() { return col; } };
+  /* a crater of its own, dug by something else (main.js: fuel that blew up) */
+  const dig = (x, wy, r) => { if (!ring) build(); crater(x, wy, r); };
+  return { event, frame, reset, dig, craters, stale, get ring() { return ring; }, get lane() { return lane; }, get col() { return col; } };
 }

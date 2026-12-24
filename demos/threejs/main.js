@@ -23,6 +23,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { makeSea, seaField, RINGS, SEA_LAYER } from './water.js';
 import { makeWakes } from './wake.js';
+import { createRemains } from './remains.js';
 import { subKit, subPose, under, underTime, createWrecks, wreckMats } from './sea3d.js';
 import { fighterKit, pfeilKit, heavyKit, bomberKit, sowerKit, tankKit as tankModel, heavyTankKit, alliedTankKit, drillingKit, buechseKit, truckKit, shipKit, HIT, hitMat } from './models.js';
 import { FORMS, STANDARD } from './models-ship.js';
@@ -300,7 +301,7 @@ function resetGround() {
   cards.clear(); boss3 = fort3 = rail3 = castle3 = wolf3 = sky3 = null; casU.value.set(0, 0, 0); yards.clear(); ravens.clear(); swings.clear(); smalls.clear(); talons.length = 0; talonItems.clear(); troopMen.clear(); troopFell.clear(); troopKind.clear(); docks.length = 0; dustP.clear(); spotsOff(); clouds.length = 0; wakes.clear(); fire.clear(); smoke.clear();
   if (ship) playRoot.add(ship);
   if (carrier3) { carrier3.grp.visible = false; playRoot.add(carrier3.grp); } /* (built once, kept for the next level 1) */
-  cvGuns.clear(); planes.clear(); tanks.clear(); trains.clear(); boats.clear(); defs.clear(); rvs.clear(); wrecks.length = 0;
+  cvGuns.clear(); planes.clear(); tanks.clear(); trains.clear(); boats.clear(); defs.clear(); rvs.clear(); wrecks.length = 0; remains.reset();
 }
 
 /* ================= heights: from the plan's terrain kinds, or the colours of the older hand-made ground */
@@ -592,7 +593,9 @@ function keepChunks(budget) {
 }
 /* a building of the new land that was shot down, or half (bridge.js, WORKS): its chunk's houses are built anew; what burns goes on burning (villageFires) */
 function razed(e) { for (const rec of chunks.values()) { const b = rec.village && rec.village.list.find(q => q.it === e.it); if (!b) continue; const X = X3(e.x), n = Math.min(30, 8 + b.w * b.h / 40); if (e.k === 'raze') { b.fell = true; b.till = info.gf + (e.fuel ? 2400 : 900); b.lit = e.fuel ? info.gf + 1500 : 0; } else { b.hurt = true; b.till = info.gf + 2400; }
-  for (let i = 0; i < (e.k === 'raze' ? n : 7); i++) { const u = X + rnd(-0.5, 0.5) * b.w, v = e.wy + rnd(-0.5, 0.5) * b.h; smoke.add({ x: u, y: b.y + rnd(1, b.ht * 0.6), z: v, vx: rnd(-0.5, 0.5), vy: rnd(0.1, 0.5), vz: rnd(-0.5, 0.5), life: rnd(40, 80), s0: rnd(4, 8), s1: rnd(12, 22), c: villageDust, drag: 0.95 }); } rec.village.stale = true; return; } }
+  for (let i = 0; i < (e.k === 'raze' ? n : 7); i++) { const u = X + rnd(-0.5, 0.5) * b.w, v = e.wy + rnd(-0.5, 0.5) * b.h; smoke.add({ x: u, y: b.y + rnd(1, b.ht * 0.6), z: v, vx: rnd(-0.5, 0.5), vy: rnd(0.1, 0.5), vz: rnd(-0.5, 0.5), life: rnd(40, 80), s0: rnd(4, 8), s1: rnd(12, 22), c: villageDust, drag: 0.95 }); } rec.village.stale = true; if (e.k === 'raze' && !b.it.sea) scar(b, e); return; } }
+/* what the fall does to the ground: fuel and shells tear a crater into the land (chase3d.js digs it), anything else leaves small ones at its edge */
+function scar(b, e) { if (!(canyon && canyon.land) || /^(fort|forttower|fortgate|trainshed|glass|gantry|footbridge)$/.test(b.it.part || b.it.style)) return; if (e.fuel) { chase.dig(e.x, e.wy, clamp(e.fuel * 0.42, 9, 15)); return; } const a = rnd(0, TAU), n = b.w * b.h > 400 ? 2 : 1; for (let i = 0; i < n; i++) { const g = a + i * 2.6; remains.hole(e.x + Math.cos(g) * (b.w / 2 + 3), e.wy + Math.sin(g) * (b.h / 2 + 3), rnd(6, 10)); } }
 const villageDust = f => [0.62, 0.52, 0.38, 0.4 * (1 - f)];
 /* the houses of a chunk drawn anew after a hit: one chunk a frame, the nearest to the ship's row first */
 function villageAnew() { for (const rec of chunks.values()) if (rec.village && rec.village.stale) { rec.village.stale = false; rec.village.m.geometry.dispose(); rec.village.m.geometry = canyon.buildings(rec.village.list); return; } }
@@ -750,6 +753,7 @@ function colossusGuns(o, e) {
 function fortBelts(o, dx, dz, hd, dhd) { const f = -dx * Math.sin(hd) + dz * Math.cos(hd); [1, -1].forEach((s, i) => { o.run[i] += f + s * 39 * dhd; o.K.mats.belts[i].map.offset.y = (o.run[i] / o.K.pitch) % 1; }); }
 function fortDrive(o, e) {
   const c = Math.cos(e.hd), s = Math.sin(e.hd), g = (a, b) => Math.max(hAt(e.x + a * c - b * s, e.wy + a * s + b * c), 0.3), H = [[-40, -46], [40, -46], [-40, 46], [40, 46]].map(q => g(...q)), y = Math.max((H[0] + H[1] + H[2] + H[3]) / 4, g(0, 0) - 1.5);
+  if (e.up > 0) { /* (level 2's hunt: it jumps. Its nose goes up, then down) */ o.y = y + e.up; o.grp.position.set(X3(e.x), o.y, e.wy); o.grp.rotation.y = -e.hd; o.tilt.rotation.x = lerp(o.tilt.rotation.x, e.pitch || 0, 0.25); o.tilt.rotation.z = 0; o.last = { x: e.x, wy: e.wy, hd: e.hd }; return; }
   o.y = o.y === null ? y : lerp(o.y, y, 0.08); o.grp.position.set(X3(e.x), o.y, e.wy); o.grp.rotation.y = -e.hd;
   o.tilt.rotation.x = lerp(o.tilt.rotation.x, clamp(Math.atan2(H[0] + H[1] - H[2] - H[3], 184), -0.06, 0.06), 0.06); o.tilt.rotation.z = lerp(o.tilt.rotation.z, clamp(Math.atan2(H[1] + H[3] - H[0] - H[2], 160), -0.06, 0.06), 0.06);
   const L = o.last; if (L) fortBelts(o, e.x - L.x, e.wy - L.wy, e.hd, e.hd - L.hd); o.last = { x: e.x, wy: e.wy, hd: e.hd };
@@ -1491,7 +1495,10 @@ function splashAt(x, wy, size) {
   for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; smoke.add({ x: X + Math.cos(a) * size * 0.5, y: 0.5, z: wy + Math.sin(a) * size * 0.5, vx: Math.cos(a) * 0.25, vy: 0.02, vz: Math.sin(a) * 0.25, life: rnd(40, 60), s0: 3, s1: 8, c: foamCol, drag: 0.95 }); }
   if (size >= 12) { const m = new THREE.Mesh(decalGeo, oilMat); m.position.set(X, 0.12, wy); m.scale.setScalar(2); m.renderOrder = 3; playRoot.add(m); wrecks.push({ x: X, y: 0.1, wy, t: 0, m, gf: info.gf, oil: true }); }
 }
-function wrecksFrame() {
+const remains = createRemains({ root: () => playRoot, X3, hAt, smoke, fire, fireCol: f => fireCol(f), blackSmoke, info: () => info, scorch: scorchMat, disc: decalGeo, water: (x, wy) => B.water(x, wy), sand: () => curLevel === 2 });
+/* (the bridge's event: a vehicle, gun or car destroyed on the ground; its model goes over to the remains) */
+function wreckOf(e) { if (castle3) return; for (const m of [tanks, rvs, defs, trains]) if (m.has(e.id)) { const o = m.get(e.id); m.delete(e.id); remains.add({ ...e, rail: m === trains }, o); return; } if (/truck|tank|acar|staff|moto|flak|bunker|arty|sam|radar/.test(e.t)) remains.add(e, null); }
+function wrecksFrame() { remains.frame();
   for (let i = wrecks.length - 1; i >= 0; i--) {
     const w = wrecks[i], n = info.gf - w.gf; w.gf = info.gf; if (n <= 0) continue; w.t += n;
     if (w.oil) { w.m.scale.setScalar(Math.min(w.r || 9, 2 + w.t * 0.08)); }
@@ -1977,6 +1984,8 @@ function readEvents() {
     if (e.k === 'boom') { if (budget-- <= 0) continue; const g = e.layer === 'g'; explodeAt(e.x, e.wy, g ? Math.max(0.5, hAt(e.x, e.wy)) + 3 : FLY, e.size, g); }
     else if (e.k === 'dmg') groundDamage(e.x, e.wy, e.r, e.bare);
     else if (e.k === 'raze' || e.k === 'hurt') razed(e);
+    else if (e.k === 'wreck') wreckOf(e);
+    else if (e.k === 'clang') { for (let i = 0; i < 4; i++) fire.add({ x: X3(e.x), y: FLY - 4, z: e.y - info.scroll, vx: rnd(-0.9, 0.9), vy: rnd(0.2, 0.8), vz: rnd(0, 0.9), life: rnd(6, 12), s0: rnd(1.5, 3), s1: 0.6, c: goldCol, drag: 0.92 }); }
     else if (e.k === 'chip') { const y = Math.max(0.6, hAt(e.x, e.wy)) + siteHeight(e.it) * 0.6; fire.add({ x: X3(e.x), y, z: e.wy, vx: rnd(-0.3, 0.3), vy: rnd(0.2, 0.6), vz: rnd(-0.3, 0.3), life: rnd(5, 9), s0: rnd(3, 5), s1: 1, c: fireCol, drag: 0.9 }); smoke.add({ x: X3(e.x), y, z: e.wy, vx: rnd(-0.3, 0.3), vy: rnd(0.2, 0.5), vz: rnd(-0.2, 0.2), life: rnd(18, 34), s0: 2, s1: rnd(5, 9), c: villageDust, drag: 0.94 }); }
     else if (e.k === 'shell' || e.k === 'gun' || e.k === 'breach') chase.event(e);
     else if (e.k === 'nova') nova(e.x, e.wy, e.shots);
@@ -2327,4 +2336,4 @@ else requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { groundDamage, chargeU, chargeDim, halo, seenAt, targetY, heart, camera, tanks, defs, boats, trains, rvs, groundWork, land, canyon, chase, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smalls, talons, talonItems, get troop3() { return troop3; }, get shots3() { return shots3; }, ov, BLOOM, get ally3() { return ally3; }, get tracer3() { return tracer3; }, troopMen, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
+window.__fv3 = { remains, groundDamage, chargeU, chargeDim, halo, seenAt, targetY, heart, camera, tanks, defs, boats, trains, rvs, groundWork, land, canyon, chase, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smalls, talons, talonItems, get troop3() { return troop3; }, get shots3() { return shots3; }, ov, BLOOM, get ally3() { return ally3; }, get tracer3() { return tracer3; }, troopMen, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };

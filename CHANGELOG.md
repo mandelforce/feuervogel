@@ -1,6 +1,11 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, level 2 on the new land (`?land=valley`), after the owner's flight. The Sand Colossus is a danger from the side: it crosses firing its triple-barrel salvo (three aim lines, then three salvos of three); driving
+  under the ship it no longer hurts it. Right before the boss fight it jumps in over a ridge at the ship: a lane shows where, who stays is hit, who leaves gets 1000; it lands in a big crater, fires and backs away. Hits during
+  the hunt dent the boss (12% at most). Destroyed tanks, lorries, guns and trains stay as charred wrecks in a crater, with flames, then smoke (`remains.js`); fallen buildings leave darker rubble and craters, fuel a big one.
+  Buildings have 42% of their former strength: an oil platform took about ten seconds of perfect aim with the first gun and could not be brought down in passing. The desert station is an army railhead now (blockhouse, two
+  cranes, stores under nets, bunkers, watchtower), without a roof; the harbour station has the glass hall over its tracks. Tests: `threejs-chase.mjs`, `threejs-works.mjs`, `sites.test.mjs`. The 2D game is unchanged.
 - Feuervogel 3D, the new land (`?land=valley`): bigger bases, and they can be shot down (owner: "The fort is too small, tanks need to be able to go through, the station is too simple, also in the harbor area (make it so that
   trains fit underneath, same for the airport which needs to look better. All need several destructible buildings", "Oil rigs need to be 3D and also destructible"). The fort is about 125 x 104 px now, was 64 x 40: eight towers, two
   gates 36 px wide and more, a yard with quarters, command house, magazine and fuel, the road through it free. Its gate is shut and is a third way to help the tank column: shoot it down. In the hunt a shell or the Colossus takes
