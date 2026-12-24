@@ -2,15 +2,15 @@
    damage) and for the small houses at the oasis (place.js).
    Five kinds, by size and seed: a roof terrace with an upper room and stairs, a dome on its drum, a row of barrel vaults, a house round a courtyard, a plain terrace; on them what people leave on a roof: cloth on poles,
    washing, dates laid out to dry, jars. Walls are lime over clay, sandy at the foot, doors and shutters blue. Damage as the plan's: 1 a hole in the roof, 2 one end fallen in, 3 burnt out, 4 a heap. */
-const TAU = Math.PI * 2, mul = (k, f) => [Math.min(1, k[0] * f), Math.min(1, k[1] * f), Math.min(1, k[2] * f)], mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-const lin = h => [h >> 16, h >> 8 & 255, h & 255].map(v => (v / 255) ** 2.2);
-const WASH = [0xe9dfc8, 0xd9bd8a, 0xd8ab8c, 0xd6c49c, 0xc4b496].map(lin), CLAY = lin(0xa87b4c), SOOT = lin(0x2b221c), INK = lin(0x4a3322), WOOD = lin(0x5f4128), STRAW = lin(0xb99a5a), GREEN = lin(0x4f7a34);
-const DOOR = [0x2f6f94, 0x3b87a0, 0x6b4a2c].map(lin), CLOTH = [[0xb5523a, 0xe8d8b4], [0x2f6d80, 0xe6dcc4], [0xc98f3a, 0xeadfc2], [0x8f3f34, 0xd9b070]].map(q => q.map(lin));
+export const TAU = Math.PI * 2, mul = (k, f) => [Math.min(1, k[0] * f), Math.min(1, k[1] * f), Math.min(1, k[2] * f)], mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+export const lin = h => [h >> 16, h >> 8 & 255, h & 255].map(v => (v / 255) ** 2.2);
+export const WASH = [0xe9dfc8, 0xd9bd8a, 0xd8ab8c, 0xd6c49c, 0xc4b496].map(lin), CLAY = lin(0xa87b4c), SOOT = lin(0x2b221c), INK = lin(0x4a3322), WOOD = lin(0x5f4128), STRAW = lin(0xb99a5a), GREEN = lin(0x4f7a34);
+export const DOOR = [0x2f6f94, 0x3b87a0, 0x6b4a2c].map(lin), CLOTH = [[0xb5523a, 0xe8d8b4], [0x2f6d80, 0xe6dcc4], [0xc98f3a, 0xeadfc2], [0x8f3f34, 0xd9b070]].map(q => q.map(lin));
 
-/* T: the plates to add to (canyon.js). o: { x, z the middle, w, d, y the ground, h the wall's height, wash, seed, age 0..1, dmg 0..4, fire, dome, lean, cut: { end, at }, long: 'x' | 'z', court: may have one } */
+/* T: the plates to add to (canyon.js). o: { x, z the middle, w, d, y the ground, h the wall's height, wash, seed, age 0..1, dmg 0..4, fire, dome, lean, cut: { end, at }, long: 'x' | 'z', court: may have one, gun: a gun stands on the roof (flat, nothing on it), col: the walls' own colour } */
 export function villageHouse(T, o) {
   let n = 0; const r = k => { let v = Math.imul((o.seed | 0) ^ Math.imul(k + 1, 0x9e3779b1), 0x85ebca6b); v ^= v >>> 13; v = Math.imul(v, 0xc2b2ae35); v ^= v >>> 16; return (v >>> 0) / 4294967296; }, rn = () => r(100 + n++);
-  const age = o.age || 0, burnt = o.dmg >= 3 && r(1) < 0.6 || o.fire, K = mix(mul(WASH[o.wash || 0], 0.92 + 0.14 * r(2)), CLAY, age * 0.35), FOOT = mix(K, CLAY, 0.55), ROOF = mul(mix(K, WASH[1], 0.35), 0.86), LIP = mul(K, 1.14);
+  const age = o.age || 0, burnt = o.dmg >= 3 && r(1) < 0.6 || o.fire, K = o.col || mix(mul(WASH[o.wash || 0], 0.92 + 0.14 * r(2)), CLAY, age * 0.35), FOOT = mix(K, CLAY, 0.55), ROOF = mul(mix(K, WASH[1], 0.35), 0.86), LIP = mul(K, 1.14);
   const x0 = o.x - o.w / 2 + 0.15, x1 = o.x + o.w / 2 - 0.15, z0 = o.z - o.d / 2 + 0.15, z1 = o.z + o.d / 2 - 0.15, y = o.y, H = o.h, w = x1 - x0, d = z1 - z0;
   const box = (a, b, c, e, f, g, k, t) => T.box(a, b, c, e, f, g, k, t);
   /* a flat patch with an uneven edge: worn plaster, a carpet of dates, soot */
@@ -29,7 +29,7 @@ export function villageHouse(T, o) {
   const cloth = (a, c, b, e, h, low, q) => { const m = Math.max(3, Math.round((b - a) / 1.3)), P = CLOTH[q | 0]; for (const [x, z, t] of [[a, c, h], [b, c, h], [a, e, h - low], [b, e, h - low]]) box(x - 0.25, h - 4.5, z - 0.25, x + 0.25, t + 0.3, z + 0.25, WOOD);
     for (let i = 0; i < m; i++) { const u = a + (b - a) * i / m, v = a + (b - a) * (i + 1) / m, k = P[i % 2], zm = (c + e) / 2, hm = h - low / 2 - 0.7; T.quad([u, hm, zm], [v, hm, zm], [v, h, c], [u, h, c], k); T.quad([u, h - low, e], [v, h - low, e], [v, hm, zm], [u, hm, zm], mul(k, 1.12)); } };
   const life = (a, c, b, e, h) => { /* what lies on a roof of this size */
-    const W = b - a, D = e - c; if (W < 6 || D < 6) return; const q = r(20);
+    const W = b - a, D = e - c; if (W < 6 || D < 6 || o.gun) return; const q = r(20);
     for (let i = 0, m = Math.round(1 + age * 3 + W * D / 160); i < m; i++) { const s = Math.min(W, D) * (0.1 + 0.13 * rn()); patch(a + s + (W - 2 * s) * rn(), c + s + (D - 2 * s) * rn(), h + 0.1 + i * 0.03, s, s * 0.8, rn() < 0.5 ? mul(ROOF, 0.84) : mix(ROOF, CLAY, 0.35)); }
     if (q < 0.34) { const cw = Math.min(8, W * 0.55), cd = Math.min(6, D * 0.5), sx = r(21) < 0.5 ? a + 1.4 : b - 1.4 - cw; cloth(sx, e - 1.4 - cd, sx + cw, e - 1.4, h + 3.4, 0.9, r(22) * 4); }
     else if (q < 0.55) { const z = c + D * 0.62, L = Math.min(11, W - 3), s = a + (W - L) / 2; for (const x of [s, s + L]) box(x - 0.22, h, z - 0.22, x + 0.22, h + 2.8, z + 0.22, WOOD); for (let x = s + 0.7, i = 0; x < s + L - 1.3; x += 1.8, i++) if (rn() < 0.8) { const k = [WASH[0], lin(0x6d95a8), WASH[0], lin(0xb87a4a)][rn() * 4 | 0]; T.quad([x, h + 1, z + 0.9], [x + 1.4, h + 1, z + 0.9], [x + 1.4, h + 2.6, z], [x, h + 2.6, z], k); } }
@@ -48,7 +48,7 @@ export function villageHouse(T, o) {
 
   /* walls that broke off unevenly round an open floor: a whole house (3) or its fallen end (2). skip: the side that still stands */
   const shell = (a, c, b, e, skip) => { const FL = burnt ? mul(SOOT, 1.5) : mul(FOOT, 0.62), KW = burnt ? mix(K, SOOT, 0.3) : K; box(a, y - 3, c, b, y + 0.5, e, FOOT, FL);
-    const run = (u0, u1, f) => { const m = Math.max(2, Math.round((u1 - u0) / 2.3)); for (let i = 0; i < m; i++) { const edge = Math.min(i, m - 1 - i), h = H * (edge === 0 ? 0.75 + 0.3 * rn() : 0.25 + 0.65 * rn()); f(u0 + (u1 - u0) * i / m, u0 + (u1 - u0) * (i + 1) / m, y + (rn() < 0.12 ? 0.8 : h)); } };
+    const run = (u0, u1, f) => { if (u1 - u0 < 0.4) return; const m = Math.max(2, Math.round((u1 - u0) / 2.3)); for (let i = 0; i < m; i++) { const edge = Math.min(i, m - 1 - i), h = H * (edge === 0 ? 0.75 + 0.3 * rn() : 0.25 + 0.65 * rn()); f(u0 + (u1 - u0) * i / m, u0 + (u1 - u0) * (i + 1) / m, y + (rn() < 0.12 ? 0.8 : h)); } };
     if (skip !== 'n') run(a, b, (u, v, h) => box(u, y - 1, c, v, h, c + 1.1, KW, LIP)); if (skip !== 's') run(a, b, (u, v, h) => box(u, y - 1, e - 1.1, v, h, e, KW, LIP)); if (skip !== 'w') run(c + 1.1, e - 1.1, (u, v, h) => box(a, y - 1, u, a + 1.1, h, v, KW, LIP)); if (skip !== 'e') run(c + 1.1, e - 1.1, (u, v, h) => box(b - 1.1, y - 1, u, b, h, v, KW, LIP));
     if (b - a > 13) box((a + b) / 2 - 0.5, y, c + 1, (a + b) / 2 + 0.5, y + H * 0.45, c + (e - c) * 0.6, KW, mul(LIP, 0.9)); if (burnt) patch((a + b) / 2, (c + e) / 2, y + 0.65, (b - a) * 0.36, (e - c) * 0.36, SOOT);
     rubble(a + 1.5, c + 1.5, b - 1.5, e - 1.5, y + 0.3, Math.min(40, 5 + (b - a) * (e - c) / 8)); for (let i = 0; i < 3; i++) beam((a + b) / 2 + (rn() - 0.5) * (b - a) * 0.4, (c + e) / 2 + (rn() - 0.5) * (e - c) * 0.5, y + 1 + i, Math.min(b - a, e - c) * (0.35 + 0.4 * rn()), i % 2, burnt ? SOOT : WOOD); };
@@ -58,7 +58,7 @@ export function villageHouse(T, o) {
   let a = x0, b = x1, c = z0, e = z1;
   if (o.dmg === 2) { const q = Math.min(0.62, Math.max(0.35, o.cut ? o.cut.at / (o.long === 'x' ? w : d) : 0.5)), low = !o.cut || !o.cut.end; /* (the plan counts rows from the south) */
     if (o.long === 'x') { const m = low ? x0 + w * q : x1 - w * q; if (low) { shell(x0, z0, m, z1, 'e'); a = m; } else { shell(m, z0, x1, z1, 'w'); b = m; } } else { const m = low ? z1 - d * q : z0 + d * q; if (low) { shell(x0, m, x1, z1, 'n'); e = m; } else { shell(x0, z0, x1, m, 's'); c = m; } } }
-  const W = b - a, D = e - c, small = Math.min(W, D), kind = o.dmg ? 'flat' : o.dome ? 'dome' : o.court !== false && small > 17 && r(5) < 0.6 ? 'court' : small >= 9 && small < 19 && Math.max(W, D) / small < 1.6 && r(6) < 0.42 ? 'dome' : small >= 8 && r(7) < 0.2 ? 'vault' : small >= 9 && r(8) < 0.62 ? 'room' : 'flat';
+  const W = b - a, D = e - c, small = Math.min(W, D), kind = o.dmg || o.gun ? 'flat' : o.dome ? 'dome' : o.court !== false && small > 17 && r(5) < 0.6 ? 'court' : small >= 9 && small < 19 && Math.max(W, D) / small < 1.6 && r(6) < 0.42 ? 'dome' : small >= 8 && r(7) < 0.2 ? 'vault' : small >= 9 && r(8) < 0.62 ? 'room' : 'flat';
   const top = y + H;
   if (kind === 'court') { const t = small * 0.29, h2 = H * 0.78; block(a, c, b, c + t, H); block(a, c + t, a + t, e, h2); block(b - t, c + t, b, e, h2 + 0.5); block(a + t, e - t * 0.7, b - t, e, h2 * 0.8); box(a + t, y - 2, c + t, b - t, y + 0.5, e - t * 0.7, FOOT, mix(WASH[1], CLAY, 0.25));
     lip(a, c, b, c + t, top); lip(a, c + t, a + t, e, y + h2); lip(b - t, c + t, b, e, y + h2 + 0.5); lip(a + t, e - t * 0.7, b - t, e, y + h2 * 0.8, 0.7, 0.8); const cx = (a + b) / 2, cz = (c + e + t * 0.3) / 2; if (r(9) < 0.6) { T.turn(cx - W * 0.07, cz, [[y, 0.5, WOOD], [y + 2.6, 0.4, WOOD]], 5, 0, 0); T.turn(cx - W * 0.07, cz, [[y + 2.4, 1.5, mul(GREEN, 0.5)], [y + 3.4, 2.5, mul(GREEN, 0.8)], [y + 4.8, 2, GREEN], [y + 5.6, 0.9, mul(GREEN, 1.5)]], 8, r(10) * 6, 0.2); }

@@ -736,7 +736,7 @@ function wreckAll(hit) { for (const e of world.enemies.slice()) if (e.ground && 
   for (const q of ch.tanks) if (q.k !== 'dead' && q.k !== 'away' && hit(q.x, q.wy, 8)) { q.k = 'dead'; q.t = ch.t; boom(q.x, q.wy + world.scroll, 18, 'g'); } }
 function breach(how) {
   if (ch.open) return; ch.open = true; ch.how = how; ch.openT = ch.t; if (how === 'guns') return;
-  const b = ch.box, y = b.wy + world.scroll; wreckAll((x, wy) => Math.abs(x - b.x) < b.w + 12 && Math.abs(wy - b.wy) < b.h + 14); B.events.push({ k: 'dmg', x: b.x, wy: b.wy, r: 40, bare: true }, { k: 'breach', box: b, road: roadX(b.wy) });
+  const b = ch.box, y = b.wy + world.scroll; wreckAll((x, wy) => Math.abs(x - b.x) < b.w + 12 && Math.abs(wy - b.wy) < b.h + 14); B.events.push({ k: 'dmg', x: b.x, wy: b.wy, r: 46, bare: true }, { k: 'breach', box: b, road: roadX(b.wy) });
   for (const [dx, dy] of [[-24, -14], [22, 12], [-18, 16], [20, -16], [0, 0]]) boom(b.x + dx, y + dy, 13, 'g'); addScore(CHASE.fort); label(b.x, y - 20, '+' + CHASE.fort); checkExtend();
 }
 const hitShip = why => { if (player && !player.dead && !player.inv) { ch.hurt++; die(why); return true; } return false; };

@@ -1,6 +1,8 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, the new land (`?land=valley`): everything else people built is a model too, no longer the game's painted ground: the port with its ships, cranes, warehouses and works, the trench line with its wire, mines and
+  tank ditch, the airfield, the fort, the ponds, the railway's other tracks and wagons, the oil field (`demos/threejs/sites.js`). What stays painted there is smoothed. Tests: `tests/sites.test.mjs`, `tests/threejs-village.mjs`.
 - Feuervogel 3D, the new land (`?land=valley`): the village's houses are models now, no longer boxes with the game's painted roofs (owner: "houses and many other elements could look better"). Terraces with an upper room and
   stairs, domes, rows of barrel vaults, houses round a courtyard; blue doors and shutters, awnings, washing, dates laid out to dry, reed lean-tos. The village's damage is built too: holed roofs, fallen ends, burnt-out
   shells with small flames, heaps; a house that is hit falls to a heap that stays. The oasis village has the same houses (`demos/threejs/village.js`). Test: `tests/threejs-village.mjs`.

@@ -28,7 +28,7 @@ export function createChase(c) {
   /* ---------- a crater: a deep bowl, a rim of thrown earth, soot in rays; it smokes for a while */
   function crater(x, wy, r) {
     const n = Math.hypot(x, wy), edge = a => 1 + 0.09 * Math.sin(a * 3 + n) + 0.05 * Math.sin(a * 7 + n * 2), base = hAt(x, wy), R = r * 1.8;
-    if (c.canyon && c.canyon.land) later(c.canyon.dig(x - R, wy - R, x + R, wy + R, (X, Y, h, k) => { const u = Math.hypot(X - x, Y - wy) / (r * edge(Math.atan2(Y - wy, X - x))); if (u > 1.8) return h; const lip = PIT.rim * Math.exp(-(((u - 1) / 0.2) ** 2)) + 0.8 * (1 - ss(1, 1.8, u)) * ss(0.9, 1, u), bowl = u < 0.95 ? -PIT.deep * (1 - ss(0, 0.95, u)) : 0; return Math.max(-0.4, h + (lip + bowl * Math.min(1, (h + 6) / 9)) * k); }, c.renderer));
+    if (c.canyon && c.canyon.land) c.canyon.pit(x, wy, r * 1.15); if (c.canyon && c.canyon.land) later(c.canyon.dig(x - R, wy - R, x + R, wy + R, (X, Y, h, k) => { const u = Math.hypot(X - x, Y - wy) / (r * edge(Math.atan2(Y - wy, X - x))); if (u > 1.8) return h; const lip = PIT.rim * Math.exp(-(((u - 1) / 0.2) ** 2)) + 0.8 * (1 - ss(1, 1.8, u)) * ss(0.9, 1, u), bowl = u < 0.95 ? -PIT.deep * (1 - ss(0, 0.95, u)) : 0; return Math.max(-0.4, h + (lip + bowl * Math.min(1, (h + 6) / 9)) * k); }, c.renderer));
     const S = 24, g = new THREE.PlaneGeometry(1, 1, S, S).rotateX(-Math.PI / 2), m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: soot, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
     m.renderOrder = 1; m.receiveShadow = true; m.frustumCulled = m.visible = false; c.root().add(m); const o = { x, wy, r, m, base, t: 0, laid: false }; craters.push(o); if (craters.length > 12) { const q = craters.shift(); q.m.removeFromParent(); q.m.geometry.dispose(); } return o;
   }
@@ -38,7 +38,7 @@ export function createChase(c) {
   /* the fort fallen: its paint gone, broken blocks where its walls stood, the road between them clear */
   const block = new THREE.BoxGeometry(1, 1, 1), stone = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }), HUES = [0xa99b84, 0x8d816e, 0xc0b299, 0x5a5148].map(h => new THREE.Color(h));
   function rubble(e) {
-    const b = e.box, L = []; if (c.canyon && c.canyon.land) c.canyon.strip(b.x - b.w - 4, b.wy - b.h - 4, b.x + b.w + 4, b.wy + b.h + 6, c.renderer);
+    const b = e.box, L = []; if (c.canyon && c.canyon.land) { c.canyon.pit(b.x, b.wy, 27); later([0, 1].map(k => -Math.floor((b.wy - 20 + k * 40) / 64))); c.canyon.strip(b.x - b.w - 4, b.wy - b.h - 4, b.x + b.w + 4, b.wy + b.h + 6, c.renderer); }
     for (let k = 0; k < 230; k++) { const side = k % 4, u = rnd(-1, 1), x = b.x + (side < 2 ? u * b.w : (side === 2 ? -1 : 1) * b.w * 0.86) + rnd(-7, 7), wy = b.wy + (side < 2 ? (side ? 1 : -1) * b.h * 0.72 : u * b.h) + rnd(-6, 6); if (Math.abs(x - e.road) < 12) continue; L.push([x, wy, rnd() < 0.16 ? rnd(4, 7) : rnd(1.2, 3.6)]); }
     if (heap) heap.removeFromParent(); heap = new THREE.InstancedMesh(block, stone, L.length); heap.castShadow = heap.receiveShadow = true; heap.frustumCulled = false; const o = new THREE.Object3D();
     L.forEach(([x, wy, s], i) => { o.position.set(X3(x), hAt(x, wy) + s * 0.25, wy); o.rotation.set(rnd(-0.5, 0.5), rnd(TAU), rnd(-0.5, 0.5)); o.scale.set(s * rnd(0.8, 1.6), s * rnd(0.5, 1), s); o.updateMatrix(); heap.setMatrixAt(i, o.matrix); heap.setColorAt(i, HUES[i % 7 === 0 ? 3 : i % 3]); }); c.root().add(heap);
@@ -74,7 +74,7 @@ export function createChase(c) {
     const B = c.B(), i = c.info(), gf = i.gf, w = B.chase && B.chase(), fresh = gf !== last; last = gf; if (!w && !ring) return; if (!ring) build();
     const root = c.root(); if (tracer.parent !== root) root.add(ring, zero, lane, shell, tracer); let n = 0; const s = w && w.shell, q = w && w.charge;
     /* two chunks of dug-up ground a frame */
-    for (const p of [...stale].slice(0, 2)) { stale.delete(p); const rec = c.chunks.get(p); if (rec && rec.old) c.canyon.freshen(p, rec, c.GW); }
+    for (const p of [...stale].slice(0, 2)) { stale.delete(p); const rec = c.chunks.get(p); if (rec && rec.old) { c.canyon.freshen(p, rec, c.GW); c.settle(p); } }
     ring.visible = zero.visible = !!s; shell.visible = false;
     if (s) { const lock = s.k === 'lock', f = lock ? clamp(s.t / w.lock, 0, 1) : 0, R = w.r * 256 / 232, z = s.y - i.scroll, pop = lock && s.t < 8 && !s.show ? 1.25 - s.t / 32 : 1;
       ring.position.set(X3(s.x), FLY, z); ring.scale.set(2 * R * pop, 1, 2 * R * pop); ring.rotation.y = lock ? Math.PI / 4 : gf * 0.05; ring.material.opacity = lock ? (f > 0.6 && (gf >> 2) & 1 ? 0.7 : 1) : 0.62;

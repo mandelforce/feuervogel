@@ -616,7 +616,7 @@ that a crowd of them costs only a few draws, and that the Allies' look has the s
 node tests/threejs-troop.mjs              # STARFALL_URL for another server or port
 ```
 
-`threejs-village.mjs` (9 checks, under a minute) looks at the desert's houses on the new land (`village.js`): each house of the plan has its model, its damage shows, a blast leaves a heap, and the old land keeps its boxes.
+`threejs-village.mjs` (under a minute) looks at what people built on the new land (`village.js`, `sites.js`) in the village, the port, the airfield and the fort: each building of the plan has its model, its damage shows, a blast leaves a heap, and the old land keeps its boxes. `sites.test.mjs` (Node only) builds every kind of building at every damage and checks its numbers.
 
 `threejs-chase.mjs` (13 checks, about two minutes) flies level 2's hunt on the new land (`?land=valley`, `CHASE` in `bridge.js`) sitting still, dodging, luring the shells onto the fort and shooting its guns: every shell and the charge are announced in time, kill inside their marks only, dig craters, open the fort; nothing of it elsewhere.
 
