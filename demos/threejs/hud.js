@@ -218,6 +218,16 @@ export function createHud(stage, touch) {
     if (u.overT > 60 && !u.leaving) blink(u.gf, go, 178 + TY);
   }
 
+  /* the dive on the Night Hammer: the gun's ring, the cross where the ship is headed, how high it is; PULL UP while there is time */
+  function dive(d) {
+    const x = SW - 20, y0 = H * 0.3, y1 = H * 0.7, Y = a => y1 - (y1 - y0) * clamp(a / d.top, 0, 1), beat = (d.gf >> 2) & 1, ringAt = (p, r, k, w) => { g.beginPath(); g.arc(p[0] * SW * S, p[1] * H * S, r * S, 0, TAU); g.strokeStyle = k; g.lineWidth = w * S; g.stroke(); };
+    rect(x, y0, 5, y1 - y0, 'rgba(10,14,26,.6)'); rect(x, Y(d.open), 5, Y(d.floor) - Y(d.open), '#f4d050'); rect(x, Y(d.floor), 5, y1 - Y(d.floor), '#d84a34'); rect(x - 4, Y(d.alt) - 1, 13, 3, '#ffffff'); text(Math.round(d.alt * 2 / 10) * 10, x + 8, y1 + 6, '#ffffff', 1, 'right', '#c4c9ce');
+    if (d.st !== 'dive' || !d.aim) return; const col = d.on ? '#a8f6dc' : '#ffb060', r = clamp(d.rim * SW, 7, 90); ringAt(d.gun, r, d.on ? 'rgba(168,246,220,.95)' : 'rgba(255,120,60,.9)', 1.2);
+    for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + d.gf * 0.02, c = Math.cos(a), s = Math.sin(a), q = r + 3; rect(d.gun[0] * SW + c * q - 1, d.gun[1] * H + s * q - 1, 2, 2, col); }
+    const X = d.aim[0] * SW, Z = d.aim[1] * H; for (const [a, b, w, h] of [[-9, -0.5, 6, 1], [3, -0.5, 6, 1], [-0.5, -9, 1, 6], [-0.5, 3, 1, 6]]) rect(X + a, Z + b, w, h, col);
+    if (d.now) { { const y = H * 0.24 + (beat ? 3 : 0), X = SW / 2; for (const [o, c] of [[1.5, '#0a0e1a'], [0, beat ? '#ffffff' : '#ffb0a0']]) for (const q of [0, 14]) for (let i = 0; i < 9; i++) for (const s of [-1, 1]) rect(X + s * (18 - i * 2) - 2 - o, y + q + i * 1.5 - o, 4 + 2 * o, 4 + 2 * o, c); } /* (two chevrons down, "pull": no words over the action) */ const k = clamp((d.alt - d.floor) / (d.open - d.floor), 0, 1); rect(SW / 2 - 50, H * 0.24 + 38, 100, 4, 'rgba(10,14,26,.6)'); rect(SW / 2 - 50, H * 0.24 + 38, 100 * k, 4, k > 0.53 ? '#ffffff' : k > 0.22 ? '#f4d050' : '#ff5a3a'); }
+  }
+
   /* u: FV3B.ui(); steps: how many of the game's frames went by since the last call; at(x, y): where a point of the game's world is on this canvas (0..1);
      o: { note (a line of the page's own at the bottom) } */
   function draw(u, steps, at, o = {}) {
@@ -235,6 +245,7 @@ export function createHud(stage, touch) {
         if (chain.t < 150) alpha(Math.min(ease(chain.t / 10), (150 - chain.t) / 20), () => textO('x' + c.n, SW / 2, safeT + (u.boss ? 56 : 42), u.gf % 16 < 8 ? '#fff0a0' : '#ffffff', 2, 'center', '#f8a83a')); }
       if (u.resumeT > 0) ready(u);
     }
+    if (o.dive && u.state === 'play' && !u.cont) dive(o.dive);
     if (o.note) text(o.note, SW / 2, H - safeB - 10, '#a8f6dc', 1, 'center', '#4ccfae');
     if (u.fade > 0) { g.fillStyle = `rgba(10,8,16,${u.fade})`; g.fillRect(0, 0, cv.width, cv.height); }
   }
