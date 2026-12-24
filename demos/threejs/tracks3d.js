@@ -28,5 +28,6 @@ export function createTracks(c) {
     for (const [k, n] of [['position', 12], ['color', 16]]) { const A = G.attributes[k]; A.clearUpdateRanges(); A.addUpdateRange(lo * n, (hi - lo + 1) * n); A.needsUpdate = true; } G.setDrawRange(0, Math.min(at, N) * 6); lo = Infinity; hi = -1;
   }
   function reset() { last.clear(); at = 0; lo = Infinity; hi = -1; if (m) m.geometry.setDrawRange(0, 0); }
-  return { roll, frame, reset, get laid() { return at; } };
+  function warm() { if (!m) build(); return [m]; } /* (as in landing3d.js) */
+  return { roll, frame, reset, warm, get laid() { return at; } };
 }

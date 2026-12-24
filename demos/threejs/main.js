@@ -1262,7 +1262,7 @@ function troopsFrame() {
 let ally3 = null, tracer3 = null; const allyY = new Map(), dustCol2 = f => [0.8, 0.7, 0.5, 0.55 * (1 - f)];
 function warFrame() {
   const w1 = B.war(), l1 = B.landing(), w = l1 ? { men: w1 ? [...w1.men, ...l1.men] : l1.men, shots: w1 ? [...w1.shots, ...l1.shots] : l1.shots } : w1; if (!w && !ally3) return;
-  if (!ally3) { ally3 = troopBuild('allied'); tracer3 = new THREE.InstancedMesh(tracerGeo(), new THREE.MeshBasicMaterial({ vertexColors: true }), 24); tracer3.frustumCulled = false; tracer3.count = 0; }
+  allyKit();
   if (ally3.grp.parent !== playRoot) playRoot.add(ally3.grp, tracer3);
   troopClear(ally3); tracer3.count = 0; const gf = info.gf;
   if (w) {
@@ -1958,6 +1958,7 @@ const WARM = [
   [tankKitFor, K => tankBuild(K).grp, ['tank', 'htank', 'drillG', 'drillS', 'buechseD', 'buechseN']], [trainKitFor, K => trainBuild(K).grp, ['loco', 'locoD', 'boxcar', 'ammocar', 'flatcar', 'tankcar']],
   [boatKitFor, K => boatBuild(K).grp, Object.keys(BOAT)], [defKitFor, K => defBuild(K).grp, DEF_KEYS], [rvKitFor, K => rvBuild(K).grp, Object.keys(RVS)], [smallKitFor, K => smallBuild(K).grp, Object.keys(SMALL)], [() => 1, () => talonBuild().grp, ['talon']], [() => 1, () => { const T = troopBuild(); troopPut(T, { x: 0, y: 0, z: 0 }); troopPut(T, { x: 0, y: 0, z: 0, mg: true }); troopSend(T); return T.grp; }, ['troop']]];
 const puffMat = new THREE.SpriteMaterial({ map: cloudTex, transparent: true, depthWrite: false, fog: false }); /* (kept: a shader goes with the last material that uses it) */
+function allyKit() { if (!ally3) { ally3 = troopBuild('allied'); tracer3 = new THREE.InstancedMesh(tracerGeo(), new THREE.MeshBasicMaterial({ vertexColors: true }), 24); tracer3.frustumCulled = false; tracer3.count = 0; } return tracer3; }
 function warmUp() {
   const g = new THREE.Group(), mats = new Set([...Object.values(M), ...stackMats, cardMat, bossHit, trainHit, propMat, scorchMat, oilMat, stubMat, gunMat, lensMat, lensOff, burntMat, lampMat, novaMat, blinkMat, ...wreckMats, pedMat]);
   for (const [kit, build, keys] of WARM) for (const k of keys) { const K = kit(k); if (!K) continue; g.add(build(K)); for (const v of Object.values(K)) if (v && v.isMaterial) mats.add(v); }
@@ -1967,6 +1968,10 @@ function warmUp() {
   const woods = [gunMat, stackMats[0], null].map(next => {
     const w = new THREE.InstancedMesh(one, M.tree, 1); w.setMatrixAt(0, new THREE.Matrix4()); w.setColorAt(0, new THREE.Color(1, 1, 1)); w.castShadow = w.receiveShadow = true; g.add(w);
     if (next) { const q = new THREE.Mesh(one, next); q.castShadow = true; g.add(q); } return w; });
+  /* stand-ins for what the convoys, their tracks and the Landing will show (instanced where they are) */
+  for (const o of [...tracks.warm(), ...convoy3.warm(), allyKit(), remains.mesh, wreck3.mesh, ...(curLevel === 1 && canyon && canyon.land && canyon.land.coast ? landing.warm() : [])]) {
+    const q = o.isInstancedMesh ? new THREE.InstancedMesh(o.geometry, o.material, 1) : new THREE.Mesh(o.geometry, o.material); if (o.isInstancedMesh) { q.setMatrixAt(0, new THREE.Matrix4()); if (o.instanceColor || o === wreck3.mesh) q.setColorAt(0, new THREE.Color(1, 1, 1)); woods.push(q); } q.castShadow = o.castShadow; q.receiveShadow = o.receiveShadow; g.add(q); }
+  if (curLevel === 1) { const e = B.ship(), o = leviathan(e); leviathanGuns(o, e); playRoot.remove(o.grp); g.add(o.grp, new THREE.Mesh(one, bossHit)); for (const k of ['ally', 'allyD']) { const K = tankKitFor(k); if (K) g.add(tankBuild(K).grp); } }
   if (curLevel === 2) { const o = colossus(B.fortress()); playRoot.remove(o.grp); mats.add(fortBurnt); g.add(o.grp, new THREE.Mesh(one, o.K.mats.hit), new THREE.Mesh(one, fortBurnt)); } /* (its skin takes a moment to paint: not in the middle of the fight) */
   if (curLevel === 3) { const o = hammer(B.hammer()); playRoot.remove(o.grp); g.add(o.grp, new THREE.Mesh(one, o.K.mats.hit), new THREE.Mesh(one, fortBurnt), new THREE.Mesh(one, lensRed)); spotPut(0, new THREE.Vector3(X3(info.cam + 112), 20, -info.scroll + 100), X3(info.cam + 112), -info.scroll + 200, 22, false); }
   if (curLevel === 5) { const e = B.wolf(), o = wolf(e); wolfFrame(o, e); playRoot.remove(o.grp); o.grp.position.set(0, 0, 0); g.add(o.grp, new THREE.Mesh(one, o.trains[0].K.mats.hit), new THREE.Mesh(one, fortBurnt)); }
@@ -1983,7 +1988,7 @@ function warmUp() {
 function onLevel() {
   info = B.info(); curLevel = info.level; lastScroll = info.scroll; opt.level = curLevel || opt.level;
   if (!KH) { KK = B.K(); KH = kindHeights(KK); }
-  sea.wind = 0; sea.rings.length = 0; auto.t = auto.n = 0; auto.wait = 2.5; /* (a level's first moments are slow on any device: they do not count) */
+  sea.wind = 0; sea.rings.length = 0; auto.t = auto.n = auto.slow = auto.good = 0; auto.need = 20; auto.up = false; auto.wait = 2.5; /* (a level's first moments are slow on any device: they do not count) */
   setLook(info.night); view.H = info.H; solveRig(); resetGround(); if (canyon) canyon.start(B.plan()); if (curLevel === 1 || (canyon && canyon.land)) land.reset(); chase.reset(); landing.reset(); tracks.reset(); convoy3.reset(); wreck3.clear();
   rs = 1989 + curLevel * 77;
 }
@@ -2276,14 +2281,15 @@ const menu = createMenu(stage, {
 
 /* ================= the quality: how many pixels are drawn, and what is left out, by what the device can keep up with
    dpr: pixels for each point of the screen, at most; sea: the same for the sea's own picture; aa: samples for smooth edges.
-   On AUTO it starts high and steps down when the frame rate stays under 50 for most of a second. A phone in its low power mode draws 30 frames a second whatever
+   On AUTO it starts high and steps down when the frame rate stays under 50 for a second and a half (under 40: at once). After 20 smooth seconds it tries one step up again; each time
+   that turns out too much it waits twice as long before the next try. A phone in its low power mode draws 30 frames a second whatever
    it is given: when all the steps leave it at just that rate, they are taken back and the quality is left alone (one step alone does not tell: a screen
    shows 60 frames or 30, so a gain can stay unseen until the next) */
 const QUALITY = [{ name: 'HIGH', dpr: 2, sea: 1, aa: 4, bloom: true }, { name: 'MEDIUM', dpr: 1.5, sea: 0.8, aa: 4, bloom: true }, { name: 'MEDIUM-', dpr: 1.25, sea: 0.65, aa: 2, bloom: true }, { name: 'LOW', dpr: 1, sea: 0.5, aa: 0, bloom: false }];
 let quality = 0, Q = QUALITY[0], cpuT = 0;
-const auto = { t: 0, n: 0, wait: 1, from: -1, held: false };
+const auto = { t: 0, n: 0, wait: 1, from: -1, held: false, slow: 0, good: 0, need: 20, up: false };
 function setQuality(k) {
-  quality = clamp(k, 0, QUALITY.length - 1); Q = QUALITY[quality]; Object.assign(auto, { t: 0, n: 0, wait: 1 });
+  quality = clamp(k, 0, QUALITY.length - 1); Q = QUALITY[quality]; Object.assign(auto, { t: 0, n: 0, wait: 1, slow: 0, good: 0 });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, Q.dpr)); composer.setPixelRatio(renderer.getPixelRatio());
   for (const t of [composer.renderTarget1, composer.renderTarget2]) if (t.samples !== Q.aa) { t.samples = Q.aa; t.dispose(); }
   resize();
@@ -2295,7 +2301,10 @@ function autoQuality(dt) {
   auto.t += dt; if (++auto.n < 45) return;
   const ms = auto.t / auto.n * 1000, at30 = ms > 31 && ms < 36; auto.t = auto.n = 0;
   if (ms <= 20 || !at30) auto.from = -1; else if (auto.from < 0) auto.from = quality; /* (from: where it began to draw just 30) */
-  if (ms <= 20) return;
+  if (ms <= 20) {
+    auto.slow = 0; auto.good = ms < 18 ? auto.good + ms * 0.045 : 0; if (quality > 0 && auto.good >= auto.need) { auto.up = true; setQuality(quality - 1); } return; }
+  auto.good = 0; if (ms < 25 && ++auto.slow < 2) return;
+  if (auto.up) { auto.up = false; auto.need = Math.min(160, auto.need * 2); }
   if (quality < QUALITY.length - 1) setQuality(quality + 1);
   else if (auto.from >= 0 && auto.from < quality) { const k = auto.from; auto.from = -1; auto.held = true; setQuality(k); }
 }

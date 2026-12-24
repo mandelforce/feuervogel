@@ -19,5 +19,6 @@ export function createConvoy(c) {
   }
   function event(e) { const X = c.X3(e.x), y = Math.max(c.hAt(e.x, e.wy), 0.3) + 6; for (let k = 0; k < 9; k++) c.smoke.add({ x: X, y, z: e.wy, vx: -Math.cos(e.a) * Math.random() * 1.6, vy: Math.random() * 0.3, vz: -Math.sin(e.a) * Math.random() * 1.6, life: 26 + Math.random() * 20, s0: 2, s1: 9, c: f => [0.75, 0.72, 0.66, 0.55 * (1 - f)], drag: 0.92, air: true }); c.flash(e.x, e.wy, y + 3, 700, 5); }
   function reset() { if (tr) for (const m of [tr, tube, ...rings]) m.visible = false; }
-  return { frame, event, reset, get rings() { return rings; } };
+  function warm() { if (!tr) build(); for (const m of [tr, tube]) m.count = 0; tr.setColorAt(0, C.set(1, 1, 1)); return [tr, tube, rings[0]]; } /* (as in landing3d.js) */
+  return { frame, event, reset, warm, get rings() { return rings; } };
 }

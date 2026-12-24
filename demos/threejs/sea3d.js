@@ -158,5 +158,5 @@ export function createWrecks(c) {
     /* oil burning on the water round a destroyer */
     if (big && t > 60 && t % 3 === 0) { const q = rnd(0, 6.3), r = sqrt(rnd()) * 17; fire.add({ x: p.x + cos(q) * r, y: 0.5, z: p.z + sin(q) * r, vx: 0, vy: rnd(0.05, 0.16), vz: 0, life: rnd(14, 26), s0: rnd(1.5, 3.4), s1: 0.8, c: c.fireCol, drag: 0.95 }); }
   }
-  return { add, step, debris, boil, jet, foam, bits, clear: () => { bits.length = 0; bm.count = 0; c.root.add(bm); } };
+  return { add, step, debris, boil, jet, foam, bits, mesh: bm, clear: () => { bits.length = 0; bm.count = 0; c.root.add(bm); } };
 }
