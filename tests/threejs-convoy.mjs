@@ -26,7 +26,7 @@ async function fly(url) {
   });
   await page.close(); return r;
 }
-const R = await Promise.all([fly('level=2&at=800'), fly('level=3&at=900'), fly('level=1&land=valley&at=3084')]), sum = k => R.reduce((n, r) => n + (r.did[k] || 0), 0);
+const R = await Promise.all([fly('level=2&at=800'), fly('level=3&at=900'), fly('level=1&land=valley&at=2700')]), sum = k => R.reduce((n, r) => n + (r.did[k] || 0), 0);
 check('they drive with room between them', R.every(r => r.near > 4 && r.usual > 16), R.map(r => [r.near, r.usual]));
 check('they do different things: scatter, stop and flee, stop and fire, race, hold', sum('scatter') >= 3 && sum('flee') >= 1 && sum('fight') >= 1 && sum('race') + sum('hold') >= 2, R.map(r => r.did));
 check('their people get out', R.every(r => r.men >= 4), R.map(r => r.men));

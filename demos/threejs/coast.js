@@ -8,7 +8,7 @@ export const FLOOR = 2.2, BEACH = 56, CLIFF = 21;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, Hypot = Math.hypot;
 
 /* the level's stretches: up to the last sea before the shore as they were, then the mainland. Gives back what buildSortie's result has to take over */
-export const MAINLAND = [['open_sea', 13], ['main_shore', 5], ['main_river', 7], ['main_village', 4], ['main_farm', 7], ['main_wood', 5], ['main_farm', 5], ['main_cove', 3], ['open_sea', 5]];
+export const MAINLAND = [['open_sea', 7], ['main_shore', 5], ['main_river', 7], ['main_village', 4], ['main_farm', 7], ['main_wood', 5], ['main_farm', 5], ['main_cove', 3], ['open_sea', 5]];
 export function coastSegs(segs) {
   const i = segs.findIndex(g => g.t === 'beach_fortified'); if (i < 1) return null; const out = segs.slice(0, i - 1).map(g => ({ ...g })); let at = segs[i - 1].start;
   for (const [t, n] of MAINLAND) { out.push(t.startsWith('main_') ? { t, start: at, n, main: true } : { t, start: at, n }); at += n; }

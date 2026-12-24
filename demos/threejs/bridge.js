@@ -51,7 +51,7 @@ splash = function (x, y, size) { B.events.push({ k: 'splash', x, wy: y - world.s
 /* is the ground at (x, wy) water (a plane shot down there splashes, as the game decides it) */
 B.water = (x, wy) => WATER.has(terrainType(Math.floor(x), Math.floor(wy)));
 const realBomb = bomb;
-bomb = function () { const b0 = run.bombs, shots = world.ebul.map(b => [b.x, b.y - world.scroll]), r = realBomb.apply(this, arguments); if (run.bombs < b0 && player) B.events.push({ k: 'nova', x: player.x, wy: player.y - world.scroll, shots }); return r; }; /* (shots: the bullets it wipes out) */
+bomb = function () { const b0 = run.bombs, shots = world.ebul.map(b => [b.x, b.y - world.scroll]); B.inNova = true; let r; try { r = realBomb.apply(this, arguments); } finally { B.inNova = false; } if (run.bombs < b0 && player) B.events.push({ k: 'nova', x: player.x, wy: player.y - world.scroll, shots }); return r; }; /* (shots: the bullets it wipes out) */
 
 /* the run */
 B.keys = keys;
@@ -71,7 +71,7 @@ B.daily = (date, kit) => {
 B.step = () => {
   if (app.state !== 'play' && app.state !== 'over') return app.state;
   if (app.paused) { app.paused = false; app.blurPaused = false; }
-  update(); landGuns(); if (B.auto) { huntTick(); diveTick(); sailTick(); } warTick(); chaseTick(); worksTick(); trafficTick(); landTick(); sideTick(); convoyTick(); acc = -1e15;
+  update(); landGuns(); if (B.auto) { huntTick(); diveTick(); sailTick(); } warTick(); chaseTick(); worksTick(); trafficTick(); landTick(); broadTick(); sideTick(); convoyTick(); acc = -1e15;
   return app.state;
 };
 /* Enter, a click or a tap while the game waits for one: the results, the congratulations, the continue countdown, game over. False: it was not waiting */
@@ -277,7 +277,7 @@ B.drawAtlas = A => {
       try { if (boss) { if (!MODELLED.has(e.kind) || e.kind === 'ship') drawBoss(e); /* (every other modelled boss is a model whole: no art) */ } else if (!RAVENS.has(e.type) && e.type !== 'wing' && !SMALLS.has(e.type)) drawEnemy(e); /* (the Ravens' prototypes, the Shadow Wing and the small flyers are models whole too) */ } catch (err) { if (B.warn.length < 20) B.warn.push(e.type + ': ' + err.message); }
       for (const p of hid) p.off = false;
       A.restore();
-      out.push({ id: e.__fv, type: e.type, rpg: !!e.rpg, x: e.x, y: e.y, wy: e.y - world.scroll, sx, sy, s, boss, ground: !!e.ground, surface: !!e.surface, air: boss ? !!e.air && e.phase !== 'parked' && e.phase !== 'spool' : !e.ground && !e.surface, dying: !!e.dying, hw: e.hw, hh: e.hh, hd, onCv: e.type === 'cgun' ? 'gun' : e.type === 'cparked' || e.type === 'cfighter' ? 'deck' : null, cvAir: e.type === 'cfighter' ? e.air || 0 : 0, ga: e.ga || 0, cd: e.cd || 0, hit: e.hit || 0, plane: planeOf(e), h: headOf(e), bank: e.bank || 0, k: e.k || 1, crash: e.crash ? (e.ct || 0) : -1, tank: tankOf(e), hunt: e.hunt ? e.hunt.aim : -1, car: carOf(e), up: !!e.up, ang: e.ang || 0, hdT: e.hd || 0, ta: e.ta === undefined ? e.hd || 0 : e.ta, moving: !!e.moving, turDead: !!e.turDead, rv: RVS.has(e.type) ? e.type : null, kind: boss ? e.kind : null, fort: boss && e.kind === 'fortress' ? fortOf(e) : null, rail: boss && e.kind === 'railgun' ? railOf(e) : null, cas: boss && e.kind === 'castle' ? castleOf(e) : null, wolf: boss && e.kind === 'train' ? wolfOf(e) : null, sky: boss && e.kind === 'skyfort' ? skyOf(e) : null, esc: e.escape || 0, raven: RAVENS.has(e.type) ? ravenOf(e) : null, wing: e.type === 'wing' ? wingOf(e) : null, small: SMALLS.has(e.type) ? { h: e.type === 'pod' || e.type === 'flare' ? PI / 2 : e.h, ft: e.ft || 0 } : null, yard: e.type === 'cgate' ? 'gate'  : e.type === 'bldg' && HOUSES.has(e.bk) ? e.bk : null, lit: e.type === 'flare' && !e.dead && e.r > 1 ? [e.r, e.caught > 0] : null, bp: model ? e.parts.filter(p => e.kind !== 'ship' || p.k === 'main' || p.k === 'aa').map(p => ({ k: p.mortar ? 'mortar' : p.k, x: p.box !== undefined ? p.box : p.bx === undefined ? p.ox : p.bx, y: p.boy !== undefined ? p.boy : p.by === undefined ? p.oy : p.by, a: p.ang || 0, dead: !!p.dead, hit: p.hit > 0, off: !!p.off })) : null, core: boss && e.kind === 'ship' ? coreOf(e) : null, side: boss && e.lv ? { sd: e.lv.sd, out: e.lv.out, rec: e.lv.rec, roll: e.lv.roll } : null, K: boss && e.lv ? e.lv.K : 1, men: boss && e.kind === 'ship' && e.crew ? e.crew.map(c => [c.ox, c.oy]) : null, boat: BOATS.has(e.type) ? e.type : null, bh: (e.rv || e.sail) && e.hd !== undefined ? e.hd : PI / 2, dv: e.dive ? { a: e.dive.a, p: e.dive.p, r: e.dive.r, g: e.dive.g } : null, z: planeOf(e) || e.type === 'wing' ? heightOf(e) : 0, evade: e.liftV || 0, tb: e.tb || 0, st: e.st || '', stT: e.stT || 0, mother: !!e.mother, def: defOf(e), gas: e.gas ? e.gas.slice() : null, rc: e.rc ? (Array.isArray(e.rc) ? e.rc.slice() : e.rc) : 0, rot: e.rot || 0, ba: e.ba === undefined ? PI / 2 : e.ba, off: !!(e.off && e.off > 60), empty: !!e.empty, rocket: !!e.rocket });
+      out.push({ id: e.__fv, type: e.type, rpg: !!e.rpg, x: e.x, y: e.y, wy: e.wy !== undefined && Math.abs(e.y - e.wy - Math.floor(world.scroll)) < 0.01 ? e.wy : e.y - world.scroll /* (the game keeps what stands on the ground on whole pixels of the screen; drawn there it would hop against the ground, which glides) */, sx, sy, s, boss, ground: !!e.ground, surface: !!e.surface, air: boss ? !!e.air && e.phase !== 'parked' && e.phase !== 'spool' : !e.ground && !e.surface, dying: !!e.dying, hw: e.hw, hh: e.hh, hd, onCv: e.type === 'cgun' ? 'gun' : e.type === 'cparked' || e.type === 'cfighter' ? 'deck' : null, cvAir: e.type === 'cfighter' ? e.air || 0 : 0, ga: e.ga || 0, cd: e.cd || 0, hit: e.hit || 0, plane: planeOf(e), h: headOf(e), bank: e.bank || 0, k: e.k || 1, crash: e.crash ? (e.ct || 0) : -1, tank: tankOf(e), hunt: e.hunt ? e.hunt.aim : -1, car: carOf(e), up: !!e.up, ang: e.ang || 0, hdT: e.hd || 0, ta: e.ta === undefined ? e.hd || 0 : e.ta, moving: !!e.moving, turDead: !!e.turDead, rv: RVS.has(e.type) ? e.type : null, kind: boss ? e.kind : null, fort: boss && e.kind === 'fortress' ? fortOf(e) : null, rail: boss && e.kind === 'railgun' ? railOf(e) : null, cas: boss && e.kind === 'castle' ? castleOf(e) : null, wolf: boss && e.kind === 'train' ? wolfOf(e) : null, sky: boss && e.kind === 'skyfort' ? skyOf(e) : null, esc: e.escape || 0, raven: RAVENS.has(e.type) ? ravenOf(e) : null, wing: e.type === 'wing' ? wingOf(e) : null, small: SMALLS.has(e.type) ? { h: e.type === 'pod' || e.type === 'flare' ? PI / 2 : e.h, ft: e.ft || 0 } : null, yard: e.type === 'cgate' ? 'gate'  : e.type === 'bldg' && HOUSES.has(e.bk) ? e.bk : null, lit: e.type === 'flare' && !e.dead && e.r > 1 ? [e.r, e.caught > 0] : null, bp: model ? e.parts.filter(p => e.kind !== 'ship' || p.k === 'main' || p.k === 'aa').map(p => ({ k: p.mortar ? 'mortar' : p.k, x: p.box !== undefined ? p.box : p.bx === undefined ? p.ox : p.bx, y: p.boy !== undefined ? p.boy : p.by === undefined ? p.oy : p.by, a: p.ang || 0, dead: !!p.dead, hit: p.hit > 0, off: !!p.off })) : null, core: boss && e.kind === 'ship' ? coreOf(e) : null, side: boss && e.lv ? { sd: e.lv.sd, out: e.lv.out, rec: e.lv.rec, roll: e.lv.roll } : null, K: boss && e.lv ? e.lv.K : 1, men: boss && e.kind === 'ship' && e.crew ? e.crew.map(c => [c.ox, c.oy]) : null, boat: BOATS.has(e.type) ? e.type : null, bh: (e.rv || e.sail) && e.hd !== undefined ? e.hd : PI / 2, dv: e.dive ? { a: e.dive.a, p: e.dive.p, r: e.dive.r, g: e.dive.g } : null, z: planeOf(e) || e.type === 'wing' ? heightOf(e) : 0, evade: e.liftV || 0, tb: e.tb || 0, st: e.st || '', stT: e.stT || 0, mother: !!e.mother, def: defOf(e), gas: e.gas ? e.gas.slice() : null, rc: e.rc ? (Array.isArray(e.rc) ? e.rc.slice() : e.rc) : 0, rot: e.rot || 0, ba: e.ba === undefined ? PI / 2 : e.ba, off: !!(e.off && e.off > 60), empty: !!e.empty, rocket: !!e.rocket });
     }
   } finally { ctx = keep; W = keepW; }
   return out;
@@ -945,11 +945,12 @@ function laHunt() {
   else if (!more) { if (Math.abs(e.x - W / 2) > 2) { e.mt = 0; e.y = Math.min(e.y, 62); e.x += clamp((W / 2 - e.x) * 0.06, -2, 2); } else laEnd(live); }
 }
 function laEnd(live) { const w = la; w.st = 'after'; w.away = true; w.mark = null; if (live.length) { const n = live.length * LAND.pay.tank, t = live[0]; addScore(n); label(t.x, t.wy + world.scroll - 16, '+' + n); checkExtend(); } }
-/* The Broadside (this page only, before the Landing; drawn by broadside3d.js). The boss of the level, still far out of sight, has the range of the Allies' boats on the open sea. Every shell has its ring where it will strike, and
-   kills in just that ring for the moment its column shoots up; the column then stands a while and stops bullets. Two kinds: a salvo in rows that walk over the sea towards the ship, each with one wide gap, never far from the
-   last one's; and a salvo that follows the ship, stops, and strikes there: lured over the enemy's boats it sinks them. The boats swerve as well as they can. Who comes through is first at the beach. */
-const BROAD = { from: 495, end: 172, slow: 0.5, r: 18, lead: 88, step: 32, gap: 46, space: 46, follow: 44, lock: 50, kill: 11, stand: 76, dmg: 60, pay: { ship: 400, all: 5000, lure: 500 },
-  plan: [[70, 'rows', 3, 0], [330, 'pt', 3], [400, 'hunt'], [500, 'hunt'], [640, 'rows', 4, 0], [880, 'dd'], [940, 'hunt'], [1030, 'hunt'], [1120, 'hunt'], [1260, 'rows', 5, 0.32]], over: 1590 };
+/* The Broadside (this page only; drawn by broadside3d.js), on the last stretch before the boss: the Leviathan, still out of sight at sea, has the player's range. Every shell has its ring where it will strike, and kills in just that
+   ring for the moment its column shoots up; on the sea the column then stands a while and stops bullets, on land a crater stays. Two kinds: a salvo in rows that walk towards the ship, each with one wide gap, never far from the
+   last one's; and a salvo that follows the ship, stops, and strikes there: lured over the enemy's guns and vehicles it wrecks them. ahead: how far before the boss it starts, and the last place it still may */
+const BROAD = { ahead: 330, late: 250, slow: 0.5, r: 18, lead: 88, step: 32, gap: 46, space: 46, follow: 44, lock: 50, kill: 11, stand: 76, dmg: 60, pay: { all: 3000, lure: 500 },
+  plan: [[70, 'rows', 3, 0], [310, 'hunt'], [410, 'hunt'], [550, 'rows', 4, 0], [790, 'hunt'], [880, 'hunt'], [970, 'hunt'], [1110, 'rows', 5, 0.32]], over: 1430 };
+let br = null; const bossScroll = () => run.sortie.bossAt * CH;
 function brRows(q, n, slope) {
   const sc = world.scroll, s = Math.random() < 0.5 ? 1 : -1; let g = clamp((player ? player.x : W / 2) + s * rnd(25, 60), 74, W - 74);
   for (let k = 0; k < n; k++) { const y = 372 - (n - 1 - k) * 66, off = k % 2 ? BROAD.space / 2 : 0; q.gaps.push({ x: g, wy: y - sc });
@@ -957,54 +958,48 @@ function brRows(q, n, slope) {
     g = clamp(g + (g < 130 ? 1 : g > W - 130 ? -1 : Math.random() < 0.5 ? 1 : -1) * rnd(38, 62), 74, W - 74); }
 }
 function brFire(q, x) { B.events.push({ k: 'Qfire', x: x === undefined ? W / 2 + rnd(-70, 70) : x }); sfx('cannon'); sfx('bigboom'); feel.shake = Math.max(feel.shake, 5); haptic('big'); if (!muted && actx) tone(1250, 1.3, 'sine', 0.018, 420); q.salvos++; }
-function brEnemy(type, x) { const wy = -34 - world.scroll, m = 1 + 0.2 * (run.loop || 0); world.enemies.push(type === 'destroyer' ? G('destroyer', x, wy - 10, { hp: 50 * m, maxhp: 50 * m, ta: PI / 2, tb: PI / 2, cdA: 80, cdB: 130, v: 0.42 }) : G('pt', x, wy, { ta: PI / 2, cd: rnd(70, 110) | 0, v: rnd(0.62, 0.78), dx: 0 })); }
-function brStart() {
-  const w = la, sc = world.scroll; w.st = 'broad'; w.t = 0; w.bs = { t: 0, at: 0, marks: [], cols: [], gaps: [], salvos: 0, lured: 0, stopped: 0, fleet: 8 }; world.scrollTarget = SCROLL * BROAD.slow; showMsg('UNDER FIRE', 'THE LEVIATHAN HAS OUR RANGE', 170);
-  [[70, 372], [128, 340], [186, 392], [262, 392], [320, 340], [378, 372]].forEach(([x, y], i) => w.boats.push({ id: 'lc' + (++laN), x, tx: x, hx: x, hy: y, wy: H + 40 + i * 9 - sc, big: false, k: 'sail', t: 0, h: 0, v: LAND.boat, load: 6, quick: i % 3 === 1 ? 0.2 : 0.5 }));
-  [[156, 300], [292, 300]].forEach(([x, y], i) => w.boats.push({ id: 'lc' + (++laN), x, tx: x, hx: x, hy: y + 60, wy: H + 90 + i * 20 - sc, big: 2, k: 'sail', t: 0, h: 0, v: 1.15, load: 2, quick: 0.26 }));
-}
-function brSail() { /* the boats keep their place under the ship, and swerve out of a ring that is over them */
-  const w = la, sc = world.scroll, q = w.bs; for (const b of w.boats) { b.t++; if (b.k !== 'sail') continue; const y = b.wy + sc, half = b.big ? 26 : 13; let near = null, d = 99; if (q) for (const m of q.marks) { if (m.t < 0 || (m.free && m.t < BROAD.follow)) continue; const dx = b.x - m.x; if (Math.abs(m.wy - b.wy) < m.r + half && Math.abs(dx) < m.r + 12 && Math.abs(dx) < d) { d = Math.abs(dx); near = m; } }
-    const vx = near ? (b.x < 24 ? 1 : b.x > W - 24 ? -1 : b.x >= near.x ? 1 : -1) * b.quick : clamp((b.hx - b.x) * 0.01, -0.22, 0.22); b.vx = (b.vx || 0) + clamp(vx - (b.vx || 0), -0.03, 0.03); b.x += b.vx; b.wy += -world.scrollV + clamp((b.hy + 5 * Math.sin(gf * 0.013 + b.hx) - y) * 0.02, -0.9, 0.3); b.h += clamp(-b.vx * 0.7 + Math.sin(gf * 0.022 + b.hx) * 0.04 - b.h, -0.02, 0.02); }
-  w.boats = w.boats.filter(b => b.wy + sc < H + 420 && !(b.k === 'sunk' && b.t > 260));
-}
+function brStart() { br.st = 'broad'; world.scrollTarget = SCROLL * BROAD.slow; showMsg('UNDER FIRE', 'THE LEVIATHAN HAS OUR RANGE', 170); }
 function brHit(m) {
-  const w = la, q = w.bs, sc = world.scroll; heavyHit(q.cols, m);
-  for (const b of w.boats) if (b.k === 'sail') { const y = b.wy - m.wy, half = b.big ? 26 : 9; if (Math.abs(b.x - m.x) < m.r + (b.big ? 5 : 1) && Math.abs(y) < m.r + half - 4) laSink(b); }
-  for (const e of world.enemies) if (!e.dead && !e.dying && e.type !== 'boss' && e.type !== 'wing' && Math.abs(e.x - m.x) < m.r + Math.min(e.hw || 6, 14) - 2 && Math.abs(e.y - (m.wy + sc)) < m.r + Math.min(e.hh || 6, 36) - 2) { const alive = e.hp > 0; damage(e, BROAD.dmg); if (alive && (e.dead || e.dying || e.hp <= 0) && e.surface | e.type === 'pt' | e.type === 'destroyer') { q.lured++; addScore(BROAD.pay.lure); label(e.x, e.y - 16, 'THEIR OWN SHELLS +' + BROAD.pay.lure); } }
+  const q = br, sc = world.scroll; heavyHit(q.cols, m);
+  for (const e of world.enemies) if (!e.dead && !e.dying && e.type !== 'boss' && e.type !== 'wing' && Math.abs(e.x - m.x) < m.r + Math.min(e.hw || 6, 14) - 2 && Math.abs(e.y - (m.wy + sc)) < m.r + Math.min(e.hh || 6, 36) - 2) { const alive = e.hp > 0; damage(e, BROAD.dmg); if (alive && (e.dead || e.dying || e.hp <= 0) && e.score !== 0 && (e.ground || e.surface)) { q.lured++; addScore(BROAD.pay.lure); label(e.x, e.y - 16, 'THEIR OWN SHELLS +' + BROAD.pay.lure); } }
 }
 function brTick() {
-  const w = la, q = w.bs, sc = world.scroll, p = player, live = p && !p.dead; q.t++;
+  const q = br, sc = world.scroll, p = player, live = p && !p.dead; q.t++; world.waveCd = Math.max(world.waveCd, 60); /* (one thing at a time) */
   while (q.at < BROAD.plan.length && q.t >= BROAD.plan[q.at][0]) { const [, k, n, s] = BROAD.plan[q.at++]; if (k === 'rows') { brFire(q); brRows(q, n, s); } else if (k === 'hunt') { brFire(q, live ? p.x : W / 2); const id = q.salvos; [[0, 0], [-34, -26], [34, -26], [-34, 26], [34, 26]].forEach(([ox, oy], i) => q.marks.push({ x: (live ? p.x : W / 2) + ox, wy: (live ? p.y : H * 0.7) + oy - sc, ox, oy, t: 0, n: BROAD.follow + BROAD.lock + i * 2, r: BROAD.r, free: id, big: i < 2 })); }
-    else if (k === 'pt') { for (let i = 0; i < n; i++) brEnemy('pt', W * (i + 0.8) / (n + 0.6)); } else { brEnemy('destroyer', W / 2 + (Math.random() < 0.5 ? -80 : 80)); brEnemy('pt', 70); brEnemy('pt', W - 70); } }
+  }
   for (const m of q.marks) { m.t++; if (m.free && m.t < BROAD.follow && live) { const ease = m.t < BROAD.follow - 12 ? 0.16 : 0.07; m.x += (p.x + m.ox - m.x) * ease; m.wy += (p.y + m.oy - sc - m.wy) * ease; } if (m.free && m.t === BROAD.follow && !m.ox && !muted && actx) tone(620, 0.07, 'square', 0.03, 620); if (m.t >= m.n) { m.done = true; brHit(m); } }
   q.marks = q.marks.filter(m => !m.done);
   for (const o of q.cols) { o.t++; const y = o.wy + sc; if (o.t <= BROAD.kill && live && Math.hypot(p.x - o.x, p.y - y) < o.r) hitShip('broadside');
     if (!o.land && o.t < BROAD.stand - 14) for (const s of world.ebul) if (s.kind !== 'zone' && s.kind !== 'mortar' && !s.stopped && Math.hypot(s.x - o.x, s.y - y) < o.r) { s.stopped = true; q.stopped++; } }
-  world.ebul = world.ebul.filter(s => !s.stopped); q.cols = q.cols.filter(o => o.t < BROAD.stand); brSail();
-  if (q.t >= BROAD.over || w.guns[0].wy + sc > -BROAD.end) { const n = w.boats.filter(b => b.k === 'sail').length, all = n === q.fleet, pay = n * BROAD.pay.ship + (all ? BROAD.pay.all : 0); w.st = 'pass'; w.t = 0; q.marks.length = 0; world.scrollTarget = SCROLL; if (n) { addScore(pay); checkExtend(); } showMsg(all ? 'NOT ONE BOAT LOST' : n ? n + ' OF ' + q.fleet + ' BOATS ARE THROUGH' : 'THE FIRST WAVE IS LOST', n ? '+' + pay : 'MORE ARE COMING', 150); }
+  world.ebul = world.ebul.filter(s => !s.stopped); q.cols = q.cols.filter(o => o.t < BROAD.stand);
+  if (q.t >= BROAD.over || world.bossSpawned) { q.st = 'pass'; q.marks.length = 0; world.scrollTarget = SCROLL; addScore(BROAD.pay.all); checkExtend(); showMsg('THROUGH THE BARRAGE', '+' + BROAD.pay.all, 130); }
 }
-function brRun() { /* on to the beach: who came through goes in ahead of the first wave */
-  const D = la.D, m = D.shore.mx, L = la.boats.filter(b => b.k === 'sail'); L.forEach((b, i) => { b.k = 'go'; b.t = 0; b.tx = clamp(Math.round(m + (b.hx - W / 2) * 0.62), 14, W - 14); b.to = lyOf(D.shore.sY[b.tx]) + 7; }); la.bs = null;
+function broadTick() {
+  const S = run.sortie, D = S && S.plan && S.plan.land3; if (!S || !S.coast || !D || !D.coast || S.planFor !== world.stageBaseP || S.bossAt == null) { br = null; return; } if (br && br.run !== run) br = null;
+  if (!br) br = { run, st: 'wait', t: 0, at: 0, marks: [], cols: [], gaps: [], salvos: 0, lured: 0, stopped: 0 }; if (app.state !== 'play' || app.results || app.congrats || app.cont > 0 || app.resumeT > 0) return;
+  const left = bossScroll() - world.scroll; if (br.st === 'wait') { if (left < BROAD.ahead && left > BROAD.late && !world.bossSpawned) brStart(); return; }
+  if (br.st === 'broad') brTick(); else if (br.cols.length) { for (const o of br.cols) o.t++; br.cols = br.cols.filter(o => o.t < BROAD.stand); }
 }
 /* the fight with the Iron Leviathan (this page's; the 2D game's own shipRam only keeps its last salvo over a beaten player). Three runs, each lower than the last, the player always flying up the screen:
      high     the whole ship, bow on; after LEV.first frames it comes about and fires its broadside (SIDE)
      across   half as big again, across the player's way, with the other side's guns out; then the player breaks through over it
-     deck     two and a half times as big, flown along from the stern to the bow; its core lies open. Flown past, it comes back once more, until it is beaten
+     low      two and a half times as big, the view leaning forward to the horizon, the camera fixed on the ship. Passes, one after another: from the bow, from the stern (deck), at its side with the guns there out (side). Flown past
+              it, the player's plane turns by itself (turn: the sea and the ship swing round it) and comes in from the next side that still has guns. Only when every gun is gone does the core lie open, for the last pass
    Between them the ship drops astern, the sea is empty for a few seconds (gap), then the horn and an arrow (warn) say that it is there again. e.lv keeps it all: K its size; every gun's place and hit area grow with it.
    More of it can be shot off here: the guns in its sides while they are out, and in the deck run its tower and funnels, which stand in the way of ship and shots. */
-const LEV = { first: 600, K: [1, 1, 1.5, 2.5], gap: 230, again: 200, haze: 760, warn: 95, rush: 3, across: { y: 122, in: 210, out: [120, 190], volleys: [225, 330, 435, 540], end: 640, drift: 130 }, deck: { v: 1.35, slow: 0.8, from: 430, to: 400 },
-  hp: { side: 13, funnel: 34, tower: 62 }, pay: { side: 500, funnel: 1000, tower: 3000 }, tower: { y: 0, w: 6.4, h: 5.8 }, funnels: [[-15.9, 5.4, 7]],
+const LEV = { first: 600, K: [1, 1, 1.5, 2.5], gap: 230, again: 200, haze: 760, warn: 95, rush: 3, turn: 160, away: 900, /* (how far the ship is ahead when the plane has turned) */ from: { bow: 0, stern: PI, port: PI / 2, starboard: -PI / 2 }, passK: { bow: 2.5, stern: 2.5, port: 1.9, starboard: 1.9 }, side: { y: 185, wide: 1.6, out: [50, 105], volleys: [125, 215, 305, 395], end: 470, pad: 28, to: 170 }, half: 88, hard: 1.6, /* (so close, shots do more) */
+  across: { y: 122, in: 210, out: [120, 190], volleys: [225, 330, 435, 540], end: 640, drift: 130 }, deck: { v: 1.5, slow: 0.8, fast: 4.5, to: 400 },
+  hp: { side: 24, funnel: 34, tower: 62 }, pay: { side: 500, funnel: 1000, tower: 3000 }, tower: { y: 0, w: 6.4, h: 5.8 }, funnels: [[-15.9, 5.4, 7]],
   /* what no gun can fire through: [x, z, half width, half length], in the hull's own units: the houses amidships; for the outer turrets the inner ones too */
   solid: [0, 0.4, 12, 35.4], inner: [[0, 52, 7, 7], [0, -60, 7, 7]], train: 2.3 };
 const SIDE = { ang: 1.2, z: [-86, -66, -46, -26, -6, 14, 34, 54], out: [270, 330], volleys: [372, 452], ripple: 4, shut: [500, 545], end: 550, muzzle: 19, r: 11, lead: 46, near: 298, far: 384, shore: 322 };
 const sb = { marks: [], cols: [], wet: 0, dry: 0, fired: 0 }; let shoreY = null;
 const levK = e => e.lv ? e.lv.K : 1, levAt = (e, lx, ly) => { const c = Math.cos(e.hd), s = Math.sin(e.hd), K = levK(e); return [e.x + (lx * c - ly * s) * K, e.y + (lx * s + ly * c) * K]; };
-{ const real = placeTankParts; placeTankParts = function (e) { real.apply(this, arguments); if (e.kind !== 'ship' || !e.lv) return; const K = levK(e); BOSS.ship.hull = [0, 0, 34 * K, 114 * K]; for (const p of e.parts) { p.ox *= K; p.oy *= K; if (p.hw0 === undefined) { p.hw0 = p.hw; p.hh0 = p.hh; } const across = (p.k === 'side' || p.k === 'tower' || p.k === 'funnel') && Math.abs(Math.sin(e.hd)) > 0.7; p.hw = (across ? p.hh0 : p.hw0) * K; p.hh = (across ? p.hw0 : p.hh0) * K; if (e.lv.run === 3 && window.fvPart) { const q = window.fvPart(e, p); if (q) { p.ox = q[0] - e.x; p.oy = q[1] - e.y; p.hw = p.hw0 * q[2]; p.hh = p.hh0 * q[3]; } } levAim(e, p); } levStop(e); /* (here, not in the fight's own tick: that one rests while the ship sails off) */ }; }
+{ const real = placeTankParts; placeTankParts = function (e) { real.apply(this, arguments); if (e.kind !== 'ship' || !e.lv) return; const K = levK(e); BOSS.ship.hull = [0, 0, 34 * K, 114 * K]; for (const p of e.parts) { p.ox *= K; p.oy *= K; if (p.hw0 === undefined) { p.hw0 = p.hw; p.hh0 = p.hh; } const across = (p.k === 'side' || p.k === 'tower' || p.k === 'funnel') && Math.abs(Math.sin(e.hd)) > 0.7; p.hw = (across ? p.hh0 : p.hw0) * K; p.hh = (across ? p.hw0 : p.hh0) * K; if (e.lv.run === 3 && window.fvPart) { const q = window.fvPart(e, p); if (q) { p.ox = q[0] - e.x; p.oy = q[1] - e.y; p.hw = across ? p.hh0 * q[3] : p.hw0 * q[2]; p.hh = across ? p.hw0 * q[2] : p.hh0 * q[3]; if (e.lv.st === 'side' && p.k === 'side') p.hw *= LEV.side.wide; } } levAim(e, p); } levStop(e); /* (here, not in the fight's own tick: that one rests while the ship sails off) */ }; }
 { const real = hullOver; hullOver = function (b, x, y, r) { const K = levK(b); return K === 1 ? real.apply(this, arguments) : real.call(this, b, b.x + (x - b.x) / K, b.y + (y - b.y) / K, r / K); }; }
 function levStart(e) {
   const m = e.parts.find(p => p.k === 'core').maxhp / 170, add = (k, ox, oy, hw, hh, o) => e.parts.push(Object.assign({ k, ox, oy, bx: ox, by: oy, hw, hh, hp: LEV.hp[k] * m, maxhp: LEV.hp[k] * m, ang: PI / 2, cd: 1e9, hit: 0, dead: false, off: true }, o));
-  e.lv = { st: 'high', run: 1, lap: 0, t: 0, K: 1, low: 1, v: 0, sd: 0, out: 0, rec: SIDE.z.map(() => 0), roll: 0, rw: 0, warn: null, laid: 0 };
+  e.lv = { st: 'high', run: 1, lap: 0, t: 0, K: 1, low: 1, v: 0, sd: 0, out: 0, rec: SIDE.z.map(() => 0), roll: 0, rw: 0, warn: null, laid: 0, from: 'bow', yaw: 0, bank: 0, gone: false };
   LEV.funnels.forEach(([y, w, h], i) => add('funnel', 0, y, w, h, { i })); add('tower', 0, LEV.tower.y, LEV.tower.w, LEV.tower.h, { i: 0 }); for (const s of [-1, 1]) SIDE.z.forEach((z, i) => add('side', s * (shipHalf(z) + 9), z, 8, 6, { i, s }));
 }
 /* the guns' arcs. A big turret turns to 130 degrees from its own end of the ship and no further; and no gun fires while the ship's own houses, or a turret of its own, stand between it and the player: those aft have to wait until one
@@ -1015,17 +1010,37 @@ function levAim(e, p) { if (p.dead || (p.k !== 'main' && p.k !== 'aa')) return; 
 /* nothing flies through the tower or the funnel while they stand: neither the enemy's shots nor the player's */
 function levStop(e) { const S = e.parts.filter(p => (p.k === 'tower' || p.k === 'funnel') && !p.dead).map(p => [e.x + p.ox, e.y + p.oy, p.hw, p.hh]), inside = (x, y, r) => S.some(q => Math.abs(x - q[0]) < q[2] + r && Math.abs(y - q[1]) < q[3] + r), hit = b => inside(b.x, b.y, 1) || inside(b.x + (b.vx || 0), b.y + (b.vy || 0), 1); /* (where it is, and where it will be when the picture is drawn) */ if (!S.length) return;
   for (let i = world.ebul.length - 1; i >= 0; i--) { const b = world.ebul[i]; if (hit(b)) { world.ebul.splice(i, 1); e.lv.stopped = (e.lv.stopped || 0) + 1; if (e.lv.stopped % 3 === 0) smokePuff(b.x, b.y); } }
-  if (e.lv.st !== 'deck') for (let i = world.shots.length - 1; i >= 0; i--) if (hit(world.shots[i])) { world.shots.splice(i, 1); if (gf % 6 === 0) sfx('ping'); } }
-const levOpen = e => !e.lv || e.lv.st === 'deck' || !e.parts.some(p => p.k === 'main' && !p.dead);
+  if (!levLow(e)) for (let i = world.shots.length - 1; i >= 0; i--) if (hit(world.shots[i])) { world.shots.splice(i, 1); if (gf % 6 === 0) sfx('ping'); } }
+const levLow = e => e.lv.st === 'deck' || e.lv.st === 'side', isGun = p => p.k === 'main' || p.k === 'aa' || p.k === 'side', levGunsLeft = e => e.parts.filter(p => isGun(p) && !p.dead);
+const levOpen = e => !e.lv || (levLow(e) && !levGunsLeft(e).length);
+/* from where the next pass comes: round the ship, wherever guns are left; with none left, bow or stern on, to the core */
+function levNext(e) {
+  const G = levGunsLeft(e), O = ['bow', 'stern', 'port', 'starboard'], L = e.lv; if (!G.length) return L.from === 'bow' ? 'stern' : 'bow'; const has = { bow: G.some(p => p.k === 'aa' || (p.k === 'main' && p.by > 0)), stern: G.some(p => p.k === 'aa' || (p.k === 'main' && p.by < 0)), port: G.some(p => p.k === 'side' && p.s > 0), starboard: G.some(p => p.k === 'side' && p.s < 0) };
+  for (let i = 1; i <= 4; i++) { const k = O[(O.indexOf(L.from) + i) % 4]; if (has[k]) return k; } return 'bow';
+}
+/* the plane turns, by itself: ship and sea swing round it (main.js turns the sea by L.yaw), until the ship lies ahead again, the wanted side towards the player */
+function levTurn(e) {
+  const L = e.lv, t = L.t, n = LEV.turn, p = player, cx = W / 2, cy = 350; world.waveCd = Math.max(world.waveCd, 60);
+  if (t === 1) { e.far = 2000; /* (the game takes away what is far beside the screen) */ const to = levNext(e), way = s => { let a = ((e.hd - LEV.from[to]) * s) % TAU; while (a < PI / 2 - 0.01) a += TAU; return a; }, r = way(1), l = way(-1); L.to = to; L.s = Math.abs(r - l) < 0.01 ? (L.lap % 2 ? 1 : -1) : r < l ? 1 : -1; L.a = Math.min(r, l); L.h0 = e.hd; L.r0 = Math.hypot(e.x - cx, e.y - cy); L.y0 = L.yaw; world.ebul.length = 0; sfx('horn'); }
+  const u0 = t / n, u = u0 * u0 * (3 - 2 * u0), b = L.s * PI * u, R = L.r0 + (LEV.away - L.r0) * u; e.hd = L.h0 - L.s * L.a * u; L.yaw = L.y0 + L.s * L.a * u; L.bank = L.s * Math.sin(PI * u0); e.x = cx + R * Math.sin(b); e.y = cy + R * Math.cos(b); world.scrollTarget = 1.7;
+  if (u >= 0.5) { L.from = L.to; L.K = LEV.passK[L.to]; } if (p && !p.dead) { p.x += (cx - p.x) * 0.04; p.y += (cy - p.y) * 0.03; p.bank = L.bank; }
+  if (t === Math.round(n * 0.6)) { const none = !levGunsLeft(e).length; haptic('warn'); showMsg(none ? 'ALL ITS GUNS ARE SILENT' : { bow: 'BOW ON', stern: 'FROM ASTERN', port: 'AT ITS PORT SIDE', starboard: 'AT ITS STARBOARD SIDE' }[L.to], none ? 'THE CORE IS OPEN' : L.to === 'bow' || L.to === 'stern' ? 'SILENCE THE TURRETS' : 'SILENCE THE SIDE GUNS', 120); }
+  if (t >= n) { e.hd = LEV.from[L.to]; L.yaw = L.y0 + L.s * L.a; L.bank = 0; e.x = cx; L.v = LEV.deck.fast; L.gone = false; if (L.lap % 2 === 0) world.enemies.push(E('pod', { x: W / 2 + rnd(-50, 50), y: -16, bossPod: true })); levGo(e, L.to === 'bow' || L.to === 'stern' ? 'deck' : 'side'); }
+  placeTankParts(e); levGuns(e);
+}
+/* while the player is low over the ship the camera keeps to its middle line: a ship so near and so far below would slide about under a camera that moves; and the player stays where it sees */
+let camLock = 0;
+{ const real = vfCam; vfCam = function () { const c = real.apply(this, arguments); return camLock > 0 ? Math.round(c + ((VF.W - SW) / 2 - c) * camLock) : c; }; }
+{ const real = vfHold; vfHold = function (q) { real.apply(this, arguments); if (camLock > 0) { const w = (W / 2 - 8) + (LEV.half - W / 2 + 8) * camLock; q.x = clamp(q.x, W / 2 - w, W / 2 + w); } }; }
 /* one gun of the side sd (its place i along the hull) fires; the shell comes down where its ring is */
 function sideGun(e, sd, i, vi) {
-  const L = e.lv, z = SIDE.z[i], gun = e.parts.find(p => p.k === 'side' && p.s === sd && p.i === i), [x, y] = levAt(e, sd * (shipHalf(z) + SIDE.muzzle), z), a = sd > 0 ? e.hd : e.hd + PI; if (gun.dead || (L.run > 1 && vfOffScreen(x))) return false;
+  const L = e.lv, z = SIDE.z[i], gun = e.parts.find(p => p.k === 'side' && p.s === sd && p.i === i), [x, y] = L.run === 3 ? [e.x + gun.ox, e.y + gun.oy + 16] : levAt(e, sd * (shipHalf(z) + SIDE.muzzle), z), a = sd > 0 ? e.hd : e.hd + PI; if (gun.dead || (L.run > 1 && vfOffScreen(x))) return false;
   const m0 = world.ebul.length; eshot(x, y, a, bspeed() * 0.95, 'B'); const b = world.ebul[world.ebul.length - 1]; L.rec[i] = 1; L.rw += sd * 0.0017; sb.fired++; B.events.push({ k: 'Qgun', x, wy: y - world.scroll, a }); feel.shake = Math.max(feel.shake, 4);
   if (world.ebul.length > m0 && b.vy > 0.2) { const goal = SIDE.near + (SIDE.far - SIDE.near) * ((i * 0.618 + vi * 0.31) % 1), n = Math.max(SIDE.lead, Math.round((goal - y) / b.vy)); sb.marks.push({ x: x + b.vx * n, wy: y + b.vy * n - world.scroll - world.scrollV * n, t: SIDE.lead - n, n: SIDE.lead, r: SIDE.r, b, flat: true, big: i % 2 === 0 }); }
   return true;
 }
 function sideVolleys(e, t, V) { let kick = 0; V.forEach((v0, vi) => { const d = t - v0; if (d < 0 || d % SIDE.ripple || d / SIDE.ripple >= SIDE.z.length) return; const n = d / SIDE.ripple; if (sideGun(e, e.lv.sd, vi % 2 ? SIDE.z.length - 1 - n : n, vi)) { kick += 0.9; if (n % 2 === 0) sfx('cannon'); } if (!n) { sfx('gboom'); haptic('big'); } }); return kick; }
-function levGuns(e) { const L = e.lv; L.rec = L.rec.map(v => v * 0.94); for (const p of e.parts) { if (p.k === 'side' && !p.dead) p.off = !(p.s === L.sd && L.out > 0.8); if ((p.k === 'tower' || p.k === 'funnel') && !p.dead) p.off = L.st !== 'deck'; } }
+function levGuns(e) { const L = e.lv; L.rec = L.rec.map(v => v * 0.94); for (const p of e.parts) { if (p.k === 'side' && !p.dead) p.off = !(p.s === L.sd && L.out > 0.8); if ((p.k === 'tower' || p.k === 'funnel') && !p.dead) p.off = !levLow(e); } }
 function levCrush(e) { for (const o of world.enemies) if (!o.dead && o.ground && CRUSHABLE.has(o.type) && hullOver(e, o.x, o.y, Math.min(o.hw, 8))) crushShip(o); }
 { const real = shipRam; shipRam = function (e) {
   const L = e.lv; if (!L || (e.reactRam && !e.ram) || (e.ram && !e.ram.side)) return real.apply(this, arguments);
@@ -1050,28 +1065,34 @@ const levReach = e => e.lv.run === 3 ? LEV.deck.to - 10 : (Math.abs(Math.cos(e.h
   if (e.reactRam) e.reactDone = true;
   if (L.st === 'out') { /* it drops astern: the player flies on over it */
     world.scrollTarget = LEV.rush; L.out = Math.max(0, L.out - 0.03); e.y += world.scrollV + Math.min(0.6, t * 0.01); L.roll *= 0.97;
-    if (e.y - levReach(e) > H + 30) { if (L.run < 3) L.run++; else L.lap++; levGo(e, 'gap'); L.K = LEV.K[L.run]; e.hd = L.run === 2 ? -(L.dir || 1) * PI / 2 : 0; L.sd = 0; L.roll = 0; e.x = W / 2; e.y = -levReach(e) - 40; e.gapN = (e.gapN || 0) + 1; }
+    if (e.y - levReach(e) > H + 30) { L.run++; levGo(e, 'gap'); L.K = LEV.K[L.run]; e.hd = L.run === 2 ? -(L.dir || 1) * PI / 2 : 0; L.sd = 0; L.roll = 0; e.x = W / 2; e.y = -levReach(e) - 40; e.gapN = (e.gapN || 0) + 1; }
     placeTankParts(e); levGuns(e); return false; }
-  if (L.st === 'gap') { const n = L.lap ? LEV.again : LEV.gap; world.scrollTarget = L.run === 2 ? 2 : 1.7; e.y = -levReach(e) - (L.run === 2 ? 10 : 40); if (L.run === 2) e.x = W / 2 + Math.sin(e.hd) * LEV.across.drift / 2; else e.y -= LEV.haze * (1 - t / n) ** 1.5; /* (the view leans forward for the last run: it comes up out of the haze ahead) */ placeTankParts(e);
+  if (L.st === 'gap') { const n = LEV.gap; world.scrollTarget = L.run === 2 ? 2 : 1.7; e.y = -levReach(e) - (L.run === 2 ? 10 : 40); if (L.run === 2) e.x = W / 2 + Math.sin(e.hd) * LEV.across.drift / 2; else e.y -= LEV.haze * (1 - t / n) ** 1.5; /* (the view leans forward for the last run: it comes up out of the haze ahead) */ placeTankParts(e);
     if (t === 1) { if (!muted && actx) { tone(150, 2.4, 'sawtooth', 0.012 * mixF, 330); tone(1400, 2, 'sine', 0.01 * mixF, 380); } }
-    if (t === 24) { if (e.gapN === 2) world.enemies.push(E('pod', { x: W / 2 + rnd(-50, 50), y: -16, bossPod: true })); else if (!L.lap) for (const k of [-1, 0, 1]) world.enemies.push(mkFighter(clamp((player ? player.x : W / 2) + k * 34, 20, W - 20), -14 - Math.abs(k) * 16, PI / 2, 1.5)); }
-    if (t === n - LEV.warn) { sfx('horn'); haptic('warn'); showMsg(L.run === 2 ? 'ACROSS OUR BOW' : L.lap ? 'ONCE MORE' : 'LOW OVER THE DECK', L.run === 2 ? 'BREAK THROUGH ITS FIRE' : 'THE CORE IS OPEN', 110); } L.warn = t >= n - LEV.warn ? { x: W / 2, t: t - n + LEV.warn } : null;
+    if (t === 24) { if (e.gapN === 2) world.enemies.push(E('pod', { x: W / 2 + rnd(-50, 50), y: -16, bossPod: true })); else for (const k of [-1, 0, 1]) world.enemies.push(mkFighter(clamp((player ? player.x : W / 2) + k * 34, 20, W - 20), -14 - Math.abs(k) * 16, PI / 2, 1.5)); }
+    if (t === n - LEV.warn) { sfx('horn'); haptic('warn'); showMsg(L.run === 2 ? 'ACROSS OUR BOW' : 'LOW OVER THE DECK', L.run === 2 ? 'BREAK THROUGH ITS FIRE' : levGunsLeft(e).length ? 'SILENCE THE TURRETS' : 'THE CORE IS OPEN', 110); } L.warn = t >= n - LEV.warn ? { x: W / 2, t: t - n + LEV.warn } : null;
     if (t >= n) { L.warn = null; levGo(e, L.run === 2 ? 'across' : 'deck'); } return false; }
   L.roll += L.rw = L.rw * 0.95 - L.roll * 0.004;
   if (L.st === 'across') { const A = LEV.across, bow = -Math.sin(e.hd), u = clamp(t / A.in, 0, 1), y0 = -levReach(e) - 10; L.sd = Math.sign(e.hd); world.scrollTarget = 0.35;
     e.y = y0 + (A.y - y0) * (1 - (1 - u) ** 2.2) + 3 * Math.sin(t * 0.02) * u; e.x = W / 2 + bow * A.drift * (t / A.end - 0.5); if (t === A.out[0]) sfx('charge'); L.out = clamp((t - A.out[0]) / (A.out[1] - A.out[0]), 0, 1); placeTankParts(e); levGuns(e); sideVolleys(e, t, A.volleys); levCrush(e);
     if (t >= A.end) levGo(e, 'out'); return t > A.in * 0.6; }
-  world.waveCd = Math.max(world.waveCd, 60); /* (one thing at a time, and no plane out of nowhere before the horizon) */ const D = LEV.deck, near = core.oy + e.y; world.scrollTarget = 0.55; L.sd = 0;
-  /* bow on, it comes towards the player and passes below from end to end, slower while the core is in reach */
-  const v = !core.dead && near > 10 && near < 300 ? D.slow : D.v; L.v += (v - L.v) * 0.03; e.y += L.v; if (e.y > H + D.to) { L.lap++; levGo(e, 'gap'); L.v = D.v; }
-  e.x = W / 2 + 10 * Math.sin(t * 0.011); placeTankParts(e); levGuns(e); levCrush(e);
+  world.waveCd = Math.max(world.waveCd, 60); /* (one thing at a time, and no plane out of nowhere before the horizon) */ if (L.st === 'turn') { levTurn(e); return false; }
+  const D = LEV.deck; world.scrollTarget = 0.55; const seen = q => e.y + q.oy, goal = levGunsLeft(e).filter(q => q.k !== 'side').concat(levOpen(e) && !core.dead ? [core] : []);
+  if (L.st === 'deck') { /* it comes towards the player and passes below from end to end: fast until its first guns are near and once the last is behind */
+    L.sd = 0; const ys = goal.map(seen), v = !ys.length || Math.min(...ys) > H + 10 || Math.max(...ys) < 40 ? D.fast : levOpen(e) ? D.slow : D.v; L.v += (v - L.v) * 0.04; e.x = W / 2; e.y += L.v; placeTankParts(e); if (e.y > H + D.to) { L.lap++; levGo(e, 'turn'); return false; } }
+  else { /* at its side: it lies across the way, sails slowly on, and fires in volleys, until these guns are gone or it is let go; then the player flies over it */
+    const A = LEV.side, sd = L.sd = L.from === 'port' ? 1 : -1, G = e.parts.filter(q => q.k === 'side' && q.s === sd), live = G.filter(q => !q.dead); if (t > A.end || !live.length) L.gone = true;
+    const y = G.reduce((a, q) => a + seen(q), 0) / G.length, v = L.gone ? 3 : clamp((A.y - y) * 0.03, -0.5, D.fast); L.v += (v - L.v) * 0.06; e.y += L.v; const sz = window.fvPose ? window.fvPose(L.K).z : L.K; if (live.length) { const z = live.map(q => q.by), lo = Math.min(...z), hi = Math.max(...z), m = (lo + hi) / 2, h = Math.max(0, (hi - lo) / 2 - A.pad); L.fz = m + h * (1 - 2 * clamp((t - A.out[1]) / (A.end - A.out[1] - 60), 0, 1)); } /* (it steams on, so that each gun left comes before the player) */ if (L.fz !== undefined) e.x += clamp((W / 2 + L.fz * sz * sd - e.x) * 0.03, -1.6, 1.6);
+    if (t === A.out[0]) sfx('charge'); L.out = L.gone ? Math.max(0, L.out - 0.02) : clamp((t - A.out[0]) / (A.out[1] - A.out[0]), 0, 1); placeTankParts(e); if (!L.gone) sideVolleys(e, t, A.volleys); if (e.y > H + A.to) { L.lap++; levGo(e, 'turn'); return false; } }
+  levGuns(e); levCrush(e);
   const p = player; if (p && !p.dead) for (const o of e.parts) if ((o.k === 'tower' || o.k === 'funnel') && !o.dead && Math.abs(p.x - e.x - o.ox) < o.hw && Math.abs(p.y - e.y - o.oy) < o.hh) hitShip('tower');
   return true;
 }; }
 Object.assign(BOSS.ship, {
   tick(e, core) { core.armored = !levOpen(e); },
-  /* the core lies under its armour until the big turrets are gone or the deck run has begun; and it is only finished off there */
-  deflect(e, p) { if (p.k !== 'core' || !e.lv || e.lv.st === 'deck' || (levOpen(e) && p.hp > p.maxhp * 0.45)) return false; if (gf % 6 === 0) sfx('ping'); p.hit = 2; return true; },
+  /* the core lies under its armour until every gun is gone. What cannot be reached cannot be hurt, not by a nova either: the guns in the side that is turned away or still behind their ports, the tower from high above */
+  deflect(e, p) { if (!e.lv || (p.k === 'core' ? levOpen(e) : !p.off)) return false; if (p.k === 'core') { if (gf % 6 === 0) sfx('ping'); p.hit = 2; } return true; },
+  damageScale(e, p) { return B.inNova ? (p.k === 'side' ? 0.8 : 1) /* (half of a side gun, never the whole row) */ : e.lv && e.lv.run === 3 && (isGun(p) || p.k === 'core') ? LEV.hard : 1; },
   /* the turrets are still while the broadside is fired; nothing fires from beyond the screen; close above the deck, nothing fires from behind either */
   holdFire(e, py) { return (e.ram && e.ram.side && e.ram.t > SIDE.out[0] - 40) || py < 8 || py > H - 26 || (levK(e) > 1 && player && py > player.y - 20) ? 14 : 0; },
   /* close to: fewer shots, bigger ones, and only once the barrels point at the ship */
@@ -1080,14 +1101,14 @@ Object.assign(BOSS.ship, {
   partLost(e, p) { p.at = gf; const v = LEV.pay[p.k]; if (v) { addScore(v); label(e.x + p.ox, e.y + p.oy, String(v)); checkExtend(); } if (p.k === 'tower' || p.k === 'funnel') { feel.shake = Math.max(feel.shake, 10); sfx('bigboom'); } p.fall = player && player.x > e.x + p.ox ? 1 : -1; },
   dyingDrift(e) { e.y += 0.12; world.scrollTarget = SCROLL * 0.6; if (e.lv) { e.lv.warn = null; e.lv.out = Math.max(0, e.lv.out - 0.02); } },
 });
-{ const real = BOSS.ship.coreFire; BOSS.ship.coreFire = function (e, p, px, py, core, others, sp) { if (!e.lv || e.lv.run < 2 || core.armored) return real.apply(this, arguments); p.cd = Math.round(72 * fireSlow()); e.spin += 0.31; for (let i = 0; i < 9; i++) eshot(px, py, e.spin + i * TAU / 9, sp * 0.72, 'B'); flash(px, py, 5); sfx('cannon'); }; }
+{ const real = BOSS.ship.coreFire; BOSS.ship.coreFire = function (e, p, px, py, core, others, sp) { if (!e.lv || e.lv.run < 2) return real.apply(this, arguments); if (core.armored) { p.cd = 60; return; } p.cd = Math.round(72 * fireSlow()); e.spin += 0.31; for (let i = 0; i < 9; i++) eshot(px, py, e.spin + i * TAU / 9, sp * 0.72, 'B'); flash(px, py, 5); sfx('cannon'); }; }
 /* (what leviathan3d.js draws) */
 B.LEV = LEV; B.lev = () => { const e = world.enemies.find(q => q.type === 'boss' && q.kind === 'ship' && !q.dead), L = e && e.lv; if (!L) return null; const one = p => ({ dead: !!p.dead, at: p.at || 0, fall: p.fall || 1, hp: Math.max(0, p.hp / p.maxhp), hit: p.hit > 0, off: !!p.off, x: e.x + p.ox, y: e.y + p.oy, hw: p.hw, hh: p.hh });
-  return { id: e.__fv, st: L.st, run: L.run, lap: L.lap, t: L.t, K: L.K, low: L.low, warn: L.warn, x: e.x, y: e.y, hd: e.hd || 0, dying: !!e.dying, open: levOpen(e), left: bossLeft(e), tower: one(e.parts.find(p => p.k === 'tower')), funnels: e.parts.filter(p => p.k === 'funnel').map(one), sides: e.parts.filter(p => p.k === 'side').map(p => ({ s: p.s, i: p.i, ...one(p) })), guns: e.parts.filter(p => p.k === 'main' || p.k === 'aa').map(p => ({ k: p.k, ...one(p) })), core: one(e.parts.find(p => p.k === 'core')) }; };
+  return { id: e.__fv, from: L.from, yaw: L.yaw, bank: L.bank, st: L.st, run: L.run, lap: L.lap, t: L.t, K: L.K, low: L.low, warn: L.warn, x: e.x, y: e.y, hd: e.hd || 0, dying: !!e.dying, open: levOpen(e), left: bossLeft(e), tower: one(e.parts.find(p => p.k === 'tower')), funnels: e.parts.filter(p => p.k === 'funnel').map(one), sides: e.parts.filter(p => p.k === 'side').map(p => ({ s: p.s, i: p.i, ...one(p) })), guns: e.parts.filter(p => p.k === 'main' || p.k === 'aa').map(p => ({ k: p.k, ...one(p) })), core: one(e.parts.find(p => p.k === 'core')) }; };
 /* a heavy shell strikes: a column of water, or a crater with the earth it throws up */
 function heavyHit(L, m) { const wet = B.water(m.x, m.wy); L.push({ x: m.x, wy: m.wy, t: 0, r: m.r, hot: [], land: !wet }); B.events.push({ k: wet ? 'Qhit' : 'Qland', x: m.x, wy: m.wy, r: m.r, big: m.big }); if (m.big) { sfx(wet ? 'boom' : 'gboom'); feel.shake = Math.max(feel.shake, wet ? 4 : 6); } return wet; }
 function sideTick() {
-  const p = player, live = p && !p.dead, sc = world.scroll, b = flagship(); if (app.state !== 'play') return; if (!world.bossSpawned) { sb.marks.length = sb.cols.length = 0; shoreY = null; }
+  const p = player, live = p && !p.dead, sc = world.scroll, b = flagship(); { const low = b && b.lv && b.lv.run === 3 && !b.dying ? 1 : 0; camLock = clamp(camLock + clamp(low - camLock, -0.012, 0.012), 0, 1); } if (app.state !== 'play') return; if (!world.bossSpawned) { sb.marks.length = sb.cols.length = 0; shoreY = null; }
   for (const m of sb.marks) { if (!world.ebul.includes(m.b)) { m.done = true; continue; } { const n = m.n - m.t; m.b.vx = (m.x - m.b.x) / n; m.b.vy = (m.wy + sc + world.scrollV * n - m.b.y) / n; } /* (whatever the ground does under it, it comes down in its ring) */ if (++m.t >= m.n) { m.done = true; world.ebul.splice(world.ebul.indexOf(m.b), 1); if (heavyHit(sb.cols, m)) sb.wet++; else sb.dry++; } }
   sb.marks = sb.marks.filter(m => !m.done); for (const o of sb.cols) if (++o.t <= BROAD.kill && live && Math.hypot(p.x - o.x, p.y - o.wy - sc) < o.r) hitShip('broadside'); sb.cols = sb.cols.filter(o => o.t < BROAD.stand);
   /* the coast: the screen stays with the beach behind the player until the first broadside is over */
@@ -1096,16 +1117,14 @@ function sideTick() {
 }
 B.SIDE = SIDE; B.sideGuns = () => sb;
 B.BROAD = BROAD;
-B.broadside = () => la && la.bs && (la.st === 'broad' || la.bs.cols.length) ? { st: la.st, t: la.bs.t, marks: la.bs.marks, cols: la.bs.cols, gaps: la.bs.gaps, kill: BROAD.kill, stand: BROAD.stand, salvos: la.bs.salvos, lured: la.bs.lured, stopped: la.bs.stopped, sail: la.boats.filter(b => b.k === 'sail').length } : null;
+B.broadside = () => br && (br.st === 'broad' || br.cols.length) ? { st: br.st, t: br.t, marks: br.marks, cols: br.cols, gaps: br.gaps, kill: BROAD.kill, stand: BROAD.stand, salvos: br.salvos, lured: br.lured, stopped: br.stopped } : null;
 B.shells = () => B.broadside() || (sb.marks.length || sb.cols.length ? { marks: sb.marks, cols: sb.cols, kill: BROAD.kill, stand: BROAD.stand } : null); /* (what broadside3d.js draws) */
 function landTick() {
   const S = run.sortie, P = S && S.plan, D = P && P.land3; if (!S || !S.coast || !D || !D.coast || S.planFor !== world.stageBaseP || world.bossSpawned) { la = null; return; } if (la && (la.P !== P || la.run !== run)) la = null;
   if (!la) la = { P, D, run, st: 'sea', t: 0, wave: 0, landed: 0, lost: 0, saved: 0, died: 0, hits: 0, gapT: 0, ht: 0, boats: [], men: [], tanks: [], shots: [], mark: null, away: false, guns: D.guns.map((g, i) => ({ i, x: g.x, wy: S.planY0 - g.y, cx: g.cx, cwy: S.planY0 - g.cy, s: g.s, k: 'rest', t: 0, wait: i ? 130 : 40, n: i, a: PI / 2, L: 0, s0: 0, crack: 0, out: null })) };
   if (app.state !== 'play' || app.results || app.congrats || app.cont > 0 || app.resumeT > 0) return;
   const w = la, sc = world.scroll, g0 = w.guns[0].wy + sc; w.t++;
-  if (w.st === 'sea') { if (g0 > -BROAD.from && g0 < -BROAD.from + 120) { brStart(); return; } if (g0 > H * 0.6) { w.st = 'over'; S.wingU = S.wingU === Infinity ? 1e-4 : S.wingU; } else if (g0 > -150) { world.scrollTarget = SCROLL; w.st = 'run'; w.t = 0; laWave(); showMsg('THE LANDING', 'SILENCE THE CLIFF GUNS', 170); } return; } /* (flown in past it: only the Wing) */
-  if (w.st === 'broad') { brTick(); return; }
-  if (w.st === 'pass') { const q = w.bs; for (const o of q.cols) o.t++; q.cols = q.cols.filter(o => o.t < BROAD.stand); brSail(); if (g0 > -150) { world.scrollTarget = SCROLL; brRun(); w.st = 'run'; w.t = 0; laWave(); showMsg('THE LANDING', 'SILENCE THE CLIFF GUNS', 170); } return; }
+  if (w.st === 'sea') { if (g0 > H * 0.6) { w.st = 'over'; S.wingU = S.wingU === Infinity ? 1e-4 : S.wingU; } else if (g0 > -150) { world.scrollTarget = SCROLL; w.st = 'run'; w.t = 0; laWave(); showMsg('THE LANDING', 'SILENCE THE CLIFF GUNS', 170); } return; } /* (flown in past it: only the Wing) */
   if (w.st === 'over') return;
   if (w.st === 'run') { const gy = w.guns[0].wy + sc, slow = laLive() && gy > 58 && w.t < LAND.limit; if (w.t % 300 === 0 && w.wave < LAND.waves && laLive()) laWave(); if (slow) world.scrollTarget = SCROLL * LAND.slow; else if (w.slowed) world.scrollTarget = SCROLL; w.slowed = slow;
     if (!laLive() || gy > H * 0.8) { w.st = 'won'; w.t = 0; if (!laLive()) showMsg('THE BEACH IS OPEN', 'THE TANKS COME ASHORE', 170); world.scrollTarget = SCROLL * 0.45; const n = laLive() ? 2 : w.landed >= 8 ? 4 : 3; laBoat(D.shore.mx - 26, n); laBoat(D.shore.mx + 30, n, 70); } }

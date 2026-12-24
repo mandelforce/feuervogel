@@ -293,10 +293,11 @@ check('one step of the game a frame at 60 a second, on a clock of whole millisec
 check('no model is built in play, and the ground is there in time', sm.models.length === 0 && sm.kit && sm.holes === 0, sm);
 check('the lag recorder reports the frames and the late one', /160 frames|159 frames/.test(sm.text) && /late frames: 1 /.test(sm.text) && /worst frames/.test(sm.text), sm);
 
+/* (a Survival kit is put in, which it still draws: nearly all else is a model by now, and an empty overlay would pass as a clear one) */
 /* the overlay (shots, bullets, pickups, the game's own drawing) must stay clear elsewhere: a full-screen pass of the game drawn into it would cover the 3D picture */
 const ovr = await page.evaluate(() => {
-  const f = window.__fv3, c = document.createElement('canvas'); c.width = 448; c.height = 512; const x = c.getContext('2d', { willReadFrequently: true }), out = { most: 0, any: 0 };
-  for (let i = 0; i < 25; i++) { f.step(20); document.querySelector('iframe').contentWindow.__sf('boom(200, 200, 40)'); f.step(3); x.clearRect(0, 0, 448, 512); f.B.drawOverlay(x, 0, 0); const d = x.getImageData(0, 0, 448, 512).data; let n = 0; for (let k = 3; k < d.length; k += 4) if (d[k] > 8) n++; out.most = Math.max(out.most, n / (448 * 512)); out.any += n; }
+  const f = window.__fv3, sf = document.querySelector('iframe').contentWindow.__sf, c = document.createElement('canvas'); c.width = 448; c.height = 512; const x = c.getContext('2d', { willReadFrequently: true }), out = { most: 0, any: 0 };
+  for (let i = 0; i < 25; i++) { f.step(20); document.querySelector('iframe').contentWindow.__sf('boom(200, 200, 40)'); f.step(3); x.clearRect(0, 0, 448, 512); sf('world.items.push({ kind: "R", x: 60, y: 200, t: 0, vy: 0 }); 0'); f.B.drawOverlay(x, 0, 0); sf('world.items.pop(); 0'); const d = x.getImageData(0, 0, 448, 512).data; let n = 0; for (let k = 3; k < d.length; k += 4) if (d[k] > 8) n++; out.most = Math.max(out.most, n / (448 * 512)); out.any += n; }
   return out;
 });
 check("the overlay leaves the 3D picture clear (no full-screen pass of the game's in it)", ovr.any > 0 && ovr.most < 0.08, ovr);

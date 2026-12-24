@@ -652,7 +652,7 @@ const leanK = () => lean * lean * (3 - 2 * lean), seaY = () => DIVE.sea * leanK(
 function levPose(K) { const k = leanK(); return { x: K * (1 - 0.04 * k), y: lerp(1 + (K - 1) * 0.2, 4, k), z: K * (1 + 0.32 * k), up: seaY() }; }
 /* where a part of it is seen on the plane the ship and all shots fly in, for the rules (bridge.js, placeTankParts): [x, y, how large against its own units]. What is taller than that plane stands in the way where it cuts it */
 function levPart(e, p) {
-  const s = levPose(e.lv.K), x = e.x + p.bx * s.x, y = e.y + p.by * s.z; if (p.k === 'tower' || p.k === 'funnel') return [x, y, s.x, s.z]; if (!bossKit) return null;
+  const s = levPose(e.lv.K), c = Math.cos(e.hd), n = Math.sin(e.hd), lx = p.bx * s.x, ly = p.by * s.z, x = e.x + lx * c - ly * n, y = e.y + lx * n + ly * c; if (p.k === 'tower' || p.k === 'funnel') return [x, y, s.x, s.z]; if (!bossKit) return null;
   const h = s.up + s.y * (p.k === 'core' ? 15.4 : p.k === 'side' ? 6.4 : bossKit.at(p.by)) + (p.k === 'core' || p.k === 'side' ? 0 : 3 * s.x), cy = rig.D * Math.cos(tilt), k = (cy - 1) / (cy + FLY - h), x0 = B.camX(), y0 = view.H - rig.b + rig.D * Math.sin(tilt); return [x0 + (x - x0) * k, y0 + (y - y0) * k, k * s.x, k * s.x];
 }
 function placeCam(tx, twy, D) { camera.position.set(tx, FLY + D * Math.cos(tilt), twy + D * Math.sin(tilt)); camera.lookAt(tx, FLY, twy); camera.updateMatrixWorld(); }
@@ -2143,10 +2143,13 @@ function step() {
 }
 
 /* ================= level 1's sea (water.js): the time, the wind, the rings, and the wakes of the carrier, the boss and the boats (wake.js) */
+/* the sea's pattern, turned about the ship while its plane turns (LEV in bridge.js): the angle so far, and what is added so that the point under the ship stays */
+const swing = { a: 0, x: 0, y: 0 };
+function seaTurn(u) { const w = B.lev && B.lev(); u.uOpen.value = (w && w.run === 3) || lean > 0 ? 1 : 0; const a = w ? w.yaw : 0; if (a !== swing.a) { if (!w || Math.abs(a - swing.a) > 0.5) { swing.x = swing.y = 0; } else { const z = u.uZoom.value, px = z.y + (X3(W / 2) - z.y) / z.x, py = z.z + (350 - info.scroll - z.z) / z.x, d = k => [Math.cos(k) * px - Math.sin(k) * py, Math.sin(k) * px + Math.cos(k) * py], p0 = d(swing.a), p1 = d(a); swing.x += p0[0] - p1[0]; swing.y += p0[1] - p1[1]; } swing.a = a; } u.uRot.value.set(Math.cos(a), Math.sin(a), swing.x, swing.y); }
 function seaFrame() {
-  const u = sea.on.mat.uniforms; u.uZoom.value.set(1 + (nearSea - 1) * 0.8, water.position.x, water.position.z); u.uT.value = info.gf / 60; u.uWind.value = sea.wind * sea.wind * (3 - 2 * sea.wind);
+  const u = sea.on.mat.uniforms; u.uZoom.value.set(1 + (nearSea - 1) * 0.8, water.position.x, water.position.z); seaTurn(u); u.uT.value = info.gf / 60; u.uWind.value = sea.wind * sea.wind * (3 - 2 * sea.wind);
   if (carrier3 && carrier3.grp.visible && carrier3.C) { const C = carrier3.C; wakes.put('carrier', X3(C.x + CVM * C.s), C.wy, 0, -1, 185 * C.s, cvHullW(0) * C.s, 1, info.gf, { steady: 0.15 }); } /* (at sea long before the level starts) */
-  if (boss3 && boss3.e && !boss3.sink) { const e = boss3.e; wakes.put('boss' + e.id, X3(e.x), e.wy, -Math.sin(e.hd), Math.cos(e.hd), boss3.stern.y * boss3.grp.scale.z, boss3.hw * (1 + ((e.K || 1) - 1) * 0.25), 1, info.gf, { tip: 0.2, steady: e.K > 1 ? 0.35 * e.K : 0 }); } /* (its stem points down the screen; in the fight it goes astern, up the screen) */
+  if (boss3 && boss3.e && !boss3.sink) { const e = boss3.e; const w = B.lev && B.lev(); wakes.put('boss' + e.id + (w ? w.from + w.lap : ''), X3(e.x), e.wy, -Math.sin(e.hd), Math.cos(e.hd), boss3.stern.y * boss3.grp.scale.z, boss3.hw * (1 + ((e.K || 1) - 1) * 0.25), w && w.st === 'turn' ? 0 : w && w.from === 'stern' ? 0.3 : 1, info.gf, { tip: 0.2, steady: e.K > 1 ? 0.35 * e.K : 0 }); } /* (its stem points down the screen; in the fight it goes astern, up the screen) */
   for (const o of boats.values()) if (o.e && !o.sink && o.gf === info.gf) { const K = boatKitFor(o.key), s = o.grp.scale.x; wakes.put(o.e.id, o.grp.position.x, o.grp.position.z, Math.cos(o.e.bh), Math.sin(o.e.bh), K.len * s / 2, K.wid * s / 2, o.wet ? 1 : 0, info.gf); }
   landing.wakes((...a) => wakes.put(...a)); wakes.draw(renderer, water.position.x, water.position.z - 20 - 400 * lean, 400, view.H + 260 + 800 * lean, info.gf); /* (leaning forward, one sees further) */ u.uWake.value = wakes.rt.texture; u.uBox.value.copy(wakes.box);
   for (let i = 0; i < RINGS; i++) { const q = sea.rings[i], a = q ? (info.gf - q.gf) / 60 : -1; u.uRip.value[i].set(q ? q.x : 0, q ? q.z : 0, a > 5 ? -1 : a); }
@@ -2156,7 +2159,7 @@ function seaFrame() {
 function draw() {
   const sc = info.scroll, H = view.H;
   view.camX = lerp(view.camX, info.cam + 112, 0.3);
-  placeCam(X3(view.camX), (H - sc) - rig.b, rig.D); novaFrame();
+  placeCam(X3(view.camX), (H - sc) - rig.b, rig.D); { const w = B.lev && B.lev(); if (w && w.bank) { camera.rotateZ(-0.3 * w.bank); camera.updateMatrixWorld(); } } /* (the plane turns by itself between two attacks on the Leviathan: the view banks with it) */ novaFrame();
   const cx = X3(view.camX), cz = -sc + H * 0.45;
   sun.target.position.set(cx, 0, cz); { const k = canyon ? canyon.light(cz, sun, hemi, DAY) : 0, [a, b, d] = canyon ? canyon.sunAt(k) : [-260, 420, -220]; const low = 1 / (1 + (nearSea - 1) * 0.75); sun.position.set(cx + a * low, b, cz + d * low); if (canyon) water.visible = !canyon.gorgeIn(-sc - 160, -sc + H + 60) && !(chase.craters.length && !(canyon.land && canyon.land.coast));  if (canyon && canyon.land) { canyon.uT.value = info.gf / 60; for (const c of chunks.values()) if (c.span) c.span.visible = !B.spanDown(0); } } sun.castShadow = opt.shadows;
   scene.fog.near = rig.D + 120; scene.fog.far = rig.D + 1100;

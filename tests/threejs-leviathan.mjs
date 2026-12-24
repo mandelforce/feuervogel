@@ -3,7 +3,7 @@
    Usage: node tests/threejs-leviathan.mjs [--verbose] */
 import { chromium } from 'playwright';
 const BASE = process.env.STARFALL_URL || 'http://localhost:8000/', browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-async function open(q = '&land=valley&at=4790') {
+async function open(q = '&land=valley&at=4406') {
   const page = await browser.newPage({ viewport: { width: 200, height: 360 } }), errors = []; page.on('pageerror', e => errors.push(e.message));
   await page.goto(BASE + 'demos/threejs/?level=1&god=1&sound=0&quality=low&clouds=0' + q); await page.waitForFunction(() => window.__fv3 && __fv3.info && __fv3.info.state === 'play' && document.getElementById('loading').style.display === 'none', null, { timeout: 90000 });
   await page.evaluate(() => {
@@ -18,8 +18,8 @@ async function runs(q) {
   const { page, errors } = await open(q), o = await page.evaluate(() => {
     const f = __fv3, o = { seen: [], off: 0, behind: 0, blind: 0, shots: 0, low: [], calls: 0, tris: 0, gapShots: 0, jump: 0 }; let was = '', at = 0, i = 0, last = null;
     const ev = f.B.events, push = ev.push; ev.push = function (e) { if (e.k === 'Qgun') { const w = f.B.lev(), y = e.wy + f.info.scroll; o.shots++; if (w.K > 1 && (Math.abs(e.x - f.B.camX()) > sf('SW') / 2 + 6 || y < 0 || y > f.info.H)) o.off++; if (w.st === 'deck' && Math.sin(e.a) < 0) o.behind++; if (w.st === 'gap') o.gapShots++; if (w.st === 'deck') { const p = sf('[player.x, player.y]'), d = Math.atan2(p[1] - y, p[0] - e.x) - e.a; if (Math.hypot(p[1] - y, p[0] - e.x) > 60 && Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) > 0.45) o.blind++; } } return push.apply(this, arguments); };
-    go(4400, 224, 350, (w, n) => { if (!w) return; i = n; const k = w.st + w.run + '/' + w.lap; if (k !== was) { o.seen.push([k, n - at, w.K]); was = k; at = n; } if (n % 40 === 0) { f.draw(); const r = f.renderer.info.render; o.calls = Math.max(o.calls, r.calls); o.tris = Math.max(o.tris, r.triangles); o.low.push([k, +w.low.toFixed(2)]); }
-      if (last && last.st === w.st && w.st !== 'gap') { const j = Math.hypot(w.x - last.x, w.y - last.y); if (j > o.jump) { o.jump = j; o.jumpAt = [k, w.t, last, w.y]; } } last = { st: w.st, x: w.x, y: w.y }; }, w => w.lap === 1 && w.st === 'deck');
+    go(6000, 224, 350, (w, n) => { if (!w) return; i = n; const k = w.st + w.run + '/' + w.lap; if (k !== was) { o.seen.push([k, n - at, w.K]); was = k; at = n; } if (n % 40 === 0) { f.draw(); const r = f.renderer.info.render; o.calls = Math.max(o.calls, r.calls); o.tris = Math.max(o.tris, r.triangles); o.low.push([k, +w.low.toFixed(2)]); }
+      if (last && last.st === w.st && w.st !== 'gap' && w.st !== 'turn') { const j = Math.hypot(w.x - last.x, w.y - last.y); if (j > o.jump) { o.jump = j; o.jumpAt = [k, w.t, last, w.y]; } } last = { st: w.st, x: w.x, y: w.y }; }, w => w.lap === 2 && w.st === 'side' && w.t > 440);
     o.warn = f.B.warn; return o; });
   await page.close(); return { ...o, errors };
 }
@@ -33,10 +33,10 @@ async function damage() {
     go(1500, 224, 350, null, w => w.st === 'deck' && w.tower.y > 190); f.draw(); const w = f.B.lev(); o.deck = [S.guns.filter(g => g.stub.visible).length, w.sides.filter(q => q.dead).length, +S.grp.scale.x.toFixed(2), w.open, S.detail.visible]; o.marks = f.lev3.marks.map(m => m.visible);
     const T = w.tower, m = f.lev3.marks[0]; o.mark = [m.scale.x * 60 / 64 - T.hw - 2, m.scale.z * 60 / 64 - T.hh - 2];
     const at = (dx, dy) => { sf('window.hits = 0; 0'); const q = f.B.lev().tower; for (let k = 0; k < 4; k++) { const p = f.B.lev().tower; sf('world.ebul.length = 0; world.shots.length = 0; player.inv = 0; player.x = ' + (p.x + dx * p.hw) + '; player.y = ' + (p.y + dy * p.hh + 1) + '; 0'); f.step(1); } return sf('window.hits'); };
-    o.tower = [at(0, 0), at(0.8, 0.7), at(1.45, 0), at(0, 1.5)]; kill('p.k === "tower" || p.k === "funnel"'); go(90, 224, 350); f.draw(); o.fell = S.falls.map(q => [+q.fell.toFixed(2), Math.abs(q.g.rotation.z) > 1]); o.after = at(0, 0); o.marks2 = f.lev3.marks.some(m => m.visible);
+    o.tower = [at(0, 0), at(0.8, 0.7), at(1.45, 0), at(0, 1.5)]; o.shut = [f.B.lev().open]; kill('p.k === "tower" || p.k === "funnel"'); go(90, 224, 350); f.draw(); o.fell = S.falls.map(q => [+q.fell.toFixed(2), Math.abs(q.g.rotation.z) > 1]); o.after = at(0, 0); o.marks2 = f.lev3.marks.some(m => m.visible);
     go(2500, 224, 350, null, w => w.lap === 1 && w.st === 'deck' && w.t > 100); f.draw(); o.kept = [S.guns.filter(g => g.stub.visible).length, f.B.lev().sides.filter(q => q.dead).length, S.falls.map(q => q.fell)]; o.same = f.boss3 === S;
     /* the view leans forward here, and the ship's own shots hit the core where it is seen */
-    go(700, 224, 350, null, w => w.core.y > 100); o.lean = Math.round(f.tilt * 180 / Math.PI); { const g = f.boss3.grp; f.boss3.grp.updateMatrixWorld(true); const b = f.boss3.falls.map(q => q.m.geometry.boundingBox || (q.m.geometry.computeBoundingBox(), q.m.geometry.boundingBox)); o.tall = [g.scale.y / g.scale.x, (b[0].max.y * f.boss3.falls[0].m.scale.y + f.boss3.falls[0].at[1]) * g.scale.y / (232 * g.scale.z)]; } const W = f.B.lev(); o.seen = f.seenAt(sf('boss()'), W.core.x, W.core.y, sf('boss().parts.find(p => p.k === "core")')); const hp = () => sf('boss().parts.find(p => p.k === "core").hp'), h0 = hp(); for (let i = 0; i < 160; i++) { sf('world.enemies = world.enemies.filter(e => e.type === "boss"); world.ebul.length = 0; player.x = ' + f.B.lev().core.x + '; player.y = 350; 0'); f.step(1); } o.core = [Math.round(h0), Math.round(hp())];
+    kill('p.k === "main" || p.k === "aa"'); sf('(e => { for (const p of e.parts) if (p.k === "side") { p.hp = 0; p.dead = true; } })(boss()); 0'); go(3, 224, 350); o.shut.push(f.B.lev().open); go(700, 224, 350, null, w => w.core.y > 100); o.lean = Math.round(f.tilt * 180 / Math.PI); { const g = f.boss3.grp; f.boss3.grp.updateMatrixWorld(true); const b = f.boss3.falls.map(q => q.m.geometry.boundingBox || (q.m.geometry.computeBoundingBox(), q.m.geometry.boundingBox)); o.tall = [g.scale.y / g.scale.x, (b[0].max.y * f.boss3.falls[0].m.scale.y + f.boss3.falls[0].at[1]) * g.scale.y / (232 * g.scale.z)]; } const W = f.B.lev(); o.seen = f.seenAt(sf('boss()'), W.core.x, W.core.y, sf('boss().parts.find(p => p.k === "core")')); const hp = () => sf('boss().parts.find(p => p.k === "core").hp'), h0 = hp(); for (let i = 0; i < 160; i++) { sf('world.enemies = world.enemies.filter(e => e.type === "boss"); world.ebul.length = 0; player.x = ' + f.B.lev().core.x + '; player.y = 350; 0'); f.step(1); } o.core = [Math.round(h0), Math.round(hp())];
     sf('(e => { const c = e.parts.find(p => p.k === "core"); c.hp = 1; damagePart(e, c, 50); })(boss()); 0'); go(60, 224, 350); o.dying = sf('(e => !e || !!e.dying)(boss())'); for (let i = 0; i < 700; i++) f.step(1); o.back = Math.round(f.tilt * 180 / Math.PI); return o; });
   await page.close(); return { ...o, errors };
 }
@@ -48,24 +48,39 @@ async function arcs() {
     const look = () => { const w = f.B.lev(), S = [w.tower, ...w.funnels].filter(q => !q.dead); for (const [x, y] of sf('world.ebul.map(b => [b.x, b.y])')) { o.shots++; if (S.some(q => Math.abs(x - q.x) < q.hw - 3 && Math.abs(y - q.y) < q.hh - 3)) o.inside++; } };
     const hold = (name, hd, y, x, py) => { who = name; for (let i = 0; i < 420; i++) { sf('(e => { e.lv.t = 5; e.hd = ' + hd + '; e.x = 224; e.y = ' + y + '; for (const p of e.parts) if (p.k === "core") p.hp = p.maxhp; world.ebul = world.ebul.filter(b => b.y < 380); })(boss()); 0'); go(1, x, py); look(); if (i % 30 === 0) f.draw(); } };
     hold('bow', 0, 150, 224, 370); hold('beam', 1.45, 150, 224, 370); hold('stern', 3.1, 150, 224, 370); who = 'deck';
-    go(2600, 224, 350, () => look(), w => w.st === 'deck' && w.t > 150); who = 'near'; go(260, 224, 350, () => look()); who = 'past'; go(900, 224, 350, () => look(), w => w.lap === 1); return o; });
+    go(2600, 224, 350, () => look(), w => w.st === 'deck' && w.t > 110); who = 'near'; go(200, 224, 350, () => look()); who = 'past'; go(900, 224, 350, () => look(), w => w.lap === 1); return o; });
+  await page.close(); return { ...o, errors };
+}
+/* on to the low passes at once */
+const LOW = `sf('(e => { const L = e.lv; L.run = 2; L.st = "out"; L.t = 1; L.out = 0; e.ram = null; e.hd = 0; e.y = 2000; })(boss()); 0');`;
+/* the turns; the ship steady under a player who moves; what a nova does; the order of the attacks as guns are lost */
+async function passes() {
+  const { page, errors } = await open(), o = await page.evaluate(LOW => {
+    const f = __fv3, o = { from: [], slide: 0, turns: [], nova: null, bank: 0 }; eval(LOW); const V = f.camera.position.clone(), at = () => { f.draw(); return V.copy(f.boss3.grp.position).project(f.camera).x * 100; };
+    go(900, 224, 350, null, w => w.st === 'deck' && w.t > 60);
+    { for (let i = 0; i < 30; i++) f.draw(); const a = at(); for (const x of [150, 298, 224]) { go(1, x, 350); for (let i = 0; i < 30; i++) f.draw(); o.slide = Math.max(o.slide, Math.abs(at() - a)); } go(1, 20, 350); o.held = sf('player.x'); }
+    const next = () => { go(1600, 224, 350, null, w => w.st === 'turn'); const w0 = f.B.lev(); let low = 9; go(400, 224, 350, w => { o.bank = Math.max(o.bank, Math.abs(w.bank)); if (sf('world.ebul.length')) o.fire = true; }, w => w.st !== 'turn'); const w = f.B.lev(); o.from.push(w.from); o.turns.push([+(w.yaw - w0.yaw).toFixed(2), +Math.cos(w.hd).toFixed(2), +Math.sin(w.hd).toFixed(2), Math.round(w.x), w.y < -300]); return w; };
+    const kill = q => sf('(e => { for (const p of e.parts) if (' + q + ') { p.hp = 0; p.dead = true; } })(boss()); 0');
+    next(); next(); go(600, 224, 350, null, w => w.st === 'side' && w.t > 130); const L = s => f.B.lev().sides.filter(q => q.s === s).map(q => q.hp); sf('run.bombs = 3; player.inv = 0; bomb(); 0'); { const p = L(1), s = L(-1); o.nova = [Math.max(...p) < 1, Math.min(...p) > 0.3, Math.min(...s) === 1, f.B.lev().sides.filter(q => q.dead).length]; }
+    o.reach = new Set(); go(700, 224, 350, w => { if (w.st === 'side') w.sides.forEach(q => { if (!q.off && Math.abs(q.x - 224) < 88) o.reach.add(q.i); }); }, w => w.st === 'turn'); o.reach = o.reach.size;
+    kill('p.k === "side" || p.k === "aa" || (p.k === "main" && p.by > 0)'); next(); o.open = f.B.lev().open; kill('p.k === "main"'); next(); o.open2 = f.B.lev().open; return o; }, LOW);
   await page.close(); return { ...o, errors };
 }
 /* a pilot who keeps out of the way of everything, in every run */
-async function pilot(k) {
-  const { page, errors } = await open(), o = await page.evaluate(k => {
-    const f = __fv3, B = f.B, o = { hits: {}, n: 0 }; let px = 224 + k * 40, py = 350; sf('window.hits = 0; 0'); let was = 0, at0 = -99;
-    for (; o.n < 4100; o.n++) { const w = B.lev(); if (!w || w.lap) break; const g = B.sideGuns(), sc = f.info.scroll, L = sf('world.ebul.map(q => [q.x, q.y, q.vx, q.vy, q.r])'), tall = w.st === 'deck' ? [w.tower, ...w.funnels].filter(q => !q.dead) : [];
+async function pilot(k, low) {
+  const { page, errors } = await open(), o = await page.evaluate(([k, LOW]) => {
+    const f = __fv3, B = f.B, o = { hits: {}, n: 0 }, laps = LOW ? 3 : 1; if (LOW) eval(LOW); let px = 224 + k * 40, py = 350; sf('window.hits = 0; 0'); let was = 0, at0 = -99;
+    for (; o.n < 4100; o.n++) { const w = B.lev(); if (!w || w.lap >= laps) break; const g = B.sideGuns(), sc = f.info.scroll, L = sf('world.ebul.map(q => [q.x, q.y, q.vx, q.vy, q.r])'), tall = w.st === 'deck' || w.st === 'side' ? [w.tower, ...w.funnels].filter(q => !q.dead) : [];
       const cost = (x, y) => { let c = Math.abs(x - 224) * 0.004 + Math.abs(y - 340) * 0.004; for (const q of tall) for (const h of [0, 15, 30, 45, 60]) { const dx = Math.max(0, Math.abs(x - q.x) - q.hw), dy = Math.max(0, Math.abs(y - q.y - h) - q.hh), d = Math.hypot(dx, dy); if (d < 9) c += (10 - d) * 40 + Math.max(0, q.hw - Math.abs(x - q.x)) * 20; } for (const m of g.marks) { const left = m.n - m.t; if (left < 40) { const d = Math.hypot(x - m.x, y - m.wy - sc); if (d < m.r + 8) c += (m.r + 9 - d) * (left < 14 ? 6 : 2); } } for (const m of g.cols) if (m.t < 14 && Math.hypot(x - m.x, y - m.wy - sc) < m.r + 4) c += 90; for (const q of L) for (let t = 1; t < 26; t += 3) { const d = Math.hypot(x - q[0] - q[2] * t, y - q[1] - q[3] * t); if (d < 12) c += (13 - d) * 9 / (1 + t * 0.12); } return c; };
       let best = 1e9, at = [px, py]; for (let a = 0; a < 17; a++) { const s = a ? 1.9 : 0, x = Math.max(150, Math.min(298, px + Math.cos(a * Math.PI / 8) * s)), y = Math.max(230, Math.min(384, py + Math.sin(a * Math.PI / 8) * s)), c = cost(x + (x - px) * 4, y + (y - py) * 4) + cost(x, y); if (c < best) { best = c; at = [x, y]; } } [px, py] = at;
       go(1, px, py); const h = sf('window.hits'); if (h > was && o.n - at0 < 40) was = h; if (h > was) { at0 = o.n; const key = w.st + w.run; o.hits[key] = (o.hits[key] || 0) + 1; o.why = sf('window.why').slice(-1)[0]; was = h; } if (o.n % 60 === 0) f.draw(); }
-    o.end = B.lev() && [B.lev().st, B.lev().lap]; return o; }, k);
+    o.end = B.lev() && [B.lev().st, B.lev().lap]; return o; }, [k, low ? LOW : '']);
   await page.close(); return { ...o, errors };
 }
-const [a, b, d, p, p2, g] = await Promise.all([runs(), runs('&at=4840'), damage(), pilot(-1), pilot(1), arcs()]); await browser.close();
+const [a, b, d, g] = await Promise.all([runs(), runs('&at=4456'), damage(), arcs()]), [p, p2, p3, w] = await Promise.all([pilot(-1), pilot(1), pilot(1, true), passes()]); await browser.close();
 let bad = 0, n = 0; const ok = (c, name, ...x) => { n++; if (!c) { bad++; console.log('FAIL ' + name, ...x.map(v => JSON.stringify(v))); } else if (process.argv.includes('--verbose')) console.log('ok   ' + name, ...x.map(v => JSON.stringify(v))); };
-const R = [a, b], len = (r, k) => (r.seen[r.seen.findIndex(s => s[0] === k) + 1] || [0, 0])[1], order = 'high1/0 out1/0 gap2/0 across2/0 out2/0 gap3/0 deck3/0 gap3/1 deck3/1';
-ok(R.every(r => r.seen.map(s => s[0]).join(' ') === order), 'three runs, then the last once more; with the coast and without', R.map(r => r.seen));
+const R = [a, b], len = (r, k) => (r.seen[r.seen.findIndex(s => s[0] === k) + 1] || [0, 0])[1], order = 'high1/0 out1/0 gap2/0 across2/0 out2/0 gap3/0 deck3/0 turn3/1 deck3/1 turn3/2 side3/2';
+ok(R.every(r => r.seen.map(s => s[0]).join(' ') === order), 'three runs; the last goes on in passes, the plane turning by itself between them: from the bow, from the stern, at its side', R.map(r => r.seen));
 ok(R.every(r => len(r, 'high1/0') > 1050 && len(r, 'high1/0') < 1350), 'its broadside comes ten seconds after it has arrived', R.map(r => len(r, 'high1/0')));
 ok(R.every(r => ['gap2/0', 'gap3/0'].every(k => len(r, k) > 180 && len(r, k) < 280) && !r.gapShots), 'about four quiet seconds between the runs', R.map(r => [len(r, 'gap2/0'), len(r, 'gap3/0'), r.gapShots]));
 ok(R.every(r => { const m = k => Math.max(...r.low.filter(q => q[0] === k).map(q => q[1])); return m('high1/0') === 1 && m('across2/0') > 1.45 && m('deck3/0') > 2.45; }), 'each run is lower: the ship 1, 1.5 and 2.5 times its size', a.low.length);
@@ -74,7 +89,7 @@ ok(R.every(r => r.jump < 6), 'the ship never jumps on the screen', R.map(r => [r
 ok(R.every(r => r.calls <= 200 && r.tris <= 450000), 'within the budget (200 draws, 450k triangles)', R.map(r => [r.calls, r.tris]));
 ok(d.whole[0] === 0 && !d.whole[1] && d.wrecks[0] === 4 && d.wrecks[1] && d.holes > 0, 'a gun that is shot off leaves a wreck of its own kind, and holes open in the deck', d.whole, d.wrecks, d.holes);
 ok(d.across[0] === 4 && d.across[1] >= d.holes && d.across[2] === 1.5 && d.hw[0] > 13 && d.hw[1] > 16 && d.sides[0] === 3 && d.sides[1] >= d.across[1] + 3, 'the wrecks stay in the next run, its guns are bigger targets, and the guns in its side can be shot off', d.across, d.hw, d.sides);
-ok(d.deck[0] === 4 && d.deck[1] === 3 && d.deck[2] === 2.4 && d.deck[3] && d.deck[4], 'over the deck: the same wrecks, the core open, the small things of the deck shown', d.deck);
+ok(d.deck[0] === 4 && d.deck[1] === 3 && d.deck[2] === 2.4 && !d.deck[3] && d.deck[4], 'over the deck: the same wrecks, the core still shut, the small things of the deck shown', d.deck);
 ok(d.marks.every(Boolean) && Math.abs(d.mark[0]) < 0.5 && Math.abs(d.mark[1]) < 0.5 && d.tower[0] > 0 && d.tower[1] > 0 && !d.tower[2] && !d.tower[3], 'the outline round the tower shows just what kills', d.marks, d.mark, d.tower);
 ok(d.fell.every(q => q[0] === 1 && q[1]) && !d.after && !d.marks2, 'the tower and the funnels fall when shot, and are no longer in the way', d.fell, d.after, d.marks2);
 ok(d.kept[0] >= 4 && d.kept[1] >= 3 && d.kept[2].every(q => q === 1) && d.same && d.dying, 'all of it is still so when the ship comes back, and it can be sunk there', d.kept, d.same, d.dying);
@@ -83,6 +98,11 @@ ok(d.tall[0] > 1.3 && d.tall[1] > 0.25, 'there it has the height of a battleship
 const fired = (k, L) => L.every(z => g.fired[k] && g.fired[k][z] > 0), still = (k, L) => L.every(z => !g.fired[k] || !g.fired[k][z]);
 ok(fired('bow', [76, 52]) && still('bow', [-60, -84]) && fired('beam', [76, 52, -60, -84]) && fired('stern', [-60, -84]) && still('stern', [76, 52]) && still('near', [-60, -84]), 'the after guns fire to the side and astern, never forward through the ship; the forward ones never aft', g.fired);
 ok(g.shots > 2000 && g.inside === 0 && !g.errors.length, 'no shot is ever inside the tower or the funnel', g.shots, g.inside, g.errors);
-ok([p, p2].every(q => q.end && q.end[1] === 1 && Object.values(q.hits).reduce((s, v) => s + v, 0) <= 1), 'a pilot who keeps out of the way comes through every run (one hit at the most)', p.hits, p.why, p.end, p2.hits, p2.why, p2.end);
-ok([a, b, d, p, p2].every(q => !q.errors.length) && R.every(r => !r.warn.length), 'no page errors', [a, b, d, p, p2].map(q => q.errors), R.map(r => r.warn));
+ok(w.from.join() === 'stern,port,stern,bow' && w.turns.every(t => Math.abs(t[0]) > 1.5 && t[3] === 224 && t[4]) && w.turns[0][1] === -1 && w.turns[1][2] === 1 && w.bank > 0.9 && !w.fire, 'the plane turns round to where guns are left, banking, in peace; then the ship lies ahead', w.from, w.turns, w.bank, w.fire);
+ok(w.slide < 0.5 && w.held >= 136, 'the ship does not slide about when the player moves, and the player stays in the view', w.slide, w.held);
+ok(w.nova[0] && w.nova[1] && w.nova[2] && w.nova[3] === 0, 'a nova hurts the guns of the side that is attacked, and only those; it sinks none of them', w.nova);
+ok(w.reach === 8, 'every gun of that side comes before the player', w.reach);
+ok(!d.shut[0] && d.shut[1] && !w.open && w.open2, 'the core opens when every gun is gone, not before', d.shut, w.open, w.open2);
+ok([p, p2, { ...p3, end: [0, p3.end && p3.end[1] === 3 ? 1 : 0] }].every(q => q.end && q.end[1] === 1 && Object.values(q.hits).reduce((s, v) => s + v, 0) <= 1), 'a pilot who keeps out of the way comes through every run (one hit at the most)', p.hits, p.why, p.end, p2.hits, p2.why, p2.end, p3.hits, p3.why, p3.end);
+ok([a, b, d, p, p2, p3, w].every(q => !q.errors.length) && R.every(r => !r.warn.length), 'no page errors', [a, b, d, p, p2, p3, w].map(q => q.errors), R.map(r => r.warn));
 console.log(bad ? `${bad} FAILED, ${n - bad} passed` : `all ${n} passed`); process.exit(bad ? 1 : 0);

@@ -1,6 +1,15 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, level 1 plays smoother (owner: "from a gameplay standpoint, but also some movement bugs"; all with `?land=valley`):
+  - **No more jitter:** boats, vehicles and guns were drawn on the game's whole pixels while the sea and the land glide, so they hopped by up to a pixel in most frames. They are drawn where they are (`B.drawAtlas` in `bridge.js`).
+  - **The Leviathan stays put when the player moves:** low over it the camera keeps to the ship's middle line, and the player stays in the view (`camLock`).
+  - **The last attack goes on instead of starting over** (`levNext`, `levTurn`): once over the ship the player's plane turns by itself, the horizon banking and the sea swinging round (`seaTurn` in `main.js`, `uRot` in `water.js`), and comes in
+    from the bow, from the stern, or at one of its sides, wherever guns are left. At its side it steams past, so that each gun comes before the player, and fires in volleys. Only when every gun is gone does the core open.
+  - **The guns in its sides** take almost twice as much, and only those of the side that is attacked can be hit. A Nova does about half of what one of them takes, and nothing to the other side; before, it swept away all sixteen.
+  - **The Broadside** comes on the last stretch before the boss, no longer before the coast: its shells tear up the land and the beach, and can be lured over the enemy's guns. It has no boats to escort any more. The sea before
+    the coast is 384 px shorter, so all places after it lie 384 px earlier (`&at=1960` the Landing, `&at=3930` the Broadside, `&at=4406` the boss).
+  - The sea reaches the horizon in the low runs (far ahead it still followed the shore behind the player).
 - Feuervogel 3D, the fight with the **Iron Leviathan in three attack runs** (owner: "The ship should go broadside after a short while. The player could actually fly over it and attack several times", "Maybe the attacks are from
   different heights, and close attacks feel especially exciting", "Also build the damaged parts"; `LEV` in `bridge.js`, `leviathan3d.js`):
   - **High:** the whole ship, bow on; ten seconds after it has arrived it comes about and fires its broadside. **Lower:** half as big again, across the player's way, with the guns of the other side. **Over the deck:** two and
