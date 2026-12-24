@@ -2,6 +2,7 @@
    plane pulls up: castle, valley and tower turn together through a right angle about the plane (tipped), until up the tower is up the screen. From there on the tower turns under the plane as it flies round it (phi), the
    valley sinks away, and the sky turns with it: a storm low down, a bank of cloud to break through, evening light above. */
 import * as THREE from 'three';
+import { FOOT } from './hill.js';
 import { sectionKit, deckKits, wheelKit, partKits, ravenKit, radiusAt, SECTION, HIGH, WING, HEAD, HEART } from './models-tower.js';
 import { castleMats } from './models-castle.js';
 const { PI, sin, cos } = Math, TAU = PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, rnd = (a, b) => a + Math.random() * (b - a);
@@ -9,7 +10,7 @@ const col = h => new THREE.Color(h), pic = (w, h, draw) => { const g = document.
 /* the sky by height: its colour at the horizon, half way, overhead; the light; how much of the storm and of the evening there is */
 const SKY = [{ h: 0, lo: 0xa8bfd4, mid: 0x7f98b4, hi: 0x4c6a8e, sun: 0xfff0d8, pow: 2.5, gold: 0 }, { h: 1500, lo: 0x7f8fa4, mid: 0x5d6f88, hi: 0x3a4c68, sun: 0xe8ecf6, pow: 2.3, gold: 0 }, { h: 2450, lo: 0xa9b0ba, mid: 0x8c96a6, hi: 0x6a7890, sun: 0xf0ece4, pow: 2.3, gold: 0.1 }, { h: 2800, lo: 0xf2b27a, mid: 0xb98aa0, hi: 0x4a5c9c, sun: 0xffc890, pow: 3.1, gold: 1 }, { h: 9000, lo: 0xf2b27a, mid: 0xb98aa0, hi: 0x4a5c9c, sun: 0xffc890, pow: 3.1, gold: 1 }].map(o => ({ ...o, lo: col(o.lo), mid: col(o.mid), hi: col(o.hi), sun: col(o.sun) }));
 const TOP_AT = 2800, PATTERN = [1, 0, 2, 1, 0, 1, 2, 0, 1, 0, 2, 1, 0, 2, 1], BASE = -8;
-const LOOKS = { lead: { at: 47 * PI / 180, fov: 58, wide: 196 }, climb: { at: 27 * PI / 180, fov: 50, wide: 204 }, raven: { at: 20 * PI / 180, fov: 48, wide: 214 } };
+const LOOKS = { hill: { at: 47 * PI / 180, fov: 54, wide: 206 }, /* (up the hill: the castle looms ahead) */ lead: { at: 47 * PI / 180, fov: 58, wide: 196 }, climb: { at: 27 * PI / 180, fov: 50, wide: 204 }, raven: { at: 20 * PI / 180, fov: 48, wide: 214 } };
 export function createTower(c) {
   const { X3, FLY, smoke, fire, scene, groundRoot, playRoot } = c; let S = null, st = 'none', kept = null, tick = -1, sunk = 0, seenJ = [], T = new THREE.Matrix4(), turnBack = new THREE.Matrix3();
   const m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), V = new THREE.Vector3(), tipRoot = new THREE.Group(); tipRoot.matrixAutoUpdate = false;
@@ -83,7 +84,7 @@ export function createTower(c) {
   function frame() {
     const B = c.B(), i = c.info(), gf = i.gf, sc = i.scroll, A = B.towAhead && B.towAhead(), w = B.tow && B.tow(), fresh = gf !== tick; tick = gf;
     if (!A && !w) { if (st === 'climb' || st === 'after') { st = 'after'; if (last) paint(last, i, fresh); return true; } if (st !== 'none') reset(); return false; }
-    if (A && !w) { if (A.y < -1900) return false; if (st === 'none') { st = 'ahead'; setup(); } wyT = A.wy; T.identity(); stand(wyT); S.spin.rotation.y = 0; S.raven.rv.visible = false; dome.visible = true; dome.position.copy(c.camera.position); light(0, 0, gf, 0.0); for (const p of S.parts) if (p) p.piv.visible = true; cull(-300, HIGH); pose(null, gf); return false; }
+    if (A && !w) { if (A.y < -2420) return false; if (st === 'none') { st = 'ahead'; setup(); } wyT = A.wy; T.identity(); stand(wyT); S.spin.rotation.y = 0; S.raven.rv.visible = false; dome.visible = true; dome.position.copy(c.camera.position); light(0, 0, gf, 0.0); for (const p of S.parts) if (p) p.piv.visible = true; cull(-300, HIGH); pose(null, gf); return false; }
     if (st !== 'climb') { setup(); st = 'climb'; take(); far = null; c.castleGone(); }
     last = w; paint(w, i, fresh); return true;
   }
@@ -91,7 +92,7 @@ export function createTower(c) {
   function cull(lo, hi) { for (const q of S.secs) q.g.visible = q.h + SECTION > lo && q.h < hi; for (const q of Object.values(S.decks)) q.g.visible = q.h + 120 > lo && q.h - 120 < hi; S.foot.visible = lo < 120; }
   function pose(w, gf) {
     flameMat.uniforms.uT.value = gf / 60; const hot = w && w.st === 'deck' && w.n === 2 && w.arms.length ? w.arms[0].hot : 0; flameMat.uniforms.uOn.value = Math.max(hot, w && w.n === 2 && w.st === 'deck' ? 0.06 : 0);
-    S.wheels.forEach((q, k) => { q.g.rotation.y = w ? w.wheel + k * PI / 2 : k * PI / 2; q.sheets.forEach((s, j) => { const a = (j < 2 ? 0 : PI) + q.g.rotation.y - (w ? w.phi : 0); s.visible = hot > 0.01 && cos(a) > 0.45; }); q.g.visible = S.decks.wheel.g.visible; });
+    S.wheels.forEach((q, k) => { q.g.rotation.y = w ? w.wheel + k * PI / 2 : k * PI / 2; q.sheets.forEach((s, j) => { const a = (j < 2 ? 0 : PI) + q.g.rotation.y - (w ? w.phi : 0); s.visible = hot > 0.01 && cos(a) > 0.45 && !(w.cold && j > 1); }); q.g.visible = S.decks.wheel.g.visible; });
     S.parts.forEach((o, k) => { if (!o) return; const p = w && w.parts[k], q = o.q; o.piv.visible = o.piv.visible && S.decks[['guns', 'hangar', 'wheel'][q.d]].g.visible; o.piv.rotation.y = q.th + (q.k === 'vent' && w ? w.counter : 0); if (!o.piv.visible) { o.piv.visible = true; if (!S.decks[['guns', 'hangar', 'wheel'][q.d]].g.visible) { o.piv.visible = false; } } if (!p) { o.live.visible = true; o.dead.visible = false; return; }
       o.live.visible = !p.dead; o.dead.visible = p.dead; const hit = p.hit > 0 && gf & 2; if (o.hit !== hit) { o.hit = hit; for (const [m, a, b] of o.skins) m.material = hit ? b : a; } const kick = p.kick ? clamp(1 - (gf - p.kick) / 14, 0, 1) : 0; if (o.gun) { o.gun.position.z = -7 * kick; if (q.k === 'cas') o.gun.rotation.x = 0.25; } if (o.leaves) o.leaves.forEach((l, s) => { l.position.x = (s ? 1 : -1) * (13.3 + 25 * p.open); }); });
   }
@@ -130,5 +131,5 @@ export function createTower(c) {
   }
   /* where the tower's wall is, for blasts */
   function hAt(x) { const a = Math.abs(x - 224); return a < 100 ? FLY - TW_AXIS + Math.sqrt(12100 - a * a) : -140; }
-  return { frame, reset, hAt, build, get up() { return st === 'climb' || st === 'after'; }, get st() { return st; }, look() { const A = c.B().towAhead && c.B().towAhead(); if (st === 'climb') return last && last.n === 3 ? LOOKS.raven : last && last.st === 'tip' && last.t < 70 ? LOOKS.lead : LOOKS.climb; if (st === 'after') return LOOKS.raven; return A && A.breach && A.y > -760 ? LOOKS.lead : null; }, get S() { return S; } };
+  return { frame, reset, hAt, build, get up() { return st === 'climb' || st === 'after'; }, get st() { return st; }, look() { const A = c.B().towAhead && c.B().towAhead(); if (st === 'climb') return last && last.n === 3 ? LOOKS.raven : last && last.st === 'tip' && last.t < 70 ? LOOKS.lead : LOOKS.climb; if (st === 'after') return LOOKS.raven; return A && A.breach && A.y > -760 ? LOOKS.lead : A && c.B().hill() > FOOT - 190 ? LOOKS.hill : null; }, get S() { return S; } };
 }

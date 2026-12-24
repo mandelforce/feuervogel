@@ -4,7 +4,8 @@
    Plan rows count up the map. The field goes on past the plan's end (to F.y1), for the castle stands there. */
 import { h2, vn } from './landform.js';
 import { dist } from './coast.js';
-export const FLOOR = 2.2, RIM = 20, LAKE = 13, CREST = 17, CHASM = -58, GATE = 210, /* (the castle's gate, rows past the plan's end) */ BEYOND = 1720;
+import { slopeAt, FOOT, HALF, GORGE, flank } from './hill.js';
+export const FLOOR = 2.2, RIM = 20, LAKE = 13, CREST = 17, CHASM = -58, GATE = 338, /* (the castle's gate, rows past the plan's end) */ BEYOND = 2000;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 export const SEGS = [['beach_cliff', 3], ['forest_conifer', 7], ['forest_fortified', 7], ['clearing_village', 3], ['airbase_forest_hidden', 5], ['forest_conifer', 3], ['valley', 8], ['farmland_approach', 8]];
@@ -15,7 +16,7 @@ export function shapeForest(S, P, K) {
   const { W, L } = P, seed = P.seed | 0, y0 = 0, y1 = L + BEYOND, w = W / 2 + 1, n = ((y1 - y0) >> 1) + 1, N = w * n, mx = y => P.mx[clamp(Math.round(y), 0, L - 1)], rnd = (i, k) => h2(i, k, seed + 77);
   const v = S.segs.find(q => q.t === 'valley'), dam = (v.start + v.n) * 64 - 40, CL = P.cliffs, top = CL.rim[CL.NT - 1];
   const D = P.land3 = { place: true, coast: true, forest: true, y0: -40, y1: y1 + 60, fade: 24, depots: [], tanks: [], tracks: [], pits: [], fires: [], rocks: [] };
-  D.gate = L + GATE;
+  D.gate = L + GATE; D.flank = (out, y) => flank(out, y - D.gate); D.flankFrom = D.gate + FOOT - 60; /* (beyond the map's edge the hill falls away) */
 
   /* 1. the river: from the dam down to the cliffs, always well clear of the road. rx, rw: its middle and half its width at a row */
   const fallX = clamp(mx(200) + 178, 250, W - 70), rx = y => { const t = ss(60, 420, y), x = 316 + 40 * Math.sin(y / 190 + seed % 7) + 16 * Math.sin(y / 71 + seed % 5); return Math.max(lerp(fallX, x, t), mx(y) + 96); }, rw = y => 13 + 7 * vn(y / 90, 3, seed + 4) + 5 * ss(dam - 260, dam - 30, y);
@@ -42,13 +43,14 @@ export function shapeForest(S, P, K) {
     if (y < 420) { let c = 0; for (let t = 0; t < CL.NT; t++) { const f = CL.foot[t][xi], e = CL.rim[t][xi] - f; c = lerp(c, T[t + 1], ss(f + e * 0.3, f + e * 0.72, y + 5 * (vn(x / 7, y / 7, seed + 3) - 0.5))); }
       const g = CL.gorge, gx = !isNaN(g.rx[y]) ? Math.abs(x - g.rx[y]) : 99, ramp = lerp(1.2, RIM, ss(g.y0 + 4, g.y1 + 24, y)); if (gx < 26) c = lerp(Math.min(c, ramp), c, ss(9, 22, gx)); if (gx < 11) c = ramp;
       z = c; face[q] = 1 - ss(top[xi] + 6, top[xi] + 40, y); if (y > top[xi] - 6) z = Math.max(z, 0); z = lerp(z, 0, ss(top[xi] + 50, top[xi] + 250, y)); }
-    const lx = m - x, rr = x - r - (y > dam ? -30 : 0), far = lx > 0 ? ss(26, 118, lx) : rr > 0 ? ss(24, 96, rr) : 0, before = 1 - ss(L - 60, L + 120, y), in_ = ss(230, 420, y);
+    const lx = m - x, rr = x - r - (y > dam ? -30 : 0), far = lx > 0 ? ss(26, 118, lx) : rr > 0 ? ss(24, 96, rr) : 0, before = 1 - ss(D.gate + FOOT - 60, D.gate + FOOT + 120, y), in_ = ss(230, 420, y);
     const rug = 0.55 * ridge(x / 74, y / 96, seed + 11) + 0.3 * ridge(x / 33, y / 38, seed + 12) + 0.15 * ridge(x / 15, y / 15, seed + 13), high = (8 + 20 * rug) * (0.75 + 0.35 * vn(1, y / 260, seed + 14));
     let hill = high * far * in_ * before; if (far < 0.05) hill += 5.5 * ss(0.48, 0.8, vn(x / 40, y / 44, seed + 15)) * in_; hill += 2.2 * (vn(x / 22, y / 22, seed + 16) - 0.4) * in_;
     if (y >= dam - 60 && y < dam + 330) { const lake = Math.min(1, ss(dam - 6, dam + 6, y)) * (1 - ss(dam + 300, dam + 420, y)), s = x > lakeL(y) - 34 ? 1 : 0; hill = Math.max(hill, (LAKE + 1.6 + 2 * rug) * ss(lakeL(Math.max(y, dam)) - 34, lakeL(Math.max(y, dam)) - 8, x) * lake * s); }
     z += Math.max(-0.6, hill) * ss(7, 40, u) * (y <= dam ? ss(3, 30, dOut[q]) : 1); z = Math.max(FLOOR * ss(top[xi] - 90, top[xi], y), z);
-    /* the castle's rock: level under the castle, sheer on both sides */
-    if (y > L + 40) { const a = Math.abs(x - W / 2) + 9 * (vn(x / 13, y / 21, seed + 17) - 0.5) + 5 * (vn(x / 5, y / 7, seed + 18) - 0.5), k2 = ss(L + 80, D.gate - 30, y); z = lerp(z, lerp(FLOOR, CHASM, 0.36 * ss(120, 131, a) + 0.34 * ss(139, 149, a) + 0.3 * ss(158, 176, a)), k2); if (a > 120 && k2 > 0.4) face[q] = 1; if (Math.abs(y - D.gate - 15) < 21) z = Math.min(z, -3); }
+    /* the castle's hill (hill.js): rock steps, which the road climbs on ramps; under the castle a rock as wide as the map, cut through by its ditch; the wood and the fields lie on the terraces between */
+    if (y > D.gate + FOOT - 100) { const v = y - D.gate, n1 = 11 * (vn(x / 31, y / 40, seed + 17) - 0.5) + 7 * (vn(x / 9, y / 11, seed + 18) - 0.5), k2 = ss(-40, -20, v), gorge = ss(GORGE - 4, GORGE + 16, v + n1 * 0.4) * (1 - ss(-16, -5, v)), rock = Math.abs(x - W / 2) + n1 * 0.5;
+      z += slopeAt(x - W / 2, v + n1, ss(7, 30, u)); z = lerp(z, lerp(FLOOR, CHASM, ss(HALF - 1, W / 2 + 4, rock)), k2); if (rock > HALF - 2 && k2 > 0.4) face[q] = 1; if (gorge > 0) { z = lerp(z, -54 + n1, gorge); face[q] = 1; } }
     H[q] = Math.min(29, z); }
   for (let q = 0; q < N; q++) { const y = y0 + ((q / w) | 0) * 2, x = (q % w) * 2; if (sea[q]) H[q] = -6 * ss(0, 26, seaIn[q]); else if (dOut[q] <= 0) H[q] = y > dam ? LAKE : 1; else if (y <= dam && dOut[q] < 10 && y > top[clamp(x, 0, W - 1)]) H[q] = Math.min(H[q], 1.2 + 1.2 * ss(0, 9, dOut[q]) + Math.max(0, H[q] - 2.4) * ss(3, 10, dOut[q])); }
   /* the river's last stretch: it has cut its bed into the cliffs, down which it falls */
@@ -60,7 +62,7 @@ export function shapeForest(S, P, K) {
 
   /* 5. the wood. 1 where trees stand; char: where the ground is burnt (none yet), mud: worn earth round the pits */
   const mud = new Float32Array(N), char = new Float32Array(N), track = new Float32Array(N).fill(99);
-  for (let j = 0; j < n; j++) for (let k = 0; k < w; k++) { const q = j * w + k, x = k * 2, y = y0 + j * 2; if (y >= L) wood[q] = y < D.gate - 40 && vn(x / 26, y / 26, seed + 21) > 0.6 ? 1 : 0; mud[q] = 0.75 * (1 - ss(3, 13, dU[q] + 7 * (vn(x / 9, y / 9, seed + 22) - 0.5))) * ss(120, 150, y) * (1 - ss(L, L + 60, y)); }
+  for (let j = 0; j < n; j++) for (let k = 0; k < w; k++) { const q = j * w + k, x = k * 2, y = y0 + j * 2; if (y >= L) wood[q] = y < D.gate + GORGE - 4 && dU[q] > 16 && vn(x / 30, y / 24, seed + 21) > 0.56 ? 1 : 0; mud[q] = 0.75 * (1 - ss(3, 13, dU[q] + 7 * (vn(x / 9, y / 9, seed + 22) - 0.5))) * ss(120, 150, y) * (1 - ss(L, L + 60, y)); }
   /* a tank company in the clearing below the dam, on the river's bank: the flood takes it (DAM in bridge.js) */
   D.flood = []; for (let i = 0; i < 7; i++) { const y = dam - 90 - 44 * i, x = rx(y) - rw(y) - 20 - 13 * (i % 2); if (at(dU, x, y) > 9) D.flood.push({ x, y, t: i % 3 === 1 ? 'htank' : 'tank' }); }
   for (const o of D.flood) D.tanks.push({ x: o.x, y: o.y, t: o.t });
