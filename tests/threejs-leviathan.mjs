@@ -1,0 +1,70 @@
+/* Level 1's boss, the Iron Leviathan, in the 3D version (LEV in demos/threejs/bridge.js, demos/threejs/leviathan3d.js): its three runs, each lower than the last; the quiet between them; what fires, and when; what stands in
+   the ship's way; and what is shot off it, which stays shot off. Needs a server at STARFALL_URL (default http://localhost:8000/).
+   Usage: node tests/threejs-leviathan.mjs [--verbose] */
+import { chromium } from 'playwright';
+const BASE = process.env.STARFALL_URL || 'http://localhost:8000/', browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+async function open(q = '&land=valley&at=4790') {
+  const page = await browser.newPage({ viewport: { width: 200, height: 360 } }), errors = []; page.on('pageerror', e => errors.push(e.message));
+  await page.goto(BASE + 'demos/threejs/?level=1&god=1&sound=0&quality=low&clouds=0' + q); await page.waitForFunction(() => window.__fv3 && __fv3.info && __fv3.info.state === 'play' && document.getElementById('loading').style.display === 'none', null, { timeout: 90000 });
+  await page.evaluate(() => {
+    const f = __fv3, sf = window.sf = document.querySelector('iframe').contentWindow.__sf; f.opt.paused = true; f.B.auto = false; sf('window.hits = 0; window.why = []; die = function (w) { window.hits++; window.why.push(w); }; window.boss = () => world.enemies.find(e => e.type === "boss"); 0');
+    window.go = (n, x, y, each, until) => { for (let i = 0; i < n; i++) { sf('world.shots.length = 0; world.enemies = world.enemies.filter(e => e.type === "boss"); player.x = ' + x + '; player.y = ' + y + '; player.inv = 0; 0'); f.step(1); if (i % 4 === 0) f.groundWork(); const w = f.B.lev(); if (each) each(w, i); if (until && w && until(w)) return i; } return n; };
+    go(2600, 224, 380, null, w => w.st === 'high' && w.t > 1);
+  });
+  return { page, errors };
+}
+/* the whole fight with nothing shot off: two laps' worth of it */
+async function runs(q) {
+  const { page, errors } = await open(q), o = await page.evaluate(() => {
+    const f = __fv3, o = { seen: [], off: 0, behind: 0, blind: 0, shots: 0, low: [], calls: 0, tris: 0, gapShots: 0, jump: 0 }; let was = '', at = 0, i = 0, last = null;
+    const ev = f.B.events, push = ev.push; ev.push = function (e) { if (e.k === 'Qgun') { const w = f.B.lev(), y = e.wy + f.info.scroll; o.shots++; if (w.K > 1 && (Math.abs(e.x - f.B.camX()) > sf('SW') / 2 + 6 || y < 0 || y > f.info.H)) o.off++; if (w.st === 'deck' && Math.sin(e.a) < 0) o.behind++; if (w.st === 'gap') o.gapShots++; if (w.st === 'deck') { const p = sf('[player.x, player.y]'), d = Math.atan2(p[1] - y, p[0] - e.x) - e.a; if (Math.hypot(p[1] - y, p[0] - e.x) > 60 && Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) > 0.45) o.blind++; } } return push.apply(this, arguments); };
+    go(4400, 224, 350, (w, n) => { if (!w) return; i = n; const k = w.st + w.run + '/' + w.lap; if (k !== was) { o.seen.push([k, n - at, w.K]); was = k; at = n; } if (n % 40 === 0) { f.draw(); const r = f.renderer.info.render; o.calls = Math.max(o.calls, r.calls); o.tris = Math.max(o.tris, r.triangles); o.low.push([k, +w.low.toFixed(2)]); }
+      if (last && last.st === w.st && w.st !== 'gap') { const j = Math.hypot(w.x - last.x, w.y - last.y); if (j > o.jump) { o.jump = j; o.jumpAt = [k, w.t, last, w.y]; } } last = { st: w.st, x: w.x, y: w.y }; }, w => w.lap === 1 && w.st === 'deck');
+    o.warn = f.B.warn; return o; });
+  await page.close(); return { ...o, errors };
+}
+/* what is shot off: put down by hand, each looked at in the picture's objects and in the rules; and the tower and the hit areas */
+async function damage() {
+  const { page, errors } = await open(), o = await page.evaluate(() => {
+    const f = __fv3, o = {}, kill = q => sf('(e => { for (const p of e.parts) if (' + q + ') { p.hp = 0; damagePart ? damagePart(e, p, 1) : 0; } })(boss()); 0'); f.draw(); const S = f.boss3; o.whole = [S.guns.filter(g => g.stub.visible).length, S.holes.visible]; o.armour0 = sf('boss().parts.find(p => p.k === "core").armored');
+    kill('(p.k === "main" && p.oy > 0) || (p.k === "aa" && p.ox > 0)'); go(5, 224, 350); f.draw(); o.wrecks = [S.guns.filter(g => g.stub.visible && !g.m.grp.visible).length, S.guns.every((g, i) => g.stub.geometry === (i < 4 ? S.K.wreck.main : S.K.wreck.aa) || !g.stub.visible)]; o.holes = S.holes.count;
+    go(2200, 224, 350, null, w => w.st === 'across' && w.t > 60); f.draw(); o.across = [S.guns.filter(g => g.stub.visible).length, S.holes.count, +S.grp.scale.x.toFixed(2), S.detail.visible]; const w1 = f.B.lev(), g = w1.guns.find(q => q.k === 'main'); o.hw = [g.hw, w1.core.hw];
+    go(400, 224, 350, null, w => w.st === 'across' && w.t > 200); kill('p.k === "side" && !p.off && p.i < 3'); go(3, 224, 350); f.draw(); o.sides = [f.B.lev().sides.filter(q => q.dead).length, S.holes.count];
+    go(1500, 224, 350, null, w => w.st === 'deck' && w.tower.y > 60); f.draw(); const w = f.B.lev(); o.deck = [S.guns.filter(g => g.stub.visible).length, w.sides.filter(q => q.dead).length, +S.grp.scale.x.toFixed(2), w.open, S.detail.visible]; o.marks = f.lev3.marks.map(m => m.visible);
+    const T = w.tower, m = f.lev3.marks[0]; o.mark = [m.scale.x * 60 / 64 - T.hw, m.scale.z * 60 / 64 - T.hh];
+    const at = (dx, dy) => { sf('window.hits = 0; 0'); const q = f.B.lev().tower; for (let k = 0; k < 4; k++) { const p = f.B.lev().tower; sf('world.ebul.length = 0; world.shots.length = 0; player.inv = 0; player.x = ' + (p.x + dx * p.hw) + '; player.y = ' + (p.y + dy * p.hh + 1) + '; 0'); f.step(1); } return sf('window.hits'); };
+    o.tower = [at(0, 0), at(0.8, 0.7), at(1.25, 0), at(0, 1.35)]; kill('p.k === "tower" || p.k === "funnel"'); go(90, 224, 350); f.draw(); o.fell = S.falls.map(q => [+q.fell.toFixed(2), Math.abs(q.g.rotation.z) > 1]); o.after = at(0, 0); o.marks2 = f.lev3.marks.some(m => m.visible);
+    go(2500, 224, 350, null, w => w.lap === 1 && w.st === 'deck' && w.t > 100); f.draw(); o.kept = [S.guns.filter(g => g.stub.visible).length, f.B.lev().sides.filter(q => q.dead).length, S.falls.map(q => q.fell)]; o.same = f.boss3 === S;
+    sf('(e => { const c = e.parts.find(p => p.k === "core"); c.hp = 1; damagePart(e, c, 50); })(boss()); 0'); go(60, 224, 350); o.dying = sf('(e => !e || !!e.dying)(boss())'); return o; });
+  await page.close(); return { ...o, errors };
+}
+/* a pilot who keeps out of the way of everything, in every run */
+async function pilot(k) {
+  const { page, errors } = await open(), o = await page.evaluate(k => {
+    const f = __fv3, B = f.B, o = { hits: {}, n: 0 }; let px = 224 + k * 40, py = 350; sf('window.hits = 0; 0'); let was = 0, at0 = -99;
+    for (; o.n < 4100; o.n++) { const w = B.lev(); if (!w || w.lap) break; const g = B.sideGuns(), sc = f.info.scroll, L = sf('world.ebul.map(q => [q.x, q.y, q.vx, q.vy, q.r])'), tall = w.st === 'deck' ? [w.tower, ...w.funnels].filter(q => !q.dead) : [];
+      const cost = (x, y) => { let c = Math.abs(x - 224) * 0.004 + Math.abs(y - 340) * 0.004; for (const q of tall) for (const h of [0, 12, 24]) { const dx = Math.max(0, Math.abs(x - q.x) - q.hw), dy = Math.max(0, Math.abs(y - q.y - h) - q.hh), d = Math.hypot(dx, dy); if (d < 9) c += (10 - d) * 40; } for (const m of g.marks) { const left = m.n - m.t; if (left < 40) { const d = Math.hypot(x - m.x, y - m.wy - sc); if (d < m.r + 8) c += (m.r + 9 - d) * (left < 14 ? 6 : 2); } } for (const m of g.cols) if (m.t < 14 && Math.hypot(x - m.x, y - m.wy - sc) < m.r + 4) c += 90; for (const q of L) for (let t = 1; t < 26; t += 3) { const d = Math.hypot(x - q[0] - q[2] * t, y - q[1] - q[3] * t); if (d < 12) c += (13 - d) * 9 / (1 + t * 0.12); } return c; };
+      let best = 1e9, at = [px, py]; for (let a = 0; a < 17; a++) { const s = a ? 1.9 : 0, x = Math.max(150, Math.min(298, px + Math.cos(a * Math.PI / 8) * s)), y = Math.max(230, Math.min(384, py + Math.sin(a * Math.PI / 8) * s)), c = cost(x + (x - px) * 4, y + (y - py) * 4) + cost(x, y); if (c < best) { best = c; at = [x, y]; } } [px, py] = at;
+      go(1, px, py); const h = sf('window.hits'); if (h > was && o.n - at0 < 40) was = h; if (h > was) { at0 = o.n; const key = w.st + w.run; o.hits[key] = (o.hits[key] || 0) + 1; o.why = sf('window.why').slice(-1)[0]; was = h; } if (o.n % 60 === 0) f.draw(); }
+    o.end = B.lev() && [B.lev().st, B.lev().lap]; return o; }, k);
+  await page.close(); return { ...o, errors };
+}
+const [a, b, d, p, p2] = await Promise.all([runs(), runs('&at=4840'), damage(), pilot(-1), pilot(1)]); await browser.close();
+let bad = 0, n = 0; const ok = (c, name, ...x) => { n++; if (!c) { bad++; console.log('FAIL ' + name, ...x.map(v => JSON.stringify(v))); } else if (process.argv.includes('--verbose')) console.log('ok   ' + name, ...x.map(v => JSON.stringify(v))); };
+const R = [a, b], len = (r, k) => (r.seen[r.seen.findIndex(s => s[0] === k) + 1] || [0, 0])[1], order = 'high1/0 out1/0 gap2/0 across2/0 out2/0 gap3/0 deck3/0 out3/0 gap3/1 deck3/1';
+ok(R.every(r => r.seen.map(s => s[0]).join(' ') === order), 'three runs, each flown past, then the last once more; with the coast and without', R.map(r => r.seen));
+ok(R.every(r => len(r, 'high1/0') > 1050 && len(r, 'high1/0') < 1350), 'its broadside comes ten seconds after it has arrived', R.map(r => len(r, 'high1/0')));
+ok(R.every(r => ['gap2/0', 'gap3/0'].every(k => len(r, k) > 180 && len(r, k) < 280) && !r.gapShots), 'about four quiet seconds between the runs', R.map(r => [len(r, 'gap2/0'), len(r, 'gap3/0'), r.gapShots]));
+ok(R.every(r => { const m = k => Math.max(...r.low.filter(q => q[0] === k).map(q => q[1])); return m('high1/0') === 1 && m('across2/0') > 1.45 && m('deck3/0') > 2.45; }), 'each run is lower: the ship 1, 1.5 and 2.5 times its size', a.low.length);
+ok(R.every(r => r.shots > 25 && !r.off && !r.behind && !r.blind), 'close to, no gun fires from beyond the screen, from behind, or before it points at the player', R.map(r => [r.shots, r.off, r.behind, r.blind]));
+ok(R.every(r => r.jump < 6), 'the ship never jumps on the screen', R.map(r => [r.jump, r.jumpAt]));
+ok(R.every(r => r.calls <= 200 && r.tris <= 450000), 'within the budget (200 draws, 450k triangles)', R.map(r => [r.calls, r.tris]));
+ok(d.whole[0] === 0 && !d.whole[1] && d.wrecks[0] === 4 && d.wrecks[1] && d.holes > 0, 'a gun that is shot off leaves a wreck of its own kind, and holes open in the deck', d.whole, d.wrecks, d.holes);
+ok(d.across[0] === 4 && d.across[1] >= d.holes && d.across[2] === 1.5 && d.hw[0] > 13 && d.hw[1] > 16 && d.sides[0] === 3 && d.sides[1] >= d.across[1] + 3, 'the wrecks stay in the next run, its guns are bigger targets, and the guns in its side can be shot off', d.across, d.hw, d.sides);
+ok(d.deck[0] === 4 && d.deck[1] === 3 && d.deck[2] === 2.5 && d.deck[3] && d.deck[4], 'over the deck: the same wrecks, the core open, the small things of the deck shown', d.deck);
+ok(d.marks.every(Boolean) && Math.abs(d.mark[0]) < 0.5 && Math.abs(d.mark[1]) < 0.5 && d.tower[0] > 0 && d.tower[1] > 0 && !d.tower[2] && !d.tower[3], 'the outline round the tower shows just what kills', d.marks, d.mark, d.tower);
+ok(d.fell.every(q => q[0] === 1 && q[1]) && !d.after && !d.marks2, 'the tower and the funnels fall when shot, and are no longer in the way', d.fell, d.after, d.marks2);
+ok(d.kept[0] >= 4 && d.kept[1] >= 3 && d.kept[2].every(q => q === 1) && d.same && d.dying, 'all of it is still so when the ship comes back, and it can be sunk there', d.kept, d.same, d.dying);
+ok([p, p2].every(q => q.end && q.end[1] === 1 && Object.values(q.hits).reduce((s, v) => s + v, 0) <= 1), 'a pilot who keeps out of the way comes through every run (one hit at the most)', p.hits, p.why, p.end, p2.hits, p2.why, p2.end);
+ok([a, b, d, p, p2].every(q => !q.errors.length) && R.every(r => !r.warn.length), 'no page errors', [a, b, d, p, p2].map(q => q.errors), R.map(r => r.warn));
+console.log(bad ? `${bad} FAILED, ${n - bad} passed` : `all ${n} passed`); process.exit(bad ? 1 : 0);

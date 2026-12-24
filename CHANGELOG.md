@@ -1,8 +1,18 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, the fight with the **Iron Leviathan in three attack runs** (owner: "The ship should go broadside after a short while. The player could actually fly over it and attack several times", "Maybe the attacks are from
+  different heights, and close attacks feel especially exciting", "Also build the damaged parts"; `LEV` in `bridge.js`, `leviathan3d.js`):
+  - **High:** the whole ship, bow on; ten seconds after it has arrived it comes about and fires its broadside. **Lower:** half as big again, across the player's way, with the guns of the other side. **Over the deck:** two and
+    a half times as big, flown along from the stern to the bow, the core open at the end; that run comes again until the ship is beaten. The player always flies up the screen.
+  - **Between the runs** the ship drops astern, about four seconds of open sea follow, then the horn and an arrow show where it comes back. The sea comes nearer with each run: bigger waves that pass faster, the shadow closer.
+  - **Fair:** hit areas grow with the ship; no gun fires from beyond the screen, close up none from behind or before it points at the player, and shots are fewer. The tower and the two funnels stand in the way over the deck; a
+    dashed outline shows just what kills. The big turrets are still while the broadside is fired.
+  - **Damage** is there to see, and stays through every run: torn turrets and flak mounts with bent barrels, embers, low flames and smoke; side guns hanging from their ports (they can now be shot off, as can the tower and the
+    funnels, which fall over); holes in the deck, more as the ship weakens, and scorched plating. Close up the deck has railings, hatches, ladders, shell racks and chains.
+  - Test: `threejs-leviathan.mjs`. The 2D game is unchanged.
 - Feuervogel 3D, the **Iron Leviathan's own broadside** in the boss fight (owner: "Make the boss ship movement more believable when it goes for the broadside. Also have guns come out of the sides"; `SIDE` in `bridge.js`):
-  - **The turn** is a ship's: it falls back while the horn sounds, gathers way, swings with the stern skidding round, leans outward, rocks as it fires, and later goes astern to its place; its wake lies where it went.
+  - **The turn** is a ship's: it falls back while the horn sounds, gathers way, swings with the stern skidding round, leans outward, rocks as it fires, and drops astern when it has fired; its wake lies where it went.
   - **Eight guns** run out of ports in the side it shows, fire one after another, bow to stern and back, and jump back with each shot; the powder smoke rolls out over the water.
   - **Every shell comes down** where a ring has shown it, and kills in just that ring: on the sea a column of water, on land a crater with earth, clods and dust. The Broadside's shells do the same where they meet an island.
   - With the coast (`?land=valley`) the ship comes a little earlier, and the beach stays in sight behind the player until its first broadside is over. Test: `threejs-side.mjs`. The 2D game is unchanged.
