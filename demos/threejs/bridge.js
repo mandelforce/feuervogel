@@ -993,7 +993,7 @@ function brRun() { /* on to the beach: who came through goes in ahead of the fir
      deck     two and a half times as big, flown along from the stern to the bow; its core lies open. Flown past, it comes back once more, until it is beaten
    Between them the ship drops astern, the sea is empty for a few seconds (gap), then the horn and an arrow (warn) say that it is there again. e.lv keeps it all: K its size; every gun's place and hit area grow with it.
    More of it can be shot off here: the guns in its sides while they are out, and in the deck run its tower and funnels, which stand in the way of ship and shots. */
-const LEV = { first: 600, K: [1, 1, 1.5, 2.5], gap: 230, again: 150, warn: 95, rush: 3, across: { y: 122, in: 210, out: [120, 190], volleys: [225, 330, 435, 540], end: 640, drift: 130 }, deck: { v: 1.02, core: 118, hold: 600 },
+const LEV = { first: 600, K: [1, 1, 1.5, 2.5], gap: 230, again: 200, haze: 760, warn: 95, rush: 3, across: { y: 122, in: 210, out: [120, 190], volleys: [225, 330, 435, 540], end: 640, drift: 130 }, deck: { v: 1.02, core: 118, hold: 600 },
   hp: { side: 13, funnel: 34, tower: 62 }, pay: { side: 500, funnel: 1000, tower: 3000 }, tower: { y: 3, w: 9.5, h: 8 }, funnels: [[-16.6, 5.4], [-29.4, 5.4]] };
 const SIDE = { ang: 1.2, z: [-86, -66, -46, -26, -6, 14, 34, 54], out: [270, 330], volleys: [372, 452], ripple: 4, shut: [500, 545], end: 550, muzzle: 19, r: 11, lead: 46, near: 298, far: 384, shore: 322 };
 const sb = { marks: [], cols: [], wet: 0, dry: 0, fired: 0 }; let shoreY = null;
@@ -1041,7 +1041,7 @@ const levReach = e => (Math.abs(Math.cos(e.hd)) * 116 + Math.abs(Math.sin(e.hd))
     world.scrollTarget = LEV.rush; L.out = Math.max(0, L.out - 0.03); e.y += world.scrollV + Math.min(0.6, t * 0.01); L.roll *= 0.97;
     if (e.y - levReach(e) > H + 30) { if (L.run < 3) L.run++; else L.lap++; levGo(e, 'gap'); L.K = LEV.K[L.run]; e.hd = L.run === 2 ? -(L.dir || 1) * PI / 2 : PI; L.sd = 0; L.roll = 0; e.x = W / 2; e.y = -levReach(e) - 40; e.gapN = (e.gapN || 0) + 1; }
     placeTankParts(e); levGuns(e); return false; }
-  if (L.st === 'gap') { const n = L.lap ? LEV.again : LEV.gap; world.scrollTarget = L.run === 2 ? 2 : 1.7; e.y = -levReach(e) - (L.run === 2 ? 10 : 40); if (L.run === 2) e.x = W / 2 + Math.sin(e.hd) * LEV.across.drift / 2; placeTankParts(e);
+  if (L.st === 'gap') { const n = L.lap ? LEV.again : LEV.gap; world.scrollTarget = L.run === 2 ? 2 : 1.7; e.y = -levReach(e) - (L.run === 2 ? 10 : 40); if (L.run === 2) e.x = W / 2 + Math.sin(e.hd) * LEV.across.drift / 2; else e.y -= LEV.haze * (1 - t / n) ** 1.5; /* (the view leans forward for the last run: it comes up out of the haze ahead) */ placeTankParts(e);
     if (t === 1) { if (!muted && actx) { tone(150, 2.4, 'sawtooth', 0.012 * mixF, 330); tone(1400, 2, 'sine', 0.01 * mixF, 380); } }
     if (t === 24) { if (e.gapN === 2) world.enemies.push(E('pod', { x: W / 2 + rnd(-50, 50), y: -16, bossPod: true })); else if (!L.lap) for (const k of [-1, 0, 1]) world.enemies.push(mkFighter(clamp((player ? player.x : W / 2) + k * 34, 20, W - 20), -14 - Math.abs(k) * 16, PI / 2, 1.5)); }
     if (t === n - LEV.warn) { sfx('horn'); haptic('warn'); showMsg(L.run === 2 ? 'ACROSS OUR BOW' : L.lap ? 'ONCE MORE' : 'LOW OVER THE DECK', L.run === 2 ? 'BREAK THROUGH ITS FIRE' : 'THE CORE IS OPEN', 110); } L.warn = t >= n - LEV.warn ? { x: W / 2, t: t - n + LEV.warn } : null;
@@ -1050,7 +1050,7 @@ const levReach = e => (Math.abs(Math.cos(e.hd)) * 116 + Math.abs(Math.sin(e.hd))
   if (L.st === 'across') { const A = LEV.across, bow = -Math.sin(e.hd), u = clamp(t / A.in, 0, 1), y0 = -levReach(e) - 10; L.sd = Math.sign(e.hd); world.scrollTarget = 0.35;
     e.y = y0 + (A.y - y0) * (1 - (1 - u) ** 2.2) + 3 * Math.sin(t * 0.02) * u; e.x = W / 2 + bow * A.drift * (t / A.end - 0.5); if (t === A.out[0]) sfx('charge'); L.out = clamp((t - A.out[0]) / (A.out[1] - A.out[0]), 0, 1); placeTankParts(e); levGuns(e); sideVolleys(e, t, A.volleys); levCrush(e);
     if (t >= A.end) levGo(e, 'out'); return t > A.in * 0.6; }
-  const D = LEV.deck, stay = D.core + 26 * L.K; world.scrollTarget = 1.25; L.sd = 0;
+  world.waveCd = Math.max(world.waveCd, 60); /* (one thing at a time, and no plane out of nowhere before the horizon) */ const D = LEV.deck, stay = D.core + 26 * L.K; world.scrollTarget = 1.25; L.sd = 0;
   if (!L.held) { const far = stay - e.y; e.y += Math.max(0.12, D.v * Math.min(1, far / 60)); if (far < 1) { L.held = 1; } } else { L.held++; e.y = stay + 5 * Math.sin(L.held * 0.018); if (L.held > D.hold) { L.held = 0; levGo(e, 'out'); } }
   e.x = W / 2 + 10 * Math.sin(t * 0.011); placeTankParts(e); levGuns(e); levCrush(e);
   const p = player; if (p && !p.dead) for (const o of e.parts) if ((o.k === 'tower' || o.k === 'funnel') && !o.dead && Math.abs(p.x - e.x - o.ox) < o.hw && Math.abs(p.y - e.y - o.oy) < o.hh) hitShip('tower');

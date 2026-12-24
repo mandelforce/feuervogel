@@ -10,6 +10,8 @@
     dashed outline shows just what kills. The big turrets are still while the broadside is fired.
   - **Damage** is there to see, and stays through every run: torn turrets and flak mounts with bent barrels, embers, low flames and smoke; side guns hanging from their ports (they can now be shot off, as can the tower and the
     funnels, which fall over); holes in the deck, more as the ship weakens, and scorched plating. Close up the deck has railings, hatches, ladders, shell racks and chains.
+  - **The view leans forward** for the run over the deck (owner: "Can the flyover be from a more tilted angle, looking almost forward, making it feel more immersive?"): from 18 to 65 degrees during the dive, until the horizon is
+    in sight; the ship comes up out of the haze ahead, and no planes join in. The view leans back when the ship has sunk (`DIVE` in `main.js`).
   - Test: `threejs-leviathan.mjs`. The 2D game is unchanged.
 - Feuervogel 3D, the **Iron Leviathan's own broadside** in the boss fight (owner: "Make the boss ship movement more believable when it goes for the broadside. Also have guns come out of the sides"; `SIDE` in `bridge.js`):
   - **The turn** is a ship's: it falls back while the horn sounds, gathers way, swings with the stern skidding round, leans outward, rocks as it fires, and drops astern when it has fired; its wake lies where it went.

@@ -22,7 +22,7 @@ export function createLeviathan(c) {
   function reek(o, x, y, z, k, col = DARK) { const v = at(o, x, y, z), s = Math.sqrt(o.grp.scale.x); smoke.add({ x: v.x + rnd(-2, 2) * k, y: v.y + 4 * s, z: v.z + rnd(-2, 2) * k, vx: rnd(0.02, 0.2), vy: rnd(0.12, 0.3), vz: rnd(0.2, 0.6), life: rnd(60, 105), s0: rnd(6, 9) * k * s, s1: rnd(20, 30) * k * s, c: col, drag: 0.985 }); }
   /* one frame of the ship o (main.js calls it after its guns are set) */
   function ship(o, w, gf) {
-    const K = w.K, low = 1 + (K - 1) * 0.2, fresh = gf !== was, tick = n => fresh && gf % n === 0; o.grp.scale.set(K, low, K); o.detail.visible = K > 1.2; const hurt = 1 - w.left; o.K.mat.color.setScalar(1 - 0.42 * hurt);
+    const K = w.K, low = 1 + (K - 1) * (0.2 + 0.1 * c.lean()), fresh = gf !== was, tick = n => fresh && gf % n === 0; o.grp.scale.set(K, low, K); o.detail.visible = K > 1.2; const hurt = 1 - w.left; o.K.mat.color.setScalar(1 - 0.42 * hurt);
     /* the holes: more as it weakens, and one at every gun of its sides that is gone */
     let n = 0; const seat = (x, z, k, a) => { if (n < HOLES) o.holes.setMatrixAt(n++, M.compose(P.set(x, o.K.at(z) > 15 ? 9 : o.K.at(z) - 0.5, z), Q.setFromEuler(E.set(0, a, 0)), S.setScalar(k))); }, many = Math.min(SPOTS.length, Math.floor(hurt * 21)); for (let i = 0; i < many; i++) seat(SPOTS[i][0], SPOTS[i][1], SPOTS[i][2], i * 1.9);
     for (const q of w.sides) if (q.dead) seat(q.s * (o.K.half(c.B().SIDE.z[q.i]) - 4.5), c.B().SIDE.z[q.i], 0.8, q.i); if (o.holes.count !== n) { o.holes.count = n; } o.holes.instanceMatrix.needsUpdate = true; o.holes.visible = n > 0;
@@ -46,11 +46,13 @@ export function createLeviathan(c) {
     const edge = round => pic(128, 128, x => { for (const [w, col, dash] of [[13, 'rgba(40,8,4,0.75)', []], [8, '#ff8a32', []], [8, '#2a1208', [11, 11]]]) { x.lineWidth = w; x.strokeStyle = col; x.setLineDash(dash); x.beginPath(); if (round) x.arc(64, 64, 57, 0, 7); else x.rect(7, 7, 114, 114); x.stroke(); } }), sq = edge(false), ci = edge(true); marks = [sq, ci, ci].map(t => flat(t, 6.6));
     const ch = pic(128, 64, x => { x.lineJoin = 'round'; for (const [w, col] of [[20, 'rgba(50,8,4,0.8)'], [11, '#ffffff']]) { x.lineWidth = w; x.strokeStyle = col; x.beginPath(); x.moveTo(14, 14); x.lineTo(64, 48); x.lineTo(114, 14); x.stroke(); } }); arrow = [0, 1, 2].map(() => flat(ch, 7.2));
   }
+  /* is it the run over the deck (and the way there), for which the view leans forward? */
+  const over = () => { const w = c.B().lev && c.B().lev(); return !!w && w.run === 3; };
   function frame(root) {
     const w = c.B().lev && c.B().lev(), i = c.info(), gf = i.gf, sc = i.scroll; if (!w) { if (marks) for (const m of [...marks, ...arrow]) m.visible = false; c.near(1); return; }
     if (!marks) build(); if (marks[0].parent !== root) root.add(...marks, ...arrow); c.near(w.low);
     [w.tower, ...w.funnels].forEach((q, k) => { const m = marks[k]; m.visible = w.st === 'deck' && !q.dead && !w.dying && q.y > -10; if (!m.visible) return; m.position.set(X3(q.x), FLY, q.y - sc); m.scale.set(q.hw * 64 / 60, 1, q.hh * 64 / 60); m.material.opacity = 0.62 + 0.3 * Math.sin(gf * 0.16); });
     arrow.forEach((m, k) => { m.visible = !!w.warn; if (!w.warn) return; const p = (w.warn.t / 9 - k) % 4; m.position.set(X3(w.warn.x), FLY, 40 + k * 13 - sc); m.scale.set(17, 1, 8.5); m.material.color.setRGB(1, 0.42, 0.14); m.material.opacity = p >= 0 && p < 2 ? 1 : 0.3; });
   }
-  return { fit, ship, frame, broken, warm() { if (!marks) build(); return [...marks, ...arrow]; }, get marks() { return marks; }, get arrow() { return arrow; } };
+  return { fit, ship, frame, over, broken, warm() { if (!marks) build(); return [...marks, ...arrow]; }, get marks() { return marks; }, get arrow() { return arrow; } };
 }
