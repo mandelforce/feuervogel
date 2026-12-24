@@ -13,6 +13,7 @@
      the carrier      Enigma level 1's start, the Graf Zeppelin; explosions, smoke, flashes, the Nova from the game's own events
      the models       in the sprites' size and colours: models.js (the style they share, planes, tanks, truck, boats), models-ground.js (road vehicles,
                       trains, ground defences, the carrier's guns), models-big.js (the carrier), models-leviathan.js (the Iron Leviathan), models-colossus.js (the Sand Colossus), models-hammer.js (the Night Hammer), models-castle.js (Ravenhold), models-wolf.js (the Winter Wolf), models-moth.js (The Moth), models-raven.js and models-raven-orb.js (the Raven Prototype and its other look), models-skyfort.js (the Black Fortress), models-wing.js (the Shadow Wing's six ships), models-small.js (weapon pods, missiles, drones, star shells), models-talon.js (the player's Talons), models-troop.js (the soldiers), models-ship.js (the Feuervogel's versions; the painted ones: models-firehawk.js, models-jaeger.js)
+                    the small ones a second time, simpler, for small screens: models-simple.js (?models=simple, or the Picture menu)
      ships            the submarine's own model and its dive, and every ship going down (sea3d.js); the clouds at the top edge (haze.js)
    The showroom (?showroom, showroom.js): every 3D model so far on a turntable, from these same builders, the game started but not played.
    Coordinates: x across the 448 px world, wy = screen y - scroll (the ground's own rows, down the screen positive). In 3D: X = x - 224, Z = wy. */
@@ -43,6 +44,7 @@ import { orbKit } from './models-raven-orb.js';
 import { ravenKit, HINGE as RAVEN_HINGE, BEAK, PAD } from './models-raven.js';
 import { castleKit, keepKit, keepGun, gateKit, houseKit, bridgeKit, heightAt, FLOOR, ROOF, DRUM, LEAN, TOP, LOOKS, castleLook } from './models-castle.js';
 import { DEF_KEYS, defModel, mountKit, ftruckKit, acarKit, staffKit, motoKit, locoKit, locoDKit, boxcarKit, ammocarKit, flatcarKit } from './models-ground.js';
+import { simpleTank, simpleDef, simpleRv, simpleShip, simpleSub } from './models-simple.js';
 import { createHaze } from './haze.js';
 import { createLand, landGeos } from './land.js';
 import { shapePlace } from './place.js';
@@ -86,6 +88,7 @@ const opt = {
   loop: qs.get('loop') === '2' ? 1 : 0, /* (?loop=2: the Campaign's second loop, where The Moth flies) */
   raven: qs.get('raven') === 'steel' ? 'steel' : 'orb', /* (?raven=steel: the Raven Prototype's other look, bare steel without the caught power orbs) */
   god: qs.get('god') === '1', sound: qs.get('sound') !== '0', paused: false, fast: false, fps: qs.get('fps') === '1',
+  models: ['simple', 'detailed'].includes(qs.get('models')) ? qs.get('models') : kept('models') === 'simple' ? 'simple' : 'detailed', /* (the small things, tanks, ground defences, boats and road vehicles: ?models=simple, models-simple.js, or detailed; remembered when chosen in the menu) */
   letters: qs.has('letters') ? qs.get('letters') === '1' : kept('letters') === '1', /* (a letter in each weapon ball in place of the small weapon: for who cannot tell the colours apart, or on a small screen; remembered) */
 };
 
@@ -96,6 +99,9 @@ const lagRec = createRecorder(() => {
 });
 /* a map of model kits, each built when its kind first comes: the recorder notes it */
 class KitMap extends Map { constructor(name) { super(); this.name = name; } set(k, v) { if (this.name) lagRec.note('model ' + this.name + ' ' + k); return super.set(k, v); } }
+
+/* the detailed and the simple models of the small things are kept side by side: a kit's place in its map */
+const simple = () => opt.models === 'simple', kitId = key => simple() ? key + '~' : key;
 
 /* ================= renderer, scene, post */
 const stage = document.getElementById('stage');
@@ -1531,8 +1537,8 @@ const stubGeo = new THREE.CylinderGeometry(2.2, 2.6, 1.2, 10), stubMat = new THR
 const gunMat = new THREE.MeshStandardMaterial({ color: 0x3a3a3c, roughness: 0.55, metalness: 0.45 });
 const TANKS = { tank: tankModel, htank: heavyTankKit, drillG: () => drillingKit(false), drillS: () => drillingKit(true), buechseD: () => buechseKit(false), buechseN: () => buechseKit(true), ally: () => alliedTankKit(false), allyD: () => alliedTankKit(true) };
 function tankKitFor(key) { /* (built by hand: models.js) */
-  if (!tankKit.has(key)) tankKit.set(key, TANKS[key] ? TANKS[key]() : null);
-  return tankKit.get(key);
+  const id = kitId(key), T = simple() ? simpleTank : TANKS; if (!tankKit.has(id)) tankKit.set(id, T[key] ? T[key]() : null);
+  return tankKit.get(id);
 }
 /* one tank, built from its kit: { grp, hull, turret, stub, parts: [[mesh, its own material]] } (the hull's first mesh, for its track frames) */
 function tankBuild(K) {
@@ -1547,10 +1553,10 @@ function tankHot(o, K, hot, frame) { for (const [q, m] of o.parts) q.material = 
 function tankFrame(e) {
   const K = tankKitFor(e.tank); if (!K) return false;
   let o = tanks.get(e.id);
-  if (!o || o.key !== e.tank) {
+  if (!o || o.K !== K) {
     if (o) playRoot.remove(o.grp);
     const grp = new THREE.Group(), t = tankBuild(K); grp.add(t.grp);
-    playRoot.add(grp); o = Object.assign(t, { key: e.tank, grp, tilt: t.grp }); tanks.set(e.id, o);
+    playRoot.add(grp); o = Object.assign(t, { K, key: e.tank, grp, tilt: t.grp }); tanks.set(e.id, o);
   }
   /* on the ground: its height and slope under the hull (along its heading and across it) */
   const c = Math.cos(e.hdT), sn = Math.sin(e.hdT), g = (dx, dy) => Math.max(hAt(e.x + dx, e.wy + dy), 0.3);
@@ -1599,7 +1605,7 @@ function trainHot(o, K, hot) { for (const [q, m] of o.parts) q.material = hot ? 
 function trainFrame(e) {
   const K = trainKitFor(e.car); if (!K) return false;
   let o = trains.get(e.id);
-  if (!o || o.key !== e.car) { if (o) playRoot.remove(o.grp); o = Object.assign(trainBuild(K), { key: e.car, lastWy: e.wy }); playRoot.add(o.grp); trains.set(e.id, o); }
+  if (!o || o.key !== e.car || (o.tank && o.TK !== tankKitFor('tank'))) { if (o) playRoot.remove(o.grp); o = Object.assign(trainBuild(K), { key: e.car, lastWy: e.wy }); playRoot.add(o.grp); trains.set(e.id, o); }
   const a = (e.up ? Math.PI : 0) + e.ang;
   o.grp.position.set(X3(e.x), Math.max(hAt(e.x, e.wy), 0.3), e.wy); o.grp.rotation.y = -a;
   if (o.gun) { o.gun.rotation.y = Math.PI / 2 - e.ga + a; o.gun.visible = !e.turDead; o.stub.visible = e.turDead; }
@@ -1721,12 +1727,12 @@ const boatKit = new KitMap('boat'), boats = new Map();
 /* each boat's guns: where the game puts them, from the hull's centre, and which aim each follows */
 const BOAT = { pt: [[0, 7, 'ta']], destroyer: [[0, 22, 'ta'], [0, -24, 'tb']], sub: null };
 function boatKitFor(key) { /* (built by hand: models.js, the submarine sea3d.js; its size the sprite's) */
-  if (boatKit.has(key)) return boatKit.get(key);
+  const id = kitId(key); if (boatKit.has(id)) return boatKit.get(id);
   let K = null; const A = B.boatSprites(key);
-  if (key === 'sub') K = subKit();
-  else if (BOAT[key] && A && A.hull) K = shipKit({ key, len: A.hull.h, wid: A.hull.w, mounts: BOAT[key].map(([x, z, aim]) => ({ x, z, aim })), dive: 0, funnelTop: key === 'destroyer' ? new THREE.Vector3() : null,
+  if (key === 'sub') K = simple() ? simpleSub() : subKit();
+  else if (BOAT[key] && A && A.hull) K = (simple() ? simpleShip : shipKit)({ key, len: A.hull.h, wid: A.hull.w, mounts: BOAT[key].map(([x, z, aim]) => ({ x, z, aim })), dive: 0, funnelTop: key === 'destroyer' ? new THREE.Vector3() : null,
     hit: hitMat() });
-  boatKit.set(key, K); return K;
+  boatKit.set(id, K); return K;
 }
 /* one boat, built from its kit: { grp (turned to the heading), body (rolls and sinks), guns: [{ t, stub, aim }], parts: [[mesh, its own material]] } */
 function boatBuild(K) {
@@ -1743,7 +1749,7 @@ function boatHot(o, K, hot) { for (const [q, m] of o.parts) q.material = hot ? K
 function boatFrame(e) {
   const K = boatKitFor(e.boat); if (!K) return false;
   let o = boats.get(e.id);
-  if (!o || o.key !== e.boat) { if (o) playRoot.remove(o.grp); o = Object.assign(boatBuild(K), { key: e.boat, lx: e.x, lwy: e.wy, sink: null }); playRoot.add(o.grp); boats.set(e.id, o); }
+  if (!o || o.K !== K) { if (o) playRoot.remove(o.grp); o = Object.assign(o && o.key === e.boat ? o : { lx: e.x, lwy: e.wy, sink: null }, boatBuild(K), { K, key: e.boat }); /* (the models changed in the menu: the same boat, where it was in its dive and its turn) */ playRoot.add(o.grp); boats.set(e.id, o); }
   const s = e.mother ? 2 : 1, ph = info.gf * 0.045 + e.id; o.gf = info.gf;
   const P = e.boat === 'sub' ? subPose(Object.assign({ first: o.ug === undefined && !o.e }, e), o) : null, vis = P ? (P.hide ? -1 : 1 + P.y / K.dive) : 1;
   o.grp.scale.setScalar(s); o.grp.visible = vis >= 0;
@@ -1784,11 +1790,11 @@ const wreck3 = createWrecks({ root: playRoot, fire, smoke, fireCol, rnd, isNight
   ring: (x, z) => { sea.rings.unshift({ x, z, gf: info.gf }); if (sea.rings.length > RINGS) sea.rings.length = RINGS; },
   blast: (x, z, size) => explodeAt(x + W / 2, z, 4, size, true),
   oil: (x, z, r) => { const m = new THREE.Mesh(decalGeo, oilMat); m.position.set(x, 0.12, z); m.rotation.y = rnd(0, TAU); m.scale.setScalar(2); m.renderOrder = 3; playRoot.add(m); wrecks.push({ x, y: 0.1, wy: z, t: 0, m, gf: info.gf, oil: true, r }); } });
-function boatSink(id) { const o = boats.get(id); if (!o || o.sink) return; boatHot(o, boatKitFor(o.key), false); wreck3.add(o, boatKitFor(o.key), info.gf); }
+function boatSink(id) { const o = boats.get(id); if (!o || o.sink) return; boatHot(o, o.K, false); wreck3.add(o, o.K, info.gf); }
 function boatsSweep(seen) {
   for (const [id, o] of boats) {
     if (seen.has(id)) continue;
-    if (!o.sink || wreck3.step(o, boatKitFor(o.key), info.gf)) { playRoot.remove(o.grp); boats.delete(id); }
+    if (!o.sink || wreck3.step(o, o.K, info.gf)) { playRoot.remove(o.grp); boats.delete(id); }
   }
   wreck3.debris(info.gf); underTime(info.gf, lvNight);
 }
@@ -1799,7 +1805,7 @@ function boatsSweep(seen) {
    off. The radar's antenna turns (e.rot); the searchlight's lamp turns to its beam (e.ba), a cone of light at night; the SAM's rack shows
    the missile gone that it has just fired (e.empty); the pop-up turret rises out of its hatch as its doors slide open (e.st). White when hit. */
 const defKit = new KitMap('def'), defs = new Map();
-function defKitFor(key) { if (!defKit.has(key)) defKit.set(key, DEF_KEYS.includes(key) ? defModel(key) : null); return defKit.get(key); }
+function defKitFor(key) { const id = kitId(key); if (!defKit.has(id)) defKit.set(id, !DEF_KEYS.includes(key) ? null : simple() ? simpleDef[key]() : defModel(key)); return defKit.get(id); }
 const lensMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.55, 1.3) }), lensOff = new THREE.MeshStandardMaterial({ color: 0xb8c4cc, roughness: 0.15, metalness: 0.6 });
 const beamMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.26, 0.26, 0.21), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
 /* the beam: a cone, its tip at the origin, opening along +Z (one unit long, one wide at the end) */
@@ -1827,7 +1833,7 @@ function defHot(o, K, hot) { for (const [q, m] of o.parts) q.material = hot ? K.
 function defFrame(e) {
   const K = defKitFor(e.def); if (!K) return false;
   let o = defs.get(e.id);
-  if (!o || o.key !== e.def) { if (o) playRoot.remove(o.grp); o = Object.assign(defBuild(K), { key: e.def }); playRoot.add(o.grp); defs.set(e.id, o); }
+  if (!o || o.K !== K) { if (o) playRoot.remove(o.grp); o = Object.assign(defBuild(K), { K, key: e.def }); playRoot.add(o.grp); defs.set(e.id, o); }
   const D = K.D, r = (K.bw || 16) * 0.38, g = (dx, dy) => Math.max(hAt(e.x + dx, e.wy + dy), 0.3);
   const cs = castleSpot(e); if (cs) { o.grp.position.set(X3(e.x), hAt(e.x, e.wy + cs[0]) - 0.2, e.wy + cs[0]); o.grp.scale.setScalar(cs[1]); }
   else if (castle3 && castleAt(e.x, e.wy) !== null) o.grp.position.set(X3(e.x), hAt(e.x, e.wy) - 0.2, e.wy);
@@ -1859,7 +1865,7 @@ function defsSweep(seen) { for (const [id, o] of defs) if (!seen.has(id)) { play
    their own (models-ground.js), in 3D. They follow e.hd and the ground's slope, bounce a little on their wheels when moving, and go white
    when hit. Sizes in the game's art pixels, as everything else. */
 const rvKit = new KitMap('rv'), rvs = new Map(), RVS = { truck: truckKit, ftruck: ftruckKit, acar: acarKit, staff: staffKit, moto: motoKit };
-function rvKitFor(key) { if (!rvKit.has(key)) rvKit.set(key, RVS[key] ? RVS[key]() : null); return rvKit.get(key); }
+function rvKitFor(key) { const id = kitId(key), R = simple() ? simpleRv : RVS; if (!rvKit.has(id)) rvKit.set(id, R[key] ? R[key]() : null); return rvKit.get(id); }
 function rvBuild(K) {
   const grp = new THREE.Group(), tilt = new THREE.Group(), bodyG = new THREE.Group(), parts = [], add = (par, g, m, y = 0) => { const q = new THREE.Mesh(g, m); q.position.y = y; q.castShadow = q.receiveShadow = true; par.add(q); parts.push([q, m]); return q; };
   grp.add(tilt); tilt.add(bodyG); bodyG.position.y = K.lift;
@@ -1871,7 +1877,7 @@ function rvHot(o, K, hot) { for (const [q, m] of o.parts) q.material = hot ? K.h
 function rvFrame(e) {
   const K = rvKitFor(e.rv); if (!K) return false;
   let o = rvs.get(e.id);
-  if (!o || o.key !== e.rv) { if (o) playRoot.remove(o.grp); o = Object.assign(rvBuild(K), { key: e.rv }); playRoot.add(o.grp); rvs.set(e.id, o); }
+  if (!o || o.K !== K) { if (o) playRoot.remove(o.grp); o = Object.assign(rvBuild(K), { K, key: e.rv }); playRoot.add(o.grp); rvs.set(e.id, o); }
   const c = Math.cos(e.hdT), sn = Math.sin(e.hdT), hl = K.L * 0.4, g = (dx, dy) => Math.max(hAt(e.x + dx, e.wy + dy), 0.3);
   const hf = g(c * hl, sn * hl), hb = g(-c * hl, -sn * hl), hr = g(-sn * 5, c * 5), hL = g(sn * 5, -c * 5);
   o.grp.position.set(X3(e.x), (hf + hb + hr + hL) / 4 - 0.1, e.wy); o.grp.rotation.y = Math.PI / 2 - e.hdT;
@@ -1984,6 +1990,13 @@ function warmUp() {
   { const S = shotBuild(); for (const k of Object.keys(S.parts)) shotPut(S, k, 0, 0, 0, 0, 1, 1); shotSend(S); g.add(S.grp); }
   g.traverse(o => { o.visible = true; o.frustumCulled = false; }); g.position.set(X3(info.cam + 112), 5, -info.scroll + view.H * 0.45);
   playRoot.add(g); draw(); draw(); /* (twice: the first frame's shadows are drawn before the lights are counted, with other shaders) */ playRoot.remove(g); one.dispose(); for (const w of woods) w.dispose();
+}
+/* the other models of the small things, chosen in the menu: built and drawn once at that moment (the game stands still), so that none has to be in play; what is about takes its new model at the next frame (its kit is another) */
+function setModels(m) {
+  opt.models = m; keep('models', m); if (!B || !info) return;
+  const g = new THREE.Group(); for (const [kit, build, keys] of WARM) if ([tankKitFor, boatKitFor, defKitFor, rvKitFor].includes(kit)) for (const k of keys) { const K = kit(k); if (K) g.add(build(K)); }
+  for (const k of curLevel === 1 || curLevel === 2 ? ['ally', 'allyD'] : []) g.add(tankBuild(tankKitFor(k)).grp);
+  g.traverse(o => { o.visible = true; o.frustumCulled = false; }); g.position.set(X3(info.cam + 112), 5, -info.scroll + view.H * 0.45); playRoot.add(g); draw(); playRoot.remove(g); draw();
 }
 function onLevel() {
   info = B.info(); curLevel = info.level; lastScroll = info.scroll; opt.level = curLevel || opt.level;
@@ -2271,7 +2284,7 @@ const menu = createMenu(stage, {
       { id: 'level', label: 'Level', value: String(opt.level), act: () => 'level' }, { id: 'picture', label: 'Picture', act: () => 'picture' }, { id: 'how', label: 'How to play', act: () => 'how' }, { id: 'lag', label: 'Lag recorder', value: lagRec.on ? 'REC' : '', act: () => 'lag' }, null,
       { id: 'restart', label: 'Restart level', danger: true, act: () => { startLevel(opt.level); } }, { id: 'showroom', label: 'Quit to showroom', danger: true, act: () => { location.search = '?showroom'; } }] },
     level: { title: 'Level', rows: () => Object.keys(LEVEL_NAMES).map(n => ({ id: 'l' + n, label: n + ' ' + LEVEL_NAMES[n], primary: +n === opt.level, act: () => { startLevel(+n); } })).concat([null, { id: 'loop', label: 'Second loop', value: opt.loop ? 'ON' : 'OFF', on: !!opt.loop, act: () => { opt.loop = opt.loop ? 0 : 1; } }]) },
-    picture: { title: 'Picture', rows: () => [{ id: 'ground', label: 'Ground', value: opt.tex.toUpperCase(), act: setTex }, flag('bloom', 'Bloom', 'bloom'), flag('shadows', 'Shadows', 'shadows'), flag('clouds', 'Clouds', 'clouds'), flag('letters', 'Pickup letters', 'letters', () => { keep('letters', opt.letters ? '1' : '0'); still = 0; }), { id: 'water', label: 'Level 1 sea', value: opt.water === 'north' ? 'NORTHERN' : 'PAINTED', act: () => { opt.water = opt.water === 'north' ? 'painted' : 'north'; makeWater(lvNight); } }, flag('fps', 'FPS', 'fps', showFps), { id: 'quality', label: 'Quality', value: opt.quality.toUpperCase(), act: () => { const L = ['auto', 'high', 'medium', 'low']; opt.quality = L[(L.indexOf(opt.quality) + 1) % 4]; auto.held = false; auto.from = -1; setQuality(['auto', 'high'].includes(opt.quality) ? 0 : opt.quality === 'medium' ? 1 : 3); } }, flag('god', 'Immortal', 'god')] },
+    picture: { title: 'Picture', rows: () => [{ id: 'ground', label: 'Ground', value: opt.tex.toUpperCase(), act: setTex }, flag('bloom', 'Bloom', 'bloom'), flag('shadows', 'Shadows', 'shadows'), flag('clouds', 'Clouds', 'clouds'), { id: 'models', label: 'Small models', value: opt.models.toUpperCase(), act: () => setModels(simple() ? 'detailed' : 'simple') }, flag('letters', 'Pickup letters', 'letters', () => { keep('letters', opt.letters ? '1' : '0'); still = 0; }), { id: 'water', label: 'Level 1 sea', value: opt.water === 'north' ? 'NORTHERN' : 'PAINTED', act: () => { opt.water = opt.water === 'north' ? 'painted' : 'north'; makeWater(lvNight); } }, flag('fps', 'FPS', 'fps', showFps), { id: 'quality', label: 'Quality', value: opt.quality.toUpperCase(), act: () => { const L = ['auto', 'high', 'medium', 'low']; opt.quality = L[(L.indexOf(opt.quality) + 1) % 4]; auto.held = false; auto.from = -1; setQuality(['auto', 'high'].includes(opt.quality) ? 0 : opt.quality === 'medium' ? 1 : 3); } }, flag('god', 'Immortal', 'god')] },
     lag: { title: 'Lag recorder', get html() { return lagRec.on ? '<p>Recording. Play on where it lags, then come back here and stop.</p>' : lagRec.text ? '<p>Copy this and send it. It holds the frame times and your browser and graphics chip, nothing else.</p><textarea id="lagText" readonly aria-label="Lag report" rows="9"></textarea>' : '<p>It times every frame while you play. Play for a minute or two where it lags, then stop: it writes a short report to send.</p>'; },
       shown() { const t = document.getElementById('lagText'); if (t) t.value = lagRec.text; },
       rows: () => [...(!lagRec.on && lagRec.text ? [{ id: 'copy', label: 'Copy report', primary: true, act: copyReport }] : []), { id: 'rec', label: lagRec.on ? 'Stop and show the report' : lagRec.text ? 'Record again' : 'Start recording', primary: lagRec.on || !lagRec.text, act: () => { if (lagRec.on) { lagRec.stop(); showFps(); } else record(); } }] },
@@ -2352,9 +2365,9 @@ function loop(now) {
 function record() { if (lagRec.on) { lagRec.stop(); showFps(); menu.open('lag'); } else { lagRec.start(); fpsEl.hidden = false; if (menu.page) menu.close(); } }
 if (opt.quality !== 'auto' && !SHOWROOM) setQuality({ high: 0, medium: 1, low: 3 }[opt.quality]);
 if (SHOWROOM) import('./showroom.js').then(m => m.default({ THREE, scene, camera, renderer, composer, bloom, stage, sun, hemi, get B() { return B; }, get water() { return water; }, loadEl, loadText, resize,
-  playerModel, FORMS, STANDARD, planeKitFor, tankKitFor, tankBuild, tankHot, trainKitFor, trainBuild, boatKitFor, boatBuild, boatHot, defKitFor, defBuild, defHot, rvKitFor, rvBuild, rvHot, lensMat, lensOff, carrierModel, aaMount, leviathan, setLook, M, atlas, actx, atlasTex, carrierLife, leviathanGuns, colossus, colossusGuns, fortBelts, hammer, hammerGuns, hammerDrive, castle, castleGuns, wolf, wolfFrame, sky, skyFrame, swingBuild, swingPose, smallKitFor, smallBuild, talonBuild, talonPose, troopBuild, troopPut, troopClear, troopSend, shotBuild, shotsPose, shotGain, mothBuild, mothPose, ravenBuild, ravenPose, CV_DT, playRoot, fire, smoke }));
+  playerModel, FORMS, STANDARD, planeKitFor, tankKitFor, tankBuild, tankHot, trainKitFor, trainBuild, boatKitFor, boatBuild, boatHot, defKitFor, defBuild, defHot, rvKitFor, rvBuild, rvHot, get models() { return opt.models; }, set models(m) { opt.models = m; }, lensMat, lensOff, carrierModel, aaMount, leviathan, setLook, M, atlas, actx, atlasTex, carrierLife, leviathanGuns, colossus, colossusGuns, fortBelts, hammer, hammerGuns, hammerDrive, castle, castleGuns, wolf, wolfFrame, sky, skyFrame, swingBuild, swingPose, smallKitFor, smallBuild, talonBuild, talonPose, troopBuild, troopPut, troopClear, troopSend, shotBuild, shotsPose, shotGain, mothBuild, mothPose, ravenBuild, ravenPose, CV_DT, playRoot, fire, smoke }));
 else requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { landing, tracks, convoy3, remains, groundDamage, chargeU, chargeDim, halo, seenAt, targetY, heart, camera, tanks, defs, boats, trains, rvs, groundWork, land, canyon, chase, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smalls, talons, talonItems, get troop3() { return troop3; }, get shots3() { return shots3; }, ov, BLOOM, get ally3() { return ally3; }, get tracer3() { return tracer3; }, troopMen, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
+window.__fv3 = { landing, tracks, convoy3, remains, groundDamage, chargeU, chargeDim, halo, seenAt, targetY, heart, camera, tanks, defs, boats, trains, rvs, groundWork, land, canyon, chase, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smalls, talons, talonItems, get troop3() { return troop3; }, get shots3() { return shots3; }, ov, BLOOM, get ally3() { return ally3; }, get tracer3() { return tracer3; }, troopMen, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, setModels, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
