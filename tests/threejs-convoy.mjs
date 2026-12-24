@@ -19,14 +19,14 @@ async function fly(url) {
       if (n % 10 === 0) sf('world.enemies = world.enemies.filter(e => e.ground || e.rpg); world.shots.length = 0; world.enc = null; 0');
       if (n % 190 === 5) sf('convoy(-34 - Math.floor(world.scroll), ' + (n % 380 < 190) + '); lightVehicle(-240 - Math.floor(world.scroll)); 0');
       const m = B.rpgMen()[0]; wind = m ? Math.max(wind, m.wind) : wind; if (B.convoys.rockets > rk) { rk = B.convoys.rockets; if (wind < 0.98) o.early++; wind = 0; }
-      if (n % 5 === 0) { const g = B.convoyGap(); o.near = Math.min(o.near, g); if (g < 999) { (o.gaps = o.gaps || []).push(g); } o.men = Math.max(o.men, sf('count("troop")')); }
+      if (n % 5 === 0) { const g = B.convoyGap(); o.near = Math.min(o.near, g); const d = B.convoyGap(true); if (d < 999) { (o.gaps = o.gaps || []).push(d); } o.men = Math.max(o.men, sf('count("troop")')); }
       f.step(1); if (n % 12 === 0) f.draw();
     }
-    o.gaps.sort((p, q) => p - q); o.usual = o.gaps[o.gaps.length >> 1]; delete o.gaps; return Object.assign(o, { did: B.convoys.did, rockets: B.convoys.rockets, pots: B.convoys.pots, foe: sf('window.foe'), who: sf('(window.who || []).slice(0, 4)'), clips: B.clips().length, laid: f.tracks.laid, warn: B.warn.slice() });
+    o.gaps = (o.gaps || []).sort((p, q) => p - q); o.usual = o.gaps.length ? o.gaps[o.gaps.length >> 1] : 999; delete o.gaps; return Object.assign(o, { did: B.convoys.did, rockets: B.convoys.rockets, pots: B.convoys.pots, foe: sf('window.foe'), who: sf('(window.who || []).slice(0, 4)'), clips: B.clips().length, laid: f.tracks.laid, warn: B.warn.slice() });
   });
   await page.close(); return r;
 }
-const R = await Promise.all([fly('level=2&at=800'), fly('level=3&at=900'), fly('level=1&land=valley&at=2700')]), sum = k => R.reduce((n, r) => n + (r.did[k] || 0), 0);
+const R = await Promise.all([fly('level=2&at=800'), fly('level=3&at=900'), fly('level=1&land=valley&at=3084')]), sum = k => R.reduce((n, r) => n + (r.did[k] || 0), 0);
 check('they drive with room between them', R.every(r => r.near > 4 && r.usual > 16), R.map(r => [r.near, r.usual]));
 check('they do different things: scatter, stop and flee, stop and fire, race, hold', sum('scatter') >= 3 && sum('flee') >= 1 && sum('fight') >= 1 && sum('race') + sum('hold') >= 2, R.map(r => r.did));
 check('their people get out', R.every(r => r.men >= 4), R.map(r => r.men));

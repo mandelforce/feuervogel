@@ -149,7 +149,10 @@ export function leviathanKit() {
     add(...[-104, -76, 58, 72].map(z => cyl(0.7, 0.8, 1, s * (half(z) - 3.8), deckY(z) + 0.5, z, N.turLow, 1, 1, 8)), ...rim(box(4, 0.8, 12, s * 15, deckY(-106) + 0.5, -105, N.turLow), 0.25), ...[0, 1, 2, 3, 4].map(i => [new THREE.CylinderGeometry(1, 1, 3.4, 10).rotateZ(PI / 2).translate(s * 15, deckY(-106) + 1.8, -109.6 + i * 2.3), i === 2 ? N.red : N.steel]));
   }
   add(box(26, 0.8, 0.9, 0, deckY(41) + 0.6, 40.6, N.turLow), box(0.4, 7, 0.4, 0, DK + 4, -112, N.turLow), box(4.6, 2.6, 0.2, 2.5, DK + 6.4, -112, RED), box(4.6, 0.7, 0.24, 2.5, DK + 6.4, -112, N.white));
-  return { hull: dress(hull), sup: dress(sup), mat: skinMat(), core, petal, petals, core0: CORE, at: z => deckY(z) + (high(z) ? HIGH : abs(z) < 30 ? 1.3 : 0.6), half };
+  /* the broadside: a port in an armoured frame, the lid over it, and the gun that runs out of it, along +x from the hull's side (main.js places them) */
+  const side = { port: dress([...[-4.1, 4.1].flatMap(z => rim(box(2.4, 5, 1.3, 0.3, 0, z, N.turLow), 0.25)), ...rim(box(2.4, 1, 9.5, 0.3, 2.6, 0, N.steel), 0.25), box(0.5, 4.4, 7.2, 0.1, 0, 0, INK), box(0.2, 0.7, 6, 0.45, -1.4, 0, W1).concat('hot')]), lid: dress(rim(box(0.9, 4.4, 7.4, 1.2, 0, 0, N.tur), 0.25)),
+    gun: dress([[new THREE.CylinderGeometry(1.7, 2.4, 23, 12).rotateZ(-PI / 2).translate(6.5, 0, 0), GUN], ...rim([new THREE.CylinderGeometry(2.7, 2.7, 3.6, 12).rotateZ(-PI / 2).translate(17, 0, 0), STEEL], 0.3), ...rim([new THREE.CylinderGeometry(3.2, 3.5, 5, 12).rotateZ(-PI / 2).translate(4.4, 0, 0), N.tur], 0.3), [new THREE.CircleGeometry(1.7, 12).rotateY(PI / 2).translate(18.85, 0, 0), INK]]) };
+  return { side, hull: dress(hull), sup: dress(sup), mat: skinMat(), core, petal, petals, core0: CORE, at: z => deckY(z) + (high(z) ? HIGH : abs(z) < 30 ? 1.3 : 0.6), half };
 }
 /* the triple turret, along +x: a wedge of armour, its cheeks cut back, a brow over the guns, the range finder's ears, canvas round the barrels' roots */
 export function bigTurretKit(long) {

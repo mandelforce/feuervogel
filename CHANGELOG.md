@@ -1,6 +1,15 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, the **Iron Leviathan's own broadside** in the boss fight (owner: "Make the boss ship movement more believable when it goes for the broadside. Also have guns come out of the sides"; `SIDE` in `bridge.js`):
+  - **The turn** is a ship's: it falls back while the horn sounds, gathers way, swings with the stern skidding round, leans outward, rocks as it fires, and later goes astern to its place; its wake lies where it went.
+  - **Eight guns** run out of ports in the side it shows, fire one after another, bow to stern and back, and jump back with each shot; the powder smoke rolls out over the water.
+  - **Every shell comes down** where a ring has shown it, and kills in just that ring: on the sea a column of water, on land a crater with earth, clods and dust. The Broadside's shells do the same where they meet an island.
+  - With the coast (`?land=valley`) the ship comes a little earlier, and the beach stays in sight behind the player until its first broadside is over. Test: `threejs-side.mjs`. The 2D game is unchanged.
+- Feuervogel 3D, level 1's **Broadside** (`?level=1&land=valley`, `&at=1960` starts just before it; owner: "Yes, build the Broadside"; `BROAD` in `bridge.js`, `broadside3d.js`): on the open sea before the chalk coast the Leviathan, still out of sight, fires at the Allies' boats.
+  - Every shell has its ring for well over a second, and kills in just that ring as its column shoots up. **Rows** walk down the screen, each with a wide gap; **hunting salvos** follow the ship, then lock, and sink the enemy's boats when lured over them.
+  - The standing columns stop bullets. Eight boats sail along and swerve; each that comes through pays, and they are the first at the beach in the Landing. The open sea is 384 px longer; the boss comes at about 3:45.
+  - Tests: `threejs-broadside.mjs` (a pilot who flies for the gaps is not hit); the convoy test judges the room between vehicles on the move.
 - Feuervogel 3D, a second, simpler set of models for the small things (all levels; owner: "create a simpler version of small objects as suggested but keep the detailed one. We might need it later"): tanks, ground defences, boats and
   the submarine, and the road vehicles beside them. A few big calm shapes in place of rivets, grilles, rails and camouflage, which blur on a phone: turrets lighter than hulls, light roofs, one thick gun, the same dark outline.
   The detailed models are unchanged and stay the default. Menu, Picture, Small models switches in flight and is remembered; `?models=simple` or `?models=detailed` in the address; the showroom shows both side by side (button BOTH).
