@@ -381,7 +381,12 @@ const wolfOf = e => e.trains ? e.trains.map((t, i) => wolfTrain(e, t, i)) : [];
    muzzle, frames ago]); where the ship is, seen from it; how long it has been dying */
 const wingOf = e => { const v = e.v === undefined ? 0 : e.v, V = WING_V[v], name = V.seq[e.si || 0], t = player && !player.dead ? player : { x: e.x, y: e.y + 100 }; if (e.__k) e.__k = e.__k.filter(k => gf - k[1] < 14);
   return { v, mt: e.mt || 0, y: e.y, leave: !!e.leaving, name, fire: e.ph === 2, st: e.st || 0, tell: e.ph === 1 ? Math.min(1, e.st / WING_TELL[name]) : 0, col: WING_COL[name], at: e.ph === 1 ? wingGuns(V, name).map(String) : [], kicks: (e.__k || []).map(k => [k[0], gf - k[1]]), aim: Math.atan2(t.y - e.y - 1, t.x - e.x), hp: Math.max(0, e.hp / e.maxhp), die: e.dying ? 90 - e.dying : -1 }; };
-{ const real = wingShot; wingShot = function (e, m) { (e.__k || (e.__k = [])).push([String(m), gf]); return real.apply(this, arguments); }; }
+/* in the air the Shadow Wing is WING_K times its art's size, for it flies high; falling it shrinks to its own size (main.js, swingFrame). What can be hit and where its guns stand grow with it; its aimed shots still aim at the ship */
+const WING_K = B.WING_K = 1.4, WING_AIMED = new Set(['burst', 'fan', 'triple']);
+{ const real = wingShot; wingShot = function (e, m, a, ...rest) {
+  (e.__k || (e.__k = [])).push([String(m), gf]); const q = [50 + (m[0] - 50) * WING_K, 20 + (m[1] - 20) * WING_K];
+  if (e.v !== undefined && WING_AIMED.has(WING_V[e.v].seq[e.si])) a += angDiff(aim(e.x + m[0] - 50, e.y + m[1] - 20), aim(e.x + q[0] - 50, e.y + q[1] - 20)); return real.call(this, e, q, a, ...rest); }; }
+{ const real = ENT.wing.update; ENT.wing.update = function (e) { const V = WING_V[e.v || 0], k = e.dying ? 1 : WING_K; e.hw = V.hw * k; e.hh = V.hh * k; return real.apply(this, arguments); }; }
 B.WING_V = WING_V;
 B.wing = v => ({ id: -1, x: W / 2, wy: 0, hit: 0, wing: { v, mt: 99, y: 70, leave: false, name: 'burst', fire: false, st: 0, tell: 0, col: '#ffd24a', at: [], kicks: [], aim: PI / 2, hp: 1, die: -1 } });
 /* the weapon pod, the missile, the Black Fortress's drone, the star shell */
