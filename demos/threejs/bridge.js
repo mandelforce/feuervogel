@@ -57,6 +57,8 @@ bomb = function () { const b0 = run.bombs, shots = world.ebul.map(b => [b.x, b.y
 B.keys = keys;
 /* the Enigma Run's own sprites (PNGs) come in a moment after a level's start: true once they are in use */
 B.artReady = () => ENIG_ART.on;
+/* the weapons' sprites, which the game makes one a frame in its own loop (stopped here): all behind the loading screen */
+B.warmArt = () => { while (warmJob < warmJobs.length) warmJobs[warmJob++](); };
 B.start = (level, loops) => { /* (loops: 1 for the Campaign's second loop, with The Moth) */
   if (app.booting) finishBoot();
   warOff(); chaseOff(); settings.diff = 1; VF.level = level; vfSetup(); startEnigma(level, false, loops || 0);
@@ -138,9 +140,9 @@ B.ui = () => {
     medals: run.stats ? run.stats.medals : 0, artifact: !!(run.stats && run.stats.artifact), medalT: run.medalT, medalWin: MEDAL_WIN, medalMul: run.medalMul, medalPop: app.medalPop || 0, roll: app.roll && app.roll.t < 30 ? app.roll : null,
     wpn: w ? { name: w.name, hud: w.hud, lvl: p.lvl, sup: p.sup || 0, supT: p.supT === undefined ? SUP_TIME : p.supT, supMax: SUP_MAX, supTime: SUP_TIME } : null,
     boss: big ? { ref: idOf(big), boss: big.type === 'boss', name: bossName(big), hp: sum(big, 'hp'), mx: sum(big, 'maxhp'), ar: sum(big, 'armor'), am: sum(big, 'armorMax') } : null,
-    msg: app.msg ? { id: idOf(app.msg), a: app.msg.a, b: app.msg.b, c: app.msg.c, t: app.msg.t } : null,
+    /* (no words over the action, the owner's wish: the game's messages (the level's name, WARNING, STAGE CLEAR) are not handed out; of what is won only the number) */
     chain: app.chainBan ? { id: idOf(app.chainBan), n: app.chainBan.n, rec: app.chainBan.rec } : null,
-    labels: world.parts.filter(q => q.kind === 'label').map(q => ({ x: q.x, y: q.y, s: q.text, life: q.life })),
+    labels: world.parts.filter(q => q.kind === 'label' && /\d/.test(q.text)).map(q => ({ x: q.x, y: q.y, s: String(q.text).replace(/[^\d]*?(\+?\d[\d,.]*).*/, '$1'), life: q.life })),
     resumeT: app.resumeT || 0, cont: app.cont, contsLeft: maxCont() - run.conts, contsUsed: run.camp ? Math.max(0, app.credits - run.camp.credits0) : 0,
     results: app.results, congrats: app.congrats, camp: run.camp, overT: app.overT, leaving: !!(app.flyby && app.flyby.rt >= 0),
     fade: app.fade ? clamp(app.fade.phase === 'out' ? app.fade.t / 24 : 1 - app.fade.t / 32, 0, 1) : 0,
@@ -959,7 +961,7 @@ function brRows(q, n, slope) {
     g = clamp(g + (g < 130 ? 1 : g > W - 130 ? -1 : Math.random() < 0.5 ? 1 : -1) * rnd(38, 62), 74, W - 74); }
 }
 function brFire(q, x) { B.events.push({ k: 'Qfire', x: x === undefined ? W / 2 + rnd(-70, 70) : x }); sfx('cannon'); sfx('bigboom'); feel.shake = Math.max(feel.shake, 5); haptic('big'); if (!muted && actx) tone(1250, 1.3, 'sine', 0.018, 420); q.salvos++; }
-function brStart() { br.st = 'broad'; world.scrollTarget = SCROLL * BROAD.slow; showMsg('UNDER FIRE', 'THE LEVIATHAN HAS OUR RANGE', 170); }
+function brStart() { br.st = 'broad'; world.scrollTarget = SCROLL * BROAD.slow; }
 function brHit(m) {
   const q = br, sc = world.scroll; heavyHit(q.cols, m);
   for (const e of world.enemies) if (!e.dead && !e.dying && e.type !== 'boss' && e.type !== 'wing' && Math.abs(e.x - m.x) < m.r + Math.min(e.hw || 6, 14) - 2 && Math.abs(e.y - (m.wy + sc)) < m.r + Math.min(e.hh || 6, 36) - 2) { const alive = e.hp > 0; damage(e, BROAD.dmg); if (alive && (e.dead || e.dying || e.hp <= 0) && e.score !== 0 && (e.ground || e.surface)) { q.lured++; addScore(BROAD.pay.lure); label(e.x, e.y - 16, 'THEIR OWN SHELLS +' + BROAD.pay.lure); } }
@@ -973,7 +975,7 @@ function brTick() {
   for (const o of q.cols) { o.t++; const y = o.wy + sc; if (o.t <= BROAD.kill && live && Math.hypot(p.x - o.x, p.y - y) < o.r) hitShip('broadside');
     if (!o.land && o.t < BROAD.stand - 14) for (const s of world.ebul) if (s.kind !== 'zone' && s.kind !== 'mortar' && !s.stopped && Math.hypot(s.x - o.x, s.y - y) < o.r) { s.stopped = true; q.stopped++; } }
   world.ebul = world.ebul.filter(s => !s.stopped); q.cols = q.cols.filter(o => o.t < BROAD.stand);
-  if (q.t >= BROAD.over || world.bossSpawned) { q.st = 'pass'; q.marks.length = 0; world.scrollTarget = SCROLL; addScore(BROAD.pay.all); checkExtend(); showMsg('THROUGH THE BARRAGE', '+' + BROAD.pay.all, 130); }
+  if (q.t >= BROAD.over || world.bossSpawned) { q.st = 'pass'; q.marks.length = 0; world.scrollTarget = SCROLL; addScore(BROAD.pay.all); checkExtend(); }
 }
 function broadTick() {
   const S = run.sortie, D = S && S.plan && S.plan.land3; if (!S || !S.coast || !D || !D.coast || S.planFor !== world.stageBaseP || S.bossAt == null) { br = null; return; } if (br && br.run !== run) br = null;
@@ -1026,7 +1028,7 @@ function levTurn(e) {
   if (t === 1) { e.far = 2000; /* (the game takes away what is far beside the screen) */ const to = levNext(e), way = s => { let a = ((e.hd - LEV.from[to]) * s) % TAU; while (a < PI / 2 - 0.01) a += TAU; return a; }, r = way(1), l = way(-1); L.to = to; L.s = Math.abs(r - l) < 0.01 ? (L.lap % 2 ? 1 : -1) : r < l ? 1 : -1; L.a = Math.min(r, l); L.h0 = e.hd; L.r0 = Math.hypot(e.x - cx, e.y - cy); L.y0 = L.yaw; world.ebul.length = 0; sfx('horn'); }
   const u0 = t / n, u = u0 * u0 * (3 - 2 * u0), b = L.s * PI * u, R = L.r0 + (LEV.away - L.r0) * u; e.hd = L.h0 - L.s * L.a * u; L.yaw = L.y0 + L.s * L.a * u; L.bank = L.s * Math.sin(PI * u0); e.x = cx + R * Math.sin(b); e.y = cy + R * Math.cos(b); world.scrollTarget = 1.7;
   if (u >= 0.5) { L.from = L.to; L.K = LEV.passK[L.to]; } if (p && !p.dead) { p.x += (cx - p.x) * 0.04; p.y += (cy - p.y) * 0.03; p.bank = L.bank; }
-  if (t === Math.round(n * 0.6)) { const none = !levGunsLeft(e).length; haptic('warn'); showMsg(none ? 'ALL ITS GUNS ARE SILENT' : { bow: 'BOW ON', stern: 'FROM ASTERN', port: 'AT ITS PORT SIDE', starboard: 'AT ITS STARBOARD SIDE' }[L.to], none ? 'THE CORE IS OPEN' : L.to === 'bow' || L.to === 'stern' ? 'SILENCE THE TURRETS' : 'SILENCE THE SIDE GUNS', 120); }
+  if (t === Math.round(n * 0.6)) haptic('warn');
   if (t >= n) { e.hd = LEV.from[L.to]; L.yaw = L.y0 + L.s * L.a; L.bank = 0; e.x = cx; L.v = LEV.deck.fast; L.gone = false; if (L.lap % 2 === 0) world.enemies.push(E('pod', { x: W / 2 + rnd(-50, 50), y: -16, bossPod: true })); levGo(e, L.to === 'bow' || L.to === 'stern' ? 'deck' : 'side'); }
   placeTankParts(e); levGuns(e);
 }
@@ -1063,7 +1065,7 @@ const LEV_MAG = [['THE FORWARD MAGAZINE', p => p.by > 0 && (p.k === 'main' || p.
 function levMag(e) {
   const L = e.lv, M = L.mag || (L.mag = LEV_MAG.map(() => null)); LEV_MAG.forEach(([name, own], i) => {
     if (M[i] === 'done') return; const G = e.parts.filter(own), live = G.filter(p => !p.dead);
-    if (!M[i]) { const go = i < 2 ? !live.some(p => p.k === 'main') : G.length - live.length >= LEV.chain[0]; if (!go) return; if (!live.length) { M[i] = 'done'; return; } M[i] = { t: 0 }; showMsg('MAGAZINE HIT', name + ' BLOWS UP', 100); feel.shake = Math.max(feel.shake, 12); sfx('bigboom'); haptic('big'); }
+    if (!M[i]) { const go = i < 2 ? !live.some(p => p.k === 'main') : G.length - live.length >= LEV.chain[0]; if (!go) return; if (!live.length) { M[i] = 'done'; return; } M[i] = { t: 0 }; feel.shake = Math.max(feel.shake, 12); sfx('bigboom'); haptic('big'); }
     if (++M[i].t % LEV.chain[1] === 0 && live.length) { const p = live[0]; B.inChain = true; try { p.off = false; damagePart(e, p, 9999); } finally { B.inChain = false; } boom(e.x + p.ox, e.y + p.oy, 20, 'a'); feel.shake = Math.max(feel.shake, 7); }
     if (!e.parts.some(p => own(p) && !p.dead)) M[i] = 'done'; });
 }
@@ -1081,7 +1083,7 @@ const levReach = e => e.lv.run === 3 ? LEV.deck.to - 10 : (Math.abs(Math.cos(e.h
   if (L.st === 'gap') { const n = LEV.gap; world.scrollTarget = L.run === 2 ? 2 : 1.7; e.y = -levReach(e) - (L.run === 2 ? 10 : 40); if (L.run === 2) e.x = W / 2 + Math.sin(e.hd) * LEV.across.drift / 2; else e.y -= LEV.haze * (1 - t / n) ** 1.5; /* (the view leans forward for the last run: it comes up out of the haze ahead) */ placeTankParts(e);
     if (t === 1) { if (!muted && actx) { tone(150, 2.4, 'sawtooth', 0.012 * mixF, 330); tone(1400, 2, 'sine', 0.01 * mixF, 380); } }
     if (t === 24) { if (e.gapN === 2) world.enemies.push(E('pod', { x: W / 2 + rnd(-50, 50), y: -16, bossPod: true })); else for (const k of [-1, 0, 1]) world.enemies.push(mkFighter(clamp((player ? player.x : W / 2) + k * 34, 20, W - 20), -14 - Math.abs(k) * 16, PI / 2, 1.5)); }
-    if (t === n - LEV.warn) { sfx('horn'); haptic('warn'); showMsg(L.run === 2 ? 'ACROSS OUR BOW' : 'LOW OVER THE DECK', L.run === 2 ? 'BREAK THROUGH ITS FIRE' : levGunsLeft(e).length ? 'SILENCE THE TURRETS' : 'THE CORE IS OPEN', 110); } L.warn = t >= n - LEV.warn ? { x: W / 2, t: t - n + LEV.warn } : null;
+    if (t === n - LEV.warn) { sfx('horn'); haptic('warn'); } L.warn = t >= n - LEV.warn ? { x: W / 2, t: t - n + LEV.warn } : null;
     if (t >= n) { L.warn = null; levGo(e, L.run === 2 ? 'across' : 'deck'); } return false; }
   L.roll += L.rw = L.rw * 0.95 - L.roll * 0.004;
   if (L.st === 'across') { const A = LEV.across, bow = -Math.sin(e.hd), u = clamp(t / A.in, 0, 1), y0 = -levReach(e) - 10; L.sd = Math.sign(e.hd); world.scrollTarget = 0.35;
@@ -1135,10 +1137,10 @@ function landTick() {
   if (!la) la = { P, D, run, st: 'sea', t: 0, wave: 0, landed: 0, lost: 0, saved: 0, died: 0, hits: 0, gapT: 0, ht: 0, boats: [], men: [], tanks: [], shots: [], mark: null, away: false, guns: D.guns.map((g, i) => ({ i, x: g.x, wy: S.planY0 - g.y, cx: g.cx, cwy: S.planY0 - g.cy, s: g.s, k: 'rest', t: 0, wait: i ? 130 : 40, n: i, a: PI / 2, L: 0, s0: 0, crack: 0, out: null })) };
   if (app.state !== 'play' || app.results || app.congrats || app.cont > 0 || app.resumeT > 0) return;
   const w = la, sc = world.scroll, g0 = w.guns[0].wy + sc; w.t++;
-  if (w.st === 'sea') { if (g0 > H * 0.6) { w.st = 'over'; S.wingU = S.wingU === Infinity ? 1e-4 : S.wingU; } else if (g0 > -150) { world.scrollTarget = SCROLL; w.st = 'run'; w.t = 0; laWave(); showMsg('THE LANDING', 'SILENCE THE CLIFF GUNS', 170); } return; } /* (flown in past it: only the Wing) */
+  if (w.st === 'sea') { if (g0 > H * 0.6) { w.st = 'over'; S.wingU = S.wingU === Infinity ? 1e-4 : S.wingU; } else if (g0 > -150) { world.scrollTarget = SCROLL; w.st = 'run'; w.t = 0; laWave(); } return; } /* (flown in past it: only the Wing) */
   if (w.st === 'over') return;
   if (w.st === 'run') { const gy = w.guns[0].wy + sc, slow = laLive() && gy > 58 && w.t < LAND.limit; if (w.t % 300 === 0 && w.wave < LAND.waves && laLive()) laWave(); if (slow) world.scrollTarget = SCROLL * LAND.slow; else if (w.slowed) world.scrollTarget = SCROLL; w.slowed = slow;
-    if (!laLive() || gy > H * 0.8) { w.st = 'won'; w.t = 0; if (!laLive()) showMsg('THE BEACH IS OPEN', 'THE TANKS COME ASHORE', 170); world.scrollTarget = SCROLL * 0.45; const n = laLive() ? 2 : w.landed >= 8 ? 4 : 3; laBoat(D.shore.mx - 26, n); laBoat(D.shore.mx + 30, n, 70); } }
+    if (!laLive() || gy > H * 0.8) { w.st = 'won'; w.t = 0; world.scrollTarget = SCROLL * 0.45; const n = laLive() ? 2 : w.landed >= 8 ? 4 : 3; laBoat(D.shore.mx - 26, n); laBoat(D.shore.mx + 30, n, 70); } }
   else if (w.st === 'won') { const on = w.tanks.filter(t => t.ashore && t.k === 'go').length, all = !w.boats.some(b => b.big && b.k === 'go') && !w.boats.some(b => b.big && b.k === 'land' && b.load > 0); if (all && !w.free) { w.free = w.t; world.scrollTarget = SCROLL; } if (w.t > 1500 && !w.free) { w.free = w.t; world.scrollTarget = SCROLL; } if (w.free && w.t > w.free + 520) { w.st = 'hunt'; w.ht = 0; w.quota = Math.max(1, on); S.wingU = 1e-4; } }
   else if (w.st === 'hunt') laHunt(); else if (w.st === 'after' && !w.tanks.some(t => t.k === 'go') && w.men.length === 0) { /* (the wrecks scroll away by themselves) */ }
   laGuns(); laBoats(); laMen(); laTanks();

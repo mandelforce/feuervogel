@@ -1,6 +1,12 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D runs smoother and without words over the action (owner: "there are hickups / lags", "remove the text during gameplay, we don't need to announce encounters or during the boss fight"):
+  - **No text in play:** no level title, WARNING, encounter or boss messages, and no name under the boss's bar. Points won, the chain's number, GET READY, CONTINUE, the results and GAME OVER stay.
+  - **The ground is built in smaller parts:** the game's own painting in bands of 4 rows instead of 16 and more, the 3D ground in up to 19 steps instead of 8 (`chunkSteps`, `terrainSteps` in `main.js`, `chunkSteps` in `water.js`), one a frame.
+  - **Made behind the loading screen, no longer in play:** the weapons' sprites (`B.warmArt`), the craters' pictures (`chase.warm`), the wakes' shader (`wakes.warm`).
+  - **Less is sent to the graphics chip:** the overlay only when something is drawn into it (it was 0.9 MB in every frame), of particles and wakes only what is in use.
+  - **AUTO quality** starts where it ended the last time and tries a higher step less often, as each change can be seen as a hitch.
 - Feuervogel 3D, level 1 polished from start to end (owner: "this is the first level and it needs to feel extra polished"; `?land=valley`):
   - **The new coast shows when the level is begun normally.** It only did after a jump with `&at=`: the 3D page asked for the level's plan before the game had built it, so whoever flew from the start met the old bright fields under the
     Landing (`B.plan` in `bridge.js` builds it now, behind the loading screen).
