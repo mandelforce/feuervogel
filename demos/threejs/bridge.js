@@ -100,6 +100,10 @@ B.K = () => CityGen.K;
   const isl = sortiePlanIslands; sortiePlanIslands = function (S) { if (!S.coast) return isl.apply(this, arguments);
     const n = S.len, L = n * CH, seg = t => S.segs.find(g => g.t === t), ch = seg('island_chain'), ab = seg('island_airbase'), params = { L, W, chain: [ch.start / n, (ch.start + ch.n) / n], big: [ab.start / n, (ab.start * CH + 620) / L], segs: S.segs.map(g => ({ ...g })) }; if (S.timeOfDay === 'sunset') params.burn = true;
     S.plan = CityGen.generate({ seed: (S.rng(61) * 2147483647) | 0, preset: 'islands', params }); S.planC0 = 0; S.planC1 = n; S.planY0 = -world.stageBaseP * CH + CH - 1; S.planBiome = planBiomeOf(S.plan, n); return S.plan; }; }
+/* level 3's new land (night.js): its own order of stretches, a little longer; the generator is told of them as the game's sortiePlanLevel3 tells it of its own */
+{ const real = buildSortie; buildSortie = function (level, seed, C) { const S = real.apply(this, arguments); if (level !== 3 || C || S.variant || !B.land3 || !B.night) return S; const M = B.night.segs(); S.segs = M.segs; S.len = M.len; S.night3 = true; S.arcLen = S.bossAt = M.len + 1; S.wingU = 0.52; return S; };
+  const pl = sortiePlanLevel3; sortiePlanLevel3 = function (S) { if (!S.night3) return pl.apply(this, arguments); const y0w = -world.stageBaseP * CH + CH - 1;
+    S.plan = CityGen.generate({ seed: (S.rng(61) * 2147483647) | 0, preset: 'longNight', params: Object.assign(B.night.params(S), { road0: roadXl(y0w) }, W > SW ? { yardShift: (W - SW) / 2 } : null) }); S.planC0 = 0; S.planC1 = S.len; S.planY0 = y0w; return S.plan; }; }
 { const build = sortiePlanBuild; sortiePlanBuild = S => { const P = build(S); if (P && B.reshape) B.reshape(S, P, CityGen.K); return P; }; }
 /* on to a place along the level (the scroll in px), as the game's own bossJump does it: for a trial flight (?at=) and the tests */
 B.jump = sc => {

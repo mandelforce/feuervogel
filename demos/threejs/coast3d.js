@@ -113,10 +113,10 @@ export function coastTrees(plan, D, o) {
   for (const t of D.poplars) if (here(t.y)) tree('poplar', t.x, t.y, 3);
   for (const t of D.hedges) if (here(t.y)) { const s = h2(t.x | 0, t.y | 0, 74), wy = wyOf(t.y), g = hAt(t.x, wy), k = D.kill(t.x, t.y); if (k > 0.72 || k > 0.35 && s < k) continue; if (t.tree) { tree('oak', t.x, t.y, 3.2 + 1.4 * s); continue; } const a = T.size; T.stamp(pick('thorn', s), X(t.x), g - 0.2, wy, 5.2 + 1.2 * s, (t.v ? Math.PI / 2 : 0) + 0.3 * (s - 0.5), 0.85 + 0.3 * s, 4.4 + 2.2 * s, 0.08 * s); list.push({ x: t.x, y: wy, r: 3, h: g, bush: true, a, b: T.size }); }
   /* along the river; on the cliffs, bent by the wind; tufts and bushes on the open slopes */
-  for (let l = 2; l < 64; l += 9) for (let x = 5; x < plan.W; x += 9) { const y = o.row0 - l, s = h2(x, y, 75), s2 = h2(y, x, 76), px = x + s * 7 - 3, py = y + s2 * 7 - 3; if (!here(py)) continue; const d = at(F.dR, px, py), cl = at(F.cliff, px, py), h = hAt(px, wyOf(py)); if (at(F.dU, px, py) < 8 || at(F.mud, px, py) > 0.5 && s < 0.8) continue;
+  for (let l = 2; l < 64; l += 9) for (let x = 5; x < plan.W; x += 9) { const y = o.row0 - l, s = h2(x, y, 75), s2 = h2(y, x, 76), px = x + s * 7 - 3, py = y + s2 * 7 - 3; if (!here(py) || D.night && py < D.shore.y + 12) continue; const d = at(F.dR, px, py), cl = at(F.cliff, px, py), h = hAt(px, wyOf(py)); if (at(F.dU, px, py) < 8 || at(F.mud, px, py) > 0.5 && s < 0.8) continue;
     if (d > 2 && d < 15 && s < 0.34) tree('willow', px, py, 2.6 + 1.7 * s2); else if (d > 1 && d < 7 && s < 0.6) { const a = T.size; T.stamp(pick('thorn', s2), X(px), h, wyOf(py), 3, s * 6, 1.2, 2.4, 0.1); list.push({ x: px, y: wyOf(py), r: 2, h, bush: true, a, b: T.size }); }
     else if (cl > 0.8 && h > 12 && s > 0.86) tree(s2 < 0.5 ? 'pine' : 'thorn', px, py, 2.3 + s2 * 1.3); }
-  return { T, list };
+  return { T, list, tree };
 }
 
 /* ================= what stands on the shore: hedgehogs, stakes, ramps, wire, sandbags, dragon's teeth, wrecked boats */
