@@ -1,6 +1,11 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, the **Iron Leviathan's own broadside** in the boss fight (owner: "Make the boss ship movement more believable when it goes for the broadside. Also have guns come out of the sides"; `SIDE` in `bridge.js`):
+  - **The turn** is a ship's: it falls back while the horn sounds, gathers way, swings with the stern skidding round, leans outward, rocks as it fires, and later goes astern to its place; its wake lies where it went.
+  - **Eight guns** run out of ports in the side it shows, fire one after another, bow to stern and back, and jump back with each shot; the powder smoke rolls out over the water.
+  - **Every shell comes down** where a ring has shown it, and kills in just that ring: on the sea a column of water, on land a crater with earth, clods and dust. The Broadside's shells do the same where they meet an island.
+  - With the coast (`?land=valley`) the ship comes a little earlier, and the beach stays in sight behind the player until its first broadside is over. Test: `threejs-side.mjs`. The 2D game is unchanged.
 - Feuervogel 3D, level 1's **Broadside** (`?level=1&land=valley`, `&at=1960` starts just before it; owner: "Yes, build the Broadside"; `BROAD` in `bridge.js`, `broadside3d.js`): on the open sea before the chalk coast the Leviathan, still out of sight, fires at the Allies' boats.
   - Every shell has its ring for well over a second, and kills in just that ring as its column shoots up. **Rows** walk down the screen, each with a wide gap; **hunting salvos** follow the ship, then lock, and sink the enemy's boats when lured over them.
   - The standing columns stop bullets. Eight boats sail along and swerve; each that comes through pays, and they are the first at the beach in the Landing. The open sea is 384 px longer; the boss comes at about 3:45.

@@ -720,8 +720,8 @@ function leviathan(e) {
     stub.scale.setScalar(main ? 2.2 : 1.1); stub.position.set(p.x, y + 0.6, p.y); stub.visible = false;
     const meshes = []; m.grp.traverse(o => { if (o.isMesh) meshes.push([o, o.material]); });
     grp.add(m.grp, stub); return { m, stub, meshes }; });
-  const crew = crewMesh(24); grp.add(crew);
-  return { id: e.id, grp, sink: 0, hw: 36.6, bow: { y: -115 }, stern: { y: 116 }, e, guns, hull, core, crew, K, petals, open: -1 };
+  const crew = crewMesh(24), side = {}; for (const k of ['port', 'lid', 'gun']) { const m = side[k] = new THREE.InstancedMesh(K.side[k], K.mat, 16); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; grp.add(m); } grp.add(crew);
+  return { id: e.id, grp, sink: 0, hw: 36.6, bow: { y: -115 }, stern: { y: 116 }, e, guns, hull, core, crew, K, petals, side, open: -1 };
 }
 const bossHit = new THREE.MeshStandardMaterial({ ...HIT, color: 0x8a8074 }) /* (its skin is a texture this one does not have: a plain warm tone) */;
 function leviathanGuns(o, e) {
@@ -730,6 +730,9 @@ function leviathanGuns(o, e) {
   /* the petals: 0 shut .. 1 open, over a good second; the ship's lines of power glow up with them */
   const want = !c || c.armored ? 0 : 1, was = o.open; o.open = was < 0 ? want : was + clamp(want - was, -0.014, 0.014);
   if (o.open !== was) { const k = o.open * o.open * (3 - 2 * o.open), m = new THREE.Matrix4(), t = new THREE.Matrix4(); o.K.petals.forEach(([a, r, y], i) => { m.makeTranslation(0, y, o.K.core0).multiply(t.makeRotationY(a)).multiply(t.makeTranslation(0, 0, r)).multiply(t.makeRotationX(0.52 + k * 1.5)); o.petals.setMatrixAt(i, m); }); o.petals.instanceMatrix.needsUpdate = true; }
+  /* the guns in its sides: the ports' lids slide aft, the barrels run out, jump back when they fire (SIDE in bridge.js) */
+  { const S = e.side, m = new THREE.Matrix4(), key = S ? S.out + S.sd * 2 + S.rec.reduce((a, b) => a + b, 0) : 0; if (o.sideKey !== key) { o.sideKey = key; let n = 0; for (const s of [-1, 1]) B.SIDE.z.forEach((z, i) => { const k = S && S.sd === s ? S.out : 0, lid = Math.min(1, k * 2.5), run = clamp(k * 1.6 - 0.6, 0, 1), go = run * run * (3 - 2 * run), x = o.K.half(z), turn = s > 0 ? 0 : Math.PI; for (const [q, dx, dz] of [['port', 0, 0], ['lid', 0, -lid * 7.4], ['gun', -22 + go * 22 - (S && k ? S.rec[i] * 8 : 0), 0]]) o.side[q].setMatrixAt(n, m.makeRotationY(turn).setPosition(s * (x + dx), 6.4, z + dz)); n++; }); for (const q in o.side) o.side[q].instanceMatrix.needsUpdate = true; }
+    if (!e.dying) o.grp.rotation.z = S ? S.roll : 0; }
   o.K.mat.emissiveIntensity = c && c.dead ? 0.15 : 0.7 + o.open * (0.7 + 0.3 * Math.sin(gf * 0.18));
   const fl = e.dying && (gf >> 2) & 1; for (const q of o.hull) q.material = fl ? bossHit : o.K.mat; /* (dying: the whole ship flashes, as the game's) */
   crewSet(o.crew, e.dying ? [] : (e.men || []).map(([x, z], i) => [x, o.K.at(0) - 1.2 + (Math.abs(x) < 16.5 && z > -27 && z < 30 ? 5.4 : 0), z, i % 5 ? 0 : 1]), 0.75);
@@ -1291,7 +1294,7 @@ const chase = createChase({ settle, B: () => B, info: () => info, hAt, X3, FLY, 
 const tracks = createTracks({ info: () => info, hAt, X3, wet: (x, wy) => B.water(x, wy) || hAt(x, wy) < 0.4, crush: (x, wy) => { if (canyon && canyon.land && canyon.land.coast) for (const rec of chunks.values()) if (rec.plants) canyon.burn(rec, x, wy, 3); } }), convoy3 = createConvoy({ B: () => B, info: () => info, hAt, X3, FLY, smoke, flash });
 /* level 1's landing (bridge.js, LAND) drawn: landing3d.js */
 const landing = createLanding({ settle, B: () => B, info: () => info, hAt, X3, FLY, W, smoke, fire, flash, groundDamage, splashAt, tankFrame, canyon, chunks, GW, renderer, root: () => playRoot });
-const broadside = createBroadside({ B: () => B, info: () => info, X3, FLY, smoke, fire, flash, splashAt });
+const broadside = createBroadside({ B: () => B, info: () => info, X3, FLY, hAt, smoke, fire, flash, splashAt, groundDamage, dig: (x, wy, r) => chase.dig(x, wy, r), hole: (x, wy, r) => remains.hole(x, wy, r) });
 const hoseCol = f => [0.75, 0.88, 1, 0.6 * (1 - f)];
 /* the Talons, the player's escort drones (models-talon.js). Each flies where the game has it (it is what stops the shots there), but just above the wing, along whose roll it moves, so that the two never touch;
    it is lifted straight toward the eye, so it is still seen where the game has it. A new one swoops down from above and docks in a ring of sparks. One to pick up turns in the air */
