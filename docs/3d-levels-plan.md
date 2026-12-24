@@ -1,6 +1,6 @@
 # The 3D levels: what is weak, what to build, in what order
 
-A plan for the owner to decide on. Built so far: level 2's desert, and with it the desert days of the Daily Sortie (section 4). Level 1's chalk coast with The Landing is a first part (`?level=1&land=valley`, `&at=2344` starts just before it), and before it on the open sea the Broadside (`&at=1960`); the Iron Leviathan fires a broadside of its own in the boss fight, over the beach (`&at=4790`); the Hedgerows are not built. It is off unless asked for with `?land=valley`.
+A plan for the owner to decide on. Built so far: level 2's desert, and with it the desert days of the Daily Sortie (section 4). Level 1's chalk coast with The Landing is a first part (`?level=1&land=valley`, `&at=2344` starts just before it), and before it on the open sea the Broadside (`&at=1960`); the Iron Leviathan (`&at=4790`) is fought in three runs, each lower than the last, the first with a broadside of its own over the beach, the last along its deck, and what is shot off it stays a wreck; the Hedgerows are not built. It is off unless asked for with `?land=valley`.
 
 ## 1. What is weak today
 

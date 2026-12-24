@@ -40,7 +40,7 @@ const FRAG = `
 #include <shadowmap_pars_fragment>
 #include <shadowmask_pars_fragment>
 varying vec2 vP; varying vec3 vView;
-uniform float uT, uWind, uNight;
+uniform float uT, uWind, uNight; uniform vec3 uZoom; /* how much nearer the sea is than usual, about which point (the dives of the Leviathan's fight) */
 uniform sampler2D uField, uNoise;
 uniform vec3 uSea, uSurf[2], uGlint, uRip[${RINGS}];
 uniform sampler2D uWake; uniform vec4 uBox; /* the wakes' picture, and where on the water it lies: x, z, width, height */
@@ -69,7 +69,7 @@ float hn(vec2 q, float d, float t){
   h *= .35 + .65*smoothstep(0., 38., d);
   return h + pow(.5 + .5*sin(d*.33 + t*1.35 + vn(q*.03)*4.), 2.)*exp(-d/17.)*(.7 + .5*uWind); }
 void main(){
-  vec2 p = vP, q = p; float t = uT, d0 = shore(p); if (d0 < .02) { gl_FragColor = vec4(0.); return; } /* (a pond, or under the land: the painted ground shows) */
+  vec2 p = vP, q = uZoom.yz + (p - uZoom.yz)/uZoom.x; float t = uT, d0 = shore(p); if (d0 < .02) { gl_FragColor = vec4(0.); return; } /* (a pond, or under the land: the painted ground shows) */
   float dk = mix(1., .3, uNight); vec2 rp = rip(p), wk = wake(p);
   if (field(p).y > .5) { /* a stream: no surf; clear at its banks, blue-green in the middle, fine ripples running down it */
     float k = smoothstep(.5, 5.5, d0), a = vn(vec2(p.x*.11 - t*.9, p.y*.42)), b = vn(vec2(p.x*.32 - t*1.7, p.y*.8 + 9.));
@@ -132,7 +132,7 @@ export function makeSea(night, field) {
 function northernSea(night, field) {
   const L = LOOK[night ? 1 : 0], u = {
     ...THREE.UniformsUtils.merge([THREE.UniformsLib.lights, THREE.UniformsLib.fog]),
-    uT: { value: 0 }, uWind: { value: 0 }, uNight: { value: night ? 1 : 0 }, uField: { value: field }, uNoise: { value: noise },
+    uT: { value: 0 }, uZoom: { value: new THREE.Vector3(1, 0, 0) }, uWind: { value: 0 }, uNight: { value: night ? 1 : 0 }, uField: { value: field }, uNoise: { value: noise },
     uSea: { value: hex(L.sea) }, uSurf: { value: L.surf.map(hex) }, uGlint: { value: hex(L.glint) },
     uWake: { value: null }, uBox: { value: new THREE.Vector4(0, 0, 1, 1) },
     uRip: { value: Array.from({ length: RINGS }, () => new THREE.Vector3(0, 0, -1)) },
