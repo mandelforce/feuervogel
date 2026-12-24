@@ -1,0 +1,10 @@
+/* level 6's new city in Feuervogel 3D (demos/threejs/city.js), its plan alone: node --test tests/*.test.mjs */
+import test from 'node:test'; import assert from 'node:assert/strict'; import { cityPlan, SCENES, MID, HALF } from '../demos/threejs/city.js';
+const P = cityPlan(1989), CL = 128;
+test('the scenes follow each other without a gap', () => { const L = Object.values(SCENES); L.forEach((s, i) => { if (i) assert.equal(s[0], L[i - 1][1]); }); });
+test('the same seed builds the same city, another seed another', () => { assert.deepEqual(cityPlan(1989).houses, P.houses); assert.notDeepEqual(cityPlan(7).houses, P.houses); });
+test('no house stands in the way of the tanks: none in the avenue, none in the river', () => { for (const h of P.houses) { const v = (h.v0 + h.v1) / 2; if (v > SCENES.avenue[0] && v < SCENES.avenue[1]) assert.ok(h.x1 <= MID - HALF.avenue + 1 || h.x0 >= MID + HALF.avenue - 1, JSON.stringify(h)); if (v > SCENES.river[0] && v < SCENES.river[1]) assert.ok(h.x1 <= MID - HALF.river || h.x0 >= MID + HALF.river, JSON.stringify(h)); } });
+test('tanks stand on streets, boats on water, nobody in a house', () => { for (const u of P.units) { const k = P.kind(u.x, u.v); if (u.t === 'pt') assert.equal(k, 'river', JSON.stringify(u)); else assert.ok(!P.houses.some(h => u.x > h.x0 && u.x < h.x1 && u.v > h.v0 && u.v < h.v1), JSON.stringify(u)); if (/tank|truck|flak/.test(u.t) && u.m !== 'cross') assert.ok(k === 'road' || k === 'runway', k + JSON.stringify(u)); } });
+test('what falls over leaves a way of 60 at the least within the lane (88 to each side)', () => { for (const f of P.falls) assert.ok(f.s < 0 ? MID + 88 - f.reach >= 60 : f.reach - (MID - 88) >= 60, JSON.stringify(f)); });
+test('the bridges\' pylons and the arch leave a way', () => { for (const g of P.gates) assert.ok(g.gap >= 40); for (const b of P.bridges) if (b.k === 'steel') assert.ok(b.x[1] - b.x[0] >= 60, JSON.stringify(b)); });
+test('not too much in any 128 rows', () => { for (let p = 0; p < 130; p++) assert.ok(P.at(p).houses.length <= 60, p + ': ' + P.at(p).houses.length); });

@@ -105,7 +105,7 @@ Flying upstream: port, the first hills with a dry wadi, village, station, salt l
 
 1. Try level 2 on a real phone.
 2. Level 4, then 5: the longest dull stretches.
-3. Level 1's mainland, then level 3 (mostly light), then level 6 (mostly buildings, the least like the others).
+3. Level 1's mainland, then level 3 (mostly light), then level 6 (mostly buildings, the least like the others). Level 6 is built (`?level=6&land=valley`, `city.js`): harbour, avenue, cathedral square, river, burnt quarter, Goliath. Unlike the others it does not change the game's plan but has its own.
 
 Each level ends with pictures before and after, a count of draws and triangles, its own test, and its climate's Daily Sorties.
 

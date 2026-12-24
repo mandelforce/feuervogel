@@ -1,6 +1,18 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, **level 6 has a new city** (owner: "completely redesigning the city to make space for tanks in the streets, having scenes of the player flying down tank hunting in 3D in the city while keeping performance in check [...] a huge
+  Flying Fortress version that needs to be taken down"; `?level=6&land=valley`, plain `?level=6` is as it was):
+  - **One city from the sea to its far side** (`city.js`): the harbour with its dock road, cranes, freighters and a fuel depot where one tank takes the next with it; the Grand Avenue, 208 px wide; the cathedral square; the river between its quays with
+    seven bridges; the burnt quarter. The game's painted city, its director, the Shadow Wing and the Ravens' duel do not come there.
+  - **Two tank hunts** down the avenue and down the river: the view leans forward until the horizon is in sight, the houses rise to three times their height and tanks attack, flee, wait behind a barricade or come out of the side streets. They aim from where they are
+    seen, and the muzzle glows for half a second before each shot. At the end the tanks are counted; for all of them there are 10,000 points.
+  - **In the way:** an arch to fly through, steel bridges to pass between the pylons, three burnt towers and a crane that fall across the way; the free lane is marked, and what falls takes the tanks under it along.
+  - **The flak tower** on the square: tanks circle it; its four guns first, then the great one in the middle.
+  - **The boss is Goliath, a Black Fortress of 380 px span** (`GOL` in `bridge-city.js`, `goliath3d.js`), announced twice by its shadow: it comes over from behind and is chased up the avenue, low over the roofs, while it lays walls of fire with one lane free and drops tanks on
+    parachutes; it pulls up, comes back nose on, and the ship flies over its back; through the blown hatch into it, between bulkheads, to the reactor; then it falls into the avenue and ploughs up the street. Each act goes on by itself after a while.
+  - **About five minutes:** 4:55 with a strong weapon, 5:05 with the starting one, flown by a simple pilot. **Faster than the old city:** at most 200 draws and about 220,000 triangles a frame (215 to 271 and 570,000 to 650,000 before): 128 rows of houses are one mesh with one material.
+  - New tests: `tests/threejs-city.mjs`, `tests/city.test.mjs`.
 - Feuervogel 3D, level 1 polished from start to end (owner: "this is the first level and it needs to feel extra polished"; `?land=valley`):
   - **The new coast shows when the level is begun normally.** It only did after a jump with `&at=`: the 3D page asked for the level's plan before the game had built it, so whoever flew from the start met the old bright fields under the
     Landing (`B.plan` in `bridge.js` builds it now, behind the loading screen).
