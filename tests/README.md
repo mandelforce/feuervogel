@@ -616,6 +616,8 @@ that a crowd of them costs only a few draws, and that the Allies' look has the s
 node tests/threejs-troop.mjs              # STARFALL_URL for another server or port
 ```
 
+`threejs-chase.mjs` (13 checks, about two minutes) flies level 2's hunt on the new land (`?land=valley`, `CHASE` in `bridge.js`) sitting still, dodging, luring the shells onto the fort and shooting its guns: every shell and the charge are announced in time, kill inside their marks only, dig craters, open the fort; nothing of it elsewhere.
+
 `threejs-war.mjs` (8 checks, under a minute) flies the demo's level 2 to the pinned patrol, the scene on the ground beside the fight (`WAR` in `bridge.js`), once saving it and once not, and level 4, where it never comes.
 
 ```

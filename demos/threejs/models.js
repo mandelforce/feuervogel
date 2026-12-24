@@ -4,6 +4,7 @@
      pfeilKit(leader), heavyKit(), bomberKit(), sowerKit()   the other planes, from the same parts (tube, foil, canopy, fin)
      tankKit()            the tank: running tracks (a striped belt, two frames), hull and wheels, turret and gun
      heavyTankKit(), drillingKit(silver), buechseKit(night)   the bigger tanks (panzer: their common parts)
+     alliedTankKit(burnt) the Allies' tank (the war on the ground)
      truckKit()           the truck: canvas over its hoops, cab, bonnet
      shipKit(K)           the PT boat and the destroyer, stout and grim, on steel decks: fills in main.js's kit K
    The rest use these parts: models-ground.js (road vehicles, trains, ground defences), models-big.js (the carrier), models-leviathan.js (the Iron Leviathan), models-colossus.js (the Sand Colossus), models-ship.js (the Feuervogel), models-firehawk.js (its painted versions).
@@ -235,6 +236,18 @@ export function drillingKit(silver) {
     ...rim(shell(facet(5.8, 4, 6.8, 1.1), 0.9, [[0, 0.88], [0.7, 1], [2.7, 1], [3.4, 0.88]], C[2]), 0.3), ...[-3, 0, 3].flatMap(x => [rod(1.45, 1.3, 1.6, x, 2.6, 6.6, C[0], 12), ...rim(rod(1.12, 1.02, 11, x, 2.6, 7, GUN, 12), 0.22), rod(1.22, 1.22, 0.5, x, 2.6, 12.4, STEEL, 12), rod(1.25, 1.25, 1.8, x, 2.6, 18.6, GUN, 12), rod(0.8, 0.8, 0.12, x, 2.6, 20.35, DARK, 10)]), ...rim(shell(facet(4.9, 16, 18.8, 0.7), 1.1, [[0, 0.92], [0.6, 1], [2.4, 1], [3, 0.92]], C[2]), 0.3), box(8.6, 0.2, 0.6, 0, 4.15, 16.7, PALE)];
   return panzer({ W: 12, L: 15, xi: 7, r: 2.8, deck: 8.5, C, lamp: LENS, wheels: 5, spots: (i, k) => patch(i, k, [[0, 0, 2, 3], [2, 2, 1, 1], [1, 1, 5, 5]]) ? C[2] : null, turret, guns: [-3, 0, 3].map(x => ({ x, z0: 6, z1: 20.4, r: 1.12 })),
     fit: (q, h, w) => [...[0, 1, 2, 3, 4, 5].map(i => box(1, 0.24, 4.4, -4.5 + i * 1.8, 8.5, -11, DARK)), ...both(s => [...rim(cyl(1.3, 1.4, 0.7, s * 2.6, 8.7, -7, C[3], 1, 1, 12), 0.2), ...[0, 1, 2, 3, 4].flatMap(i => [...rim(box(2.7, 0.55, 4.5, s * 9.6, 6.5, -10 + i * 4.9, i % 2 ? C[0] : C[1]), 0.22)]), box(0.5, 0.3, 24, s * 8.2, 6.9, -0.2, PALE)]), box(9.4, 0.5, 0.8, 0, 7.45, 9.9, PALE, 0, 0.6), box(6.5, 0.6, 1.2, 0, 5.75, 12.6, GUN, 0, 0.77)] });
+}
+/* the Allied tank (the 3D page's own: bridge.js, CHASE): tall and rounded where the empire's are boxed, a cast dome of a turret, pale sand with olive waves, a white star on its deck so that it is told at a glance.
+   burnt: the same, black from the fire */
+export function alliedTankKit(burnt) {
+  const C = [0xb89f6a, 0xcbb582, 0x8d774b, 0x4a3f2a].map(lin), OLIVE = lin(0x5c6838), CANVAS = lin(0x9a8250), dirt = (i, k, L) => L.some(([a, b, c, d]) => i >= a && i <= b && k >= c && k <= d);
+  const ring = (r, y, z = -0.6, n = 16) => Array.from({ length: n }, (_, i) => { const a = (i + 0.5) / n * 2 * PI; return [sin(a) * r, y, z + cos(a) * r * 1.1]; });
+  const star = (r, y, z) => { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i * PI / 5, q = i % 2 ? r * 0.42 : r; s[i ? 'lineTo' : 'moveTo'](sin(a) * q, cos(a) * q); } return [new THREE.ShapeGeometry(s).rotateX(-PI / 2).translate(0, y, z), WHITE]; };
+  const turret = [cyl(5.6, 5.9, 0.6, 0, 0.2, -0.6, C[3], 1, 1, 18), ...rim(skin([ring(5.5, 0.4), ring(6.5, 1.5), ring(6.4, 3.4), ring(5.2, 5), ring(3, 5.8)], (i, k) => dirt(i, k, [[0, 3, 2, 5], [0, 2, 9, 12]]) ? OLIVE : i > 1 ? C[1] : C[0], 1.2), 0.45), ...rim(box(6.4, 2.6, 3.2, 0, 2.6, -8.6, CANVAS), 0.3),
+    ...cupola(-2.2, 5.1, -2, 1.7, C), ...hatch(2, 5.75, -1.8, 1.7, 1.9, C), cyl(0.1, 0.14, 7, 3.6, 7.6, -5, DARK, 1, 1, 5), ...rim(box(5.4, 2.8, 2, 0, 2.6, 5.8, C[2]), 0.3), ...cannon(0, 2.7, 6.4, 16.4, 1.05, { collar: 9, brake: 1.6, k: 1.3 }), star(2.5, 5.95, 1.7)];
+  const K = panzer({ W: 9, L: 12.5, xi: 5.1, r: 2.5, deck: 8, C, lamp: lin(0xfff0b8), wheels: 5, spots: (i, k) => dirt(i, k, [[0, 0, 1, 3], [2, 2, 4, 6]]) ? OLIVE : null, turret, guns: [{ x: 0, z0: 6, z1: 16.4, r: 1.05 }],
+    fit: (q, h, w) => [...both(s => [...rim(box(1.4, 0.4, 21, s * 6, 6, -0.4, C[2]), 0.25), ...rim(box(2.4, 1.5, 3.6, s * 5.6, 7, -6.6, s > 0 ? CANVAS : C[2]), 0.22)]), star(2.9, 8.15, -8.8), ...[-1.7, 0, 1.7].map(x => box(1.3, 0.5, 1.5, x, 5.4, 10.8, GUN, 0, 0.77)), box(0.5, 0.5, 7, 6, 6.6, 2, lin(0x7a5630))] });
+  if (burnt) { K.turMat = K.wheelMat = K.body = K.wheelMat.clone(); K.wheelMat.color.set(0x6a5a4c); K.hullMat.forEach(m => m.color.set(0x80766e)); } return K;
 }
 /* the Buechse: narrow and long, a small wedge of a turret with the range finder's arms out to both sides, and a very long gun */
 export function buechseKit(night) {

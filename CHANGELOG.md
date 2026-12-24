@@ -1,6 +1,11 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, level 2 on the new land: the hunt, a first scene to try (owner: "feeling the big weapons and their impact- they can also kill the player", "should leave big craters"): `demos/threejs/?level=2&land=valley&at=3500`.
+  Between the gorge and the fort the Sand Colossus, still out of sight, shells the ship: a ring follows it, locks, and a second later the shell comes down; the first falls beside. Then it breaks through the ridges and
+  charges across the map in a marked lane, once. Both kill the ship and wreck whatever else is there, so they can be turned on the fort that holds up a column of Allied tanks: broken open by a shell (3,000 points) or with
+  its two guns shot down, it lets them through, 500 points each. Leaving a ring or lane late pays 500 or 1,000. Shells dig real craters into the land, the Colossus leaves its tracks. New model: the Allied tank (showroom).
+  Rules: `CHASE` in `bridge.js`; drawing: `chase3d.js`; the digging: `dig` in `canyon.js`. Test: `tests/threejs-chase.mjs`. Nothing changes without `?land=valley`, nor in the 2D game.
 - Feuervogel 3D: level 2's desert as one real place, off by default: `demos/threejs/?level=2&land=valley`. A river comes down through a gorge and a canyon to an oasis village and a salt lake, among hills worn by their own water and wind-shaped dunes that go on through the boss fight. Tanks wait on ridges; depots lie hidden at the map's edges, given away by wheel tracks, and pay when cleared. The same rules shape the desert days of the Daily Sortie, which the 3D page can now fly (`?daily=2026-12-27`). The 2D game is unchanged.
 - Feuervogel 3D: a proof of land made for 3D, off by default: a red canyon in level 2 with a deep gorge, a viaduct, an oasis and guns in side valleys. `demos/threejs/?level=2&at=3040&land=red` (or `pale`, `dusk`). The 2D game is unchanged. The plan for all six levels is in `docs/3d-levels-plan.md`.
 - Feuervogel 3D: the laser's charge shows on the ship itself, no longer as a flashing white ring round it. The orb in its middle, which powers the ship and its weapons, sends its light out along the ship's teal lines to
