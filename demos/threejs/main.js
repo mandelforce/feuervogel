@@ -46,6 +46,10 @@ import { DEF_KEYS, defModel, mountKit, ftruckKit, acarKit, staffKit, motoKit, lo
 import { createHaze } from './haze.js';
 import { createLand, landGeos } from './land.js';
 import { shapePlace } from './place.js';
+import { createTracks } from './tracks3d.js';
+import { createConvoy } from './convoy3d.js';
+import { createLanding } from './landing3d.js';
+import { shapeCoast, coastSegs } from './coast.js';
 import { siteHeight } from './sites.js';
 import { createCanyon, CANYON_LOOKS, STYLES } from './canyon.js';
 import { reshape } from './landform.js';
@@ -166,6 +170,7 @@ const M = {
   flame: new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 2.2, 0.8), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }),
   wall: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 }),
   canyon: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, flatShading: true, envMapIntensity: 0.35 }),
+  leaf: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, envMapIntensity: 0.3 }), /* (level 1's coast: smooth, with normals of its own) */
   tree: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, flatShading: true }),
   hull: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.35, flatShading: true, side: THREE.DoubleSide }),
 };
@@ -477,7 +482,7 @@ function chunkBuildings(p, px) {
 /* level 1's countryside (land.js): trees, hedges, deco, hills, and what the fight leaves on the ground */
 const land = createLand({ W, CH, hash, vnoise, clamp, rnd, hAt, smoke, wall: M.wall, tree: M.tree, chunks, root: () => playRoot, B: () => B, K: () => KK, gf: () => info ? info.gf : 0 });
 /* the new landscape (?land=) */
-const canyon = opt.land ? createCanyon({ W, XPAD, CH, clamp, wall: M.canyon, K: () => KK || B.K(), hAt, chunks: () => chunks }, opt.land === 'journey' ? 'red' : opt.land, opt.style) : null;
+const canyon = opt.land ? createCanyon({ W, XPAD, CH, clamp, wall: M.canyon, leaf: M.leaf, K: () => KK || B.K(), hAt, chunks: () => chunks }, opt.land === 'journey' ? 'red' : opt.land, opt.style) : null;
 /* trees: the chunk's own list of the trees it painted, and more where it shows wood with no tree listed (level 1's: land.js) */
 function treesMesh(p, px, c) {
   const wy0 = -p * CH, list = [], occ = new Set(), key = (x, y) => (x >> 3) + ',' + (y >> 3);
@@ -531,13 +536,13 @@ function* chunkSteps(p) {
   const above = B.chunk(p + 1); if (above && !raw.has(p + 1)) raw.set(p + 1, rawHeights(p + 1, copyChunk(above).getContext('2d').getImageData(0, 0, W, CH).data));
   if (curLevel === 1) { const a = raw.get(p + 1), b = raw.get(p - 1); const ci = B.chunkInfo(p); shoreField.setChunk(p, a && a.land, raw.get(p).land, b && b.land, !(ci && ci.plan)); }
   yield;
-  const newLand = canyon && canyon.chunkIn(p), soft = !!(canyon && canyon.land && canyon.land.place && B.chunkInfo(p) && B.chunkInfo(p).plan); if (soft) { soften(cv, p); yield; }
+  const newLand = canyon && canyon.chunkIn(p), soft = !!(canyon && canyon.land && canyon.land.place && !canyon.land.coast && B.chunkInfo(p) && B.chunkInfo(p).plan); if (soft) { soften(cv, p); yield; }
   let h = chunkHeights(p); const tex = chunkTex(cv), old = h; if (soft) tex.magFilter = THREE.LinearFilter; if (newLand) h = canyon.heights(p, old, GW);
   yield;
   const mat = newLand ? canyon.groundMat(tex) : new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92, metalness: 0 });
   if (lvNight) { mat.emissiveMap = tex; mat.emissive = new THREE.Color(1, 1, 1); mat.emissiveIntensity = 0.75; }
   if (curLevel === 4) castleHole(mat);
-  const grp = new THREE.Group(), ter = new THREE.Mesh(newLand ? canyon.groundGeo(p, old, GW) : terrainGeo(p, h), mat); ter.receiveShadow = true; ter.castShadow = !!newLand; grp.add(ter);
+  const grp = new THREE.Group(), ter = new THREE.Mesh(newLand ? canyon.groundGeo(p, old, GW) : terrainGeo(p, h), mat); ter.receiveShadow = true; ter.castShadow = !!newLand && canyon.casts(p); grp.add(ter);
   const rec = { soft, grp, ter, tex, cv, rv, h, old, mat, extra: [] }; if (!newLand) seaBed(rec);
   yield;
   if (curLevel === 1 || newLand) chunks.set(p, rec); /* (its heights known from here on: its buildings and plants stand on them) */
@@ -555,13 +560,14 @@ function* chunkSteps(p) {
   }
   yield;
   if (newLand) { const L = chunkVillage(p); if (L.length) { const m = new THREE.Mesh(canyon.buildings(L), M.canyon); m.castShadow = m.receiveShadow = true; grp.add(m); rec.village = { m, list: L }; yield; } }
-  if (curLevel === 1) { const w = land.build(p, px, c, rec); while (!w.next().done) yield; }
+  if (curLevel === 1 && !newLand) { const w = land.build(p, px, c, rec); while (!w.next().done) yield; }
   else if (newLand) canyon.props(p, rec);
   else { const tr = treesMesh(p, px, c); if (tr) { grp.add(tr); rec.trees = tr; } }
   chunks.set(p, rec); groundRoot.add(grp);
   return true;
 }
 function buildChunk(p) {
+  if (job && job.p === p && !raw.has(p)) job = null; /* (begun, then its heights were dropped as the view moved on: begin again) */
   const j = job && job.p === p ? job.it : chunkSteps(p); if (job && job.p === p) job = null;
   let q; do q = j.next(); while (!q.done); return q.value;
 }
@@ -1183,7 +1189,7 @@ function smallBuild(K) {
 }
 function smallFrame(e, list) {
   const gf = info.gf, m = e.small, K = smallKitFor(e.type), T = gf + e.id * 17; let o = smalls.get(e.id);
-  if (!o) { o = smallBuild(K); playRoot.add(o.grp); smalls.set(e.id, o); Object.assign(o, { gf: gf - 1, born: gf, h: m.h, bank: 0, rise: e.type === 'missile' && list.some(q => q.id !== e.id && !q.air && !q.small && Math.hypot(q.x - e.x, q.y - e.y) < 20 + q.hh) }); }
+  if (!o) { o = smallBuild(K); playRoot.add(o.grp); smalls.set(e.id, o); Object.assign(o, { gf: gf - 1, born: gf, h: m.h, bank: 0, rise: e.type === 'missile' && (e.rpg || list.some(q => q.id !== e.id && !q.air && !q.small && Math.hypot(q.x - e.x, q.y - e.y) < 20 + q.hh)) }); }
   const n = clamp(gf - o.gf, 0, 8), dh = n > 0 ? Math.atan2(Math.sin(m.h - o.h), Math.cos(m.h - o.h)) / n : 0; o.gf = gf; o.h = m.h; o.e = e; o.mesh.material = e.hit > 0 ? K.matHit : K.mat; K.mat.emissiveIntensity = lvNight ? 0.9 : 0; if (n > 0) o.bank = lerp(o.bank, clamp(dh * 14, -0.9, 0.9), 1 - 0.8 ** n);
   let y = FLY - (e.type === 'pod' ? 9.5 : 4); o.grp.rotation.y = Math.PI / 2 - m.h; o.halo.rotation.y = m.h - Math.PI / 2;
   if (e.type === 'pod') { o.body.rotation.set(Math.sin(T * 0.031) * 0.14, T * 0.014, Math.cos(T * 0.04) * 0.16); y += Math.sin(T * 0.05); o.halo.scale.setScalar(K.halo[1] * (1 + 0.08 * Math.sin(T * 0.1))); }
@@ -1230,12 +1236,13 @@ function troopsFrame() {
   troopKinds([L.men, L.thrown, L.chutes, L.dead]); troopClear(T); troopMat.emissiveIntensity = lvNight ? 0.5 : 0.12; const ground = (x, wy) => Math.max(hAt(x, wy), 0.3);
   for (const e of L.men) {
     seen.add(e.id); let o = troopMen.get(e.id); if (!o) troopMen.set(e.id, o = { x: e.x, wy: e.wy, h: e.h, way: e.id * 1.7, y: ground(e.x, e.wy), gf });
-    const n = clamp(gf - o.gf, 0, 8), d = Math.hypot(e.x - o.x, e.wy - o.wy), dh = Math.atan2(Math.sin(e.h - o.h), Math.cos(e.h - o.h)), t = gf + e.id * 23, run = e.k === 'run', go = run || e.k === 'walk' || e.k === 'march'; o.gf = gf; o.x = e.x; o.wy = e.wy;
+    const n = clamp(gf - o.gf, 0, 8), d = Math.hypot(e.x - o.x, e.wy - o.wy), dh = Math.atan2(Math.sin(e.h - o.h), Math.cos(e.h - o.h)), t = gf + e.id * 23, dash = e.k === 'dash', run = e.k === 'run', go = run || dash || e.k === 'walk' || e.k === 'march'; o.gf = gf; o.x = e.x; o.wy = e.wy;
     if (d < 12) o.way += d * (run ? 0.42 : 0.5) / MAN; o.h += dh * (1 - 0.75 ** n); o.y = lerp(o.y, ground(e.x, e.wy), 1 - 0.6 ** n);
     const w = e.k === 'march' ? gf * 0.11 : o.way, legs = go ? Math.sin(w) * (run ? 1 : 0.75) : 0, m = { mg: e.mg, x: X3(e.x), y: o.y + (go ? Math.abs(Math.cos(w)) * 0.4 : 0), z: e.wy + 1, yaw: Math.PI / 2 - o.h, legs, splay: go ? 0 : 0.2, lean: run ? 0.28 : go ? 0.1 : 0 };
     if (e.k === 'flag') Object.assign(m, { arms: 'up', swing: 0, yaw: 0, flag: Math.sin(t * 0.16) * 0.5 });
     else if (run) Object.assign(m, { arms: 'up', swing: Math.sin(w * 2) * 0.45, roll: Math.sin(w) * 0.12 });
     else if (e.crate) Object.assign(m, { arms: 'crate', lean: -0.08 });
+    else if (e.k === 'aim') Object.assign(m, { y: o.y, splay: 0.45, lean: -0.12, swing: -0.5 }); /* (he looks up along his rifle) */
     else if (e.k === 'gun') { const b = Math.sin(t * (e.cd > 0 && e.cd < 40 ? 0.3 : 0.07)); Object.assign(m, { arms: 'load', swing: b * 0.35, lean: 0.12 + b * 0.12 }); }
     else if (e.k === 'hose') { Object.assign(m, { arms: 'hose', swing: Math.sin(t * 0.2) * 0.08 }); if (n > 0) smoke.add({ x: m.x + Math.cos(o.h) * 6, y: m.y + 5, z: m.z + Math.sin(o.h) * 6, vx: Math.cos(o.h) * 0.6 + rnd(-0.1, 0.1), vy: 0.1, vz: Math.sin(o.h) * 0.6 + rnd(-0.1, 0.1), life: 12, s0: 1.4, s1: 3, c: hoseCol, drag: 0.98, air: true }); }
     else m.swing = go ? Math.sin(w * 2) * 0.1 : Math.sin(t * 0.03) * 0.06;
@@ -1254,7 +1261,7 @@ function troopsFrame() {
 /* the Allies in the war on the ground (bridge.js, WAR), in a kit of their own, and the bunker's tracers: thin and pale with a dark edge (or the sand swallows them), without a glow, low over the ground, so that nobody takes them for a shot that can hit the ship */
 let ally3 = null, tracer3 = null; const allyY = new Map(), dustCol2 = f => [0.8, 0.7, 0.5, 0.55 * (1 - f)];
 function warFrame() {
-  const w = B.war(); if (!w && !ally3) return;
+  const w1 = B.war(), l1 = B.landing(), w = l1 ? { men: w1 ? [...w1.men, ...l1.men] : l1.men, shots: w1 ? [...w1.shots, ...l1.shots] : l1.shots } : w1; if (!w && !ally3) return;
   if (!ally3) { ally3 = troopBuild('allied'); tracer3 = new THREE.InstancedMesh(tracerGeo(), new THREE.MeshBasicMaterial({ vertexColors: true }), 24); tracer3.frustumCulled = false; tracer3.count = 0; }
   if (ally3.grp.parent !== playRoot) playRoot.add(ally3.grp, tracer3);
   troopClear(ally3); tracer3.count = 0; const gf = info.gf;
@@ -1274,6 +1281,9 @@ function warFrame() {
 /* a chunk's ground was dug up: what fell there lies on the new ground */
 function settle(p) { const rec = chunks.get(p); if (!rec || !rec.village) return; let ch = false; for (const b of rec.village.list) if (b.fell) { const y = Math.max(0.6, hAt(b.x0 + b.w / 2, b.wy0 + b.h / 2)); if (Math.abs(y - b.y) > 0.5) { b.y = y; ch = true; } } if (ch) { rec.village.m.geometry.dispose(); rec.village.m.geometry = canyon.buildings(rec.village.list); } }
 const chase = createChase({ settle, B: () => B, info: () => info, hAt, X3, FLY, W, smoke, fire, flash, explodeAt, groundDamage, splashAt, tankFrame, canyon, chunks, GW, renderer, root: () => playRoot, colossus, colossusGuns, fortDrive, tracerGeo });
+const tracks = createTracks({ info: () => info, hAt, X3, wet: (x, wy) => B.water(x, wy) || hAt(x, wy) < 0.4, crush: (x, wy) => { if (canyon && canyon.land && canyon.land.coast) for (const rec of chunks.values()) if (rec.plants) canyon.burn(rec, x, wy, 3); } }), convoy3 = createConvoy({ B: () => B, info: () => info, hAt, X3, FLY, smoke, flash });
+/* level 1's landing (bridge.js, LAND) drawn: landing3d.js */
+const landing = createLanding({ settle, B: () => B, info: () => info, hAt, X3, FLY, W, smoke, fire, flash, groundDamage, splashAt, tankFrame, canyon, chunks, GW, renderer, root: () => playRoot });
 const hoseCol = f => [0.75, 0.88, 1, 0.6 * (1 - f)];
 /* the Talons, the player's escort drones (models-talon.js). Each flies where the game has it (it is what stops the shots there), but just above the wing, along whose roll it moves, so that the two never touch;
    it is lifted straight toward the eye, so it is still seen where the game has it. A new one swoops down from above and docks in a ring of sparks. One to pick up turns in the air */
@@ -1548,7 +1558,7 @@ function tankFrame(e) {
   o.grp.position.set(X3(e.x), (hf + hb + hr + hl) / 4 + K.under, e.wy); o.grp.rotation.y = Math.PI / 2 - e.hdT;
   o.tilt.rotation.set(-Math.atan2(hf - hb, 18) * 0.8, 0, Math.atan2(hr - hl, 14) * 0.8, 'XYZ');
   o.turret.rotation.y = e.hdT - e.ta; o.turret.visible = !e.turDead; o.stub.visible = e.turDead;
-  if (curLevel === 1) { land.roll(e, true); land.dust(o, e, 9); }
+  if (!e.turDead || e.moving) tracks.roll('t' + e.id, e.x, e.wy, e.hdT, e.tank === 'htank' || e.tank === 'heavy' ? 'htank' : 'tank'); if (curLevel === 1) { land.roll(e, true); land.dust(o, e, 9); }
   if (e.hunt > 0 && o.huntGf !== info.gf) { o.huntGf = info.gf; /* (a hunting tank about to fire: its muzzle glows, brighter and brighter) */
     const a = e.ta, k = 1 - e.hunt / 42; fire.add({ x: X3(e.x) + Math.cos(a) * 15, y: o.grp.position.y + K.deck + 4, z: e.wy + Math.sin(a) * 15, vx: 0, vy: 0.02, vz: 0, life: 7, s0: 4 + k * 6, s1: 2, c: () => [1, 0.35 + 0.4 * k, 0.12, 0.35 + 0.5 * k] }); }
   tankHot(o, K, e.hit > 0, e.moving ? (info.gf >> 3) & 1 : 0);
@@ -1937,7 +1947,7 @@ function startLevel(n) {
   opt.level = n; opt.paused = false; menu.close(true); hud.reset();
   loadEl.style.display = 'flex'; loadText.textContent = 'BUILDING LEVEL ' + n;
   /* a frame for the message first: building a level's ground holds the page for a moment */
-  setTimeout(() => requestAnimationFrame(() => setTimeout(() => { B.god = opt.god; if (canyon) B.reshape = (S, P, K) => opt.land === 'valley' ? shapePlace(S, P, K) : reshape(S, P, K, opt.land === 'journey'); B.land3 = opt.land === 'valley'; if (opt.daily) { n = B.daily(opt.daily, opt.kit); opt.level = n; opt.daily = null; } else B.start(n, opt.loop); if (opt.at) { B.jump(opt.at); opt.at = 0; } onLevel(); keepChunks(99);
+  setTimeout(() => requestAnimationFrame(() => setTimeout(() => { B.god = opt.god; if (canyon) B.reshape = (S, P, K) => opt.land === 'valley' ? S.level === 1 ? shapeCoast(S, P, K) : shapePlace(S, P, K) : reshape(S, P, K, opt.land === 'journey'); B.land3 = opt.land === 'valley'; B.mainland = coastSegs; if (opt.daily) { n = B.daily(opt.daily, opt.kit); opt.level = n; opt.daily = null; } else B.start(n, opt.loop); if (opt.at) { B.jump(opt.at); opt.at = 0; } onLevel(); keepChunks(99);
     /* (the game's sprites first: a model is made from them, once) */
     const t0 = performance.now(), go = () => { if (opt.level !== n) return; const ok = B.artReady(); if (!ok && performance.now() - t0 < 5000) { setTimeout(go, 20); return; } if (ok) warmUp(); loadEl.style.display = 'none'; }; go(); }, 0)), 30);
 }
@@ -1974,7 +1984,7 @@ function onLevel() {
   info = B.info(); curLevel = info.level; lastScroll = info.scroll; opt.level = curLevel || opt.level;
   if (!KH) { KK = B.K(); KH = kindHeights(KK); }
   sea.wind = 0; sea.rings.length = 0; auto.t = auto.n = 0; auto.wait = 2.5; /* (a level's first moments are slow on any device: they do not count) */
-  setLook(info.night); view.H = info.H; solveRig(); resetGround(); if (canyon) canyon.start(B.plan()); if (curLevel === 1 || (canyon && canyon.land)) land.reset(); chase.reset(); wreck3.clear();
+  setLook(info.night); view.H = info.H; solveRig(); resetGround(); if (canyon) canyon.start(B.plan()); if (curLevel === 1 || (canyon && canyon.land)) land.reset(); chase.reset(); landing.reset(); tracks.reset(); convoy3.reset(); wreck3.clear();
   rs = 1989 + curLevel * 77;
 }
 function readEvents() {
@@ -1988,6 +1998,8 @@ function readEvents() {
     else if (e.k === 'clang') { for (let i = 0; i < 4; i++) fire.add({ x: X3(e.x), y: FLY - 4, z: e.y - info.scroll, vx: rnd(-0.9, 0.9), vy: rnd(0.2, 0.8), vz: rnd(0, 0.9), life: rnd(6, 12), s0: rnd(1.5, 3), s1: 0.6, c: goldCol, drag: 0.92 }); }
     else if (e.k === 'chip') { const y = Math.max(0.6, hAt(e.x, e.wy)) + siteHeight(e.it) * 0.6; fire.add({ x: X3(e.x), y, z: e.wy, vx: rnd(-0.3, 0.3), vy: rnd(0.2, 0.6), vz: rnd(-0.3, 0.3), life: rnd(5, 9), s0: rnd(3, 5), s1: 1, c: fireCol, drag: 0.9 }); smoke.add({ x: X3(e.x), y, z: e.wy, vx: rnd(-0.3, 0.3), vy: rnd(0.2, 0.5), vz: rnd(-0.2, 0.2), life: rnd(18, 34), s0: 2, s1: rnd(5, 9), c: villageDust, drag: 0.94 }); }
     else if (e.k === 'shell' || e.k === 'gun' || e.k === 'breach') chase.event(e);
+    else if (e.k[0] === 'L') landing.event(e);
+    else if (e.k === 'Crpg') convoy3.event(e);
     else if (e.k === 'nova') nova(e.x, e.wy, e.shots);
     else if (e.k === 'splash') splashAt(e.x, e.wy, e.size);
     else if (e.k === 'sink') boatSink(e.id);
@@ -2095,7 +2107,7 @@ function seaFrame() {
   if (carrier3 && carrier3.grp.visible && carrier3.C) { const C = carrier3.C; wakes.put('carrier', X3(C.x + CVM * C.s), C.wy, 0, -1, 185 * C.s, cvHullW(0) * C.s, 1, info.gf, { steady: 0.15 }); } /* (at sea long before the level starts) */
   if (boss3 && boss3.e && !boss3.sink) { const e = boss3.e; wakes.put('boss' + e.id, X3(e.x), e.wy, -Math.sin(e.hd), Math.cos(e.hd), boss3.stern.y, boss3.hw, 1, info.gf, { tip: 0.2 }); } /* (its stem points down the screen; in the fight it goes astern, up the screen) */
   for (const o of boats.values()) if (o.e && !o.sink && o.gf === info.gf) { const K = boatKitFor(o.key), s = o.grp.scale.x; wakes.put(o.e.id, o.grp.position.x, o.grp.position.z, Math.cos(o.e.bh), Math.sin(o.e.bh), K.len * s / 2, K.wid * s / 2, o.wet ? 1 : 0, info.gf); }
-  wakes.draw(renderer, water.position.x, water.position.z - 20, 400, view.H + 260, info.gf); u.uWake.value = wakes.rt.texture; u.uBox.value.copy(wakes.box);
+  landing.wakes((...a) => wakes.put(...a)); wakes.draw(renderer, water.position.x, water.position.z - 20, 400, view.H + 260, info.gf); u.uWake.value = wakes.rt.texture; u.uBox.value.copy(wakes.box);
   for (let i = 0; i < RINGS; i++) { const q = sea.rings[i], a = q ? (info.gf - q.gf) / 60 : -1; u.uRip.value[i].set(q ? q.x : 0, q ? q.z : 0, a > 5 ? -1 : a); }
 }
 
@@ -2105,7 +2117,7 @@ function draw() {
   view.camX = lerp(view.camX, info.cam + 112, 0.3);
   placeCam(X3(view.camX), (H - sc) - rig.b, rig.D); novaFrame();
   const cx = X3(view.camX), cz = -sc + H * 0.45;
-  sun.target.position.set(cx, 0, cz); { const k = canyon ? canyon.light(cz, sun, hemi, DAY) : 0, [a, b, d] = canyon ? canyon.sunAt(k) : [-260, 420, -220]; sun.position.set(cx + a, b, cz + d); if (canyon) water.visible = !canyon.gorgeIn(-sc - 160, -sc + H + 60) && !chase.craters.length;  if (canyon && canyon.land) { canyon.uT.value = info.gf / 60; for (const c of chunks.values()) if (c.span) c.span.visible = !B.spanDown(0); } } sun.castShadow = opt.shadows;
+  sun.target.position.set(cx, 0, cz); { const k = canyon ? canyon.light(cz, sun, hemi, DAY) : 0, [a, b, d] = canyon ? canyon.sunAt(k) : [-260, 420, -220]; sun.position.set(cx + a, b, cz + d); if (canyon) water.visible = !canyon.gorgeIn(-sc - 160, -sc + H + 60) && !(chase.craters.length && !(canyon.land && canyon.land.coast));  if (canyon && canyon.land) { canyon.uT.value = info.gf / 60; for (const c of chunks.values()) if (c.span) c.span.visible = !B.spanDown(0); } } sun.castShadow = opt.shadows;
   scene.fog.near = rig.D + 120; scene.fog.far = rig.D + 1100;
   water.position.set(cx, 0, cz); if (!northOn()) water.material.normalMap.offset.set(info.gf * 0.0006, info.gf * 0.0011 + sc / 240);
   /* the game's art: enemies and bosses into the atlas, shots and bullets into the overlay */
@@ -2171,7 +2183,7 @@ function draw() {
   lagRec.mark('models');
   if (cards.size) for (const e of list) if (cards.has(e.id)) sendSlot(e.sx, e.sy, e.s);
   lagRec.mark('send');
-  chase.frame(seen); villageFires();
+  chase.frame(seen); landing.frame(seen); for (const v of B.rollers()) tracks.roll('r' + v.id, v.x, v.wy, v.h, v.k); tracks.frame(playRoot); convoy3.frame(playRoot); villageFires();
   cvGunsSweep(seen);
   planesSweep(seen); tanksSweep(seen); trainsSweep(seen); boatsSweep(seen); defsSweep(seen); rvsSweep(seen); wrecksFrame();
   if (boss3 && !bossE) { boss3.sink = Math.max(boss3.sink, 0.01); boss3.grp.position.y -= 0.05; if (boss3.grp.position.y < -14) { playRoot.remove(boss3.grp); boss3 = null; } }
@@ -2336,4 +2348,4 @@ else requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { remains, groundDamage, chargeU, chargeDim, halo, seenAt, targetY, heart, camera, tanks, defs, boats, trains, rvs, groundWork, land, canyon, chase, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smalls, talons, talonItems, get troop3() { return troop3; }, get shots3() { return shots3; }, ov, BLOOM, get ally3() { return ally3; }, get tracer3() { return tracer3; }, troopMen, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
+window.__fv3 = { landing, tracks, convoy3, remains, groundDamage, chargeU, chargeDim, halo, seenAt, targetY, heart, camera, tanks, defs, boats, trains, rvs, groundWork, land, canyon, chase, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smalls, talons, talonItems, get troop3() { return troop3; }, get shots3() { return shots3; }, ov, BLOOM, get ally3() { return ally3; }, get tracer3() { return tracer3; }, troopMen, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };

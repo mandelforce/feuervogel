@@ -1,6 +1,6 @@
 # The 3D levels: what is weak, what to build, in what order
 
-A plan for the owner to decide on. Built so far: level 2's desert, and with it the desert days of the Daily Sortie (section 4). It is off unless asked for with `?land=valley`.
+A plan for the owner to decide on. Built so far: level 2's desert, and with it the desert days of the Daily Sortie (section 4). Level 1's chalk coast with The Landing is a first part (`?level=1&land=valley`, `&at=1960` starts just before it); the Broadside and the Hedgerows wait for the owner's flight. It is off unless asked for with `?land=valley`.
 
 ## 1. What is weak today
 
