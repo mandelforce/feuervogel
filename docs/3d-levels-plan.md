@@ -86,6 +86,11 @@ Level 2 at four places, old land and new: 172, 181, 202 and 137 draws became 219
 
 **Not measured:** the frame rate on a phone, today's or the new one. The new ground is worked out per pixel, which a triangle count does not show. This has to be tried on a real phone before the other levels copy it.
 
+**In reserve for optimizing** (owner: "Keep complex but have this solution in your mind when optimizing later"): the simple models of the tanks, ground defences, boats and road vehicles (`models-simple.js`, `?models=simple`).
+The detailed ones stay the default. The idea: use the simple set by itself once AUTO quality has fallen to LOW, changing over at the start of the next level (`setModels` in flight may cost a hitch), and never against a choice made
+in the menu. What to expect: 19% fewer triangles at the Landing (426k, now 346k) but as many draws (276, now 273), and nothing off the cost of pixels (sea, glow, smoke, shadows); not yet measured on a phone. So look at pixels,
+shadows and draws first, and compare lag reports with each set at a fixed quality before building it.
+
 ## 4. Level 2: one place
 
 Flying upstream: port, the first hills with a dry wadi, village, station, salt lake, airfield beside the river's gravel bed, oasis and fields at the canyon's mouth, canyon, gorge under viaduct and bridge, the ridge with its fort, the dune sea with the Sand Colossus.

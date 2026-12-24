@@ -35,7 +35,7 @@ export default function showroom(api) {
   document.head.appendChild(css);
   const ui = document.createElement('div'); ui.id = 'sr';
   ui.innerHTML = `<div class="list"><h1>SHOWROOM</h1></div>
-    <div class="tools"><button type="button" data-k="spin" class="on">SPIN</button><button type="button" data-k="night">NIGHT</button><button type="button" data-k="bloom" class="on">BLOOM</button><a href="./">FLY THE DEMO</a></div>
+    <div class="tools"><button type="button" data-models class="on" aria-label="which models of the small things">BOTH</button><button type="button" data-k="spin" class="on">SPIN</button><button type="button" data-k="night">NIGHT</button><button type="button" data-k="bloom" class="on">BLOOM</button><a href="./">FLY THE DEMO</a></div>
     <button type="button" class="nav prev" aria-label="previous">&lsaquo;</button><button type="button" class="nav next" aria-label="next">&rsaquo;</button>
     <div class="card"><b></b><p></p><small>DRAG TO TURN · WHEEL / PINCH TO ZOOM · ARROWS TO CHOOSE · SPACE SPIN · N NIGHT</small></div><div class="fps"></div>`;
   stage.appendChild(ui);
@@ -212,6 +212,15 @@ export default function showroom(api) {
 
   /* ---------- the list */
   const list = $('.list'); let lastG = '';
+  /* what has a simpler model beside the detailed one (models-simple.js): either, or both side by side, the detailed one on the left */
+  const TWO = ['TANKS', 'ROAD VEHICLES', 'BOATS', 'GROUND DEFENCES'], asked = ['simple', 'detailed'].includes(qs.get('models')) ? qs.get('models') : null; let which = asked || 'both';
+  const make = it => {
+    if (!TWO.includes(it.group)) return it.make(); const own = api.models, as = m => { api.models = m; try { return it.make(); } finally { api.models = own; } }; if (which !== 'both') return as(which); /* (the game's own choice stays as it was) */
+    const two = ['detailed', 'simple'].map(as), w = two.map(m => new THREE.Box3().setFromObject(m.obj).getSize(new THREE.Vector3()).x), g = new THREE.Group();
+    two.forEach((m, i) => { const at = new THREE.Group(); at.add(m.obj); at.position.x = (i ? 1 : -1) * (Math.max(...w) / 2 + 3); g.add(at); }); return Object.assign({}, two[0], { obj: g, anim: (t, f) => two.forEach(m => m.anim && m.anim(t, f)) });
+  };
+  const modelsBtn = $('[data-models]'); modelsBtn.textContent = which.toUpperCase();
+  modelsBtn.onclick = () => { which = { both: 'detailed', detailed: 'simple', simple: 'both' }[which]; modelsBtn.textContent = which.toUpperCase(); show(cur); };
   ITEMS.forEach((it, i) => {
     if (it.group !== lastG) { const h = document.createElement('h2'); h.textContent = it.group; list.appendChild(h); lastG = it.group; }
     const b = document.createElement('button'); b.type = 'button'; b.className = 'it'; b.textContent = it.name; b.onclick = () => show(i); it.btn = b; list.appendChild(b);
@@ -223,10 +232,10 @@ export default function showroom(api) {
   function show(i) {
     i = (i + ITEMS.length) % ITEMS.length; const it = ITEMS[i];
     if (M) { root.remove(M.obj); }
-    if (!it.built) { try { it.built = it.make(); } catch (e) { console.warn('showroom: ' + it.key, e); it.built = null; } }
+    if (!it.built || (TWO.includes(it.group) && it.as !== which)) { it.as = which; try { it.built = make(it); } catch (e) { console.warn('showroom: ' + it.key, e); it.built = null; } }
     cur = i; M = it.built;
     for (const q of ITEMS) q.btn.classList.toggle('on', q === it);
-    it.btn.scrollIntoView({ block: 'nearest' });
+    modelsBtn.hidden = !TWO.includes(it.group); it.btn.scrollIntoView({ block: 'nearest' });
     $('.card b').textContent = it.name; $('.card p').textContent = M ? it.note : 'Not available in this build of the game.';
     if (!M) return;
     root.add(M.obj); root.rotation.y = 0; M.obj.position.set(0, 0, 0); root.updateMatrixWorld(true);
@@ -244,7 +253,7 @@ export default function showroom(api) {
     scene.fog = new THREE.Fog(scene.background, orb.d * 4, orb.d * 12);
     const sc = sun.shadow.camera, R = r * 1.4; Object.assign(sc, { left: -R, right: R, top: R, bottom: -R, near: r * 0.5, far: r * 12 }); sc.updateProjectionMatrix();
     sun.shadow.bias = -0.0004; sun.shadow.normalBias = Math.max(0.05, r * 0.004);
-    if (qs.get('item') !== it.key) history.replaceState(null, '', '?showroom&item=' + it.key + (look.night ? '&night=1' : ''));
+    if (qs.get('item') !== it.key) history.replaceState(null, '', '?showroom&item=' + it.key + (look.night ? '&night=1' : '') + (which === 'both' ? '' : '&models=' + which));
   }
   function setNight(n) {
     look.night = n; api.setLook(n); if (api.water) api.water.visible = !!(ITEMS[cur] && ITEMS[cur].sea);
@@ -268,7 +277,7 @@ export default function showroom(api) {
   cvs.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.001)); }, { passive: false });
   function zoom(k) { orb.d = Math.min(orb.d0 * 3, Math.max(orb.d0 * 0.3, orb.d * k)); }
   const tools = { spin: () => { look.spin = !look.spin; }, night: () => setNight(!look.night), bloom: () => { look.bloom = !look.bloom; } };
-  ui.querySelectorAll('.tools button').forEach(b => { b.onclick = () => { tools[b.dataset.k](); b.classList.toggle('on', look[b.dataset.k]); }; });
+  ui.querySelectorAll('.tools button[data-k]').forEach(b => { b.onclick = () => { tools[b.dataset.k](); b.classList.toggle('on', look[b.dataset.k]); }; });
   $('.prev').onclick = () => show(cur - 1); $('.next').onclick = () => show(cur + 1);
   addEventListener('keydown', e => {
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { show(cur + 1); e.preventDefault(); }
@@ -316,5 +325,5 @@ export default function showroom(api) {
       }, 400);
     }, 30);
   }, 50);
-  window.__fv3room = { ready: false, ITEMS, show, get cur() { return cur; }, get model() { return M; }, look, orb, renderer, camera, setNight };
+  window.__fv3room = { ready: false, ITEMS, show, get cur() { return cur; }, get model() { return M; }, get which() { return which; }, modelsBtn, look, orb, renderer, camera, setNight };
 }

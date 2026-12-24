@@ -658,6 +658,13 @@ the parachute, the pod's burst, and that all are taken away again.
 node tests/threejs-small.mjs              # STARFALL_URL for another server or port
 ```
 
+`threejs-simple.mjs` (13 checks, under a minute) holds the simple models of the small things (`models-simple.js`, `?models=simple`) against the detailed ones: both exist, same fields, sizes and muzzles, fewer triangles;
+the address, the menu and the showroom choose between them, also in flight and while a boat sinks. After changing a tank, gun, boat or road vehicle in one set, run it.
+
+```
+node tests/threejs-simple.mjs             # STARFALL_URL for another server or port
+```
+
 `threejs-wing.mjs` (41 checks, about two minutes; name levels to run only those) brings the Shadow Wing on in each level and checks its six 3D models: size, every muzzle where the game's shots start, guns that touch
 nothing, the glow before each attack, the kick as they fire; on the first level also how it comes, leaves, burns and falls.
 
