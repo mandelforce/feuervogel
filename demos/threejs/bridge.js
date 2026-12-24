@@ -71,7 +71,7 @@ B.daily = (date, kit) => {
 B.step = () => {
   if (app.state !== 'play' && app.state !== 'over') return app.state;
   if (app.paused) { app.paused = false; app.blurPaused = false; }
-  update(); landGuns(); if (B.auto) { huntTick(); diveTick(); sailTick(); } warTick(); chaseTick(); worksTick(); trafficTick(); landTick(); broadTick(); sideTick(); convoyTick(); acc = -1e15;
+  update(); landGuns(); if (B.auto) { huntTick(); diveTick(); sailTick(); } warTick(); chaseTick(); worksTick(); trafficTick(); landTick(); broadTick(); sideTick(); convoyTick(); nightTick(); acc = -1e15;
   return app.state;
 };
 /* Enter, a click or a tap while the game waits for one: the results, the congratulations, the continue countdown, game over. False: it was not waiting */
@@ -223,6 +223,7 @@ B.planeProps = key => key === 'fighter' || key === 'fighterL' ? [[0, 9, 4]] : ke
 /* the standard Feuervogel, level flight (the game builds it at boot; the 3D page lofts its model from these pixels) */
 B.shipSprite = () => { const s = SPR.playerSet[1]; return { c: s.c, w: s.w, h: s.h }; };
 B.houses = p => chunkHouses.get(p) || null;
+B.shake = () => feel.shake * shakeK(); /* (how hard the picture shakes now, as in Settings) */
 B.camX = () => (VF.on ? vfCam() : 0) + SW / 2; /* (the middle of the view, for the page's aim: main.js, seenAt) */
 B.info = () => {
   const S = run.sortie, p = player;
@@ -365,7 +366,7 @@ const coreOf = e => { const c = e.parts.find(p => p.k === 'core'); return c && {
 const fortOf = e => { const c = e.parts.find(p => p.k === 'core'); return { hp: c.dead ? 0 : c.hp / c.maxhp, last: !!e.last, qa: e.last && run.sortie ? dirIdx(c.ang) * TAU / 16 : null }; };
 /* the Night Hammer beyond its guns: how much of its core is left; how far it has wound up a shot (heat, 0 to 1; blow: the great one, "Hammer Blow"), its lock-on's frames (-1: none), its
    searchlights' pools on the screen: [x, y, has it caught the ship], null while off (the game lights them one after the other as the fight starts) */
-const railOf = e => { const c = e.parts.find(p => p.k === 'core'); return { hp: c.dead ? 0 : c.hp / c.maxhp, heat: c.dead ? 0 : e.hb ? Math.min(1, e.hb.t / 120) : e.chargeT > 0 ? 1 - e.chargeT / 75 : 0, blow: !!e.hb, lock: e.lock ? e.lock.t : -1,
+const railOf = e => { const c = e.parts.find(p => p.k === 'core'); return { hp: c.dead ? 0 : c.hp / c.maxhp, raise: e.nh ? e.nh.raise : 0, heat: c.dead ? 0 : e.nh && e.nh.st !== 'run' && e.nh.st !== 'low' ? e.nh.heat : e.hb ? Math.min(1, e.hb.t / 120) : e.chargeT > 0 ? 1 - e.chargeT / 75 : 0, blow: !!e.hb, lock: e.lock ? e.lock.t : -1,
   spots: e.parts.filter(p => p.k === 'light').map(p => p.dead || e.dying || p.sx === undefined || e.lightT === undefined || e.lightT <= (p.ox < 0 ? 1 : 25) ? null : [p.sx, p.sy - world.scroll, p.caught > 0]) }; };
 /* the Black Fortress: its phase (parked, spool, lift, fight) and how long it has been in it, its size on the screen (up: 0 on the pad, 1 in the air), its lean, how far its bay is open (by the bay's own clock),
    what its core does (charge 0 to 1, fire, stunned), how long it has been dying and since when it is in two */
@@ -1347,5 +1348,6 @@ function trafficTick() {
   touching = now;
 }
 
+/* NIGHT RULES */ /* (night-rules.js, level 3's own, is put in here: main.js, bootGame) */
 B.ready = true;
 })();
