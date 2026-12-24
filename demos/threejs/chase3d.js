@@ -90,5 +90,5 @@ export function createChase(c) {
   }
   /* a crater of its own, dug by something else (main.js: fuel that blew up) */
   const dig = (x, wy, r) => { if (!ring) build(); crater(x, wy, r); };
-  return { event, frame, reset, dig, craters, stale, get ring() { return ring; }, get lane() { return lane; }, get col() { return col; } };
+  return { event, frame, reset, dig, craters, warm() { if (!ring) build(); }, stale, get ring() { return ring; }, get lane() { return lane; }, get col() { return col; } };
 }
