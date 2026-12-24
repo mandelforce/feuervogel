@@ -1,0 +1,34 @@
+/* The Three.js demo (demos/threejs/), level 4 on its new land (?land=valley): the two scenes of the wood (FIRE and DAM in bridge.js, woods3d.js draws them), the climb round the Tower of Ravenhold (TOW in bridge.js, tower3d.js),
+   and what comes after it. Checks: the flames kill only where they are high and the gaps are safe; the ground is burnt; the flight stops before the dam, goes on once it is broken or in the end by itself, the flood takes the
+   tanks; the tower is reached, its decks fall one after the other, the hangar sends fighters up, flying to a side turns the tower; a lost ship comes back in the climb; the raven beaten, level 5 begins on level ground.
+   Serve the folder (python3 -m http.server), then: node tests/threejs-forest.mjs   (about three minutes; STARFALL_URL for another server) */
+import { chromium } from 'playwright';
+const BASE = (process.env.STARFALL_URL || 'http://localhost:8000/').replace(/\/?$/, '/'), browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+let ok = 0, bad = 0; const errors = [], check = (name, good, info) => { if (good) ok++; else { bad++; console.log('FAIL ' + name + '  ' + JSON.stringify(info)); } };
+async function open(at) {
+  const page = await browser.newPage({ viewport: { width: 200, height: 360 } }); page.on('pageerror', e => errors.push(e.message));
+  await page.goto(BASE + 'demos/threejs/?level=4&land=valley&god=1&sound=0&quality=low&clouds=0&at=' + at); await page.waitForFunction(() => window.__fv3 && __fv3.info && __fv3.info.state === 'play' && document.getElementById('loading').style.display === 'none', null, { timeout: 120000 });
+  await page.evaluate(() => { const f = __fv3; f.opt.paused = true; window.sf = document.querySelector('iframe').contentWindow.__sf; let k = 0; window.go = (n, each) => { for (let i = 0; i < n; i++) { f.step(1); if (++k % 4 === 0) f.groundWork(); if (each && each(i)) return i; } return n; };
+    window.tow = () => sf('(() => { const w = FV3B.tow(); return w ? { st: w.st, n: w.n, free: w.raven.free, dying: w.dying } : null; })()'); });
+  return page;
+}
+{ const page = await open(560), o = await page.evaluate(() => {
+    const f = __fv3, B = f.B, o = {}; o.reach = go(6000, () => { const w = B.woods(); return w && w.fires.length && w.fires[0].t > B.FIRE.fuse + B.FIRE.run + 20; }); const q = B.woods().fires[0]; o.gap = B.fireAt(q, q.g); o.side = [-60, 60].map(d => B.fireAt(q, q.g + d));
+    const die = x => sf('(() => { const q = FV3B.woods().fires[0], p = player; p.x = ' + x + '; p.y = q.wy + world.scroll; p.inv = 0; return 0; })()'); window.hits = 0; sf('{ const real = die; window.__why = []; die = function (w) { window.__why.push(w); }; } 0');
+    die(q.g); go(1); o.safe = sf('window.__why.filter(w => w === "firestorm").length'); die(q.g - 60 > 8 ? q.g - 60 : q.g + 60); go(1); o.burnt = sf('window.__why.filter(w => w === "firestorm").length'); f.draw(); f.draw(); o.char = f.canyon.field.char.reduce((n, v) => n + (v > 0.4), 0); return o; }); await page.close();
+  check('the fire kills where it stands high, its gap is safe', o.gap === 0 && o.side.every(v => v === 1) && !o.safe && o.burnt === 1, o); check('the ground it stood on is burnt', o.char > 1000, o); }
+for (const broken of [true, false]) { const page = await open(1700), o = await page.evaluate(broken => {
+    const f = __fv3, d = () => (f.B.woods() || {}).dam || {}, o = {}; go(4000, () => { sf('player.x = 30; 0'); return d().st === 'hold'; }); const s0 = f.info.scroll; go(60); o.stops = f.info.scroll - s0; if (broken) sf('for (const e of world.enemies) if (e.dam) damage(e, 1e6); 0'); o.wait = go(2600, () => d().st === 'ebb' || d().st === 'done'); f.draw(); o.st = d().st; o.drowned = d().drowned; go(200); o.on = f.info.scroll - s0; return o; }, broken); await page.close();
+  check(broken ? 'the dam broken, the flood takes the tanks and the flight goes on' : 'the dam not broken, the flight goes on over it', o.stops < 20 && o.on > 40 && (broken ? o.st === 'ebb' && o.drowned >= 2 : o.st === 'done' && !o.drowned), o); }
+{ const page = await open(2790), o = await page.evaluate(() => {
+    const f = __fv3, o = { decks: [], ftr: 0, turn: 0 }, hold = () => { sf('player && !player.dead && (player.inv = 90)'); }, inner = i => { hold(); if (i % 4 === 0) sf('for (const o of world.enemies) if (o.inner && o.y > 60) damage(o, 5); 0'); }; go(9000, i => { inner(i); return !!tow(); }); o.up = !!tow();
+    go(2000, i => { hold(); return tow().st === 'deck'; }); f.draw(); o.leant = f.tower.up; const phi = () => sf('world.enemies.find(e => e.cl).cl.phi'), a = phi(); go(60, () => { hold(); sf('player.x = W / 2 + 84; 0'); }); o.turn = Math.abs(phi() - a);
+    f.B.god = false; sf('player.inv = 0; run.lives = 3; die("test"); 0'); o.lost = sf('!!player.dead'); go(400); f.B.god = true; o.back = sf('!player.dead && !(app.cont > 0)') && !!tow();
+    for (let n = 0; n < 3; n++) { go(3000, () => { hold(); return tow().st === 'deck' && tow().n === n; }); if (n === 1) go(700, () => { hold(); sf('player.x = W / 2; 0'); o.ftr = Math.max(o.ftr, sf('world.enemies.filter(e => e.rise !== undefined && !e.dead).length')); return o.ftr > 0; });
+      sf('(() => { const e = world.enemies.find(e => e.cl); for (const p of e.parts) if (p.d === ' + n + ' && !p.dead) { p.off = false; damagePart(e, p, 1e6); } })()'); o.decks.push(go(400, () => { hold(); return tow().n > n || tow().st === 'climb'; }) < 400); }
+    go(3000, () => { hold(); return tow().st === 'deck' && tow().n === 3; }); go(100, hold); sf('(() => { const e = world.enemies.find(e => e.cl); for (const p of e.parts) if (p.k === "wing") { p.off = false; damagePart(e, p, 1e6); } })()'); go(120, hold); o.free = tow().free; sf('(() => { const e = world.enemies.find(e => e.cl), c = e.parts.find(p => p.k === "core"); c.off = false; damagePart(e, c, 1e6); })()'); go(30, hold); f.draw(); o.dying = !!tow().dying;
+    go(5000, i => { hold(); if (i % 60 === 0) f.B.confirm(); return f.info.level === 5; }); o.level = f.info.level; go(120, hold); for (let i = 0; i < 4; i++) f.draw(); o.down = !f.tower.up; o.warn = f.B.warn; return o; }); await page.close();
+  check('the castle fallen, the flight climbs the tower', o.up && o.leant, o); check('flying to a side turns the tower', o.turn > 0.5, o); check('a ship lost in the climb comes back in it', o.lost && o.back, o); check('the hangar sends fighters up', o.ftr > 0, o);
+  check('each deck beaten, the climb goes on', o.decks.length === 3 && o.decks.every(Boolean), o); check('its wings silenced the raven flies free, and falls', o.free && o.dying, o); check('level 5 begins, the world level again', o.level === 5 && o.down && !o.warn.length, o); }
+check('no errors', !errors.length, errors);
+await browser.close(); console.log(bad ? bad + ' FAILED, ' + ok + ' passed' : 'all ' + ok + ' passed'); process.exit(bad ? 1 : 0);
