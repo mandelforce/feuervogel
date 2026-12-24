@@ -102,20 +102,22 @@ export function coverGeo(k) {
 }
 
 /* all that grows on a chunk. rec: plants to burn: { x, y (row on the map), r, a, b } */
-export function coastTrees(plan, D, o) {
+/* what they need once, made behind the loading screen */
+export function warmTrees(plan, wood) { kit(); thinWood(plan, t => wood(t.x, t.y) > 0.4); }
+export function* coastTrees(plan, D, o) { /* (in parts, a part a frame: main.js, chunkSteps) */
   const T = new Soft(), KT = kit(), list = [], { here, wyOf, X, hAt, field: F, at } = o, pick = (k, s) => KT[k][Math.floor(s * 2.99)];
   const tree = (kind, x, y, r) => { const s = h2(Math.round(x * 3), Math.round(y * 3), 71), s2 = h2(Math.round(y * 3), Math.round(x * 3), 72), wy = wyOf(y), g = hAt(x, wy), dead = D.kill(x, y) + 0.3 * (s2 - 0.5), yaw = s * TAU; if (g > 26) return;
     if (dead > 0.62) { if (s2 < 0.4) return; const t = dead > 0.95 || s > 0.6 ? 'stump' : 'bare', q = kind === 'poplar' ? 11 : clamp(r * 3.2, 7.5, 12); T.stamp(pick(t, s), X(x), g, wy, q, yaw, 1, t === 'bare' ? q * 1.1 : q); return; }
     const a = T.size, q = kind === 'poplar' ? 7.4 + 2.6 * s2 : r * 2.35, sy = kind === 'poplar' ? 6.2 + 1.8 * s : kind === 'thorn' ? q * 0.8 : Math.min(q * (0.92 + 0.2 * s), 13); if (kind === 'oak' && q > 6) T.rod([X(x), g - 1, wy], [X(x), g + sy * 0.6, wy], q * 0.07, q * 0.05, BARK, 4);
     const w = (0.10 * dead + 0.12 * (s2 - 0.5)), c = T.size; T.stamp(pick(kind, s), X(x), g, wy, q, yaw, 0.86 + 0.28 * s2, sy, w); list.push({ x, y: wy, r: q * 0.4, h: g, bush: true, a: c, b: T.size }); };
   const wooded = t => at(F.wood, t.x, t.y) > 0.4, thin = thinWood(plan, wooded);
-  for (const t of plan.trees) if (here(t.y) && !thin.has(t)) { const d = at(F.dR, t.x, t.y), s = h2(Math.round(t.x), Math.round(t.y), 73), w = !t.fruit && wooded(t); tree(t.fruit ? 'apple' : w ? (s < 0.08 ? 'oak' : 'beech') : d < 26 ? 'willow' : 'oak', t.x, t.y, t.fruit ? Math.max(2, t.r || 2) : clamp((t.r || 3) * (w ? 1.4 : 1.12), w ? 3.7 : 2.6, 5.2)); }
-  for (const t of D.poplars) if (here(t.y)) tree('poplar', t.x, t.y, 3);
+  let k = 0; for (const t of plan.trees) if (here(t.y) && !thin.has(t)) { if (++k % 30 === 0) yield; const d = at(F.dR, t.x, t.y), s = h2(Math.round(t.x), Math.round(t.y), 73), w = !t.fruit && wooded(t); tree(t.fruit ? 'apple' : w ? (s < 0.08 ? 'oak' : 'beech') : d < 26 ? 'willow' : 'oak', t.x, t.y, t.fruit ? Math.max(2, t.r || 2) : clamp((t.r || 3) * (w ? 1.4 : 1.12), w ? 3.7 : 2.6, 5.2)); }
+  yield; for (const t of D.poplars) if (here(t.y)) tree('poplar', t.x, t.y, 3);
   for (const t of D.hedges) if (here(t.y)) { const s = h2(t.x | 0, t.y | 0, 74), wy = wyOf(t.y), g = hAt(t.x, wy), k = D.kill(t.x, t.y); if (k > 0.72 || k > 0.35 && s < k) continue; if (t.tree) { tree('oak', t.x, t.y, 3.2 + 1.4 * s); continue; } const a = T.size; T.stamp(pick('thorn', s), X(t.x), g - 0.2, wy, 5.2 + 1.2 * s, (t.v ? Math.PI / 2 : 0) + 0.3 * (s - 0.5), 0.85 + 0.3 * s, 4.4 + 2.2 * s, 0.08 * s); list.push({ x: t.x, y: wy, r: 3, h: g, bush: true, a, b: T.size }); }
   /* along the river; on the cliffs, bent by the wind; tufts and bushes on the open slopes */
-  for (let l = 2; l < 64; l += 9) for (let x = 5; x < plan.W; x += 9) { const y = o.row0 - l, s = h2(x, y, 75), s2 = h2(y, x, 76), px = x + s * 7 - 3, py = y + s2 * 7 - 3; if (!here(py)) continue; const d = at(F.dR, px, py), cl = at(F.cliff, px, py), h = hAt(px, wyOf(py)); if (at(F.dU, px, py) < 8 || at(F.mud, px, py) > 0.5 && s < 0.8) continue;
+  for (let l = 2; l < 64; l += 9) { if (l % 2 === 0) yield; for (let x = 5; x < plan.W; x += 9) { const y = o.row0 - l, s = h2(x, y, 75), s2 = h2(y, x, 76), px = x + s * 7 - 3, py = y + s2 * 7 - 3; if (!here(py)) continue; const d = at(F.dR, px, py), cl = at(F.cliff, px, py), h = hAt(px, wyOf(py)); if (at(F.dU, px, py) < 8 || at(F.mud, px, py) > 0.5 && s < 0.8) continue;
     if (d > 2 && d < 15 && s < 0.34) tree('willow', px, py, 2.6 + 1.7 * s2); else if (d > 1 && d < 7 && s < 0.6) { const a = T.size; T.stamp(pick('thorn', s2), X(px), h, wyOf(py), 3, s * 6, 1.2, 2.4, 0.1); list.push({ x: px, y: wyOf(py), r: 2, h, bush: true, a, b: T.size }); }
-    else if (cl > 0.8 && h > 12 && s > 0.86) tree(s2 < 0.5 ? 'pine' : 'thorn', px, py, 2.3 + s2 * 1.3); }
+    else if (cl > 0.8 && h > 12 && s > 0.86) tree(s2 < 0.5 ? 'pine' : 'thorn', px, py, 2.3 + s2 * 1.3); } }
   return { T, list };
 }
 
