@@ -1,6 +1,15 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, level 1 polished from start to end (owner: "this is the first level and it needs to feel extra polished"; `?land=valley`):
+  - **The new coast shows when the level is begun normally.** It only did after a jump with `&at=`: the 3D page asked for the level's plan before the game had built it, so whoever flew from the start met the old bright fields under the
+    Landing (`B.plan` in `bridge.js` builds it now, behind the loading screen).
+  - **Within five minutes:** flown by a simple pilot who only aims, 4:58 with the starting weapon (6:43 before) and about 4:45 with a strong one (5:47). The sea before the coast and the last fields are 128 px shorter each, the pauses and the first
+    two runs of the Leviathan shorter, and shots do more in the low passes.
+  - **Magazines** (`LEV_MAG`): once half the guns in one side, or both turrets at one end, are gone, the magazine goes up and takes the rest of that battery, one after the other. On the last pass the ship stays in reach until its core is done for.
+  - The islands wear the coast's dry, dusty tones (`mutePx` in `main.js`); what hides a gun is a real thicket, haystack or net, not the 2D game's picture (`coverGeo` in `coast3d.js`); no other planes come while the Shadow Wing is there.
+  - Less than half the triangles at the busiest moment (1.26 million before, 576,000 now): the wood had over a thousand trees on one chunk (`thinWood`). A bunker no longer warns in its first frame.
+  - Places after the first sea lie 128 px earlier again (`&at=1832` the Landing, `&at=3830` the Broadside, `&at=4150` the boss). New test: `tests/threejs-length.mjs`.
 - Feuervogel 3D, level 1 plays smoother (owner: "from a gameplay standpoint, but also some movement bugs"; all with `?land=valley`):
   - **No more jitter:** boats, vehicles and guns were drawn on the game's whole pixels while the sea and the land glide, so they hopped by up to a pixel in most frames. They are drawn where they are (`B.drawAtlas` in `bridge.js`).
   - **The Leviathan stays put when the player moves:** low over it the camera keeps to the ship's middle line, and the player stays in the view (`camLock`).
@@ -8,7 +17,7 @@
     from the bow, from the stern, or at one of its sides, wherever guns are left. At its side it steams past, so that each gun comes before the player, and fires in volleys. Only when every gun is gone does the core open.
   - **The guns in its sides** take almost twice as much, and only those of the side that is attacked can be hit. A Nova does about half of what one of them takes, and nothing to the other side; before, it swept away all sixteen.
   - **The Broadside** comes on the last stretch before the boss, no longer before the coast: its shells tear up the land and the beach, and can be lured over the enemy's guns. It has no boats to escort any more. The sea before
-    the coast is 384 px shorter, so all places after it lie 384 px earlier (`&at=1960` the Landing, `&at=3930` the Broadside, `&at=4406` the boss).
+    the coast is 384 px shorter, so all places after it lie 384 px earlier.
   - The sea reaches the horizon in the low runs (far ahead it still followed the shore behind the player).
 - Feuervogel 3D, the fight with the **Iron Leviathan in three attack runs** (owner: "The ship should go broadside after a short while. The player could actually fly over it and attack several times", "Maybe the attacks are from
   different heights, and close attacks feel especially exciting", "Also build the damaged parts"; `LEV` in `bridge.js`, `leviathan3d.js`):

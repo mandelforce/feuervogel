@@ -11,7 +11,7 @@ const check = (name, ok, info) => { if (ok) { pass++; if (VERBOSE) console.log('
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), errors = [];
 async function fly(mode) {
   const page = await browser.newPage({ viewport: { width: 200, height: 360 } }); page.on('pageerror', e => errors.push(e.stack.slice(0, 300)));
-  await page.goto(BASE + 'demos/threejs/?level=1&land=valley&at=3930&god=1&sound=0&quality=low&clouds=0');
+  await page.goto(BASE + 'demos/threejs/?level=1&land=valley&at=3830&god=1&sound=0&quality=low&clouds=0');
   await page.waitForFunction(() => { const f = window.__fv3; return f && f.info && f.info.state === 'play' && document.getElementById('loading').style.display === 'none'; }, null, { timeout: 90000 });
   const r = await page.evaluate(mode => {
     const f = window.__fv3, B = f.B, sf = document.querySelector('iframe').contentWindow.__sf, o = { hits: 0, at: [], frames: 0, shells: 0, early: 0, off: 0, rows: 0, noGap: 0, jump: 0, stopped: 0, lured: 0, salvos: 0, craters: 0, inside: 0, beside: 0, after: 0, st: [] }; f.opt.paused = true;
@@ -48,7 +48,7 @@ check('a column kills in its ring as it shoots up; not beside it, not later', e.
 check('who flies for the gaps is not hit; who stays is', g.hits === 0 && s.hits > 3, [g, s]);
 check('it strikes the land too, and leaves craters', R.some(r => r.craters > 2), R.map(r => r.craters));
 check('lured over the enemy the shells wreck what he has there', l.lured >= 1, l);
-check('it begins on the last stretch before the boss, who comes next', R.every(r => r.from && r.from[1] - r.from[0] < 340 && /^broad,(pass,)?boss$/.test(r.st.filter(Boolean).join())), R.map(r => [r.st, r.from]));
+check('it begins on the last stretch before the boss, who comes next', R.every(r => r.from && r.from[1] - r.from[0] < 180 && /^broad,(pass,)?boss$/.test(r.st.filter(Boolean).join())), R.map(r => [r.st, r.from]));
 check('no warnings, no page errors', R.every(r => !r.warn.length) && !errors.length, [R.map(r => r.warn), errors.slice(0, 4)]);
 await browser.close();
 console.log(fail ? `${fail} FAILED, ${pass} passed` : `all ${pass} passed`);

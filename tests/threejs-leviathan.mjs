@@ -3,7 +3,7 @@
    Usage: node tests/threejs-leviathan.mjs [--verbose] */
 import { chromium } from 'playwright';
 const BASE = process.env.STARFALL_URL || 'http://localhost:8000/', browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-async function open(q = '&land=valley&at=4406') {
+async function open(q = '&land=valley&at=4150') {
   const page = await browser.newPage({ viewport: { width: 200, height: 360 } }), errors = []; page.on('pageerror', e => errors.push(e.message));
   await page.goto(BASE + 'demos/threejs/?level=1&god=1&sound=0&quality=low&clouds=0' + q); await page.waitForFunction(() => window.__fv3 && __fv3.info && __fv3.info.state === 'play' && document.getElementById('loading').style.display === 'none', null, { timeout: 90000 });
   await page.evaluate(() => {
@@ -37,7 +37,7 @@ async function damage() {
     go(2500, 224, 350, null, w => w.lap === 1 && w.st === 'deck' && w.t > 100); f.draw(); o.kept = [S.guns.filter(g => g.stub.visible).length, f.B.lev().sides.filter(q => q.dead).length, S.falls.map(q => q.fell)]; o.same = f.boss3 === S;
     /* the view leans forward here, and the ship's own shots hit the core where it is seen */
     kill('p.k === "main" || p.k === "aa"'); sf('(e => { for (const p of e.parts) if (p.k === "side") { p.hp = 0; p.dead = true; } })(boss()); 0'); go(3, 224, 350); o.shut.push(f.B.lev().open); go(700, 224, 350, null, w => w.core.y > 100); o.lean = Math.round(f.tilt * 180 / Math.PI); { const g = f.boss3.grp; f.boss3.grp.updateMatrixWorld(true); const b = f.boss3.falls.map(q => q.m.geometry.boundingBox || (q.m.geometry.computeBoundingBox(), q.m.geometry.boundingBox)); o.tall = [g.scale.y / g.scale.x, (b[0].max.y * f.boss3.falls[0].m.scale.y + f.boss3.falls[0].at[1]) * g.scale.y / (232 * g.scale.z)]; } const W = f.B.lev(); o.seen = f.seenAt(sf('boss()'), W.core.x, W.core.y, sf('boss().parts.find(p => p.k === "core")')); const hp = () => sf('boss().parts.find(p => p.k === "core").hp'), h0 = hp(); for (let i = 0; i < 160; i++) { sf('world.enemies = world.enemies.filter(e => e.type === "boss"); world.ebul.length = 0; player.x = ' + f.B.lev().core.x + '; player.y = 350; 0'); f.step(1); } o.core = [Math.round(h0), Math.round(hp())];
-    sf('(e => { const c = e.parts.find(p => p.k === "core"); c.hp = 1; damagePart(e, c, 50); })(boss()); 0'); go(60, 224, 350); o.dying = sf('(e => !e || !!e.dying)(boss())'); for (let i = 0; i < 700; i++) f.step(1); o.back = Math.round(f.tilt * 180 / Math.PI); return o; });
+    go(1500, 224, 350, null, w => w.st === 'deck' && w.core.y > 100); sf('(e => { const c = e.parts.find(p => p.k === "core"); c.hp = 1; damagePart(e, c, 50); })(boss()); 0'); go(60, 224, 350); o.dying = sf('(e => !e || !!e.dying)(boss())'); for (let i = 0; i < 700; i++) f.step(1); o.back = Math.round(f.tilt * 180 / Math.PI); return o; });
   await page.close(); return { ...o, errors };
 }
 /* the guns' arcs: the ship put at an angle, the player where it is told; which guns fire, and whether a shot is ever inside what stands there */
@@ -77,22 +77,22 @@ async function pilot(k, low) {
     o.end = B.lev() && [B.lev().st, B.lev().lap]; return o; }, [k, low ? LOW : '']);
   await page.close(); return { ...o, errors };
 }
-const [a, b, d, g] = await Promise.all([runs(), runs('&at=4456'), damage(), arcs()]), [p, p2, p3, w] = await Promise.all([pilot(-1), pilot(1), pilot(1, true), passes()]); await browser.close();
+const [a, b, d, g] = await Promise.all([runs(), runs('&at=4200'), damage(), arcs()]), [p, p2, p3, w] = await Promise.all([pilot(-1), pilot(1), pilot(1, true), passes()]); await browser.close();
 let bad = 0, n = 0; const ok = (c, name, ...x) => { n++; if (!c) { bad++; console.log('FAIL ' + name, ...x.map(v => JSON.stringify(v))); } else if (process.argv.includes('--verbose')) console.log('ok   ' + name, ...x.map(v => JSON.stringify(v))); };
 const R = [a, b], len = (r, k) => (r.seen[r.seen.findIndex(s => s[0] === k) + 1] || [0, 0])[1], order = 'high1/0 out1/0 gap2/0 across2/0 out2/0 gap3/0 deck3/0 turn3/1 deck3/1 turn3/2 side3/2';
 ok(R.every(r => r.seen.map(s => s[0]).join(' ') === order), 'three runs; the last goes on in passes, the plane turning by itself between them: from the bow, from the stern, at its side', R.map(r => r.seen));
-ok(R.every(r => len(r, 'high1/0') > 1050 && len(r, 'high1/0') < 1350), 'its broadside comes ten seconds after it has arrived', R.map(r => len(r, 'high1/0')));
-ok(R.every(r => ['gap2/0', 'gap3/0'].every(k => len(r, k) > 180 && len(r, k) < 280) && !r.gapShots), 'about four quiet seconds between the runs', R.map(r => [len(r, 'gap2/0'), len(r, 'gap3/0'), r.gapShots]));
+ok(R.every(r => len(r, 'high1/0') > 750 && len(r, 'high1/0') < 950), 'its broadside comes five seconds after it has arrived', R.map(r => len(r, 'high1/0')));
+ok(R.every(r => ['gap2/0', 'gap3/0'].every(k => len(r, k) > 140 && len(r, k) < 200) && !r.gapShots), 'two or three quiet seconds between the runs', R.map(r => [len(r, 'gap2/0'), len(r, 'gap3/0'), r.gapShots]));
 ok(R.every(r => { const m = k => Math.max(...r.low.filter(q => q[0] === k).map(q => q[1])); return m('high1/0') === 1 && m('across2/0') > 1.45 && m('deck3/0') > 2.45; }), 'each run is lower: the ship 1, 1.5 and 2.5 times its size', a.low.length);
 ok(R.every(r => r.shots > 25 && !r.off && !r.behind && !r.blind), 'close to, no gun fires from beyond the screen, from behind, or before it points at the player', R.map(r => [r.shots, r.off, r.behind, r.blind]));
 ok(R.every(r => r.jump < 6), 'the ship never jumps on the screen', R.map(r => [r.jump, r.jumpAt]));
 ok(R.every(r => r.calls <= 200 && r.tris <= 450000), 'within the budget (200 draws, 450k triangles)', R.map(r => [r.calls, r.tris]));
 ok(d.whole[0] === 0 && !d.whole[1] && d.wrecks[0] === 4 && d.wrecks[1] && d.holes > 0, 'a gun that is shot off leaves a wreck of its own kind, and holes open in the deck', d.whole, d.wrecks, d.holes);
-ok(d.across[0] === 4 && d.across[1] >= d.holes && d.across[2] === 1.5 && d.hw[0] > 13 && d.hw[1] > 16 && d.sides[0] === 3 && d.sides[1] >= d.across[1] + 3, 'the wrecks stay in the next run, its guns are bigger targets, and the guns in its side can be shot off', d.across, d.hw, d.sides);
-ok(d.deck[0] === 4 && d.deck[1] === 3 && d.deck[2] === 2.4 && !d.deck[3] && d.deck[4], 'over the deck: the same wrecks, the core still shut, the small things of the deck shown', d.deck);
+ok(d.across[0] === 5 && /* (both forward turrets are gone: their magazine has taken the flak left at that end) */ d.across[1] >= d.holes && d.across[2] === 1.5 && d.hw[0] > 13 && d.hw[1] > 16 && d.sides[0] === 3 && d.sides[1] >= d.across[1] + 3, 'the wrecks stay in the next run, its guns are bigger targets, and the guns in its side can be shot off', d.across, d.hw, d.sides);
+ok(d.deck[0] === 5 && d.deck[1] === 3 && d.deck[2] === 2.4 && !d.deck[3] && d.deck[4], 'over the deck: the same wrecks, the core still shut, the small things of the deck shown', d.deck);
 ok(d.marks.every(Boolean) && Math.abs(d.mark[0]) < 0.5 && Math.abs(d.mark[1]) < 0.5 && d.tower[0] > 0 && d.tower[1] > 0 && !d.tower[2] && !d.tower[3], 'the outline round the tower shows just what kills', d.marks, d.mark, d.tower);
 ok(d.fell.every(q => q[0] === 1 && q[1]) && !d.after && !d.marks2, 'the tower and the funnels fall when shot, and are no longer in the way', d.fell, d.after, d.marks2);
-ok(d.kept[0] >= 4 && d.kept[1] >= 3 && d.kept[2].every(q => q === 1) && d.same && d.dying, 'all of it is still so when the ship comes back, and it can be sunk there', d.kept, d.same, d.dying);
+ok(d.kept[0] >= 5 && d.kept[1] >= 3 && d.kept[2].every(q => q === 1) && d.same && d.dying, 'all of it is still so when the ship comes back, and it can be sunk there', d.kept, d.same, d.dying);
 ok(d.lean0 === 18 && d.lean === 64 && d.back === 18 && d.core[1] < d.core[0], 'the view leans forward for the run over the deck only, and the shots hit the core where it is seen', d.lean0, d.lean, d.back, d.seen, d.core);
 ok(d.tall[0] > 1.3 && d.tall[1] > 0.25, 'there it has the height of a battleship: the mast stands more than a quarter of its length above the water', d.tall);
 const fired = (k, L) => L.every(z => g.fired[k] && g.fired[k][z] > 0), still = (k, L) => L.every(z => !g.fired[k] || !g.fired[k][z]);

@@ -583,6 +583,7 @@ node tests/threejs-colossus.mjs        # STARFALL_URL for another server or port
 ```
 node tests/threejs-canyon.mjs          # STARFALL_URL for another server or port
 node tests/threejs-broadside.mjs       # 8 checks: level 1's Broadside before the boss (?land=valley): rings before every shell, a gap in every row, craters, shells lured over the enemy, then the boss
+node tests/threejs-length.mjs          # 6 checks: level 1 flown from its very start to the end (?land=valley): its new coast is there, the scenes in order, over within five minutes, the magazines, the covers
 node tests/threejs-leviathan.mjs       # 24 checks: the fight with the Iron Leviathan: three runs at falling heights, the turns between the low passes, the ship steady under a player who moves, what a Nova does, when the core opens, the quiet between, what fires when and in which direction, the tower and the funnel in the way of planes and shots, the wrecks that stay
 node tests/threejs-side.mjs            # 9 checks: the Iron Leviathan's own broadside: its turn, the guns in its side, shells that strike sea and land where a ring showed it
 node tests/threejs-landing.mjs         # 8 checks: level 1's Landing (?land=valley): marked lanes, boats, the cliff, tanks, the Shadow Wing
