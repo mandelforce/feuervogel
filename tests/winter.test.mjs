@@ -18,5 +18,7 @@ test('the gorge: rails on the ledges, bridges between them, room for the ship, r
     assert.ok(Math.abs(G.lineAt(0, u) + G.lineAt(1, u)) < 1e-9, 'the two lines mirror each other');
     for (const s of [0, 1]) { const f = G.footAt(u, s), d = s ? 1 : -1; assert.ok(f > 88); assert.ok(G.gorgeY(c + d * (f + 45), u) > 60, 'the wall stands over the ship'); } assert.ok(G.gorgeY(c, u) < -80, 'the river lies far below');
   }
+  for (let u = G.ICE_A + 10; u < G.ICE_B - 300; u += 13) { const c = G.CX(u); for (const s of [0, 1]) { const [a, y] = G.vault(u, s ? 0.14 : Math.PI - 0.14); assert.ok(Math.abs(a - c) > G.footAt(u, s) - 8, 'the ice stands back from where the ship may fly'); assert.ok(y > 20); } for (let q = 14; q <= 30; q++) assert.ok(G.vault(u, Math.PI * q / 44)[1] > 215, 'the hall is high'); }
+  assert.ok(G.BRIDGES.every(b => b + G.CROSS < G.ICE_A - 700)); assert.ok(Math.abs(G.gorgeY(0, G.ICE_B + 100)) < 12, 'level land on the far side');
   for (const q of G.CORNICES) assert.ok(G.BRIDGES.every(b => q.u < b - 60 || q.u > b + G.CROSS + 60));
 });

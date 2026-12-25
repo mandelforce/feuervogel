@@ -8,9 +8,10 @@
   - **The gorge** (`gorge.js` its shape, `gorge-rules.js` the fight, `gorge3d.js` the drawing): the view leans forward and the ship flies between the walls, with a frozen river far below and rails on both ledges that change sides over trestle bridges.
     **Alpha** flees ahead: its wagons are shot off and fall into the gorge, a cut in the middle takes all behind it, and the locomotive comes back alone and charges down its rails. **Omega** comes from behind, passes with broadsides, then holds ahead; its
     core is shut but for its howls, it shoots snow down from the walls and lets bomb wagons roll back. Cornices on the rim can be shot down on the trains.
-  - **The avalanche:** Omega's end brings the mountain down. The plane swings round, the whole gorge turning about it, and flies back the way it came: past the wrecks, boulders, slides and curtains of ice with one weak pillar, the snow behind it
-    reaching for the ship. Over the open lake it turns once more and sees the avalanche burst out of the mouth.
-  - Flown by a simple pilot from start to end: about 5:10, with the starting weapon as with a stronger one (it varies by some 20 seconds from flight to flight). New tests: `tests/winter.test.mjs`, `tests/threejs-gorge.mjs`.
+  - **The avalanche, and why the ship cannot just climb away** (owner): Omega's end brings the mountain down over both rims at once; no sky is left. Ahead a glacier closes the gorge, and the only way is the cave in its foot. The flight goes on
+    forward through a hall of ice, the eye going down under the vault with the ship, the avalanche filling the hall behind: boulders, slides, curtains of ice with one weak pillar, icicles that break from the roof (a ring shows where), lamps along the
+    rails, daylight through holes. On the far side of the mountain the plane swings round, all the land turning about it, and sees the snow burst out of the ice.
+  - Flown by a simple pilot from start to end: about 5 to 6 minutes, mostly about 5:30, with the starting weapon as with a stronger one. New tests: `tests/winter.test.mjs`, `tests/threejs-gorge.mjs`.
 - Feuervogel 3D, level 1 polished from start to end (owner: "this is the first level and it needs to feel extra polished"; `?land=valley`):
   - **The new coast shows when the level is begun normally.** It only did after a jump with `&at=`: the 3D page asked for the level's plan before the game had built it, so whoever flew from the start met the old bright fields under the
     Landing (`B.plan` in `bridge.js` builds it now, behind the loading screen).

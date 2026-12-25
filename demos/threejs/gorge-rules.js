@@ -5,17 +5,18 @@
              Left alone, the locomotive comes back facing the ship, its core open, and charges down its rails
      omega   the white train comes from behind, passes the ship with its guns run out, then holds ahead of it. Its core is shut in ice but for the howls; it brings the snow down from the walls, and
              lets bomb wagons roll back down the line
-     quake   its core bursts, and the mountain comes down up the gorge
-     turn    the plane swings round by itself: the whole gorge turns about it
-     run     back the way it came, the avalanche behind: boulders, slides from the sides, curtains of ice to shoot through
-     out     over the open lake; then the plane swings round once more (turn2) and sees the snow burst out of the mouth and come to rest on the ice (end)
+     quake   its core bursts, and the mountain comes down over both rims: white everywhere, no sky left to climb into
+     dive    ahead the glacier closes the gorge; the one way that is left is the cave in its foot
+     run     through the ice, the avalanche behind: boulders, slides, curtains of ice to shoot through, icicles from the vault
+     out     into the daylight on the far side of the mountain
+     turn    the plane swings round by itself and sees the snow burst out of the ice and come to rest (end)
    Snow hangs over the rim (the shape's cornices): shots that go into the wall there bring it down, on a train below it too. */
 (function () {
-const B = window.FV3B, LIFT = 1.25, NAME = ['WINTER WOLF: ALPHA', 'WINTER WOLF: OMEGA'], SLIDE = B.SLIDE = { warn: 78, fall: 26, hold: 40, over: 34 }, RUN = B.RUN = { frames: 1680, min: 2.7, max: 4.1, far: 6100 }, GW = B.GW = { alpha: [0.5, 0.5, 0.5, 0.8], omega: [0.5, 0.6, 0.45, 0.95], calm: 46 };
+const B = window.FV3B, LIFT = 1.25, NAME = ['WINTER WOLF: ALPHA', 'WINTER WOLF: OMEGA'], SLIDE = B.SLIDE = { warn: 78, fall: 26, hold: 40, over: 34 }, RUN = B.RUN = { v: 2.7 }, GW = B.GW = { alpha: [0.45, 0.45, 0.45, 0.62], omega: [0.5, 0.6, 0.45, 0.95], calm: 46 };
 let gw = null; const G = () => B.gorgeShape, sm = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, say = (a, b, n) => showMsg(a, b, n || 150), ev = o => gw.ev.push(o);
 const on = () => { const S = run.sortie; return !!(S && S.winterLand && S.plan && S.plan.land3 && S.plan.land3.winter && B.gorgeShape); };
 /* between the screen and the gorge: u at a row, across from the world's middle at a column, and back */
-const turning = () => gw.ph === 'turn' || gw.ph === 'turn2', uAt = y => gw.back ? gw.u - (H - y) : gw.u + (H - y), yAt = u => gw.back ? H - (gw.u - u) : H - (u - gw.u), aAt = x => gw.back ? W / 2 - x : x - W / 2, xAt = a => gw.back ? W / 2 - a : W / 2 + a;
+const turning = () => gw.ph === 'turn', uAt = y => gw.back ? gw.u - (H - y) : gw.u + (H - y), yAt = u => gw.back ? H - (gw.u - u) : H - (u - gw.u), aAt = x => gw.back ? W / 2 - x : x - W / 2, xAt = a => gw.back ? W / 2 - a : W / 2 + a;
 /* the free air at a row: [left, right] on the screen */
 const walls = y => { const u = uAt(y), g = G(), c = g.CX(u), l = c - g.footAt(u, 0), r = c + g.footAt(u, 1), a = xAt(l), b = xAt(r); return a < b ? [a, b] : [b, a]; };
 const rowU = () => run.sortie.planY0 - H + world.scroll - run.sortie.plan.land3.G0; /* (u at the picture's lower edge while the ground still scrolls) */
@@ -85,13 +86,14 @@ function shoot(c) { c.down = gw.all; const q = slide(c.u, c.s, 'snow', c.half + 
 ENT.gwthing = { stats: { hp: 5, hw: 11, hh: 11, score: 200 }, blast: 16, update(e) {
   if (!gw || gw.over) { e.dead = true; return; } e.gt = (e.gt | 0) + 1; const p = player;
   if (e.k === 'boulder') { e.u += e.vu; e.a += e.va; e.spin += 0.09; const g = G(), c = g.CX(e.u), s = Math.sign(e.a - c); if (Math.abs(e.a - c) > g.footAt(e.u, s < 0 ? 0 : 1) - 12 && s === Math.sign(e.va) && e.gt > 26) { e.va *= -0.7; ev({ k: 'spark', x: xAt(e.a), y: yAt(e.u) }); } }
+  else if (e.k === 'spike') { if (e.gt === e.wait) { e.untarget = false; sfx('clunk'); feel.shake = Math.max(feel.shake, 4); ev({ k: 'ice', x: e.x, y: e.y }); } e.x = xAt(e.a); e.y = yAt(e.u); if (e.gt < e.wait) { if (e.y > H + 60) e.dead = true; e.y = -200; return; } /* (still up in the vault: nothing can touch it) */ if (e.gt > e.wait + 34) { e.dead = true; return; } }
   else if (e.k === 'wagon') { e.vu -= 0.012; e.u += e.vu; e.a = G().trackA(gw.e.trains[1].line, e.u); if (e.gt % 24 === 0) tone(1300, 0.05, 'square', 0.02); if (p && !p.dead && yAt(e.u) > p.y - 34) { e.hp = 0; blast(e, true); return; } }
   e.x = xAt(e.a); e.y = yAt(e.u); if (e.y > H + 60 || e.y < -700) { e.dead = true; return; }
   if (p && !p.dead && Math.abs(p.x - e.x) < e.hw - 1 && Math.abs(p.y - e.y) < e.hh - 1) { if (hurt(e.k) || p.inv) { if (e.k !== 'ice') kill(e); } }
 }, onKill(e) { if (e.k === 'wagon') { blast(e, false); return true; } if (e.k === 'ice') { e.dead = true; addScore(150); sfx('clunk'); ev({ k: 'ice', x: e.x, y: e.y }); if (e.thin) for (const o of world.enemies) if (o.type === 'gwthing' && o.k === 'ice' && o.row === e.row && !o.dead && Math.abs(o.x - e.x) < 34) { o.dead = true; ev({ k: 'ice', x: o.x, y: o.y }); } return true; } ev({ k: 'stone', x: e.x, y: e.y }); } };
 if (typeof DEATHS === 'object') DEATHS.gwthing = { onKill: ENT.gwthing.onKill, blast: 16 };
 function blast(e, near) { e.dead = true; boom(e.x, e.y, 30, 'a'); sfx('bigboom'); feel.shake = Math.max(feel.shake, 9); if (near) ring(e.x, e.y, 11, bspeed() * 0.9, e.gt * 0.1, 'B'); else { addScore(1000); label(e.x, e.y, '1000'); const b = gw.e, t = b.trains[1]; for (const p of b.parts) if (!p.dead && !p.off && Math.hypot(b.x + p.ox - e.x, b.y + p.oy - e.y) < 74) { t.stun = 80; damagePart(b, p, 20); } } }
-const thing = (k, u, a, o) => { const e = E('gwthing', Object.assign({ k, u, a, x: xAt(a), y: yAt(u), vu: 0, va: 0, spin: Math.random() * 6, air: true }, o)); e.hp = o.hp * hpm(); e.maxhp = e.hp; world.enemies.push(e); return e; };
+const thing = (k, u, a, o) => { const e = E('gwthing', Object.assign({ k, u, a, x: xAt(a), y: yAt(u), vu: 0, va: 0, spin: Math.random() * 6, air: true, far: 800 }, o)); /* (far: the game drops what is further out than 140 px) */ if (k === 'spike') e.y = -200; e.t = 1; /* (the fight is world.quiet: the game takes away what is new, t 0) */ e.hp = o.hp * hpm(); e.maxhp = e.hp; world.enemies.push(e); return e; };
 
 /* ================= Alpha */
 const want = (t, y, k = 0.03, m = 2.4) => { const d = y - yAt(t.u); t.u -= clamp(d * k, -m, m); t.u += gw.v * (gw.back ? -1 : 1); }; /* (it keeps to a row of the screen as the gorge goes by) */
@@ -142,35 +144,40 @@ function omegaTick(e) {
 /* ================= the end: the mountain comes down */
 function quake() { const e = gw.e, t = e.trains[1]; gw.ph = 'quake'; gw.t = 0; gw.slides.length = 0; for (const p of e.parts) p.off = p.dead = true; cancelBullets(0, 0, 0); for (const o of world.enemies) if (o.type === 'gwthing') o.dead = true; if (player) player.inv = Math.max(player.inv, 200); feel.slowT = 60; feel.flashFx = 8; feel.hitStop = 6; addScore(15000); label(t.x, t.y - 12, '15000'); sfx('bigboom'); boom(t.x, t.y, 44, 'g'); stopMusic(); t.shut = false; t.pack = null; }
 function quakeTick(e) { const t = e.trains[1]; gw.v = lerp(gw.v, 0.7, 0.03); t.u += gw.v * 0.8; feel.shake = Math.max(feel.shake, 3 + gw.t * 0.05); [3, 2, 1, 0].forEach((i, n) => { if (gw.t === 24 + n * 22) drop(e, 1, i, i === 0 ? 'stay' : ''); }); if (gw.t % 17 === 0 && gw.t < 90) boom(t.x + rnd(-12, 12), t.y - rnd(0, 120), 24, 'g');
-  if (gw.t === 78) { say('AVALANCHE', 'OUT OF THE GORGE', 200); sfx('roar'); haptic('big'); ev({ k: 'peak' }); } if (gw.t === 112) t.hidden = true;
-  if (gw.t >= 150) { gw.ph = 'turn'; gw.t = 0; const p = player; gw.p0 = [p.x, p.y]; gw.pa = aAt(p.x); gw.pu = uAt(p.y); if (gw.pu > RUN.far) gw.shift = gw.pu - RUN.far; } }
+  if (gw.t === 70) { say('AVALANCHE', 'IT COMES DOWN OVER BOTH RIMS', 130); sfx('roar'); haptic('big'); } if (gw.t === 112) t.hidden = true; if (player) player.inv = Math.max(player.inv, 60);
+  gw.white = sm((gw.t - 128) / 38);
+  /* wherever the fight has come to: in the white the gorge's last stretch before the glacier takes its place */
+  if (gw.t >= 172) { gw.ph = 'dive'; gw.t = 0; gw.white = 1; gw.wrecks.length = 0; gw.slides.length = 0; for (const c of gw.corn) c.down = 1; const p = player, k = p ? aAt(p.x) - G().CX(uAt(p.y)) : 0; gw.u = G().ICE_A - 560 - (H - (p ? p.y : H * 0.7)); if (p) p.x = xAt(G().CX(uAt(p.y)) + clamp(k, -60, 60)); gw.camX = undefined; gw.v = 1.6; } }
 const TURN = 118;
+function diveTick() { const p = player; gw.white = 1 - sm(gw.t / 55); gw.v = lerp(gw.v, 2.9, 0.014); feel.shake = Math.max(feel.shake, 3); if (p) p.inv = Math.max(p.inv, 40); gw.front = lerp(H + 160, H + 6, sm(gw.t / 200)); if (gw.t === 40) { say('NO WAY UP', 'INTO THE GLACIER', 130); sfx('whistle'); }
+  if (uAt(p ? p.y : H * 0.7) > G().ICE_A + 50) { gw.ph = 'run'; gw.t = 0; gw.total = left(); gw.v0 = RUN.v; gw.next = 60; gw.wave = 0; gw.front = H + 6; playSong('boss', false); } }
+const left = () => Math.max(0, G().ICE_B - uAt(player ? player.y : H * 0.7));
 function turnTick() {
-  const f = gw.t / TURN, k = sm(f), p = player, x1 = clamp(W / 2 - gw.pa, 30, W - 30), y1 = H * 0.66; p.inv = Math.max(p.inv, 90); if (gw.t === 1) sfx('whoosh');
-  /* a fight that took long has gone far: in the cloud of the turn the gorge is moved, so that the way out always is as long (gorge3d.js whites the picture out) */
-  if (gw.shift && gw.t === TURN >> 1) { gw.pu -= gw.shift; for (const w of gw.wrecks) w.u -= gw.shift; gw.shift = 0; gw.pa = G().CX(gw.pu) + 0; }
-  gw.yaw = PI * k; gw.bank = Math.sin(PI * f) * 1.0; gw.pu += gw.v * Math.cos(gw.yaw); gw.v = lerp(gw.v, 2.2, 0.02); p.x = lerp(gw.p0[0], x1, k); p.y = lerp(gw.p0[1], y1, k); gw.pivot = [p.x, p.y, gw.pa, gw.pu]; world.ebul.length = 0;
-  if (gw.t >= TURN) { gw.back = true; gw.yaw = PI; gw.bank = 0; gw.pivot = null; gw.u = gw.pu + (H - p.y); p.x = xAt(gw.pa); gw.ph = 'run'; gw.t = 0; gw.total = gw.u; gw.v0 = clamp(gw.u / RUN.frames, RUN.min, RUN.max); gw.next = 70; gw.wave = 0; gw.front = H + 40; playSong('boss', false); }
+  const f = Math.min(1, gw.t / TURN), k = sm(f), p = player; p.inv = Math.max(p.inv, 90); if (gw.t === 1) sfx('whoosh');
+  gw.fu = G().ICE_B - 40; gw.yaw = PI * k; gw.bank = Math.sin(PI * f); gw.pa *= 0.97; gw.pu += gw.v * Math.cos(gw.yaw); gw.v = lerp(gw.v, 0.5, 0.03); p.x = lerp(gw.p0[0], W / 2 - gw.pa, k); p.y = lerp(gw.p0[1], H * 0.8, k); gw.pivot = [p.x, p.y, gw.pa, gw.pu]; world.ebul.length = 0;
+  if (f >= 1) { gw.back = true; gw.yaw = PI; gw.bank = 0; gw.pivot = null; gw.u = gw.pu + (H - p.y); p.x = xAt(gw.pa); gw.ph = 'end'; gw.t = 0; sfx('bigboom'); sfx('roar'); haptic('big'); feel.shake = 12; ev({ k: 'burst' }); say('THE WINTER LINE IS CUT', '', 200); }
 }
 /* the way out. What waits, one after another; the easy ones first */
-const PLAN = ['boulders', 'slideA', 'ice', 'surge', 'slideB', 'boulders2', 'ice', 'slideC', 'surge', 'boulders2', 'slideB', 'ice2', 'surge2'];
+const PLAN = ['boulders', 'spikes', 'ice', 'surge', 'slideB', 'spikes2', 'ice', 'boulders2', 'surge', 'slideC', 'spikes2', 'ice2', 'surge2'];
 function wave(k) {
-  const g = G(), p = player, far = uAt(-70), c = g.CX(far), s = aAt(p.x) < g.CX(uAt(p.y)) ? -1 : 1, lead = n => uAt(p.y) - gw.v * n; /* (lead: the place the ship will be at in n frames) */
-  if (k === 'boulders' || k === 'boulders2') { const n = k === 'boulders' ? 3 : 5; for (let i = 0; i < n; i++) { const d = i % 2 ? 1 : -1, u = far - i * 58; thing('boulder', u, g.CX(u) + d * 86, { hp: 5, hw: 13, hh: 13, va: -d * (0.75 + 0.35 * Math.random()), vu: -0.4 }); } sfx('gboom'); return 130; }
+  const g = G(), p = player, far = uAt(-70), c = g.CX(far), s = aAt(p.x) < g.CX(uAt(p.y)) ? -1 : 1, lead = n => uAt(p.y) + gw.v * n; /* (lead: the place the ship will be at in n frames) */
+  if (k === 'boulders' || k === 'boulders2') { const n = k === 'boulders' ? 3 : 5; for (let i = 0; i < n; i++) { const d = i % 2 ? 1 : -1, u = far + i * 58; thing('boulder', u, g.CX(u) + d * 86, { hp: 5, hw: 13, hh: 13, va: -d * (0.75 + 0.35 * Math.random()), vu: -0.4 }); } sfx('gboom'); return 130; }
   if (k === 'slideA') { slide(lead(100), s, 'snow', 44, 88); return 110; }
-  if (k === 'slideB') { slide(lead(96), s, 'snow', 40, 84); slide(lead(96) - 190, -s, 'snow', 40, 128); return 165; }
-  if (k === 'slideC') { for (let i = 0; i < 4; i++) slide(lead(96) - i * 150, i % 2 ? -s : s, 'snow', 34, 84 + i * 42); return 250; }
-  if (k === 'ice' || k === 'ice2') { const row = gw.wave, u = far - 60, n = 11, th = 2 + ((Math.random() * 7) | 0); for (const r of k === 'ice2' ? [0, 1] : [0]) for (let i = 0; i < n; i++) { const uu = u - r * 190, a = g.CX(uu) - 96 + 192 * (i + 0.5) / n, thin = r ? i === (th + 5) % 9 + 1 : i === th; thing('ice', uu, a, { hp: thin ? 5 : 26, hw: 9.4, hh: 8, thin, row: row * 2 + r, score: 150 }); } if (!gw.ice) { gw.ice = 1; say('ICE AHEAD', 'SHOOT THE CRACKED PILLAR', 90); } return k === 'ice2' ? 210 : 165; }
+  if (k === 'slideB') { slide(lead(96), s, 'snow', 40, 84); slide(lead(96) + 190, -s, 'snow', 40, 128); return 165; }
+  if (k === 'slideC') { for (let i = 0; i < 4; i++) slide(lead(96) + i * 150, i % 2 ? -s : s, 'snow', 34, 84 + i * 42); return 250; }
+  if (k === 'ice' || k === 'ice2') { const row = gw.wave, u = far + 60, n = 11, th = 2 + ((Math.random() * 7) | 0); for (const r of k === 'ice2' ? [0, 1] : [0]) for (let i = 0; i < n; i++) { const uu = u + r * 190, a = g.CX(uu) - 96 + 192 * (i + 0.5) / n, thin = r ? i === (th + 5) % 9 + 1 : i === th; thing('ice', uu, a, { hp: thin ? 5 : 26, hw: 9.4, hh: 8, thin, row: row * 2 + r, score: 150 }); } if (!gw.ice) { gw.ice = 1; say('ICE AHEAD', 'SHOOT THE CRACKED PILLAR', 90); } return k === 'ice2' ? 210 : 165; }
+  /* icicles break from the vault: a ring where each will come down, the first where the ship is going */
+  if (k === 'spikes' || k === 'spikes2') { const n = k === 'spikes' ? 6 : 10, a0 = aAt(p.x) - g.CX(uAt(p.y)); sfx('snap'); for (let i = 0; i < n; i++) { const wait = 76 + i * 14, u = lead(wait), a = g.CX(u) + (i % 3 ? clamp((Math.random() * 2 - 1) * 82, -82, 82) : clamp(a0 + rnd(-8, 8), -82, 82)); thing('spike', u, a, { hp: 9, hw: 11, hh: 11, wait, untarget: true, score: 300 }); } return 110 + n * 14; }
   gw.surge = { t: 0, up: k === 'surge2' ? 118 : 96 }; sfx('roar'); return 150;
 }
 function runTick(e) {
-  const p = player, near = gw.u - H * 0.3; gw.v = lerp(gw.v, p && p.dead ? gw.v0 * 0.75 : gw.v0, 0.03); feel.shake = Math.max(feel.shake, 1.3);
+  const p = player, near = left(); gw.v = lerp(gw.v, p && p.dead ? gw.v0 * 0.75 : gw.v0, 0.03); feel.shake = Math.max(feel.shake, 1.3);
   if (near > 620 && !(p && p.dead) && --gw.next <= 0) { gw.next = wave(PLAN[gw.wave % PLAN.length]); gw.wave++; }
   /* the front: it rolls along the lower edge, and now and then it reaches for the ship, first a roar, then the wave */
   let y = H - 26 + 3 * Math.sin(gf / 23); const S = gw.surge; if (S) { S.t++; const f = S.t < 50 ? 0 : S.t < 95 ? sm((S.t - 50) / 45) : S.t < 135 ? 1 : 1 - sm((S.t - 135) / 60); y -= S.up * f; if (S.t > 200) gw.surge = null; } if (p && p.dead) { gw.surge = null; y = H + 60; } gw.front = lerp(gw.front, y, 0.12);
   if (p && !p.dead && p.y > gw.front - 5) { if (hurt('avalanche')) gw.surge = null; else p.y = Math.max(20, gw.front - 6); }
   if (gf % 55 === 0) sfx('gboom');
-  if (gw.u < H - 60) { gw.ph = 'out'; gw.t = 0; for (const o of world.enemies) if (o.type === 'gwthing') o.dead = true; gw.slides.length = 0; gw.surge = null; if (p) p.inv = Math.max(p.inv, 400); sfx('bigboom'); sfx('roar'); feel.shake = 14; feel.flashFx = 6; ev({ k: 'burst' }); say('CLEAR OF THE GORGE', '', 110); addScore(gw.deaths ? 10000 : 25000); if (p) label(p.x, p.y - 20, gw.deaths ? '10000' : 'ESCAPE 25000'); }
+  if (left() <= 0) { gw.ph = 'out'; gw.t = 0; for (const o of world.enemies) if (o.type === 'gwthing') o.dead = true; gw.slides.length = 0; gw.surge = null; if (p) p.inv = Math.max(p.inv, 400); sfx('bigboom'); sfx('roar'); feel.shake = 14; feel.flashFx = 6; ev({ k: 'burst' }); say('DAYLIGHT', '', 110); addScore(gw.deaths ? 10000 : 25000); if (p) label(p.x, p.y - 20, gw.deaths ? '10000' : 'ESCAPE 25000'); }
 }
 
 /* ================= every frame */
@@ -183,11 +190,9 @@ function tick(e) {
   if (gw.ph === 'mouth') { if (gw.u > -150) gw.lean = 1; if (gw.u > -40) { gw.ph = 'alpha'; gw.t = 0; } }
   else if (gw.ph === 'alpha') { gw.v = gw.held ? gw.v : lerp(gw.v, LIFT * far(), 0.02); alphaTick(e); }
   else if (gw.ph === 'omega') { gw.v = lerp(gw.v, 1.55 * far(), 0.02); omegaTick(e); }
-  else if (gw.ph === 'quake') quakeTick(e); else if (gw.ph === 'turn') turnTick(); else if (gw.ph === 'run') runTick(e);
-  else if (gw.ph === 'out') { gw.v = lerp(gw.v, 2.9, 0.03); gw.front = H + 80; gw.fu = Math.max(30, gw.u + 40); if (p) p.inv = Math.max(p.inv, 60); if (p && !p.dead && uAt(p.y) < -330) { gw.ph = 'turn2'; gw.t = 0; gw.p0 = [p.x, p.y]; gw.pa = aAt(p.x); gw.pu = uAt(p.y); sfx('whoosh'); } }
-  else if (gw.ph === 'turn2') { const f = Math.min(1, gw.t / 105), k = sm(f); p.inv = Math.max(p.inv, 90); gw.fu = 30; gw.yaw = PI + PI * k; gw.bank = -Math.sin(PI * f); gw.pa *= 0.97; gw.pu += gw.v * Math.cos(gw.yaw); gw.v = lerp(gw.v, 0.5, 0.03); p.x = lerp(gw.p0[0], W / 2 + gw.pa, k); p.y = lerp(gw.p0[1], H * 0.8, k); gw.pivot = [p.x, p.y, gw.pa, gw.pu];
-    if (f >= 1) { gw.back = false; gw.yaw = 0; gw.bank = 0; gw.pivot = null; gw.u = gw.pu - (H - p.y); gw.ph = 'end'; gw.t = 0; sfx('bigboom'); sfx('roar'); haptic('big'); feel.shake = 12; ev({ k: 'burst' }); say('THE WINTER LINE IS CUT', '', 200); } }
-  else if (gw.ph === 'end') { gw.v = lerp(gw.v, 0.12, 0.03); if (p) p.inv = Math.max(p.inv, 60); gw.fu = lerp(30, -190, 1 - (1 - Math.min(1, gw.t / 170)) ** 2.4); if (gw.t < 120) feel.shake = Math.max(feel.shake, 5 * (1 - gw.t / 120)); if (gw.t === 185) { gw.over = true; e.dead = true; world.quiet = true; e.gw = false; if (e.seenC && !e.kc) { e.kc = true; run.stats.kills++; } addScore(e.score); checkExtend(); bossDead(e); world.scrollTarget = 0; } }
+  else if (gw.ph === 'quake') quakeTick(e); else if (gw.ph === 'dive') diveTick(); else if (gw.ph === 'turn') turnTick(); else if (gw.ph === 'run') runTick(e);
+  else if (gw.ph === 'out') { gw.v = lerp(gw.v, 2.9, 0.03); gw.front = H + 80; gw.fu = Math.min(G().ICE_B - 40, gw.u - 40); if (p) p.inv = Math.max(p.inv, 60); if (p && !p.dead && uAt(p.y) > G().ICE_B + 350) { gw.ph = 'turn'; gw.t = 0; gw.p0 = [p.x, p.y]; gw.pa = aAt(p.x); gw.pu = uAt(p.y); } }
+  else if (gw.ph === 'end') { gw.v = lerp(gw.v, 0.12, 0.03); if (p) p.inv = Math.max(p.inv, 60); gw.fu = G().ICE_B + lerp(-40, 185, 1 - (1 - Math.min(1, gw.t / 170)) ** 2.4); if (gw.t < 120) feel.shake = Math.max(feel.shake, 5 * (1 - gw.t / 120)); if (gw.t === 185) { gw.over = true; e.dead = true; world.quiet = true; e.gw = false; if (e.seenC && !e.kc) { e.kc = true; run.stats.kills++; } addScore(e.score); checkExtend(); bossDead(e); world.scrollTarget = 0; } }
   if (e.dead) return false;
   if (!turning()) { for (const w of gw.wrecks) w.t++; if (gw.ph === 'mouth' || gw.ph === 'out' || gw.ph === 'end') { /* open country */ } else wallsTick(); slidesTick(e); } place(e);
   if (p && p.dead && !gw.wasDead) gw.deaths = (gw.deaths | 0) + 1; gw.wasDead = !!(p && p.dead);
@@ -203,12 +208,12 @@ for (const [k, f] of [['holdFire', () => 40], ['shielded', () => false], ['coreF
 /* the view follows the gorge's bends, and the ship a little */
 { const real = vfCam; vfCam = function () { const c = real.apply(this, arguments); return gw && gw.cam > 0 ? Math.round(lerp(c, clamp(gw.camX, 0, VF.W - SW), sm(gw.cam))) : c; }; }
 { const real = B.ui; B.ui = () => { const u = real(); if (!gw || !gw.e || gw.over || gw.run !== run) return u; const e = gw.e, ti = gw.ph === 'omega' ? 1 : 0, sum = k => e.parts.reduce((n, p) => p.tr === ti ? n + Math.max(0, p.dead && k === 'hp' ? 0 : p[k]) : n, 0);
-  if (gw.ph === 'alpha' || (gw.ph === 'omega' && e.trains[1].on)) u.boss = { ref: 90001 + ti, boss: true, name: NAME[ti], hp: sum('hp'), mx: sum('maxhp'), ar: 0, am: 0 }; else if (gw.ph === 'run') u.boss = { ref: 90003, boss: true, name: 'TO THE MOUTH: ' + Math.max(0, Math.round(gw.u / 40) * 10) + ' M', hp: Math.max(1, gw.u), mx: gw.total, ar: 0, am: 0 }; else u.boss = null; return u; }; }
+  if (gw.ph === 'alpha' || (gw.ph === 'omega' && e.trains[1].on)) u.boss = { ref: 90001 + ti, boss: true, name: NAME[ti], hp: sum('hp'), mx: sum('maxhp'), ar: 0, am: 0 }; else if (gw.ph === 'run') u.boss = { ref: 90003, boss: true, name: 'TO THE LIGHT: ' + Math.max(0, Math.round(left() / 40) * 10) + ' M', hp: Math.max(1, left()), mx: gw.total, ar: 0, am: 0 }; else u.boss = null; return u; }; }
 { const real = B.step; B.step = () => { const r = real(); if (on() && (gf & 3) === 0) { const S = run.sortie, wy = S.planY0 - S.plan.land3.G0 + 14; for (const o of world.enemies) if (o.ground && o.wy !== undefined && o.wy < wy && o.type !== 'boss') o.dead = true; } /* (nothing of the plan's own gorge) */ if (gw && (gw.run !== run || gw.S !== run.sortie || app.state === 'title')) gw = null; if (!gw) return r;
   if (gw.over) { gw.u += gw.v * (gw.back ? -1 : 1); }
-  const p = player, y = H * 0.5, c = xAt(G().CX(uAt(y))), t = turning() ? (p ? p.x : W / 2) : c + ((p && !p.dead ? p.x : c) - c) * 0.5; if (gw.ph !== 'mouth' || gw.u > -100) gw.cam = Math.min(1, gw.cam + 0.012); gw.camX = gw.camX === undefined ? t - SW / 2 : lerp(gw.camX, t - SW / 2, 0.07); return r; }; }
+  const p = player, y = H * 0.5, c = xAt(G().CX(uAt(y))), t = turning() ? (p ? p.x : W / 2) : c + ((p && !p.dead ? p.x : c) - c) * 0.5; if (gw.ph !== 'mouth' || gw.u > -100) gw.cam = Math.min(1, gw.cam + 0.012); if (gw.ph === 'dive' && gw.t < 2) gw.camX = undefined; gw.camX = gw.camX === undefined ? t - SW / 2 : lerp(gw.camX, t - SW / 2, 0.07); return r; }; }
 /* for the page: everything gorge3d.js draws */
-B.gw = () => { if (!gw || gw.run !== run) return null; const e = gw.e, V = gw.pivot || [W / 2, H, 0, gw.u]; return { ph: gw.ph, t: gw.t, all: gw.all, u: gw.u, v: gw.v, held: gw.held, back: gw.back, fu: gw.fu, yaw: gw.yaw, bank: gw.bank, lean: gw.lean, pivot: V, front: gw.front, surge: gw.surge ? gw.surge.t : 0, slides: gw.slides, corn: gw.corn, wrecks: gw.wrecks, over: !!gw.over, ram: e.trains[0].ram | 0, things: world.enemies.filter(o => o.type === 'gwthing' && !o.dead), G0: run.sortie.plan.land3.G0, planY0: run.sortie.planY0, trains: e.trains }; };
+B.gw = () => { if (!gw || gw.run !== run) return null; const e = gw.e, V = gw.pivot || [W / 2, H, 0, gw.u]; return { ph: gw.ph, t: gw.t, all: gw.all, u: gw.u, v: gw.v, held: gw.held, back: gw.back, fu: gw.fu, white: gw.white || 0, yaw: gw.yaw, bank: gw.bank, lean: gw.lean, pivot: V, front: gw.front, surge: gw.surge ? gw.surge.t : 0, slides: gw.slides, corn: gw.corn, wrecks: gw.wrecks, over: !!gw.over, ram: e.trains[0].ram | 0, things: world.enemies.filter(o => o.type === 'gwthing' && !o.dead), G0: run.sortie.plan.land3.G0, planY0: run.sortie.planY0, trains: e.trains }; };
 B.gwEvents = () => { if (!gw || !gw.ev.length) return []; const v = gw.ev; gw.ev = []; return v; };
 B.gwState = () => gw; /* (for the tests) */
 B.gwTest = { quake, slide, thing, pose, uAt, yAt, aAt, xAt, walls, wave };

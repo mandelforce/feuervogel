@@ -655,8 +655,10 @@ function groundDamage(x, wy, r, bare) { /* (bare: no small crater on the spot) *
 const ray = new THREE.Raycaster(), flyPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -FLY), hitV = new THREE.Vector3();
 function onFly(nx, ny) { ray.setFromCamera(new THREE.Vector2(nx, ny), camera); return ray.ray.intersectPlane(flyPlane, hitV) ? { x: hitV.x, y: hitV.z } : null; }
 /* the view leans forward for the run over the Leviathan's deck, until the horizon is in sight, and back when the ship is gone: by one step a game frame. The width of the view at its lower edge stays, so the ship keeps its size there */
-const DIVE = { at: 64 * Math.PI / 180, n: 150, fov: 62, wide: 176, sea: -60 }; /* (a wider lens from closer by: things near and high loom; the sea lies far below) */ let tilt = TILT, lean = 0;
-function leanStep(want) { const was = lean; lean = clamp(lean + clamp((want ? 1 : 0) - lean, -1 / DIVE.n, 1 / DIVE.n), 0, 1); if (lean === was) return; const k = leanK(); tilt = lerp(TILT, Math.max(TILT, DIVE.at), k); camera.fov = lerp(FOV, DIVE.fov, k); camera.updateProjectionMatrix(); solveRig(); }
+const DIVE = { at: 64 * Math.PI / 180, n: 150, fov: 62, wide: 176, sea: -60 }; /* (a wider lens from closer by: things near and high loom; the sea lies far below) */ let tilt = TILT, lean = 0, hall = 0; /* hall: under a roof (the glacier): the eye lower, looking further ahead */
+function leanStep(want) { const was = lean, h0 = hall; hall = clamp(hall + (want && gorge3.mood.hall ? 1 : -1) / 110, 0, 1); lean = clamp(lean + clamp((want ? 1 : 0) - lean, -1 / DIVE.n, 1 / DIVE.n), 0, 1); if (lean === was && hall === h0) return; const k = leanK(); tilt = lerp(TILT, Math.max(TILT, DIVE.at), k) + 0.145 * hall * hall * (3 - 2 * hall); camera.fov = lerp(FOV, DIVE.fov, k); camera.updateProjectionMatrix(); solveRig(); }
+/* how high the eye is under the glacier's vault: it depends on the screen's shape (a tall phone looks from further off), and the vault is made as much higher (gorge3d.js) */
+let hallFor = '', hallY = 0; function hallEye() { const key = view.H + ' ' + camera.aspect.toFixed(4); if (key === hallFor) return hallY; const t = tilt, l = lean, r = { ...rig }, f = camera.fov; lean = 1; tilt = Math.max(TILT, DIVE.at) + 0.145; camera.fov = DIVE.fov; camera.updateProjectionMatrix(); solveRig(); hallY = FLY + rig.D * Math.cos(tilt); tilt = t; lean = l; Object.assign(rig, r); camera.fov = f; camera.updateProjectionMatrix(); hallFor = key; return hallY; }
 const leanK = () => lean * lean * (3 - 2 * lean), seaY = () => DIVE.sea * leanK();
 /* the Leviathan in that run: how it stands in the space below the ship: its scale each way (it is as tall as it should be only here: from straight above, height does not show), how deep its waterline lies */
 function levPose(K) { const k = leanK(); return { x: K * (1 - 0.04 * k), y: lerp(1 + (K - 1) * 0.2, 4, k), z: K * (1 + 0.32 * k), up: seaY() }; }
@@ -895,8 +897,8 @@ function wolfTrain3(e, t, root) {
   return T;
 }
 /* the gorge the two trains fight in (gorge-rules.js, gorge3d.js) */
-const gorge3 = createGorge({ B: () => B, info: () => info, X3, FLY, W, smoke, fire, get noise() { return canyon.noise; }, kit: w => wolfKits[w] || (wolfKits[w] = wolfKit(w)), get burnt() { return fortBurnt; }, headAt, boom: (x, wy, alt, size) => explodeAt(x, wy, alt, size, true) }); playRoot.add(gorge3.root);
-const STORM = new THREE.Color(0xdce6f2); let fogWas = null;
+const gorge3 = createGorge({ B: () => B, info: () => info, X3, FLY, W, smoke, fire, camera, eye: hallEye, get noise() { return canyon.noise; }, kit: w => wolfKits[w] || (wolfKits[w] = wolfKit(w)), get burnt() { return fortBurnt; }, headAt, boom: (x, wy, alt, size) => explodeAt(x, wy, alt, size, true) }); playRoot.add(gorge3.root);
+const STORM = new THREE.Color(0xdce6f2); let fogWas = null, iceWas = null; const ICE = new THREE.Color(), DAYL = new THREE.Color(0xcfe2f0);
 const snow3 = createSnow({ B: () => B, info: () => info, X3, W, smoke, fire, hAt, kit: w => wolfKits[w] || (wolfKits[w] = wolfKit(w)), headAt, run: () => B.SLAB.run });
 function wolfFrame(o, e) {
   const gf = info ? info.gf : 0, dt = o.gf === gf ? 0 : 1, fl = e.dying && (gf >> 2) & 1; o.e = e; o.gf = gf;
@@ -2043,7 +2045,7 @@ function onLevel() {
   info = B.info(); curLevel = info.level; lastScroll = info.scroll; opt.level = curLevel || opt.level;
   if (!KH) { KK = B.K(); KH = kindHeights(KK); }
   sea.wind = 0; sea.rings.length = 0; auto.t = auto.n = auto.slow = auto.good = 0; auto.need = 20; auto.up = false; auto.wait = 2.5; /* (a level's first moments are slow on any device: they do not count) */
-  setLook(info.night); view.H = info.H; lean = 0; tilt = TILT; camera.fov = FOV; camera.updateProjectionMatrix(); solveRig(); resetGround(); if (canyon) canyon.start(B.plan()); if (curLevel === 1 || (canyon && canyon.land)) land.reset(); chase.reset(); landing.reset(); broadside.reset(); gorge3.reset(); snow3.reset(); fogWas = null; tracks.reset(); convoy3.reset(); wreck3.clear();
+  setLook(info.night); view.H = info.H; lean = 0; tilt = TILT; camera.fov = FOV; camera.updateProjectionMatrix(); solveRig(); resetGround(); if (canyon) canyon.start(B.plan()); if (curLevel === 1 || (canyon && canyon.land)) land.reset(); chase.reset(); landing.reset(); broadside.reset(); gorge3.reset(); snow3.reset(); fogWas = iceWas = null; tracks.reset(); convoy3.reset(); wreck3.clear();
   rs = 1989 + curLevel * 77;
 }
 function readEvents() {
@@ -2132,7 +2134,7 @@ function step() {
   if (curLevel === 1) land.step(info.scroll, view.H);
   stormFrame();
   leanStep(lev3.over() || !!(B.gw && B.gw() && B.gw().lean));
-  { const w = B.gw && B.gw(), f = w && !w.held && w.ph !== 'turn' && w.ph !== 'turn2' ? w.v : 0; fire.step(dz, f); smoke.step(dz, f); if (w && f) for (const q of [fire, smoke]) for (const o of q.p) if (o.air) o.z += f * 0.35; if (curLevel === 5 && canyon && canyon.land && info.gf % 60 === 0) gorge3.idle(); } /* (in the gorge the ground goes by though the game's stands still) */
+  { const w = B.gw && B.gw(), f = w && !w.held && w.ph !== 'turn' ? w.v : 0; fire.step(dz, f); smoke.step(dz, f); if (w && f) for (const q of [fire, smoke]) for (const o of q.p) if (o.air) o.z += f * 0.35; if (curLevel === 5 && canyon && canyon.land && info.gf % 60 === 0) gorge3.idle(); } /* (in the gorge the ground goes by though the game's stands still) */
   for (const f of flashes) if (f.t < f.life) f.t++;
   if (opt.clouds && info.gf % 150 === 0 && clouds.length < 9) {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, transparent: true, opacity: lvNight ? 0.14 : 0.34, depthWrite: false, fog: false, color: lvNight ? 0x5a6a8a : 0xffffff }));
@@ -2186,7 +2188,9 @@ function draw() {
   water.position.set(cx, seaY(), cz); if (!northOn()) water.material.normalMap.offset.set(info.gf * 0.0006, info.gf * 0.0011 + sc / 240);
   /* the game's art: enemies and bosses into the atlas, shots and bullets into the overlay */
   { if (gorge3.root.parent !== playRoot) playRoot.add(gorge3.root, snow3.root); const on = curLevel === 5 && gorge3.frame(), q = on && gorge3.state; groundRoot.visible = !q || q.held || ((q.ph === 'mouth' || q.ph === 'alpha') && q.u < 160); if (on) { const k = leanK(); sun.position.x = lerp(sun.position.x, cx - 190, k); sun.position.y = lerp(sun.position.y, 400, k); if (q.u > -420 || !q.held) water.visible = false; const G0 = canyon.land.G0, P0 = B.plan().planY0; for (const [n, rec] of chunks) rec.grp.visible = P0 + n * CH < G0; } } /* (where the gorge begins, the game's own ground ends) */
-  if (curLevel === 5) { const s = snow3.frame(!!(gorge3.state && gorge3.state.ph !== 'far')); if (s > 0) { scene.fog.near = lerp(scene.fog.near, rig.D - 190, s); scene.fog.far = lerp(scene.fog.far, rig.D + 190, s); } scene.fog.color.copy(fogWas || (fogWas = scene.fog.color.clone())).lerp(STORM, s); } /* (the whiteout) */
+  if (curLevel === 5) { const s = snow3.frame(!!(gorge3.state && gorge3.state.ph !== 'far')); if (s > 0) { scene.fog.near = lerp(scene.fog.near, rig.D - 190, s); scene.fog.far = lerp(scene.fog.far, rig.D + 190, s); } scene.fog.color.copy(fogWas || (fogWas = scene.fog.color.clone())).lerp(STORM, s);
+    /* in the ice: dark and blue, the fog closer, and white where the day comes in at the end */
+    const m = gorge3.mood, k = gorge3.state ? m.k : 0; if (k > 0 || iceWas) { iceWas = iceWas || { sun: sun.intensity, hemi: hemi.intensity, bg: scene.background.clone() }; ICE.setHex(0x0d3049).lerp(DAYL, m.bright * 0.85); scene.fog.color.lerp(ICE, k); scene.background.copy(iceWas.bg).lerp(ICE, k); scene.fog.near = lerp(scene.fog.near, rig.D - 40, k); scene.fog.far = lerp(scene.fog.far, rig.D + 1000, k); sun.intensity = iceWas.sun * (1 - 0.72 * k * (1 - 0.6 * m.bright)); hemi.intensity = iceWas.hemi * (1 - 0.3 * k); if (!k) iceWas = null; } for (const q of clouds) q.s.visible = k < 0.05; }
   lagRec.mark('models'); const list = B.drawAtlas(actx);
   const CV = carrierFrame(); /* (the carrier first: the guns and planes on its deck stand on its heights) */
   ovx.clearRect(0, 0, W, ov.height); B.drawOverlay(ovx, 0, 0);
@@ -2273,7 +2277,7 @@ function draw() {
     const lowY = CV ? CV_DT * CV.s + 2.5 : FLY; /* (on the carrier's deck, then climbing away as the game's altitude rises) */
     ship.position.set(X3(p.x), lerp(lowY, FLY, p.alt) + Math.sin(info.gf * 0.05) * 0.5 * p.alt, wy);
     ship.userData.body.rotation.set(0, -shipBank * 0.15, -shipBank * 0.6, 'YXZ');
-    ship.visible = !p.dead && !p.out && !(p.inv > 0 && (info.gf >> 2) % 2 && !(gorge3.state && ['quake', 'turn', 'out', 'turn2', 'end'].includes(gorge3.state.ph)));
+    ship.visible = !p.dead && !p.out && !(p.inv > 0 && (info.gf >> 2) % 2 && !(gorge3.state && ['quake', 'dive', 'turn', 'out', 'end'].includes(gorge3.state.ph)));
     for (const f of ship.userData.flames) f.scale.set(1, 1, 0.7 + Math.sin(info.gf * 0.9 + f.position.x) * 0.25 + rnd(0, 0.2));
     engineLight.position.set(X3(p.x), FLY - 4, wy + 14); engineLight.intensity = lvNight && ship.visible ? 900 : 0;
   } else ship.visible = false;
@@ -2288,7 +2292,7 @@ function draw() {
   fire.write(); smoke.write();
   fire.mat.uniforms.scale.value = smoke.mat.uniforms.scale.value = dustP.mat.uniforms.scale.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
   /* the clouds over the strip beyond the game's top edge, where its enemies appear */
-  const top = new THREE.Vector3(cx, FLY, -sc).project(camera), f = clamp((1 - top.y) / 2, 0, 0.4); haze.draw(f * 0.5 + 0.03, lvNight, info.gf);
+  const top = new THREE.Vector3(cx, FLY, -sc).project(camera), f = clamp((1 - top.y) / 2, 0, 0.4); haze.draw(f * 0.5 + 0.03, lvNight, info.gf); haze.box.style.opacity = 1 - gorge3.mood.k; /* (none in the ice) */
   lagRec.mark('models');
   bloom.enabled = opt.bloom && Q.bloom;
   renderer.info.reset();
