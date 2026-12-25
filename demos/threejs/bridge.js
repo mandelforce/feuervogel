@@ -57,6 +57,8 @@ bomb = function () { const b0 = run.bombs, shots = world.ebul.map(b => [b.x, b.y
 B.keys = keys;
 /* the Enigma Run's own sprites (PNGs) come in a moment after a level's start: true once they are in use */
 B.artReady = () => ENIG_ART.on;
+/* the weapons' sprites, which the game makes one a frame in its own loop (stopped here): all behind the loading screen */
+B.warmArt = () => { while (warmJob < warmJobs.length) warmJobs[warmJob++](); };
 B.start = (level, loops) => { /* (loops: 1 for the Campaign's second loop, with The Moth) */
   if (app.booting) finishBoot();
   warOff(); chaseOff(); settings.diff = 1; VF.level = level; vfSetup(); startEnigma(level, false, loops || 0);
@@ -71,7 +73,7 @@ B.daily = (date, kit) => {
 B.step = () => {
   if (app.state !== 'play' && app.state !== 'over') return app.state;
   if (app.paused) { app.paused = false; app.blurPaused = false; }
-  update(); landGuns(); if (B.auto) { huntTick(); diveTick(); sailTick(); } warTick(); chaseTick(); worksTick(); trafficTick(); landTick(); broadTick(); sideTick(); convoyTick(); acc = -1e15;
+  update(); landGuns(); if (B.auto) { huntTick(); diveTick(); sailTick(); } warTick(); chaseTick(); worksTick(); trafficTick(); landTick(); broadTick(); sideTick(); woodsTick(); convoyTick(); nightTick(); acc = -1e15;
   return app.state;
 };
 /* Enter, a click or a tap while the game waits for one: the results, the congratulations, the continue countdown, game over. False: it was not waiting */
@@ -95,11 +97,17 @@ B.setAudio = (k, on) => { settings[k] = on; saveSettings(); applyVolumes(); };
 B.K = () => CityGen.K;
 /* the 3D page may change a level's plan before the game reads it (landform.js): B.reshape(S, plan, K), set before a level starts. The 2D game never comes here */
 /* level 1's new land (coast.js): after the airbase island the level goes on over a mainland of the generator's own (its main_* stretches), longer than the old painted one. Not for a composed sortie */
-{ const real = buildSortie; buildSortie = function (level, seed, C) { const S = real.apply(this, arguments); if (level !== 1 || C || !B.land3 || !B.mainland) return S; const M = B.mainland(S.segs); if (!M) return S; S.segs = M.segs; S.len = M.len; S.coast = true; S.arcLen = M.segs[M.segs.length - 1].start + 1; S.bossAt = S.arcLen - 2; /* (the beach is still in sight: SIDE.shore) */ const at = t => S.segs.find(g => g.t === t).start;
+{ const real = buildSortie; buildSortie = function (level, seed, C) { const S = real.apply(this, arguments); if (level === 4 && !C && !S.autumn && B.land3 && B.woodland) { const M = B.woodland(); S.segs = M.segs; S.len = M.len; S.forest3 = true; S.arcLen = M.len - 3; S.bossAt = M.len - 1; S.ud = sortieUD(S.segs, S.len); S.wingU = 0.48; return S; } /* (level 4's new land: forest.js) */ if (level !== 1 || C || !B.land3 || !B.mainland) return S; const M = B.mainland(S.segs); if (!M) return S; S.segs = M.segs; S.len = M.len; S.coast = true; S.arcLen = M.segs[M.segs.length - 1].start + 1; S.bossAt = S.arcLen - 2; /* (the beach is still in sight: SIDE.shore) */ const at = t => S.segs.find(g => g.t === t).start;
     S.encPlan = [{ id: 'firstcontact', c: 4, until: 10, live: true }, { id: 'formations', c: at('main_wood') - 1, until: at('main_wood') + 6, live: true }]; S.wingU = Infinity; /* (the Shadow Wing comes when the landing has been won: LAND) */ return S; };
   const isl = sortiePlanIslands; sortiePlanIslands = function (S) { if (!S.coast) return isl.apply(this, arguments);
     const n = S.len, L = n * CH, seg = t => S.segs.find(g => g.t === t), ch = seg('island_chain'), ab = seg('island_airbase'), params = { L, W, chain: [ch.start / n, (ch.start + ch.n) / n], big: [ab.start / n, (ab.start * CH + 620) / L], segs: S.segs.map(g => ({ ...g })) }; if (S.timeOfDay === 'sunset') params.burn = true;
     S.plan = CityGen.generate({ seed: (S.rng(61) * 2147483647) | 0, preset: 'islands', params }); S.planC0 = 0; S.planC1 = n; S.planY0 = -world.stageBaseP * CH + CH - 1; S.planBiome = planBiomeOf(S.plan, n); return S.plan; }; }
+/* level 5's winter land (winter.js): its stretches shorter, the fight in the gorge longer (gorge-rules.js) */
+{ const real = buildSortie; buildSortie = function (level, seed, C) { const S = real.apply(this, arguments); if (level !== 5 || C || !B.land3 || !B.winterland) return S; const M = B.winterland(); S.segs = M.segs; S.len = M.len; S.arcLen = M.len - 1; S.bossAt = M.bossAt; S.winterLand = true; S.ud = sortieUD(M.segs, M.len); return S; }; }
+/* level 3's new land (night.js): its own order of stretches, a little longer; the generator is told of them as the game's sortiePlanLevel3 tells it of its own */
+{ const real = buildSortie; buildSortie = function (level, seed, C) { const S = real.apply(this, arguments); if (level !== 3 || C || S.variant || !B.land3 || !B.night) return S; const M = B.night.segs(); S.segs = M.segs; S.len = M.len; S.night3 = true; S.arcLen = S.bossAt = M.len + 1; S.wingU = 0.52; return S; };
+  const pl = sortiePlanLevel3; sortiePlanLevel3 = function (S) { if (!S.night3) return pl.apply(this, arguments); const y0w = -world.stageBaseP * CH + CH - 1;
+    S.plan = CityGen.generate({ seed: (S.rng(61) * 2147483647) | 0, preset: 'longNight', params: Object.assign(B.night.params(S), { road0: roadXl(y0w) }, W > SW ? { yardShift: (W - SW) / 2 } : null) }); S.planC0 = 0; S.planC1 = S.len; S.planY0 = y0w; return S.plan; }; }
 { const build = sortiePlanBuild; sortiePlanBuild = S => { const P = build(S); if (P && B.reshape) B.reshape(S, P, CityGen.K); return P; }; }
 /* on to a place along the level (the scroll in px), as the game's own bossJump does it: for a trial flight (?at=) and the tests */
 B.jump = sc => {
@@ -129,7 +137,7 @@ try {
 const ids = new WeakMap(); let idN = 0;
 const idOf = o => { if (!ids.has(o)) ids.set(o, ++idN); return ids.get(o); };
 B.ui = () => {
-  const p = player, w = p && (WPN[p.wpn] || WPN.S), sum = (e, k) => e.parts ? e.parts.reduce((n, q) => n + Math.max(0, q[k] || 0), 0) : Math.max(0, e[k] || 0);
+  const p = player, w = p && (WPN[p.wpn] || WPN.S), sum = (e, k) => e.parts ? e.parts.reduce((n, q) => n + (e.cl && q.k === 'wing' ? 0 : Math.max(0, q[k] || 0)), 0) : Math.max(0, e[k] || 0);
   const big = app.state === 'over' ? null : world.enemies.find(e => e.big && !e.dying && !e.barHide && (e.y > -20 || e.type === 'boss'));
   if (app.medalPop > 0) app.medalPop--; /* (the game counts these two down where it draws them) */
   if (app.roll && app.roll.t < 30) app.roll.t++;
@@ -138,9 +146,9 @@ B.ui = () => {
     medals: run.stats ? run.stats.medals : 0, artifact: !!(run.stats && run.stats.artifact), medalT: run.medalT, medalWin: MEDAL_WIN, medalMul: run.medalMul, medalPop: app.medalPop || 0, roll: app.roll && app.roll.t < 30 ? app.roll : null,
     wpn: w ? { name: w.name, hud: w.hud, lvl: p.lvl, sup: p.sup || 0, supT: p.supT === undefined ? SUP_TIME : p.supT, supMax: SUP_MAX, supTime: SUP_TIME } : null,
     boss: big ? { ref: idOf(big), boss: big.type === 'boss', name: bossName(big), hp: sum(big, 'hp'), mx: sum(big, 'maxhp'), ar: sum(big, 'armor'), am: sum(big, 'armorMax') } : null,
-    msg: app.msg ? { id: idOf(app.msg), a: app.msg.a, b: app.msg.b, c: app.msg.c, t: app.msg.t } : null,
+    /* (no words over the action, the owner's wish: the game's messages (the level's name, WARNING, STAGE CLEAR) are not handed out; of what is won only the number) */
     chain: app.chainBan ? { id: idOf(app.chainBan), n: app.chainBan.n, rec: app.chainBan.rec } : null,
-    labels: world.parts.filter(q => q.kind === 'label').map(q => ({ x: q.x, y: q.y, s: q.text, life: q.life })),
+    labels: world.parts.filter(q => q.kind === 'label' && /\d/.test(q.text)).map(q => ({ x: q.x, y: q.y, s: String(q.text).replace(/[^\d]*?(\+?\d[\d,.]*).*/, '$1'), life: q.life })),
     resumeT: app.resumeT || 0, cont: app.cont, contsLeft: maxCont() - run.conts, contsUsed: run.camp ? Math.max(0, app.credits - run.camp.credits0) : 0,
     results: app.results, congrats: app.congrats, camp: run.camp, overT: app.overT, leaving: !!(app.flyby && app.flyby.rt >= 0),
     fade: app.fade ? clamp(app.fade.phase === 'out' ? app.fade.t / 24 : 1 - app.fade.t / 32, 0, 1) : 0,
@@ -219,6 +227,7 @@ B.planeProps = key => key === 'fighter' || key === 'fighterL' ? [[0, 9, 4]] : ke
 /* the standard Feuervogel, level flight (the game builds it at boot; the 3D page lofts its model from these pixels) */
 B.shipSprite = () => { const s = SPR.playerSet[1]; return { c: s.c, w: s.w, h: s.h }; };
 B.houses = p => chunkHouses.get(p) || null;
+B.shake = () => feel.shake * shakeK(); /* (how hard the picture shakes now, as in Settings) */
 B.camX = () => (VF.on ? vfCam() : 0) + SW / 2; /* (the middle of the view, for the page's aim: main.js, seenAt) */
 B.info = () => {
   const S = run.sortie, p = player;
@@ -258,7 +267,7 @@ B.drawAtlas = A => {
   const used = { boss: 0, big: 0, small: 0 }, out = [];
   try {
     for (const e of world.enemies) {
-      if (e.type === 'troop' || e.lg) continue; /* (the soldiers are models: B.troops; the cliff guns: landing3d.js) */
+      if (e.type === 'troop' || e.lg || e.type === 'gwthing') continue; /* (the soldiers are models: B.troops; the cliff guns: landing3d.js) */
       const boss = e.type === 'boss';
       const cls = boss ? 'boss' : (e.big || e.hw > 13 || e.hh > 13 || e.surface || e.long) ? 'big' : 'small';
       let L = LAYOUT[cls], i = used[cls];
@@ -278,10 +287,10 @@ B.drawAtlas = A => {
       try { if (boss) { if (!MODELLED.has(e.kind) || e.kind === 'ship') drawBoss(e); /* (every other modelled boss is a model whole: no art) */ } else if (!RAVENS.has(e.type) && e.type !== 'wing' && !SMALLS.has(e.type)) drawEnemy(e); /* (the Ravens' prototypes, the Shadow Wing and the small flyers are models whole too) */ } catch (err) { if (B.warn.length < 20) B.warn.push(e.type + ': ' + err.message); }
       for (const p of hid) p.off = false; if (blind) delete e.ga;
       A.restore();
-      out.push({ id: e.__fv, type: e.type, cover: e.type === 'camo' ? { k: e.cv, warn: !!e.warn } : null, rpg: !!e.rpg, x: e.x, y: e.y, wy: e.wy !== undefined && Math.abs(e.y - e.wy - Math.floor(world.scroll)) < 0.01 ? e.wy : e.y - world.scroll /* (the game keeps what stands on the ground on whole pixels of the screen; drawn there it would hop against the ground, which glides) */, sx, sy, s, boss, ground: !!e.ground, surface: !!e.surface, air: boss ? !!e.air && e.phase !== 'parked' && e.phase !== 'spool' : !e.ground && !e.surface, dying: !!e.dying, hw: e.hw, hh: e.hh, hd, onCv: e.type === 'cgun' ? 'gun' : e.type === 'cparked' || e.type === 'cfighter' ? 'deck' : null, cvAir: e.type === 'cfighter' ? e.air || 0 : 0, ga: e.ga || 0, cd: e.cd || 0, hit: e.hit || 0, plane: planeOf(e), h: headOf(e), bank: e.bank || 0, k: e.k || 1, crash: e.crash ? (e.ct || 0) : -1, tank: tankOf(e), hunt: e.hunt ? e.hunt.aim : e.cty && e.cty.aim > 0 ? e.cty.aim : -1, car: carOf(e), up: !!e.up, ang: e.ang || 0, hdT: e.hd || 0, ta: e.ta === undefined ? e.hd || 0 : e.ta, moving: !!e.moving, turDead: !!e.turDead, rv: RVS.has(e.type) ? e.type : null, kind: boss ? e.kind : null, fort: boss && e.kind === 'fortress' ? fortOf(e) : null, rail: boss && e.kind === 'railgun' ? railOf(e) : null, cas: boss && e.kind === 'castle' ? castleOf(e) : null, wolf: boss && e.kind === 'train' ? wolfOf(e) : null, sky: boss && e.kind === 'skyfort' ? skyOf(e) : null, esc: e.escape || 0, raven: RAVENS.has(e.type) ? ravenOf(e) : null, wing: e.type === 'wing' ? wingOf(e) : null, small: SMALLS.has(e.type) ? { h: e.type === 'pod' || e.type === 'flare' ? PI / 2 : e.h, ft: e.ft || 0 } : null, yard: e.type === 'cgate' ? 'gate'  : e.type === 'bldg' && HOUSES.has(e.bk) ? e.bk : null, lit: e.type === 'flare' && !e.dead && e.r > 1 ? [e.r, e.caught > 0] : null, bp: model ? e.parts.filter(p => e.kind !== 'ship' || p.k === 'main' || p.k === 'aa').map(p => ({ k: p.mortar ? 'mortar' : p.k, x: p.box !== undefined ? p.box : p.bx === undefined ? p.ox : p.bx, y: p.boy !== undefined ? p.boy : p.by === undefined ? p.oy : p.by, a: p.ang || 0, dead: !!p.dead, hit: p.hit > 0, off: !!p.off })) : null, core: boss && e.kind === 'ship' ? coreOf(e) : null, side: boss && e.lv ? { sd: e.lv.sd, out: e.lv.out, rec: e.lv.rec, roll: e.lv.roll } : null, K: boss && e.lv ? e.lv.K : 1, men: boss && e.kind === 'ship' && e.crew ? e.crew.map(c => [c.ox, c.oy]) : null, boat: BOATS.has(e.type) ? e.type : null, bh: (e.rv || e.sail) && e.hd !== undefined ? e.hd : PI / 2, dv: e.dive ? { a: e.dive.a, p: e.dive.p, r: e.dive.r, g: e.dive.g } : null, z: planeOf(e) || e.type === 'wing' ? heightOf(e) : 0, evade: e.liftV || 0, tb: e.tb || 0, st: e.st || '', stT: e.stT || 0, mother: !!e.mother, def: defOf(e), gas: e.gas ? e.gas.slice() : null, rc: e.rc ? (Array.isArray(e.rc) ? e.rc.slice() : e.rc) : 0, rot: e.rot || 0, ba: e.ba === undefined ? PI / 2 : e.ba, off: !!(e.off && e.off > 60), empty: !!e.empty, rocket: !!e.rocket });
+      out.push({ id: e.__fv, type: e.type, cover: e.type === 'camo' ? { k: e.cv, warn: !!e.warn } : null, rpg: !!e.rpg, x: e.x, y: e.y, wy: e.wy !== undefined && Math.abs(e.y - e.wy - Math.floor(world.scroll)) < 0.01 ? e.wy : e.y - world.scroll /* (the game keeps what stands on the ground on whole pixels of the screen; drawn there it would hop against the ground, which glides) */, sx, sy, s, boss, ground: !!e.ground, surface: !!e.surface, air: boss ? !!e.air && e.phase !== 'parked' && e.phase !== 'spool' : !e.ground && !e.surface, dying: !!e.dying, hw: e.hw, hh: e.hh, hd, onCv: e.type === 'cgun' ? 'gun' : e.type === 'cparked' || e.type === 'cfighter' ? 'deck' : null, cvAir: e.type === 'cfighter' ? e.air || 0 : 0, rise: e.rise || 0, dam: !!e.dam, ga: e.ga || 0, cd: e.cd || 0, hit: e.hit || 0, plane: planeOf(e), h: headOf(e), bank: e.bank || 0, k: e.k || 1, crash: e.crash ? (e.ct || 0) : -1, tank: tankOf(e), hunt: e.hunt ? e.hunt.aim : e.cty && e.cty.aim > 0 ? e.cty.aim : -1, car: carOf(e), up: !!e.up, ang: e.ang || 0, hdT: e.hd || 0, ta: e.ta === undefined ? e.hd || 0 : e.ta, moving: !!e.moving, turDead: !!e.turDead, rv: RVS.has(e.type) ? e.type : null, kind: boss ? e.kind : null, fort: boss && e.kind === 'fortress' ? fortOf(e) : null, rail: boss && e.kind === 'railgun' ? railOf(e) : null, cas: boss && e.kind === 'castle' ? castleOf(e) : null, wolf: boss && e.kind === 'train' ? wolfOf(e) : null, sky: boss && e.kind === 'skyfort' ? skyOf(e) : null, esc: e.escape || 0, raven: RAVENS.has(e.type) ? ravenOf(e) : null, wing: e.type === 'wing' ? wingOf(e) : null, small: SMALLS.has(e.type) ? { h: e.type === 'pod' || e.type === 'flare' ? PI / 2 : e.h, ft: e.ft || 0 } : null, yard: e.type === 'cgate' ? 'gate'  : e.type === 'bldg' && HOUSES.has(e.bk) ? e.works || e.bk : null, lit: e.type === 'flare' && !e.dead && e.r > 1 ? [e.r, e.caught > 0] : null, bp: model ? e.parts.filter(p => e.kind !== 'ship' || p.k === 'main' || p.k === 'aa').map(p => ({ k: p.mortar ? 'mortar' : p.k, x: p.box !== undefined ? p.box : p.bx === undefined ? p.ox : p.bx, y: p.boy !== undefined ? p.boy : p.by === undefined ? p.oy : p.by, a: p.ang || 0, dead: !!p.dead, hit: p.hit > 0, off: !!p.off })) : null, core: boss && e.kind === 'ship' ? coreOf(e) : null, side: boss && e.lv ? { sd: e.lv.sd, out: e.lv.out, rec: e.lv.rec, roll: e.lv.roll } : null, K: boss && e.lv ? e.lv.K : 1, men: boss && e.kind === 'ship' && e.crew ? e.crew.map(c => [c.ox, c.oy]) : null, boat: BOATS.has(e.type) ? e.type : null, bh: (e.rv || e.sail) && e.hd !== undefined ? e.hd : PI / 2, dv: e.dive ? { a: e.dive.a, p: e.dive.p, r: e.dive.r, g: e.dive.g } : null, z: planeOf(e) || e.type === 'wing' ? heightOf(e) : 0, evade: e.liftV || 0, tb: e.tb || 0, st: e.st || '', stT: e.stT || 0, mother: !!e.mother, def: defOf(e), gas: e.gas ? e.gas.slice() : null, rc: e.rc ? (Array.isArray(e.rc) ? e.rc.slice() : e.rc) : 0, rot: e.rot || 0, ba: e.ba === undefined ? PI / 2 : e.ba, off: !!(e.off && e.off > 60), empty: !!e.empty, rocket: !!e.rocket });
     }
   } finally { ctx = keep; W = keepW; }
-  return out;
+  const pro = proOut(); if (pro) out.push(pro); return out;
 };
 
 /* the overlay: the part of renderMain that draws the shots, the beams and arcs, the enemy bullets and the pickups, cut from the game's own source
@@ -361,7 +370,7 @@ const coreOf = e => { const c = e.parts.find(p => p.k === 'core'); return c && {
 const fortOf = e => { const c = e.parts.find(p => p.k === 'core'); return { hp: c.dead ? 0 : c.hp / c.maxhp, last: !!e.last, qa: e.last && run.sortie ? dirIdx(c.ang) * TAU / 16 : null }; };
 /* the Night Hammer beyond its guns: how much of its core is left; how far it has wound up a shot (heat, 0 to 1; blow: the great one, "Hammer Blow"), its lock-on's frames (-1: none), its
    searchlights' pools on the screen: [x, y, has it caught the ship], null while off (the game lights them one after the other as the fight starts) */
-const railOf = e => { const c = e.parts.find(p => p.k === 'core'); return { hp: c.dead ? 0 : c.hp / c.maxhp, heat: c.dead ? 0 : e.hb ? Math.min(1, e.hb.t / 120) : e.chargeT > 0 ? 1 - e.chargeT / 75 : 0, blow: !!e.hb, lock: e.lock ? e.lock.t : -1,
+const railOf = e => { const c = e.parts.find(p => p.k === 'core'); return { hp: c.dead ? 0 : c.hp / c.maxhp, raise: e.nh ? e.nh.raise : 0, heat: c.dead ? 0 : e.nh && e.nh.st !== 'run' && e.nh.st !== 'low' ? e.nh.heat : e.hb ? Math.min(1, e.hb.t / 120) : e.chargeT > 0 ? 1 - e.chargeT / 75 : 0, blow: !!e.hb, lock: e.lock ? e.lock.t : -1,
   spots: e.parts.filter(p => p.k === 'light').map(p => p.dead || e.dying || p.sx === undefined || e.lightT === undefined || e.lightT <= (p.ox < 0 ? 1 : 25) ? null : [p.sx, p.sy - world.scroll, p.caught > 0]) }; };
 /* the Black Fortress: its phase (parked, spool, lift, fight) and how long it has been in it, its size on the screen (up: 0 on the pad, 1 in the air), its lean, how far its bay is open (by the bay's own clock),
    what its core does (charge 0 to 1, fire, stunned), how long it has been dying and since when it is in two */
@@ -373,7 +382,7 @@ B.hammer = () => ({ id: -1, kind: 'railgun', hd: 0, x: W / 2, wy: 0, rail: { hp:
 /* the Winter Wolf: its two trains, for each its four cars, the locomotive first ([x, y from the boss's middle, the way it is turned]), its guns (at: the part's number, the car it stands on, where in the car's own
    frame), how much of its core is left, that core's countdown to its next shot (it fires as this jumps up), its Wolf Pack (pack: its frames, the rockets gone) and its avalanche mortar winding up (av) */
 const wolfTrain = (e, t, ti) => { const f = t.flip ? -1 : 1, vcs = YARD_CARS.map(o => t.flip ? -146 - o : o), core = e.parts.findIndex(p => p.tr === ti && p.k === 'core'), c = e.parts[core];
-  return { on: !!t.on, dead: !!t.dead, white: !!t.flip, ready: !!t.ready, core, hp: c.dead ? 0 : c.hp / c.maxhp, cd: c.cd, pack: t.pack ? [t.pack.t, t.pack.n] : null, av: !!t.av, cars: vcs.map(v => { const P = yardPose(t, t.y + v); return [P.x - e.x, t.y + v - e.y, P.a + (t.flip ? PI : 0)]; }),
+  return { on: !!t.on, dead: !!t.dead, white: !!t.flip, ready: !!t.ready, core, hp: c.dead ? 0 : c.hp / c.maxhp, cd: c.cd, pack: t.pack ? [t.pack.t, t.pack.n] : null, av: !!t.av, ...(e.gw ? { white: !!t.white, st: t.cars.map(c => c.st === 'on' && !t.hidden), shut: !!t.shut, ram: t.ram === 1 || t.ram === 2 } : null), cars: e.gw ? B.wolfCars(e, t) : vcs.map(v => { const P = yardPose(t, t.y + v); return [P.x - e.x, t.y + v - e.y, P.a + (t.flip ? PI : 0)]; }),
     guns: e.parts.flatMap((p, i) => { if (p.tr !== ti || p.k === 'core') return []; const n = vcs.reduce((b, o, j) => Math.abs(o - p.ly) < Math.abs(vcs[b] - p.ly) ? j : b, 0); return [{ at: i, car: n, x: f * p.lx, z: f * (p.ly - vcs[n]) }]; }) }; };
 const wolfOf = e => e.trains ? e.trains.map((t, i) => wolfTrain(e, t, i)) : [];
 /* the Ravens' prototypes: which hull (moth: The Moth), where (pad, fly: past from behind, duel), its phase, its engines (flare: 0 to 1 through a lunge; blink: just before it),
@@ -401,6 +410,9 @@ B.moth = () => ({ id: -1, x: W / 2, wy: 0, hit: 0, esc: 0, raven: { moth: true, 
 B.loops = () => run.loops | 0;
 B.raven = () => { const e = B.moth(); e.raven.moth = false; e.raven.mouth = 0; return e; };
 for (const k of ['spawnProtoDuel', 'spawnProtoFly']) { const real = eval(k), f = function () { const had = new Set(world.enemies), r = real.apply(this, arguments); for (const e of world.enemies) if (!had.has(e) && RAVENS.has(e.type)) e.x = AX(e.x); return r; }; if (k === 'spawnProtoDuel') spawnProtoDuel = f; else spawnProtoFly = f; } /* (into the middle of the wide world) */
+/* on the new land the Prototype has fallen with the tower of level 4 (PRO): no flyby before level 5's boss, no duel in level 6, and no fight over the castle's yard in the second loop (a mid-level duel of the Daily Sortie stays) */
+{ const fly = spawnProtoFly, duel = spawnProtoDuel, yard = castleAerial, gone = () => !!(B.land3 && run && !run.loops && !(run.sortie && run.sortie.daily)); /* (the second loop's level 4 is another, without the climb, and a Daily Sortie is a single level: the Prototype still flies there) */
+  spawnProtoFly = function () { if (!gone()) fly.apply(this, arguments); }; spawnProtoDuel = function (done, mid) { if (!gone() || mid) return duel.apply(this, arguments); if (done) done(); }; castleAerial = function (e) { if (towOn()) e.aerialT0 = gf; else yard.apply(this, arguments); }; }
 B.snowy = () => !!(run.sortie && run.sortie.climate === 'winter');
 B.wolf = () => { const e = { x: W / 2, y: H / 2, parts: [] }, e0 = { x: W / 2, y: H / 2, maxhp: 1, parts: BOSS.train.parts.map(p => Object.assign({ maxhp: p.hp }, p)) }; e.parts = e0.parts; yardInit(e); e.trains.forEach((t, i) => { t.on = true; t.x = W / 2 + (i ? 22 : -22); t.y = H / 2 + 73; });
   return { id: -1, kind: 'train', x: e.x, wy: 0, hd: 0, wolf: wolfOf(e), bp: e.parts.map(p => ({ k: p.mortar ? 'mortar' : p.k, x: 0, y: 0, a: PI / 2, dead: false, hit: false, off: false })) }; };
@@ -408,9 +420,9 @@ B.wolf = () => { const e = { x: W / 2, y: H / 2, parts: [] }, e0 = { x: W / 2, y
    Raven's Wheel (its frames, the way it turns, where its arms point), the crows that circle, the core's spiral */
 const HOUSES = new Set(['barracks', 'rbarracks', 'chapel', 'armoury', 'rarmoury']); let crowsOf = [];
 const castleOf = e => { const c = e.parts.find(p => p.k === 'core'), W2 = e.wheel; if (W2) crowsOf = W2.crows; crowsOf = crowsOf.filter(b => b.y > -30 && b.y < H + 30 && b.x > -30 && b.x < W + 30);
-  return { gate: e.gateWy, t: keepTop(e), th: (e.towerH === undefined ? 70 : e.towerH) / 70, hp: c.dead ? 0 : c.hp / c.maxhp, open: !!e.open || e.parts.filter(p => p.k !== 'core' && !p.dead).length <= 4, wheel: W2 ? [W2.t, W2.dir, W2.a] : null, spin: e.spin || 0, awake: !!e.halt, ruin: !!(run.sortie && run.sortie.autumn) || castleRuinOn(), crows: crowsOf.map(b => [b.x, b.y - world.scroll, b.ph]) }; };
+  return { up: !!e.cl, tower: !!(run.sortie && run.sortie.forest3), gate: e.gateWy, t: keepTop(e), th: (e.towerH === undefined ? 70 : e.towerH) / 70, hp: c.dead ? 0 : c.hp / c.maxhp, open: !!e.open || e.parts.filter(p => p.k !== 'core' && !p.dead).length <= 4, wheel: W2 ? [W2.t, W2.dir, W2.a] : null, spin: e.spin || 0, awake: !!e.halt, ruin: !!(run.sortie && run.sortie.autumn) || castleRuinOn(), crows: crowsOf.map(b => [b.x, b.y - world.scroll, b.ph]) }; };
 B.trackX = (side, wy) => castleTrackX(side, wy);
-B.castle = () => ({ id: -1, kind: 'castle', hd: 0, x: W / 2, wy: -1120, cas: { gate: 0, t: [0, -47], th: 1, hp: 1, open: false, wheel: null, spin: 0, awake: true, ruin: false, crows: [] }, bp: BOSS.castle.parts.map(p => ({ k: p.k, x: p.tw ? p.tw[0] : p.ox, y: p.tw ? p.tw[1] - 47 : p.oy, a: PI / 2, dead: false, hit: false, off: false })) });
+B.castle = () => ({ id: -1, kind: 'castle', hd: 0, x: W / 2, wy: -1120, cas: { tower: !!(run.sortie && run.sortie.forest3), gate: 0, t: [0, -47], th: 1, hp: 1, open: false, wheel: null, spin: 0, awake: true, ruin: false, crows: [] }, bp: BOSS.castle.parts.map(p => ({ k: p.k, x: p.tw ? p.tw[0] : p.ox, y: p.tw ? p.tw[1] - 47 : p.oy, a: PI / 2, dead: false, hit: false, off: false })) });
 /* the same for the showroom, from the game's table: nothing of the running game is touched */
 B.ship = () => ({ id: -1, kind: 'ship', hd: 0, x: W / 2, wy: 0, dying: false, men: [[0, 0]], core: { dead: false, armored: true, hit: false }, bp: BOSS.ship.parts.map(p => ({ k: p.k, x: p.ox, y: p.oy, a: PI / 2, dead: false, hit: false, off: p.k === 'core' })) });
 B.fortress = () => ({ id: -1, kind: 'fortress', hd: 0, x: W / 2, wy: 0, fort: { hp: 1, last: false, qa: null }, bp: BOSS.fortress.parts.map(p => ({ k: p.k, x: p.ox, y: p.oy, a: PI / 2, dead: false, hit: false, off: false })) });
@@ -959,7 +971,7 @@ function brRows(q, n, slope) {
     g = clamp(g + (g < 130 ? 1 : g > W - 130 ? -1 : Math.random() < 0.5 ? 1 : -1) * rnd(38, 62), 74, W - 74); }
 }
 function brFire(q, x) { B.events.push({ k: 'Qfire', x: x === undefined ? W / 2 + rnd(-70, 70) : x }); sfx('cannon'); sfx('bigboom'); feel.shake = Math.max(feel.shake, 5); haptic('big'); if (!muted && actx) tone(1250, 1.3, 'sine', 0.018, 420); q.salvos++; }
-function brStart() { br.st = 'broad'; world.scrollTarget = SCROLL * BROAD.slow; showMsg('UNDER FIRE', 'THE LEVIATHAN HAS OUR RANGE', 170); }
+function brStart() { br.st = 'broad'; world.scrollTarget = SCROLL * BROAD.slow; }
 function brHit(m) {
   const q = br, sc = world.scroll; heavyHit(q.cols, m);
   for (const e of world.enemies) if (!e.dead && !e.dying && e.type !== 'boss' && e.type !== 'wing' && Math.abs(e.x - m.x) < m.r + Math.min(e.hw || 6, 14) - 2 && Math.abs(e.y - (m.wy + sc)) < m.r + Math.min(e.hh || 6, 36) - 2) { const alive = e.hp > 0; damage(e, BROAD.dmg); if (alive && (e.dead || e.dying || e.hp <= 0) && e.score !== 0 && (e.ground || e.surface)) { q.lured++; addScore(BROAD.pay.lure); label(e.x, e.y - 16, 'THEIR OWN SHELLS +' + BROAD.pay.lure); } }
@@ -973,7 +985,7 @@ function brTick() {
   for (const o of q.cols) { o.t++; const y = o.wy + sc; if (o.t <= BROAD.kill && live && Math.hypot(p.x - o.x, p.y - y) < o.r) hitShip('broadside');
     if (!o.land && o.t < BROAD.stand - 14) for (const s of world.ebul) if (s.kind !== 'zone' && s.kind !== 'mortar' && !s.stopped && Math.hypot(s.x - o.x, s.y - y) < o.r) { s.stopped = true; q.stopped++; } }
   world.ebul = world.ebul.filter(s => !s.stopped); q.cols = q.cols.filter(o => o.t < BROAD.stand);
-  if (q.t >= BROAD.over || world.bossSpawned) { q.st = 'pass'; q.marks.length = 0; world.scrollTarget = SCROLL; addScore(BROAD.pay.all); checkExtend(); showMsg('THROUGH THE BARRAGE', '+' + BROAD.pay.all, 130); }
+  if (q.t >= BROAD.over || world.bossSpawned) { q.st = 'pass'; q.marks.length = 0; world.scrollTarget = SCROLL; addScore(BROAD.pay.all); checkExtend(); }
 }
 function broadTick() {
   const S = run.sortie, D = S && S.plan && S.plan.land3; if (!S || !S.coast || !D || !D.coast || S.planFor !== world.stageBaseP || S.bossAt == null) { br = null; return; } if (br && br.run !== run) br = null;
@@ -1026,7 +1038,7 @@ function levTurn(e) {
   if (t === 1) { e.far = 2000; /* (the game takes away what is far beside the screen) */ const to = levNext(e), way = s => { let a = ((e.hd - LEV.from[to]) * s) % TAU; while (a < PI / 2 - 0.01) a += TAU; return a; }, r = way(1), l = way(-1); L.to = to; L.s = Math.abs(r - l) < 0.01 ? (L.lap % 2 ? 1 : -1) : r < l ? 1 : -1; L.a = Math.min(r, l); L.h0 = e.hd; L.r0 = Math.hypot(e.x - cx, e.y - cy); L.y0 = L.yaw; world.ebul.length = 0; sfx('horn'); }
   const u0 = t / n, u = u0 * u0 * (3 - 2 * u0), b = L.s * PI * u, R = L.r0 + (LEV.away - L.r0) * u; e.hd = L.h0 - L.s * L.a * u; L.yaw = L.y0 + L.s * L.a * u; L.bank = L.s * Math.sin(PI * u0); e.x = cx + R * Math.sin(b); e.y = cy + R * Math.cos(b); world.scrollTarget = 1.7;
   if (u >= 0.5) { L.from = L.to; L.K = LEV.passK[L.to]; } if (p && !p.dead) { p.x += (cx - p.x) * 0.04; p.y += (cy - p.y) * 0.03; p.bank = L.bank; }
-  if (t === Math.round(n * 0.6)) { const none = !levGunsLeft(e).length; haptic('warn'); showMsg(none ? 'ALL ITS GUNS ARE SILENT' : { bow: 'BOW ON', stern: 'FROM ASTERN', port: 'AT ITS PORT SIDE', starboard: 'AT ITS STARBOARD SIDE' }[L.to], none ? 'THE CORE IS OPEN' : L.to === 'bow' || L.to === 'stern' ? 'SILENCE THE TURRETS' : 'SILENCE THE SIDE GUNS', 120); }
+  if (t === Math.round(n * 0.6)) haptic('warn');
   if (t >= n) { e.hd = LEV.from[L.to]; L.yaw = L.y0 + L.s * L.a; L.bank = 0; e.x = cx; L.v = LEV.deck.fast; L.gone = false; if (L.lap % 2 === 0) world.enemies.push(E('pod', { x: W / 2 + rnd(-50, 50), y: -16, bossPod: true })); levGo(e, L.to === 'bow' || L.to === 'stern' ? 'deck' : 'side'); }
   placeTankParts(e); levGuns(e);
 }
@@ -1063,7 +1075,7 @@ const LEV_MAG = [['THE FORWARD MAGAZINE', p => p.by > 0 && (p.k === 'main' || p.
 function levMag(e) {
   const L = e.lv, M = L.mag || (L.mag = LEV_MAG.map(() => null)); LEV_MAG.forEach(([name, own], i) => {
     if (M[i] === 'done') return; const G = e.parts.filter(own), live = G.filter(p => !p.dead);
-    if (!M[i]) { const go = i < 2 ? !live.some(p => p.k === 'main') : G.length - live.length >= LEV.chain[0]; if (!go) return; if (!live.length) { M[i] = 'done'; return; } M[i] = { t: 0 }; showMsg('MAGAZINE HIT', name + ' BLOWS UP', 100); feel.shake = Math.max(feel.shake, 12); sfx('bigboom'); haptic('big'); }
+    if (!M[i]) { const go = i < 2 ? !live.some(p => p.k === 'main') : G.length - live.length >= LEV.chain[0]; if (!go) return; if (!live.length) { M[i] = 'done'; return; } M[i] = { t: 0 }; feel.shake = Math.max(feel.shake, 12); sfx('bigboom'); haptic('big'); }
     if (++M[i].t % LEV.chain[1] === 0 && live.length) { const p = live[0]; B.inChain = true; try { p.off = false; damagePart(e, p, 9999); } finally { B.inChain = false; } boom(e.x + p.ox, e.y + p.oy, 20, 'a'); feel.shake = Math.max(feel.shake, 7); }
     if (!e.parts.some(p => own(p) && !p.dead)) M[i] = 'done'; });
 }
@@ -1081,7 +1093,7 @@ const levReach = e => e.lv.run === 3 ? LEV.deck.to - 10 : (Math.abs(Math.cos(e.h
   if (L.st === 'gap') { const n = LEV.gap; world.scrollTarget = L.run === 2 ? 2 : 1.7; e.y = -levReach(e) - (L.run === 2 ? 10 : 40); if (L.run === 2) e.x = W / 2 + Math.sin(e.hd) * LEV.across.drift / 2; else e.y -= LEV.haze * (1 - t / n) ** 1.5; /* (the view leans forward for the last run: it comes up out of the haze ahead) */ placeTankParts(e);
     if (t === 1) { if (!muted && actx) { tone(150, 2.4, 'sawtooth', 0.012 * mixF, 330); tone(1400, 2, 'sine', 0.01 * mixF, 380); } }
     if (t === 24) { if (e.gapN === 2) world.enemies.push(E('pod', { x: W / 2 + rnd(-50, 50), y: -16, bossPod: true })); else for (const k of [-1, 0, 1]) world.enemies.push(mkFighter(clamp((player ? player.x : W / 2) + k * 34, 20, W - 20), -14 - Math.abs(k) * 16, PI / 2, 1.5)); }
-    if (t === n - LEV.warn) { sfx('horn'); haptic('warn'); showMsg(L.run === 2 ? 'ACROSS OUR BOW' : 'LOW OVER THE DECK', L.run === 2 ? 'BREAK THROUGH ITS FIRE' : levGunsLeft(e).length ? 'SILENCE THE TURRETS' : 'THE CORE IS OPEN', 110); } L.warn = t >= n - LEV.warn ? { x: W / 2, t: t - n + LEV.warn } : null;
+    if (t === n - LEV.warn) { sfx('horn'); haptic('warn'); } L.warn = t >= n - LEV.warn ? { x: W / 2, t: t - n + LEV.warn } : null;
     if (t >= n) { L.warn = null; levGo(e, L.run === 2 ? 'across' : 'deck'); } return false; }
   L.roll += L.rw = L.rw * 0.95 - L.roll * 0.004;
   if (L.st === 'across') { const A = LEV.across, bow = -Math.sin(e.hd), u = clamp(t / A.in, 0, 1), y0 = -levReach(e) - 10; L.sd = Math.sign(e.hd); world.scrollTarget = 0.35;
@@ -1119,7 +1131,7 @@ B.LEV = LEV; B.lev = () => { const e = world.enemies.find(q => q.type === 'boss'
 /* a heavy shell strikes: a column of water, or a crater with the earth it throws up */
 function heavyHit(L, m) { const wet = B.water(m.x, m.wy); L.push({ x: m.x, wy: m.wy, t: 0, r: m.r, hot: [], land: !wet }); B.events.push({ k: wet ? 'Qhit' : 'Qland', x: m.x, wy: m.wy, r: m.r, big: m.big }); if (m.big) { sfx(wet ? 'boom' : 'gboom'); feel.shake = Math.max(feel.shake, wet ? 4 : 6); } return wet; }
 function sideTick() {
-  const p = player, live = p && !p.dead, sc = world.scroll, b = flagship(); { const low = B.lowCity || (b && b.lv && b.lv.run === 3 && !b.dying) ? 1 : 0; camLock = clamp(camLock + clamp(low - camLock, -0.012, 0.012), 0, 1); } if (app.state !== 'play') return; if (!world.bossSpawned) { sb.marks.length = sb.cols.length = 0; shoreY = null; }
+  const p = player, live = p && !p.dead, sc = world.scroll, b = flagship(); { const low = B.lowCity || (b && b.lv && b.lv.run === 3 && !b.dying) || towOf() ? 1 : 0; camLock = clamp(camLock + clamp(low - camLock, -0.012, 0.012), 0, 1); } if (app.state !== 'play') return; if (!world.bossSpawned) { sb.marks.length = sb.cols.length = 0; shoreY = null; }
   for (const m of sb.marks) { if (!world.ebul.includes(m.b)) { m.done = true; continue; } { const n = m.n - m.t; m.b.vx = (m.x - m.b.x) / n; m.b.vy = (m.wy + sc + world.scrollV * n - m.b.y) / n; } /* (whatever the ground does under it, it comes down in its ring) */ if (++m.t >= m.n) { m.done = true; world.ebul.splice(world.ebul.indexOf(m.b), 1); if (heavyHit(sb.cols, m)) sb.wet++; else sb.dry++; } }
   sb.marks = sb.marks.filter(m => !m.done); for (const o of sb.cols) if (++o.t <= BROAD.kill && live && Math.hypot(p.x - o.x, p.y - o.wy - sc) < o.r) hitShip('broadside'); sb.cols = sb.cols.filter(o => o.t < BROAD.stand);
   /* the coast: the screen stays with the beach behind the player until the first broadside is over */
@@ -1135,10 +1147,10 @@ function landTick() {
   if (!la) la = { P, D, run, st: 'sea', t: 0, wave: 0, landed: 0, lost: 0, saved: 0, died: 0, hits: 0, gapT: 0, ht: 0, boats: [], men: [], tanks: [], shots: [], mark: null, away: false, guns: D.guns.map((g, i) => ({ i, x: g.x, wy: S.planY0 - g.y, cx: g.cx, cwy: S.planY0 - g.cy, s: g.s, k: 'rest', t: 0, wait: i ? 130 : 40, n: i, a: PI / 2, L: 0, s0: 0, crack: 0, out: null })) };
   if (app.state !== 'play' || app.results || app.congrats || app.cont > 0 || app.resumeT > 0) return;
   const w = la, sc = world.scroll, g0 = w.guns[0].wy + sc; w.t++;
-  if (w.st === 'sea') { if (g0 > H * 0.6) { w.st = 'over'; S.wingU = S.wingU === Infinity ? 1e-4 : S.wingU; } else if (g0 > -150) { world.scrollTarget = SCROLL; w.st = 'run'; w.t = 0; laWave(); showMsg('THE LANDING', 'SILENCE THE CLIFF GUNS', 170); } return; } /* (flown in past it: only the Wing) */
+  if (w.st === 'sea') { if (g0 > H * 0.6) { w.st = 'over'; S.wingU = S.wingU === Infinity ? 1e-4 : S.wingU; } else if (g0 > -150) { world.scrollTarget = SCROLL; w.st = 'run'; w.t = 0; laWave(); } return; } /* (flown in past it: only the Wing) */
   if (w.st === 'over') return;
   if (w.st === 'run') { const gy = w.guns[0].wy + sc, slow = laLive() && gy > 58 && w.t < LAND.limit; if (w.t % 300 === 0 && w.wave < LAND.waves && laLive()) laWave(); if (slow) world.scrollTarget = SCROLL * LAND.slow; else if (w.slowed) world.scrollTarget = SCROLL; w.slowed = slow;
-    if (!laLive() || gy > H * 0.8) { w.st = 'won'; w.t = 0; if (!laLive()) showMsg('THE BEACH IS OPEN', 'THE TANKS COME ASHORE', 170); world.scrollTarget = SCROLL * 0.45; const n = laLive() ? 2 : w.landed >= 8 ? 4 : 3; laBoat(D.shore.mx - 26, n); laBoat(D.shore.mx + 30, n, 70); } }
+    if (!laLive() || gy > H * 0.8) { w.st = 'won'; w.t = 0; world.scrollTarget = SCROLL * 0.45; const n = laLive() ? 2 : w.landed >= 8 ? 4 : 3; laBoat(D.shore.mx - 26, n); laBoat(D.shore.mx + 30, n, 70); } }
   else if (w.st === 'won') { const on = w.tanks.filter(t => t.ashore && t.k === 'go').length, all = !w.boats.some(b => b.big && b.k === 'go') && !w.boats.some(b => b.big && b.k === 'land' && b.load > 0); if (all && !w.free) { w.free = w.t; world.scrollTarget = SCROLL; } if (w.t > 1500 && !w.free) { w.free = w.t; world.scrollTarget = SCROLL; } if (w.free && w.t > w.free + 520) { w.st = 'hunt'; w.ht = 0; w.quota = Math.max(1, on); S.wingU = 1e-4; } }
   else if (w.st === 'hunt') laHunt(); else if (w.st === 'after' && !w.tanks.some(t => t.k === 'go') && w.men.length === 0) { /* (the wrecks scroll away by themselves) */ }
   laGuns(); laBoats(); laMen(); laTanks();
@@ -1343,5 +1355,246 @@ function trafficTick() {
   touching = now;
 }
 
+/* ================= level 4's forest on the new land: what happens on the way to Ravenhold (this page's; drawn by woods3d.js)
+   The Firestorm: five strips of oil and brushwood lie across the valley (plan.land3.fires). When one is well on the screen its fuse burns from side to side; then the flames shoot up to the plane's own height and stand for two
+   seconds, but for the breaks in the strip, which are seen from the start. What stands in the fire burns too, the enemy's guns as well.
+   The Dam: the way up the valley is barred by a dam with three iron gates; the flight stops before it, its towers fire. With all three shot in, it gives way, and the lake sweeps the valley, the tank company on the river's
+   bank with it. Not broken in time, the flight goes on over it. */
+const FIRE = { at: 96, fuse: 105, run: 46, high: 118, fade: 46, half: 11, gap: 27, every: 148, dmg: 40, pay: { lure: 500, all: 5000 } };
+const DAM = { row: 128, hp: 34, limit: 1500, volley: 104, crack: 70, speed: 4.4, reach: 96, pay: { gate: 2000, all: 10000, drown: 800 } };
+let wd = null; const woodsOn = () => !!(run && run.sortie && run.sortie.forest3 && run.sortie.plan && run.sortie.plan.land3 && run.sortie.plan.land3.forest);
+const inGap = (o, x) => { const d = ((x - o.g) % FIRE.every + FIRE.every * 1.5) % FIRE.every - FIRE.every / 2; return Math.abs(d) < FIRE.gap; };
+/* how high the flames stand at x, 0 .. 1 */
+const fireAtX = (o, x) => { if (o.t < FIRE.fuse || inGap(o, x)) return 0; const t = o.t - FIRE.fuse - (o.dir > 0 ? x : W - x) / W * FIRE.run; return t < 0 ? 0 : t < 10 ? t / 10 : t < FIRE.high ? 1 : Math.max(0, 1 - (t - FIRE.high) / FIRE.fade); };
+function fireTick(D) {
+  const S = run.sortie, sc = world.scroll, p = player, live = p && !p.dead; if (!wd.fires) wd.fires = D.fires.map((q, i) => ({ i, wy: S.planY0 - q.y, t: -1, dir: i % 2 ? -1 : 1, g: 0, lit: 0 }));
+  for (const o of wd.fires) { const y = o.wy + sc; if (o.t < 0) { if (y < FIRE.at - 130 || o.done) continue; if (!o.g && y > FIRE.at + 60) { o.done = true; continue; } /* (jumped past it) */ if (!o.g) { const last = wd.fires[o.i - 1]; o.g = clamp((last ? last.g : live ? p.x : W / 2) + (o.i % 2 ? 1 : -1) * rnd(44, 66), 60, W - 60); } if (y >= FIRE.at) { o.t = 0; if (!wd.told) { wd.told = true; showMsg('FIRE IN THE FOREST', 'FLY THROUGH THE GAPS', 150); } sfx('charge'); } continue; }
+    o.t++; if (o.t === FIRE.fuse) { sfx('bigboom'); haptic('big'); feel.shake = Math.max(feel.shake, 9); } if (o.t > FIRE.fuse && o.t < FIRE.fuse + FIRE.high) feel.shake = Math.max(feel.shake, 1.2);
+    if (o.t > FIRE.fuse) { if (live && Math.abs(p.y - y) < FIRE.half + 1 && fireAtX(o, p.x) > 0.6) { hitShip('firestorm'); wd.burnt = true; }
+      if (o.t % 10 === 0) for (const e of world.enemies) if (e.ground && !e.dead && !e.dying && e.type !== 'boss' && Math.abs(e.y - y) < FIRE.half + 8 && fireAtX(o, e.x) > 0.5) { const hp = e.hp; damage(e, FIRE.dmg); if (hp > 0 && e.dead) { addScore(FIRE.pay.lure); label(e.x, e.y - 14, 'THEIR OWN FIRE +' + FIRE.pay.lure); } } }
+    if (o.t > FIRE.fuse + FIRE.run + FIRE.high + FIRE.fade) { o.t = -1; o.done = true; if (o.i === wd.fires.length - 1 && !wd.burnt) { addScore(FIRE.pay.all); checkExtend(); showMsg('THROUGH THE FIRE', '+' + FIRE.pay.all, 120); } } }
+  wd.burning = wd.fires.some(o => o.t >= 0);
+}
+function damTick(D) {
+  const S = run.sortie, d = D.dam, sc = world.scroll, wy = S.planY0 - d.y, y = wy + sc, q = wd.dam || (wd.dam = { st: 'far', t: 0, wy, x: d.rx, front: null, drowned: 0 }), p = player, live = p && !p.dead; if (q.st === 'done') return; q.t++;
+  if (q.st === 'far') { if (y < -160) return; for (const e of world.enemies) if (e.type === 'wing' && !e.dying && !e.leaving && e.mt) e.stay = Math.min(e.stay || 1e9, e.mt); /* (the Shadow Wing turns away before the dam) */ if (y < -40) return; q.st = 'near'; q.gates = [-44, 0, 44].map((dx, i) => { const e = G('cgate', d.rx + dx, wy + 9, { hp: DAM.hp * hpm(), quiet: true, dam: true, out: true, keep: true, noGuard: true, score: DAM.pay.gate, inner: true, cd: 1e9 }); e.hw = 17; e.hh = 11; e.damI = i; world.enemies.push(e); return e; }); return; }
+  if (q.st === 'near') { if (y < DAM.row) return; q.st = 'hold'; q.t = 0; world.scrollTarget = 0; sfx('horn'); haptic('warn'); showMsg('THE DAM', 'SHOOT IN ITS GATES', 150); return; }
+  world.waveCd = Math.max(world.waveCd, 60); if (q.st === 'hold') { world.scrollTarget = 0; const up = q.gates.filter(e => !e.dead && world.enemies.includes(e)); q.gates.forEach((e, i) => { if (!up.includes(e) && !q['g' + i]) { q['g' + i] = gf; feel.shake = Math.max(feel.shake, 8); } });
+    if (!up.length) { q.st = 'crack'; q.t = 0; sfx('bigboom'); haptic('boss'); showMsg('IT GIVES WAY', '', 100); return; }
+    if (q.t > DAM.limit) { for (const e of up) { e.dead = true; } q.st = 'done'; q.held = true; world.scrollTarget = SCROLL; showMsg('THE DAM HOLDS', '', 90); return; }
+    /* its four towers: two at a time, a fan each; now and then planes over the lake */
+    const s = q.t % DAM.volley; if (hasT() && q.t > 60) for (const k of [0, 1]) if (s === 20 + k * 22) { const odd = Math.floor(q.t / DAM.volley) % 2; for (const i of odd ? [0, 2] : [1, 3]) { const x = d.rx + [-66, -22, 22, 66][i], [sx, sy] = seenG(x, wy + 12); if (vfOffScreen(sx)) continue; const a = aim(sx, sy); for (const f of k ? [-0.16, 0.16] : [0]) eshot(sx, sy, a + f, bspeed() * 0.85, 'B'); flash(sx, sy, 5); } sfx('cannon'); }
+    if (q.t % 420 === 200) for (const k of [-1, 0, 1]) world.enemies.push(mkFighter(clamp(d.rx - 40 + k * 34, 20, W - 20), -14 - Math.abs(k) * 14, PI / 2, 1.5)); return; }
+  if (q.st === 'crack') { feel.shake = Math.max(feel.shake, 3 + 9 * q.t / DAM.crack); if (q.t % 9 === 0) boom(d.rx + rnd(-60, 60), y + rnd(-6, 14), 20, 'g'); if (q.t >= DAM.crack) { q.st = 'flood'; q.t = 0; q.front = wy; q.broke = gf; feel.shake = 18; feel.flashFx = 4; sfx('bigboom'); sfx('gboom'); } return; }
+  if (q.st === 'flood') { q.front += Math.min(DAM.speed, 1 + q.t * 0.08); feel.shake = Math.max(feel.shake, 4); if (q.t % 40 === 5) sfx('gboom');
+    for (const e of world.enemies) if (e.ground && !e.dead && !e.dying && e.type !== 'boss' && !e.dam && e.wy > wy && e.wy < q.front && Math.abs(e.x - D.river(S.planY0 - e.wy)[0]) < DAM.reach) { q.drowned++; e.hp = 0; damage(e, 9999); if (!e.dead) e.dead = true; addScore(DAM.pay.drown); label(e.x, e.y - 12, String(DAM.pay.drown)); }
+    if (q.front + sc > H + 60 || q.t > 260) { q.st = 'ebb'; q.t = 0; addScore(DAM.pay.all); checkExtend(); showMsg('THE VALLEY IS FLOODED', '+' + DAM.pay.all, 140); world.scrollTarget = SCROLL; world.items.push(mkItem('W', d.rx - 60, 60)); } return; }
+  if (q.st === 'ebb' && q.t > 900) q.st = 'done';
+}
+function woodsTick() {
+  if (!woodsOn() || world.bossSpawned) { if (!run || !run.sortie || !run.sortie.forest3 || world.bossSpawned) wd = null; return; } if (app.state !== 'play' || app.results || app.congrats || app.cont > 0 || app.resumeT > 0) return;
+  const S = run.sortie; if (!wd || wd.run !== run || wd.base !== world.stageBaseP) wd = { run, base: world.stageBaseP }; if (!S.planY0) return; fireTick(S.plan.land3); damTick(S.plan.land3);
+}
+const damBusy = () => !!(wd && wd.dam && ['hold', 'crack', 'flood'].includes(wd.dam.st));
+{ const real = encHeld; encHeld = function (k) { return real.apply(this, arguments) || !!(wd && (wd.burning || (wd.dam && wd.dam.st === 'near'))) || damBusy(); }; }
+B.FIRE = FIRE; B.DAM = DAM; B.fireAt = fireAtX; B.fireGap = inGap; B.woods = () => wd && woodsOn() ? { fires: wd.fires || [], dam: wd.dam || null } : null;
+
+/* ================= the Tower of Ravenhold: level 4's boss on the new land (this page's; the 2D game's keep stays as it is everywhere else)
+   Behind the castle's inner ward stands a tower three thousand px high. The player's plane pulls up before it (tip): the whole world swings through a right angle, castle and valley sink away behind the plane, and the tower's
+   wall lies below it like ground. From then on up the screen is up the tower, and the camera keeps to the tower's middle: whoever steers out to a side flies round it (phi, the angle the plane has flown round).
+   Its decks, one above the other; at each the climb stops until the deck is beaten, or its time is up:
+     guns     the Gun Gallery: twelve casemates in a ring, five of them in sight at a time. Two thirds gone, the magazine takes the rest
+     hangar   the Hangar Deck: four doors, which open to launch fighters and can be hurt only then; between them AA guns
+     wheel    the Furnace: two wheels turn round the tower, their arms sweep curtains of fire past the plane, one high, one low, in turn; six vents feed them
+     raven    the crown: an iron raven of its size, whose four wing guns fire and which throws its feathers, and round it the Raven Prototype in its last fight (PRO)
+   Between the decks masonry falls down the wall. e.cl keeps it all; every part has its place on the tower (th: its angle, h: its height, r: how far from the axis), and towPut puts it where it is seen (window.fvTower, main.js) */
+const PRO_BOX = [33, 19], TOW = { u: 1290, ward: 900, far: 420, axis: 140, start: -70, tip: 150, up: 430, row: 350, look: 130, climb: 2.1, dead: 24, spin: 0.026, limit: 1900, pause: 70,
+  decks: [{ k: 'guns', h: 1130, name: 'THE GUN GALLERY', sub: 'FLY ROUND IT' }, { k: 'hangar', h: 1730, name: 'THE HANGAR DECK', sub: 'HIT THE OPEN DOORS' }, { k: 'wheel', h: 2330, name: 'THE FURNACE', sub: 'PASS OVER AND UNDER THE FIRE' }, { k: 'raven', h: 2960, name: 'THE CROWN', sub: '' }],
+  hp: { cas: 20, door: 34, taa: 14, vent: 18, wing: 30, core: 480 }, pay: { cas: 800, door: 3000, taa: 800, vent: 1500, wing: 3000 }, magazine: 6, ripple: 5, volley: 118,
+  door: { shut: 40, open: 26, stay: 240, launch: [36, 84, 132] }, arms: 4, turn: 0.0105, fire: { hi: [34, 214], lo: [236, 440], w: 9 }, bay: 6 };
+{ const T = Math.PI * 2; TOW.plan = [...Array.from({ length: 12 }, (_, i) => ({ k: 'cas', d: 0, i, th: i * T / 12, h: 1130, r: 134, w: 10, H: 9 })), ...Array.from({ length: 4 }, (_, i) => ({ k: 'door', d: 1, i, th: i * T / 4, h: 1722, r: 128, w: 24, H: 17 })), ...Array.from({ length: 4 }, (_, i) => ({ k: 'taa', d: 1, i, th: (i + 0.5) * T / 4, h: 1752, r: 130, w: 9, H: 9 })),
+  ...Array.from({ length: 6 }, (_, i) => ({ k: 'vent', d: 2, i, th: i * T / 6, h: 2330, r: 122, w: 14, H: 11 })), ...[[-88, 6], [-46, 24], [46, 24], [88, 6]].map(([x, y], i) => ({ k: 'wing', d: 3, i, x, y, h: 2960, r: 60, w: 13, H: 13 })), { k: 'core', d: 3, i: 0, x: 0, y: 0, h: 2960, r: 60, w: PRO_BOX[0], H: PRO_BOX[1] }]; }
+const towOn = () => !!(run && run.sortie && run.sortie.forest3), towOf = () => world.enemies.find(q => q.type === 'boss' && q.kind === 'castle' && q.cl && !q.dead) || null;
+const towY = (L, h) => L.wy0 - h + world.scroll; /* (the row of the screen at the height h of the tower, on the plane the ship flies in) */
+function towSeen(x, dep, y) { return window.fvTower ? window.fvTower(x, dep, y) : [x, y, 1]; }
+/* the raven's own place: on the tower's top, then free (rx, ry: from the middle of the screen, and its row; near: 0 .. 1 how far it has come up to the plane) */
+function towPut(e) {
+  const L = e.cl, D = TOW.decks[L.n], on = L.st === 'deck';
+  for (const p of e.parts) {
+    let x, dep, y, c = 1; if (p.k === 'core') { const P = e.pr; dep = P.dep; x = W / 2 + P.x; y = P.y; } else if (p.d === 3) { const R = L.raven; dep = TOW.axis - p.r; x = W / 2 + R.x + p.x0; y = (R.free ? R.y : towY(L, p.h)) + p.y0; }
+    else { const a = p.th + (p.k === 'vent' ? L.counter : 0) - L.phi; c = Math.cos(a); x = W / 2 + Math.sin(a) * p.r; dep = TOW.axis - c * p.r; y = towY(L, p.h); }
+    const [sx, sy, k] = towSeen(x, dep, y); p.ox = sx - e.x; p.oy = sy - e.y; p.face = c; p.hw = p.w * k * Math.max(0.45, c); p.hh = p.H * k; p.cd = 1e9; p.ang = PI / 2;
+    p.off = p.k === 'core' ? !(e.pr.st === 'pass' && !e.pr.off || e.pr.st === 'top') || dep > PRO.reach || y < -10 : !on || p.d !== L.n || c < 0.3 || (p.k === 'door' && !(p.open > 0.6) && !p.dead);
+  }
+}
+function towStart(e) {
+  e.pr.st = 'away';
+  const m = hpm(), L = e.cl = { st: 'tip', t: 0, n: -1, phi: 0, pv: 0, wy0: TOW.row - world.scroll + 36 + TOW.up, sc0: world.scroll, spin: 0, counter: 0, rocks: [], arms: [], warn: null, raven: { x: 0, y: 0, free: false }, on: 0, won: [], jolt: 0, id: 0 };
+  for (const o of world.enemies) if (o !== e) o.dead = true; world.ebul.length = 0; e.hatches = []; e.squads = []; e.halt = true; e.stage1 = true; e.wheel = null; e.x = W / 2; e.y = 150; e.hw = e.hh = 30; e.far = 1e9;
+  e.parts = TOW.plan.map(q => { const hp = TOW.hp[q.k] * m; return { k: q.k, d: q.d, i: q.i, th: q.th, h: q.h, r: q.r, w: q.w, H: q.H, x0: q.x, y0: q.y, ox: 0, oy: 0, hw: q.w, hh: q.H, hp, maxhp: hp, ang: PI / 2, cd: 1e9, hit: 0, dead: false, off: true, open: 0, dt: q.i * 40 }; });
+  world.scrollTarget = 0; sfx('horn'); haptic('warn'); showMsg('PULL UP', 'THE TOWER OF RAVENHOLD', 130); towPut(e);
+}
+const towLeft = (e, k) => e.parts.filter(p => p.k === k && !p.dead).length;
+/* one deck is done with: beaten (ok), or its time is up */
+function towNext(e, ok) {
+  const L = e.cl; if (L.n >= 0) { L.won[L.n] = ok ? gf : -1; if (ok) { addScore(5000 * (L.n + 1)); checkExtend(); showMsg('DECK DESTROYED', '+' + 5000 * (L.n + 1), 100); feel.shake = Math.max(feel.shake, 14); sfx('bigboom'); haptic('big'); L.jolt = 1; world.enemies.push(E('pod', { x: W / 2 + rnd(-40, 40), y: -16, bossPod: true })); for (let i = 0; i < 10; i++) world.later.push({ at: gf + i * 7, fn: () => { if (e.cl && !e.dead) boom(W / 2 + rnd(-62, 62), towY(L, TOW.decks[L.n < 1 ? 0 : L.n - 1].h) + rnd(-16, 16), 26, 'g'); } }); } else showMsg('CLIMB ON', '', 80); }
+  L.n++; L.st = 'climb'; L.t = 0; L.arms = []; if (L.n === 1 || L.n === 2) proPass(e, L.n);
+}
+/* the player flies round the tower by steering out to a side */
+function towOrbit(L) { const p = player, dx = p && !p.dead ? p.x - W / 2 : 0, a = Math.max(0, Math.abs(dx) - TOW.dead) / (LEV.half - TOW.dead), want = Math.sign(dx) * a * TOW.spin; L.pv += (want - L.pv) * 0.09; L.phi += L.pv; }
+/* masonry breaks out of the wall and falls down it: a shadow of dust first, then the block. Shots break it */
+function towRocks(e) {
+  const L = e.cl, p = player; if (L.st === 'climb' && e.pr.st !== 'pass' && L.t > 50 && towY(L, TOW.decks[L.n].h) < 0 && L.t % 34 === 0) { const near = L.rocks.length % 2 === 0 && p ? clamp(p.x + rnd(-14, 14), W / 2 - 84, W / 2 + 84) : W / 2 + rnd(-84, 84); L.rocks.push({ id: ++L.id, x: near, y: -20, vy: 0, t: 0, r: rnd(8, 13), hp: 5, vx: rnd(-0.15, 0.15), a: rnd(0, 6) }); }
+  for (const o of L.rocks) { o.t++; if (o.t < 42) continue; if (o.t === 42) sfx('clunk'); o.vy = Math.min(4.6, o.vy + 0.09); o.y += o.vy; o.x += o.vx; o.a += 0.05;
+    for (const s of world.shots) if (!s.dead && Math.abs(s.x - o.x) < o.r + 2 && Math.abs(s.y - o.y) < o.r + 4) { o.hp -= s.dmg || 1; s.y = -99; if (o.hp <= 0) break; }
+    if (o.hp <= 0) { o.gone = true; boom(o.x, o.y, 12, 'a'); addScore(200); label(o.x, o.y, '200'); } else if (p && !p.dead && Math.hypot(p.x - o.x, p.y - o.y) < o.r + 1) { hitShip('masonry'); o.gone = true; boom(o.x, o.y, 12, 'a'); } }
+  L.rocks = L.rocks.filter(o => !o.gone && o.y < H + 30);
+}
+const towAt = (e, p) => [e.x + p.ox, e.y + p.oy], towGun = (e, p, a, v, kind) => { const [x, y] = towAt(e, p); eshot(x, y + 6, a, v, kind || 'B'); flash(x, y + 6, 4); p.kick = gf; };
+/* the magazine: gun after gun goes up */
+function towChain(e, k, every) { const L = e.cl; if (!L.chain) { L.chain = 1; showMsg('MAGAZINE HIT', '', 90); sfx('bigboom'); } if (++L.chain % every) return; const q = e.parts.find(p => p.k === k && !p.dead); if (!q) return; B.inChain = true; try { damagePart(e, q, 1e6); } finally { B.inChain = false; } }
+/* ================= the Raven Prototype on the tower (the 3D version's: it dies here, so it is seen in no later level). It stands behind the third wall, takes off when the inner ward has fallen and flees up the tower. In the
+   climb it comes back twice: round the wall from behind, and from above; it shoots stones out of the masonry and vanishes behind the tower again. At the crown it fights to the end round the iron raven, and shot down it
+   flies into it. It is the boss's core: the hits, the bar and the Nova are the game's own. e.pr: q: its angle round the tower (0: before the player, PI: behind it), x from the middle, y its row, dep how deep below the plane */
+const PRO = { u: 1012, go: -230, spool: 80, lift: 230, side: 158, reach: 34, len: 520, leave: 415, floor: [1, 0.86, 0.72], pay: 4000, ph: [0.5, 0.24], front: [330, 280, 330], crash: 66 };
+const proNew = e => { e.pr = { st: 'pad', t: 0, q: PI, x: 0, y: 110, dep: 280, dive: null, s: 1, ph: 0, flare: 0, roll: 0 }; }, sm = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const proCore = e => e.parts.find(p => p.k === 'core'), proRound = P => { P.x = Math.sin(P.q) * PRO.side; P.dep = TOW.axis * (1 - Math.cos(P.q)); };
+function proPad(e) { const P = e.pr; if (P.st === 'pad' && e.breach && e.gateWy - PRO.u + world.scroll > PRO.go) { P.st = 'go'; P.t = 0; sfx('spool'); haptic('warn'); } if (P.st !== 'go') return; if (++P.t === PRO.spool) { boostOutSfx(); feel.shake = Math.max(feel.shake, 8); } if (P.t > PRO.spool + PRO.lift) P.st = 'away'; }
+const proTop = e => { const P = e.pr; Object.assign(P, { st: 'top', t: 0, mode: 'in', s: player && player.x > W / 2 ? -1 : 1, n: 0, dive: null }); e.open = true; };
+function proPass(e, n) { const P = e.pr; Object.assign(P, { st: 'pass', n, t: 0, s: n % 2 ? 1 : -1, q: PI, dive: null, off: false }); e.open = true; sfx('horn'); }
+/* stones shot out of the wall, one of three places left free */
+function proStones(e) { const L = e.cl, free = Math.floor(rnd(0, 3)); for (let i = 0; i < 3; i++) if (i !== free) L.rocks.push({ id: ++L.id, x: W / 2 + (i - 1) * 56 + rnd(-8, 8), y: -20, vy: 0, t: i * 5, r: rnd(9, 13), hp: 5, vx: 0, a: rnd(0, 6) }); sfx('cannon'); feel.shake = Math.max(feel.shake, 5); }
+/* its guns: bursts of three from the wings at the player, a fan from the beak; at last a turning pair of streams */
+function proFire(e, k) {
+  const P = e.pr, x = W / 2 + P.x, y = P.y, sp = bspeed(); if (!hasT() || P.dep > PRO.reach) return; const every = Math.round([54, 48, 78][P.ph] * fireSlow());
+  if (k % every === 10) for (const s of [-1, 1]) { const a = aim(x + s * 30, y + 10); for (let i = 0; i < 3; i++) world.later.push({ at: gf + i * 5, fn: () => { if (!e.dead && !e.dying && P.dep < PRO.reach) eshot(W / 2 + P.x + s * 30, P.y + 10, a, sp * 1.05, 'B'); } }); sfx('gun'); }
+  P.mouth = k % 190 > 80 && k % 190 < 122 ? 1 : 0; if (k % 190 === 110) { const n = 5 + P.ph; for (let i = 0; i < n; i++) eshot(x, y + 24, PI / 2 + (i - (n - 1) / 2) * 0.2, sp * 0.75, 'B'); flash(x, y + 24, 6); sfx('cannon'); }
+  if (P.ph === 2 && k % 14 === 0) { e.spin = (e.spin || 0) + 0.41; for (const s of [0, PI]) eshot(x, y, e.spin + s, sp * 0.7, 'B'); }
+}
+/* straight down the wall at the player: arrows first; then it is below and out of sight. True when done */
+function proDive(e) {
+  const P = e.pr, V = P.dive, p = player, d = ++V.t; if (d === 1) { sfx('horn'); haptic('warn'); } e.cl.warn = d < 62 ? { x: W / 2 + V.x, t: d } : null; P.q = 0; P.dep = 0; P.flare = d > 30 ? 1 : 0;
+  if (d < 62) { P.x += (V.x - P.x) * 0.09; P.y += ((V.top ? -90 : 66) - P.y) * (V.top ? 1 : 0.06); return false; } if (d === 63) sfx('flyin'); V.v = Math.min(9, (V.v || 0) + 0.3); P.y += V.v; if (p && !p.dead && Math.abs(p.x - W / 2 - P.x) < 34 && Math.abs(p.y - P.y) < 20) hitShip('prototype'); if (P.y < H + 90) return false; P.flare = 0; return true;
+}
+const proAim = () => clamp(player && !player.dead ? player.x - W / 2 : 0, -70, 70);
+function proTick(e) {
+  const L = e.cl, P = e.pr, core = proCore(e), f = core.hp / core.maxhp; P.t++; P.mouth = 0;
+  if (P.st === 'pass') { const second = P.n === 2; if (P.dive) { if (proDive(e)) { P.dive = null; P.q = PI; P.t = 150; } return; } if (second && P.t === 1) { P.dive = { t: 0, x: proAim(), top: true }; P.x = P.dive.x; P.y = -90; return; }
+    const a = second ? 185 : 0; if (f <= PRO.floor[P.n] && !P.off) { P.off = true; P.t = Math.max(P.t, PRO.leave); addScore(PRO.pay); checkExtend(); label(W / 2 + P.x, P.y, '+' + PRO.pay); boom(W / 2 + P.x, P.y, 22, 'a'); sfx('bigboom'); feel.shake = Math.max(feel.shake, 7); }
+    if (P.t < a) { P.q = PI; proRound(P); return; } if (P.t < a + 110) { P.q = P.s * PI * (1 - sm(a, a + 110, P.t)); P.y = 150 - 40 * sm(a, a + 110, P.t); } else if (P.t < PRO.leave) { const k = P.t - a - 110; P.q = 0.5 * Math.sin(k * 0.021); P.y = 110 + 14 * Math.sin(k * 0.03); proFire(e, k); if (k === 70 || k === 200) proStones(e); }
+    else { if (P.q0 === undefined) P.q0 = P.q; P.q = P.q0 + (-P.s * PI - P.q0) * sm(PRO.leave, PRO.len - 10, P.t); P.y -= 0.5; } proRound(P); if (P.t >= PRO.len) { P.st = 'away'; P.q0 = undefined; } return; }
+  if (P.st !== 'top') return;
+  const ph = f > PRO.ph[0] ? 0 : f > PRO.ph[1] ? 1 : 2; if (ph > P.ph) { P.ph = ph; boom(W / 2 + P.x, P.y, 24, 'a'); sfx('bigboom'); feel.shake = Math.max(feel.shake, 8); cancelBullets(W / 2 + P.x, P.y, 120); }
+  const go = (m, o) => { P.mode = m; P.t = 0; P.q0 = P.q; Object.assign(P, o); };
+  if (P.mode === 'dive') { if (proDive(e)) { P.q = PI; P.dive = null; go('wait'); } return; }
+  if (P.mode === 'wait') { P.q = PI; if (P.t > 30) go('in', { s: Math.random() < 0.5 ? 1 : -1 }); }
+  else if (P.mode === 'in') { P.q = P.s * PI * (1 - sm(0, 105, P.t)); P.y = 140 - 40 * sm(0, 105, P.t); if (P.t >= 105) go('front'); }
+  else if (P.mode === 'front') { const k = P.t; P.q = 0.56 * Math.sin(k * (0.019 + 0.004 * P.ph)); P.y = 100 + 15 * Math.sin(k * 0.027); proFire(e, k); if (P.ph === 1 && k === 150) proStones(e); if (k >= PRO.front[P.ph]) { P.n++; if (P.ph && P.n % 2) go('dive', { dive: { t: 0, x: proAim() } }); else go('out'); } }
+  else { P.q = P.q0 + (-P.s * PI - P.q0) * sm(0, 100, P.t); if (P.t >= 100) go('wait'); }
+  proRound(P);
+}
+/* shot down: it spins into the iron raven; both and the tower fall */
+function proFall(e) { const L = e.cl, P = e.pr, R = L.raven; if (P.st !== 'die') { Object.assign(P, { st: 'die', t: 0, x0: P.x, y0: P.y, d0: P.dep, flare: 0, dive: null }); sfx('spool'); } const t = ++P.t, k = clamp(t / PRO.crash, 0, 1), y = towY(L, TOW.decks[3].h), k2 = k * k; if (t < PRO.crash) { P.x = P.x0 * (1 - k2) + 16 * Math.sin(t * 0.2) * (1 - k); P.y = P.y0 + (y - 6 - P.y0) * k2; P.dep = P.d0 + (74 - P.d0) * k2; P.roll = k2 * 2.4; if (t % 9 === 0) boom(W / 2 + P.x + rnd(-24, 24), P.y + rnd(-12, 12), 14, 'a'); return false; }
+  if (t === PRO.crash) { R.free = true; R.y = y; feel.shake = 20; sfx('bigboom'); sfx('gboom'); haptic('boss'); L.broken = gf; for (let i = 0; i < 9; i++) world.later.push({ at: gf + i * 5, fn: () => boom(W / 2 + rnd(-60, 60), y + rnd(-34, 34), 30, 'a') }); for (const p of e.parts) if (p.k === 'wing') p.dead = true; } return true; }
+/* (what main.js draws: ravenFrame) */
+function proOut() {
+  const e = towOn() && world.enemies.find(q => q.type === 'boss' && q.kind === 'castle' && !q.dead && q.pr), P = e && e.pr; if (!P || P.st === 'away') return null; const core = e.cl && proCore(e), sc = world.scroll, m = { moth: false, at: 'duel', t: 999, ph: P.ph, flare: P.flare, blink: false, weak: P.ph === 2, hp: core ? Math.max(0, core.hp / core.maxhp) : 1, flee: false, die: -1, dust: 0, mouth: P.mouth || 0 }, o = { id: -7, type: 'protoTow', x: W / 2 + P.x, hit: core ? core.hit : 0, esc: 0, raven: m };
+  if (P.st === 'pad' || P.st === 'go') { const k = clamp((P.t - PRO.spool) / PRO.lift, 0, 1); if (e.gateWy - PRO.u + sc < -900 || e.cl) return null; o.wy = e.gateWy - PRO.u - 74 * sm(0.05, 0.5, k); o.pad = e.gateWy - PRO.u; o.id = -8; o.x = W / 2; o.esc = P.st === 'go' ? 10 + P.t : 0; m.at = 'pad'; m.tow = { lift: 34 * sm(0, 0.3, k) + 1100 * Math.pow(Math.max(0, k - 0.22), 1.9), pitch: -1.45 * sm(0.12, 0.5, k), roll: 0, yaw: PI }; return o; }
+  if (!e.cl) return null; if (P.st === 'die' && P.t > PRO.crash + 110) return null; o.wy = P.y - sc; m.tow = { dep: P.dep, pitch: P.dive && P.dive.t > 62 ? 0.25 : 0, roll: -P.q - P.roll, yaw: P.st === 'die' ? P.roll * 0.5 : 0 }; if (P.st === 'die') m.weak = true; return o;
+}
+const weak = (e, k) => !!(e.fw && e.fw.works[k].dead);
+const DECK = {
+  guns(e, L, t) {
+    const G = e.parts.filter(p => p.k === 'cas'), live = G.filter(p => !p.dead); if (!live.length) return true; if (12 - live.length >= TOW.magazine) { towChain(e, 'cas', 9); return false; }
+    /* volleys, gun after gun from one side to the other: once straight out from the wall, a fan; once at the player */
+    const n = Math.floor(t / TOW.volley), s = t % TOW.volley; if (s === 0) L.row = live.filter(p => p.face > 0.35).sort((a, b) => (a.ox - b.ox) * (n % 2 ? 1 : -1)); if (s === 18 && L.row.length) sfx('charge');
+    const j = (s - 46) / TOW.ripple; if (L.row && s >= 46 && j % 1 === 0 && L.row[j]) { const p = L.row[j]; if (!p.dead && !p.off && hasT()) { const [x, y] = towAt(e, p), sp = bspeed(); if (n % 2 === 0) for (const d of [-0.13, 0.13]) towGun(e, p, PI / 2 - p.ox / 90 + d, sp * 0.8); else towGun(e, p, aim(x, y), sp * 0.95); sfx('cannon'); feel.shake = Math.max(feel.shake, 2); } } return false;
+  },
+  hangar(e, L, t) {
+    const D = TOW.door, G = e.parts.filter(p => p.k === 'door'), live = G.filter(p => !p.dead); if (!live.length) return true; const up = world.enemies.reduce((n, o) => n + (o.type === 'fighter' && !o.dead ? 1 : 0), 0);
+    for (const p of live) { /* a door opens only while it faces the player: nothing takes off unseen */
+      const front = p.face > 0.45; if (!p.go) { p.open = Math.max(0, p.open - 1 / D.open); if (front && ++p.dt > D.shut) { p.go = true; p.dt = 0; sfx('clunk'); } continue; } p.dt++; p.open = p.dt < D.open ? p.dt / D.open : p.dt < D.open + D.stay ? 1 : p.open - 1 / D.open; if (p.dt > D.open + D.stay + D.open) { p.go = false; p.dt = 0; p.open = 0; }
+      if (D.launch.includes(p.dt - D.open) && p.face > 0.3 && up < (weak(e, 'airfield') ? 2 : TOW.bay) && (!weak(e, 'airfield') || p.dt - D.open === D.launch[0])) { const [x, y] = towAt(e, p), f = mkFighter(clamp(x, W / 2 - 90, W / 2 + 90), y + 4, PI / 2 + rnd(-0.2, 0.2), 1.5); f.rise = 40; f.towr = true; world.enemies.push(f); p.kick = gf; sfx('flyin'); } }
+    for (const p of e.parts) if (p.k === 'taa' && !p.dead && !p.off && hasT() && (t + p.i * 23) % 96 === 0) { const [x, y] = towAt(e, p); for (const d of [-0.09, 0.09]) towGun(e, p, aim(x, y) + d, bspeed() * 0.9); sfx('gun'); } return false;
+  },
+  wheel(e, L, t) {
+    const live = towLeft(e, 'vent'), pace = 1 + 0.35 * (1 - live / 6); if (!live) { L.arms = []; return true; } L.wheel = (L.wheel || 0) + (clamp(t / 160, 0, 1) * TOW.turn * pace); L.counter -= 0.0035;
+    if (t === 20) sfx('spool'); /* arm by arm: low, high, low, high */ const p = player; L.arms = Array.from({ length: TOW.arms }, (_, i) => { let a = (i * TAU / TOW.arms + L.wheel - L.phi) % TAU; if (a > PI) a -= TAU; if (a < -PI) a += TAU; const [y0, y1] = i % 2 ? TOW.fire.hi : TOW.fire.lo, x = Math.abs(a) < 1.2 ? W / 2 + TOW.axis * Math.tan(a) : null; return { i, a, x, y0, y1, hi: i % 2 === 1, hot: clamp((t - 130) / 50, 0, 1) }; }); if (weak(e, 'foundry')) L.arms = L.arms.filter(o => o.i < 2); /* (cold) */
+    for (const o of L.arms) { if (o.x === null || Math.abs(o.x - W / 2) > 124) { o.was = null; continue; } if (o.hot >= 1 && p && !p.dead && Math.abs(p.x - o.x) < TOW.fire.w && p.y > o.y0 - 2 && p.y < o.y1 + 2) hitShip('furnace'); }
+    for (const v of e.parts) if (v.k === 'vent' && !v.dead && !v.off && hasT() && (t + v.i * 31) % 150 === 60) { const [x, y] = towAt(e, v); for (let k = -1; k <= 1; k++) towGun(e, v, aim(x, y) + k * 0.34, bspeed() * 0.62); sfx('cannon'); } return false;
+  },
+  /* the crown: the iron raven's wing guns and feathers, and the Prototype that circles it */
+  raven(e, L, t) {
+    const R = L.raven, wings = e.parts.filter(p => p.k === 'wing' && !p.dead), sp = bspeed(); if (e.pr.st !== 'top') proTop(e);
+    if (t === 1) { sfx('toll'); haptic('boss'); } R.x = 6 * Math.sin(t * 0.017); if (!hasT() || !wings.length) return false; const c = t % 480;
+    if (c === 60 || c === 84) { for (const w of wings) { const [x, y] = towAt(e, w); towGun(e, w, aim(x, y), sp); } sfx('cannon'); }
+    if (c === 270) { R.fan = gf; sfx('charge'); } if (c >= 300 && c < 350 && c % 10 === 0) { const k = (c - 300) / 10; for (const s of [-1, 1]) eshot(W / 2 + R.x + s * (76 - k * 9), 118 + k * 3, PI / 2 + s * (0.42 - k * 0.13), sp * 0.85, 'B'); sfx('gun'); } return false;
+  },
+};
+
+/* ================= Ravenhold on its hill (this page's; hill.js its shape, models-fortress.js its masonry, fortress3d.js what moves). As wide as the level: the screen shows two thirds of it, so the player chooses a side.
+   The foundry (left) feeds the Tower's furnace: destroyed, half its arms stay cold. The airfield (right) sends fighters up, and fills the Tower's hangar: destroyed, few are left there. Two spires, far higher than the
+   ship flies, stand in the inner ward: they fire, they must be flown round, and shot down they fall across the ward on whatever stands there */
+const FORT = { x: { bunker: 201, gate: 100, fort: 196, side: 186 }, spires: [[-92, 588], [92, 588]], foundry: [-138, 716], airfield: [150, 742], hp: { spire: 62, foundry: 90, airfield: 80 }, pay: { spire: 6000, works: 8000, crush: 500, both: 15000 }, every: 116, launch: 170, topple: 78, reach: 132, half: 24, round: 19 };
+const hillU = () => { const S = run && run.sortie, D = towOn() && S.plan && S.plan.land3; return D && D.gate && S.planY0 ? { gate: S.planY0 - D.gate, u: S.planY0 - D.gate + world.scroll } : null; };
+function fortBuild(e) {
+  const g = e.gateWy, cx = W / 2, m = hpm(), S = e.fw = { gate: g, spires: [], works: {}, t: 0 }; world.fortOf = run.sortie;
+  for (const o of world.enemies) { if (o === e || !o.ground || !o.keep || o.wy > g + 120 || o.wy < g - 920) continue; const u = Math.round(g - o.wy), dx = o.wx - cx, s = Math.sign(dx), a = Math.abs(dx);
+    if (u < -4) { if (a < 60) { o.wx = o.x = cx + s * 7; if (o.patrol) o.patrol = o.patrol.map(([x, y]) => [cx + Math.sign(x - cx || s) * Math.min(7, Math.abs(x - cx)), y]); } continue; } /* (in file over the viaduct) */ const at = x => { o.wx = cx + s * x; o.x = o.wx; };
+    if (o.type === 'bunker') { if (a > 80) { if (u === 220 || u === 650) o.dead = true; else at(FORT.x.bunker); } else if (Math.abs(u - 432) < 4) at(FORT.x.gate); }
+    else if (o.type === 'aatower') at(u < 20 || u === 432 ? FORT.x.fort : FORT.x.side); else if (o.type === 'popup') at(a > 40 ? 125 : 42); else if (o.type === 'bldg' || o.type === 'drums') o.dead = true;
+    else if (o.patrol) { at(a * 1.8); o.patrol = o.patrol.map(([x, y]) => [cx + (x - cx) * 1.8, y]); } }
+  world.enemies = world.enemies.filter(o => !o.dead || o === e); const add = (x, u, o) => { const q = G('bldg', cx + x, g - u, Object.assign({ keep: true, noGuard: true }, o)); world.enemies.push(q); return q; };
+  FORT.spires.forEach(([x, u], i) => S.spires.push({ x: cx + x, wy: g - u, fall: 0, dir: Math.PI + (i ? 0.42 : -0.42), e: add(x, u, { bk: 'armoury', dam: true, spire: i, hp: FORT.hp.spire * m, hw: 15, hh: 15, score: FORT.pay.spire, rad: 26 }), cd: 60 + i * 50 }));
+  for (const [k, hw, hh] of [['foundry', 34, 27], ['airfield', 34, 17]]) { const [x, u] = FORT[k]; S.works[k] = { x: cx + x, wy: g - u, dead: false, e: add(x, u, { bk: 'armoury', works: k, hp: FORT.hp[k] * m, hw, hh, score: FORT.pay.works, rad: 34 }) }; }
+  for (const q of e.squads || []) q.k = 'down'; /* (its drill squads march down the road) */
+}
+function fortTick(e) {
+  const S = e.fw, sc = world.scroll, p = player, live = p && !p.dead; S.t++; if ((e.sideN | 0) % 2 === 0) e.sideN = (e.sideN | 0) + 1; /* (no tank columns at its sides: there is no track there, only planes come: castleFlanks) */
+  for (const q of S.spires) { const y = q.wy + sc, o = q.e;
+    if (!o.dead) { q.hit = o.hit; if (y < -10 || y > H + 30) { if (y > H + 200) o.dead = true, q.gone = true; continue; }
+      if (hasT() && y > 24 && y < H - 130 && --q.cd <= 0) { q.cd = FORT.every; const a = aim(q.x, y); for (const d of [-0.2, 0, 0.2]) eshot(q.x + Math.cos(a) * 18, y + Math.sin(a) * 18, a + d, bspeed() * 0.8, 'B'); flash(q.x, y + 16, 5); sfx('cannon'); }
+      if (live) { const dx = p.x - q.x, dy = p.y - y, d = Math.hypot(dx, dy); if (d < FORT.round) { const s = Math.abs(dx) < 1 ? 1 : Math.sign(dx); p.x = clamp(p.x + s * Math.max(0.6, (FORT.round - d) * 0.5), 8, W - 8); if (S.t % 6 === 0) world.parts.push({ kind: 'spark', layer: 'a', x: p.x, y: p.y, vx: s * 1.4, vy: rnd(-1, 1), r: 1, life: 10, max: 10 }); } } continue; }
+    if (q.gone) continue; q.hit = 0; if (++q.fall === 1) { sfx('gboom'); haptic('big'); showMsg('THE SPIRE FALLS', '', 80); feel.shake = Math.max(feel.shake, 6); } if (q.fall < FORT.topple) feel.shake = Math.max(feel.shake, 1 + 4 * q.fall / FORT.topple);
+    if (q.fall === FORT.topple) { feel.shake = 18; sfx('bigboom'); sfx('gboom'); haptic('boss'); const ux = Math.sin(q.dir), uy = Math.cos(q.dir); for (let i = 1; i < 7; i++) boom(q.x + ux * i * 20, y + uy * i * 20, 24, 'g');
+      for (const o of world.enemies) { if (o === e || !o.ground || o.dead || o.spire !== undefined || o.inner) continue; const dx = o.x - q.x, dy = o.wy - q.wy, l = dx * ux + dy * uy, w = Math.abs(dx * uy - dy * ux); if (l > 8 && l < FORT.reach && w < FORT.half + (o.hw || 6) * 0.6) { damage(o, 60); if (o.dead) { addScore(FORT.pay.crush); label(o.x, o.y - 12, 'CRUSHED +' + FORT.pay.crush); } } } } }
+  for (const k of ['foundry', 'airfield']) { const q = S.works[k], y = q.wy + sc; if (q.dead || q.gone) continue; if (!q.e.dead) { if (y > H + 60) q.gone = true; continue; } q.dead = true; feel.shake = Math.max(feel.shake, 12); sfx('bigboom'); for (let i = 0; i < 8; i++) world.later.push({ at: gf + i * 8, fn: () => boom(q.x + rnd(-30, 30), q.wy + world.scroll + rnd(-22, 22), 24, 'g') });
+    showMsg(k === 'foundry' ? 'THE FOUNDRY BURNS' : 'THE AIRFIELD BURNS', k === 'foundry' ? 'THE FURNACE GROWS COLD' : 'FEWER FIGHTERS IN THE TOWER', 130); world.items.push(mkItem(k === 'foundry' ? 'W' : 'B', q.x, y)); if (S.works.foundry.dead && S.works.airfield.dead) { addScore(FORT.pay.both); label(q.x, y - 24, 'BOTH +' + FORT.pay.both); } checkExtend(); }
+  for (const o of world.enemies) if (o.type === 'acar' && o.patrol && !o.overIt && Math.abs(o.wy - S.gate) < 60) { o.overIt = true; const x = W / 2 + (o.wx < W / 2 ? -7 : 7); o.patrol = [[x, S.gate + 124], ...o.patrol]; } /* (the gate's armoured cars: over the viaduct first, then apart) */
+  const A = S.works.airfield, y = A.wy + sc; if (!A.dead && !A.gone && y > 10 && y < H - 110 && S.t % FORT.launch === 0) { const f = mkFighter(A.x - 10, y + 24, PI / 2 + 0.3, 1.5); f.rise = 40; world.enemies.push(f); sfx('flyin'); }
+  for (const f of world.enemies) if (f.rise > 0) f.rise--;
+}
+/* what fortress3d.js draws: from the hill's foot on, before the castle is there for the rules */
+B.FORT = FORT; B.fort = () => { const h = hillU(), e = world.enemies.find(q => q.type === 'boss' && q.kind === 'castle'), S = e && e.fw; if (!h || h.u < -1100 || (!S && world.fortOf === run.sortie)) return null; const cx = W / 2; return { gate: h.gate, u: h.u, real: !!S, spires: S ? S.spires : FORT.spires.map(([x, u]) => ({ x: cx + x, wy: h.gate - u, fall: 0, hit: 0, dir: 0 })), works: S ? S.works : { foundry: { x: cx + FORT.foundry[0], wy: h.gate - FORT.foundry[1] }, airfield: { x: cx + FORT.airfield[0], wy: h.gate - FORT.airfield[1] } } }; };
+{ const real = BOSS.castle.move; BOSS.castle.move = function (e) {
+  if (!towOn()) return real.apply(this, arguments);
+  if (!e.cl) { const fresh = !e.rvInit, h = fresh && hillU(); if (h) { e.wy += h.gate - e.gateWy; e.gateWy = h.gate; } /* (it stands on its hill, whenever the game brings it) */ const r = real.apply(this, arguments);
+    if (fresh) { e.held = 0; for (const p of e.parts) p.off = true; e.sideT = 1e9; for (const o of world.enemies) if (o !== e && o.ground && o.keep && e.gateWy - o.wy > 905) o.dead = true; world.enemies = world.enemies.filter(o => !o.dead || o === e); } /* (behind the inner ward nothing stands but the tower) */
+    if (fresh) { fortBuild(e); proNew(e); } fortTick(e); proPad(e);
+    /* (the inner ward never holds the flight for long: after a while what bars the way crumbles by itself) */
+    if (!e.breach && e.gateWy + world.scroll > 0 && world.scrollV < 0.05 && ++e.held > TOW.ward && gf % 12 === 0) for (const o of world.enemies) if (o.inner && !o.dead && o.y > 40) damage(o, 4);
+    const y = e.gateWy + Math.floor(world.scroll) - TOW.u; if (e.breach && y <= TOW.start - 330) world.scrollTarget = SCROLL * 1.6; /* (time for the works on both sides) */ if (e.breach && y > TOW.start - 330) { world.scrollTarget = SCROLL * 2.6; world.waveCd = Math.max(world.waveCd, 60); } if (y >= TOW.start) towStart(e); return r; }
+  const L = e.cl, t = ++L.t; e.x = W / 2; e.y = 150; e.mt = (e.mt || 0) + 1; world.waveCd = Math.max(world.waveCd, 90); L.on = Math.min(1, L.on + 0.02); L.jolt *= 0.95;
+  if (L.st === 'tip') { world.scrollTarget = 0; L.sc0 = world.scroll; L.wy0 = TOW.row - world.scroll + 36 + TOW.up; const p = player; if (p && !p.dead) { p.x += (W / 2 - p.x) * 0.06; p.y += (TOW.row - p.y) * 0.05; } world.ebul.length = 0; if (t % 6 === 0) feel.shake = Math.max(feel.shake, 2); if (t >= TOW.tip) towNext(e, false); }
+  for (const f of world.enemies) if (f.rise > 0) f.rise--; /* (they come up from the doors to the plane's height) */
+  if (L.st !== 'tip') { towOrbit(L); proTick(e); if (L.st === 'climb') { const y = towY(L, TOW.decks[L.n].h), d = TOW.look - y; const pass = e.pr.st === 'pass'; world.scrollTarget = d < 3 ? 0 : clamp(d * 0.02, 0.12, pass ? 1.15 : TOW.climb); if (t === 20) { const D = TOW.decks[L.n]; world.later.push({ at: gf + 60, fn: () => { if (e.cl && !e.dying) { showMsg(D.name, D.sub, 120); sfx('horn'); } } }); } if (L.n === 3 && t % 150 === 100 && d > 120 && !weak(e, 'airfield')) { for (const s of [-1, 1]) world.enemies.push(mkFighter(W / 2 + s * 60, -14, PI / 2 - s * 0.25, 1.6)); } if (d < 3 && !pass) { L.st = 'deck'; L.t = 0; L.chain = 0; L.row = []; world.scrollTarget = 0; } }
+    else { world.scrollTarget = 0; const D = TOW.decks[L.n], done = DECK[D.k](e, L, t); if (done || (L.n < 3 && t > TOW.limit)) { if (!L.end) L.end = t; if (!done || t - L.end > TOW.pause) { L.end = 0; for (const q of e.parts) if (q.d === L.n) q.off = true; towNext(e, done); } } } towRocks(e); }
+  /* which way the next target is, when none is in sight: -1 left, 1 right */
+  L.hint = 0; if (L.st === 'deck' && L.n < 3) { const G = e.parts.filter(p => p.d === L.n && !p.dead && p.k !== 'taa'); if (G.length && !G.some(p => p.face > 0.45)) L.hint = Math.sign(G.map(p => { let a = (p.th + (p.k === 'vent' ? L.counter : 0) - L.phi) % TAU; if (a > PI) a -= TAU; if (a < -PI) a += TAU; return a; }).sort((a, b) => Math.abs(a) - Math.abs(b))[0]); }
+  towPut(e); return true;
+}; }
+{ const C = BOSS.castle, was = { ...C }, own = (k, f) => { C[k] = function (e, ...a) { return e.cl ? f(e, ...a) : was[k] ? was[k].call(this, e, ...a) : k === 'damageScale' ? 1 : undefined; }; }; /* (the castle of the old land keeps its own rules) */
+  own('deflect', (e, p) => { if (B.inChain || (!p.off && !(p.k === 'core' && !e.open))) return false; if (gf % 6 === 0 && !p.off) sfx('ping'); return true; });
+  own('damageScale', (e, p) => B.inNova ? 0.7 : 1); own('holdFire', () => 14); own('shielded', (e, p) => !!p.off || (p.k === 'core' && !e.open)); own('delayClear', () => false); own('coreFire', () => {}); own('introEarly', () => true);
+  own('partLost', (e, p) => { p.at = gf; const v = TOW.pay[p.k]; if (v) { addScore(v); label(e.x + p.ox, e.y + p.oy, String(v)); checkExtend(); } e.cl.jolt = 1; });
+  own('dyingDrift', e => { const L = e.cl, R = L.raven, P = e.pr; L.warn = null; L.arms = []; L.rocks = []; world.scrollTarget = 0; if (!proFall(e)) { towPut(e); return; } L.fall = (L.fall || 0) + 1; R.y += 0.5 + L.fall * 0.006; P.y = R.y - 6; R.lean = (R.lean || 0) + 0.012; feel.shake = Math.max(feel.shake, 4); if (gf % 12 === 0) sfx('gboom'); towPut(e); }); }
+/* (what tower3d.js draws) */
+B.TOW = TOW; B.tow = () => { const e = towOf(); if (!e) return null; const L = e.cl; return { id: e.__fv, st: L.st, t: L.t, n: L.n, phi: L.phi, pv: L.pv, wy0: L.wy0, sc0: L.sc0, wheel: L.wheel || 0, counter: L.counter, arms: L.arms, cold: weak(e, 'foundry'), rocks: L.rocks, raven: L.raven, pro: e.pr, warn: L.warn, hint: L.hint || 0, won: L.won, jolt: L.jolt, broken: L.broken || 0, dying: e.dying || 0, fall: L.fall || 0, parts: e.parts }; };
+/* how far ahead the tower stands while the castle is flown over (the view leans towards it) */
+B.towAhead = () => { const e = towOn() && world.enemies.find(q => q.type === 'boss' && q.kind === 'castle' && !q.dead && q.gateWy !== undefined); return e ? { wy: e.gateWy - TOW.u, y: e.gateWy - TOW.u + world.scroll, breach: !!e.breach, up: !!e.cl } : aheadOfIt(); };
+const aheadOfIt = () => { const h = world.fortOf !== run.sortie && hillU(); /* (until the castle is there: the warning before it takes four seconds) */ return h && h.u > -1100 ? { wy: h.gate - TOW.u, y: h.u - TOW.u, breach: false, up: false } : null; }; /* (seen from the hill's foot) */
+B.hill = () => { const h = hillU(); return h ? h.u : -1e9; };
+
+/* NIGHT RULES */ /* (night-rules.js, level 3's own, is put in here: main.js, bootGame) */
 B.ready = true;
 })();

@@ -145,6 +145,9 @@ function raven(x, y, z, k = 1) {
   return P([...rim(skin([[-7.4, 0.4, 0.3, 1.6], [-4.6, 1.3, 0.8, 2.6], [-1.6, 2.1, 0.8, 4.6], [0.8, 1.9, 1.4, 6], [2, 1.3, 3.6, 7.2], [3.4, 1.1, 5, 7.3], [4.2, 0.6, 5.4, 6.7]].map(([q, w, lo, hi]) => [[w * 0.5, hi], [w, (hi + lo) / 2 + 0.6], [w * 0.7, lo], [-w * 0.7, lo], [-w, (hi + lo) / 2 + 0.6], [-w * 0.5, hi]].map(([a, h]) => [a, h, q])), I1, 0.5), 0.22), ...both(s => rim(skin([[2.4, 1.2, 5], [2.5, 0.9, 5.2]].map((_, i) => [[1.4, 1.2, 5.2], [0.4, 3.4, 1.4], [-6.6, 0.8, 1], [-3.4, 1.6, 3.8]].map(([q, a, h]) => [s * (a + 0.2 + i * 0.5), h, q])), I2, 0.3), 0.18)), [new THREE.ConeGeometry(0.62, 3, 6).rotateX(PI / 2 + 0.24).translate(0, 5.9, 5.4), GOLD]]);
 }
 
+/* (for the tower: models-tower.js) */
+export { lay, glowGeo, lit, drum, merlon, crown, feather, raven };
+
 /* ---------- the keep: stone, 80 across, a drum at each corner for a gun; over it the raven of iron, its wings hanging down either side, its tail behind, its head and beak over the gate before it */
 export function keepKit() {
   const st = [], ir = [], gl = [];

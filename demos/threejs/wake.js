@@ -40,6 +40,8 @@ export function makeWakes() {
       R.ends = [[x + hx * len * T.dir, z + hz * len * T.dir], [x - hx * len * T.dir, z - hz * len * T.dir]];
       [R.arms, R.churn].forEach((L, i) => { const [px, pz] = R.ends[i], l = L[L.length - 1]; if (!l || hypot(px - l.x, pz - l.z) >= 4 * min(k, 2)) L.push({ x: px, z: pz, gf, v: max(0.12, T.v), g: T.g * min(1, R.far[i]++ / 12) }); }); /* (it begins faintly) */
     },
+    /* its shader made ready before play */
+    warm(renderer) { const was = renderer.getRenderTarget(); renderer.setRenderTarget(rt); geo.setDrawRange(0, 6); renderer.render(scene, cam); renderer.setRenderTarget(was); this.blank = false; },
     /* the picture for this frame: the water about (cx, cz), w by h */
     draw(renderer, cx, cz, w, h, gf) {
       const tx = w / rt.width, tz = h / rt.height; box.set(Math.floor((cx - w / 2) / tx) * tx, Math.floor((cz - h / 2) / tz) * tz, w, h); /* (in whole steps of its points: no shimmer) */
@@ -57,7 +59,8 @@ export function makeWakes() {
         }
         T.runs = T.runs.filter(R => R.live || R.arms.length > 1 || R.churn.length > 1); if (T.gf !== gf && !T.runs.some(R => R.arms.length > 1 || R.churn.length > 1)) ships.delete(id);
       }
-      P.needsUpdate = A.needsUpdate = B.needsUpdate = geo.index.needsUpdate = true; geo.setDrawRange(0, m); this.points = n;
+      if (!m && !this.points && this.blank) return; this.blank = !m; /* (no wakes, and the picture is empty already) */
+      for (const [a, k] of [[P, 6], [A, 8], [B, 8], [geo.index, 0]]) { a.clearUpdateRanges(); a.addUpdateRange(0, k ? n * k : m); a.needsUpdate = m > 0; } geo.setDrawRange(0, m); this.points = n;
       const a = renderer.getClearAlpha(), was = renderer.getRenderTarget(); renderer.getClearColor(keep); renderer.setClearColor(black, 1); renderer.setRenderTarget(rt); renderer.clear(); if (m) renderer.render(scene, cam); renderer.setRenderTarget(was); renderer.setClearColor(keep, a);
     },
     clear() { ships.clear(); },

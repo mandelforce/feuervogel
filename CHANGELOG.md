@@ -14,6 +14,52 @@
     three turning rings that break away as it weakens; then it falls into the avenue and ploughs up the street. Each act goes on by itself after a while.
   - **About five minutes:** 4:55 with a strong weapon, 5:05 with the starting one, flown by a simple pilot. **Faster than the old city:** at most 200 draws and about 220,000 triangles a frame (215 to 271 and 570,000 to 650,000 before): 128 rows of houses are one mesh with one material.
   - New tests: `tests/threejs-city.mjs`, `tests/city.test.mjs`.
+- Feuervogel 3D, level 5 rebuilt as one place with a new boss fight inside a gorge (`?level=5&land=valley`; `&at=3180` the dam, `&at=3560` the gorge). The game file and the 2D level 5 are not changed:
+  - **The land** (`winter.js`, `winter3d.js`): a frozen fjord, its harbour and village under snow, a valley with spurs, gullies and fir woods, a dam over the last lake, and behind it the mountains close to the gorge.
+  - **On the way** (`winter-rules.js`, `snow3d.js`): submarines break up through the ice and leave open water; slabs of snow marked with orange poles hang over the road and bury the convoy below when shot down; a whiteout with gusts over the
+    woods and the airfield; the grey train runs over the dam, guns blazing, and escapes into the gorge.
+  - **The gorge** (`gorge.js` its shape, `gorge-rules.js` the fight, `gorge3d.js` the drawing): the view leans forward and the ship flies between the walls, with a frozen river far below and rails on both ledges that change sides over trestle bridges.
+    **Alpha** flees ahead: its wagons are shot off and fall into the gorge, a cut in the middle takes all behind it, and the locomotive comes back alone and charges down its rails. **Omega** comes from behind, passes with broadsides, then holds ahead; its
+    core is shut but for its howls, it shoots snow down from the walls and lets bomb wagons roll back. Cornices on the rim can be shot down on the trains.
+  - **The avalanche, and why the ship cannot just climb away** (owner): Omega's end brings the mountain down over both rims at once; no sky is left. Ahead a glacier closes the gorge, and the only way is the cave in its foot. The flight goes on
+    forward through a hall of ice, the eye going down under the vault with the ship, the avalanche filling the hall behind: boulders, slides, curtains of ice with one weak pillar, icicles that break from the roof (a ring shows where), lamps along the
+    rails, daylight through holes. On the far side of the mountain the plane swings round, all the land turning about it, and sees the snow burst out of the ice.
+  - Flown by a simple pilot from start to end: about 5 to 6 minutes, mostly about 5:30, with the starting weapon as with a stronger one. New tests: `tests/winter.test.mjs`, `tests/threejs-gorge.mjs`.
+- Feuervogel 3D, level 4 (`?land=valley`): **the Raven Prototype is fought on the Tower and dies there** (`PRO` in `bridge.js`; owner: "I thought about moving this fight to the tower in level 4").
+  - It stands behind the castle's third wall, takes off when the inner ward has fallen and flees up the Tower. In the climb it comes back twice: round the wall from behind, then straight down from above. It shoots stones out of the masonry
+    and vanishes behind the Tower again. Hit hard enough, it breaks off early.
+  - **The last fight:** at the crown it circles the iron raven, whose wing guns help it; from half its health on it dives at the ship (arrows show where), at a quarter it burns and fires a turning stream. Shot down, it flies into the iron raven, and
+    both fall with the Tower. The iron raven no longer tears itself loose to fight. The gun gallery, the hangar and the furnace are a little shorter to make room.
+  - **Seen no more afterwards:** with `?land=valley` there is no flyby before level 5's boss and no duel in level 6. The second loop (whose level 4 has no climb), the Daily Sorties and the 2D game keep both.
+- Feuervogel 3D, **level 4 made anew** (owner: "make the castle much larger and higher so players have to fly up and around a high tower in order to beat different attack decks that launch fighters"; `?level=4&land=valley`):
+  - **One place** (`forest.js`, `forest3d.js`): a river valley in wooded granite mountains in the late autumn, flown upstream from the sea cliffs through the spruce wood to the dam, its lake, the hill and the castle on it.
+  - **The castle's hill** (`hill.js`; owner: "focus on having the castle on a hill that starts already outside of the castle"): it begins about 560 px before the gate and goes up in rock steps, the road on ramps between them. The view leans, so
+    that castle and Tower stand ahead from its foot; the country beside it sinks away; before the walls lies a gorge with a viaduct.
+  - **Ravenhold is a fortress town** (`models-fortress.js`, `fortress3d.js`, `FORT`; owner: "larger and use almost the width of the level"): 424 of the level's 448 px wide, three walls, two wards of houses. Left the foundry, right the airfield, which
+    sends fighters up. The foundry destroyed, half the furnace's arms in the Tower stay cold; the airfield destroyed, the Tower's hangar launches fewer. Two spires, higher than the ship flies, fire and must be flown round; shot down, they fall
+    on what stands behind them.
+  - **The Firestorm** (`FIRE`): five strips of logs and oil drums across the valley. A fuse burns along each, then the flames shoot up to the plane's height; the breaks in the strip are marked. The fire burns the enemy's guns too, and the wood stays black.
+  - **The Dam** (`DAM`): the flight stops before it. With its three gates shot in it gives way, and the flood sweeps the tank company down the valley. Not broken in 25 seconds, the flight goes on over it.
+  - **The Tower of Ravenhold** (`TOW`, `tower3d.js`, `models-tower.js`): behind the inner ward the world tips back and the flight goes straight up a tower 3,000 px high; flying to a side turns it. The gun gallery all round it; the hangar deck,
+    whose doors open to launch fighters and can only be hit then; the furnace, whose arms of fire are passed over and under; and on the top, above the clouds, the Iron Raven: its wing guns first, then it flies free and dives. Beaten, the tower falls.
+  - Flown from start to end by a simple pilot (protected from being shot down): 5:30 with a weak ship (5:15 before the hill and the town; with a stronger one it was 4:25 then). The Shadow Wing comes between the fire and the dam. New tests: `tests/forest.test.mjs`, `tests/threejs-forest.mjs`.
+  - Without `?land=valley` level 4 is as it was; so is the 2D game.
+- Feuervogel 3D, level 3 made anew (`demos/threejs/?level=3&land=valley`; the 2D game is unchanged): one moonlit night land from the coast to the gun, about five minutes (4:23 to 4:33 with the test's pilot).
+  - **The land** (`night.js`, `night3d.js`): fortified beach, fields, power station, river with its bridges, airfield, burnt town, wood, small works, marshalling yard, and a heath that goes on for ever under the boss. Lamplight is baked on the
+    ground and falls on what stands there; the grid can go dark. A railway up the middle leads to the gun.
+  - **The Night Hammer reaches very far:** from the first minute its shells come from beyond the horizon, down a lane that shows first. They sweep away enemies in it too, dig craters, and pay when they pass close.
+  - **Power station and searchlight belt:** a beam that holds the ship brings the flak down on it. With the turbine hall shot down the country goes dark, and its gunners fire half as often.
+  - **An ammunition train** keeps level with the ship for a while; one car of shells sets off the next. Three cars or more burnt, and the gun fires fewer shells.
+  - **The boss:** a chase along the rails, then three attacks from ninety degrees above: up through the clouds, over the top with the horizon in sight, straight down between balloons, flak and the gun's own shell, and out at the last moment.
+    The later the pull-out (down key, dragging down, or the Nova's button, which costs no Nova; two blinking chevrons show when), the more it pays: x1, x2, x3. Too late is a crash and a life; the first dive pulls out by itself. The third bomb goes down the barrel.
+  - Rules in `night-rules.js` (put into `bridge.js` when the page loads), drawn by `night-scenes.js`. New tests: `tests/threejs-night.mjs`, `tests/night.test.mjs`.
+- Feuervogel 3D runs smoother and without words over the action (owner: "there are hickups / lags", "remove the text during gameplay, we don't need to announce encounters or during the boss fight"):
+  - **No text in play:** no level title, WARNING, encounter or boss messages, and no name under the boss's bar. Points won, the chain's number, GET READY, CONTINUE, the results and GAME OVER stay.
+  - **The ground is built in smaller parts:** the game's own painting in bands of 4 rows instead of 16 and more, the 3D ground in up to 19 steps instead of 8 (`chunkSteps`, `terrainSteps` in `main.js`, `chunkSteps` in `water.js`), one a frame.
+  - **The coast and the canyon the same way:** ground mesh, plants and what stands on the shore are built in parts (`groundSteps`, `coastProps` in `canyon.js`, `coastTrees` in `coast3d.js`).
+  - **Made behind the loading screen, no longer in play:** the wood's thinning (`warmTrees`), what hides the guns (`coverGeo`), the weapons' sprites (`B.warmArt`), the craters' pictures (`chase.warm`), the wakes' shader (`wakes.warm`).
+  - **Less is sent to the graphics chip:** the overlay only when something is drawn into it (it was 0.9 MB in every frame), of particles and wakes only what is in use.
+  - **AUTO quality** starts where it ended the last time and tries a higher step less often, as each change can be seen as a hitch.
 - Feuervogel 3D, level 1 polished from start to end (owner: "this is the first level and it needs to feel extra polished"; `?land=valley`):
   - **The new coast shows when the level is begun normally.** It only did after a jump with `&at=`: the 3D page asked for the level's plan before the game had built it, so whoever flew from the start met the old bright fields under the
     Landing (`B.plan` in `bridge.js` builds it now, behind the loading screen).
