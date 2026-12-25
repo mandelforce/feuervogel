@@ -110,7 +110,7 @@ export function* nightTrees(plan, D, o) {
 }
 
 /* ================= the lamps themselves: a small bright disc facing up with a soft halo, a chunk's in one mesh */
-const haloMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uOff, uT: { value: 0 }, uRow: { value: 0 } },
+export const haloMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uOff, uT: { value: 0 }, uRow: { value: 0 } },
   vertexShader: 'attribute vec4 aC; attribute vec2 aU; uniform float uRow; varying vec4 vC; varying vec2 vU; varying float vRow; void main(){ vC = aC; vU = aU; vRow = uRow - position.z; vec4 p = viewMatrix * vec4(position, 1.); p.xy += aU * aC.w; gl_Position = projectionMatrix * p; }',
   fragmentShader: `uniform vec4 uOff; uniform float uT; varying vec4 vC; varying vec2 vU; varying float vRow; void main(){ float d = length(vU), on = uOff.x > uOff.y || vRow < uOff.x || vRow > uOff.y ? 1. : 0.; if (d > 1. || on < .5) discard; float a = pow(1. - d, 2.6) * .5 + smoothstep(.17, .08, d) * 1.6; gl_FragColor = vec4(vC.rgb * a, 1.); }` });
 export function haloFrame(t, planY0) { haloMat.uniforms.uT.value = t; haloMat.uniforms.uRow.value = planY0; }

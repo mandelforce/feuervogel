@@ -19,10 +19,12 @@ export const lin = h => new THREE.Color(h).toArray();
 const INK = lin(0x120e1a), DARK = lin(0x17171b), GLASS = lin(0x3f79ad), GLINT = lin(0x8cc0e0), WHITE = lin(0xf2f0e6), GUN = lin(0x3a3b42), STEEL = lin(0x767a84);
 
 /* ---------- parts: [geometry, colour] (a geometry with its own colours keeps them) */
+/* (the outlines' shells last: inside out, they never throw a shadow, and the shadow map is spared them: net.js, lightShadows) */
 export function merge(list) {
+  const shell = list.filter(q => q[0].userData.shell); if (shell.length) list = [...list.filter(q => !q[0].userData.shell), ...shell]; let own = 0;
   const pos = [], nor = [], col = [];
-  for (let [g, c] of list) { g = g.index ? g.toNonIndexed() : g; if (!g.attributes.normal) g.computeVertexNormals(); const n = g.attributes.position.count; pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); if (g.attributes.color) col.push(...g.attributes.color.array); else for (let i = 0; i < n; i++) col.push(...c); g.dispose(); }
-  return raw(pos, col, nor);
+  for (let [g, c] of list) { g = g.index ? g.toNonIndexed() : g; if (!g.attributes.normal) g.computeVertexNormals(); const n = g.attributes.position.count; if (!g.userData.shell) own += n; pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); if (g.attributes.color) col.push(...g.attributes.color.array); else for (let i = 0; i < n; i++) col.push(...c); g.dispose(); }
+  const g = raw(pos, col, nor); if (shell.length && own) g.userData.shadow = { start: 0, count: own }; return g;
 }
 function raw(pos, col, nor) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); if (col) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
@@ -45,7 +47,7 @@ function rim([g, c], t = 0.45) {
   t *= 1.7; /* (seen from flying height: about the game's own one-pixel outline) */
   g = g.index ? g.toNonIndexed() : g; const p = g.attributes.position.array, s = smooth(raw(p.slice()), 3.2).attributes.normal.array, pos = [], nor = [];
   for (let i = 0; i < p.length; i += 9) for (const v of [0, 6, 3]) { const o = i + v; pos.push(p[o] + s[o] * t, p[o + 1] + s[o + 1] * t, p[o + 2] + s[o + 2] * t); nor.push(-s[o], -s[o + 1], -s[o + 2]); }
-  return [[g, c], [raw(pos, null, nor), INK]];
+  const out = raw(pos, null, nor); out.userData.shell = true; return [[g, c], [out, INK]];
 }
 /* a skin over rings of points (same number each, closed), capped at both ends; colour: a function of (ring, side) or one for all */
 function skin(rings, colour, crease) {

@@ -9,7 +9,7 @@ const EARTH = f => [0.42, 0.29, 0.16, 0.85 * (1 - f)], DUST = f => [0.62, 0.48, 
 export const PIT = { deep: 11, rim: 4.8 };
 
 export function createChase(c) {
-  const { X3, FLY, W, hAt, smoke, fire } = c, craters = [], stale = new Set(); let ring = null, zero, lane, soot, shell, tracer, col = null, last = 0, carved = null, runT = 0;
+  const { X3, FLY, W, hAt, smoke, fire } = c, craters = [], anew = c.canyon ? c.canyon.renewer({ chunks: c.chunks, GW: c.GW, settle: c.settle }) : null; let ring = null, zero, lane, soot, shell, tracer, col = null, last = 0, carved = null, runT = 0;
   function build() {
     const N = 256, circ = (g, r, w, k) => { g.lineWidth = w; g.strokeStyle = k; g.beginPath(); g.arc(N / 2, N / 2, r, 0, TAU); g.stroke(); };
     ring = flat(canvas(N, N, g => { const q = g.createRadialGradient(128, 128, 20, 128, 128, 116); q.addColorStop(0, 'rgba(255,60,20,0.10)'); q.addColorStop(1, 'rgba(255,50,15,0.42)'); g.fillStyle = q; g.beginPath(); g.arc(128, 128, 116, 0, TAU); g.fill(); circ(g, 116, 15, 'rgba(50,8,4,0.75)'); circ(g, 116, 8, '#ff5a26');
@@ -22,8 +22,8 @@ export function createChase(c) {
     shell = new THREE.Mesh(new THREE.CapsuleGeometry(2.6, 15, 4, 10).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.1, 0.5), toneMapped: false })); shell.renderOrder = 7.5; shell.visible = false; shell.frustumCulled = false;
     tracer = new THREE.InstancedMesh(c.tracerGeo(), new THREE.MeshBasicMaterial({ vertexColors: true }), 32); tracer.frustumCulled = false; tracer.count = 0;
   }
-  function reset() { for (const q of craters) { q.m.removeFromParent(); q.m.geometry.dispose(); } craters.length = 0; stale.clear(); carved = null; if (col) { col.grp.removeFromParent(); col = null; } if (ring) for (const m of [ring, zero, lane, shell]) m.visible = false; }
-  const later = L => { for (const p of L) stale.add(p); };
+  function reset() { for (const q of craters) { q.m.removeFromParent(); q.m.geometry.dispose(); } craters.length = 0; if (anew) anew.clear(); carved = null; if (col) { col.grp.removeFromParent(); col = null; } if (ring) for (const m of [ring, zero, lane, shell]) m.visible = false; }
+  const later = L => { if (anew) anew.add(L); };
 
   /* ---------- a crater: a deep bowl, a rim of thrown earth, soot in rays; it smokes for a while */
   function crater(x, wy, r) {
@@ -67,8 +67,8 @@ export function createChase(c) {
   function frame(seen) {
     const B = c.B(), i = c.info(), gf = i.gf, w = B.chase && B.chase(), leap = B.leap && B.leap(), fresh = gf !== last; last = gf; if (!w && !leap && !ring) return; if (!ring) build();
     const root = c.root(); if (tracer.parent !== root) root.add(ring, zero, lane, shell, tracer); let n = 0; const s = w && w.shell, q = leap || w && w.charge;
-    /* two chunks of dug-up ground a frame */
-    for (const p of [...stale].slice(0, 2)) { stale.delete(p); const rec = c.chunks.get(p); if (rec && rec.old) { c.canyon.freshen(p, rec, c.GW); c.settle(p); } }
+    /* dug-up ground, a part a frame */
+    if (anew) anew.step();
     ring.visible = zero.visible = !!s; shell.visible = false;
     if (s) { const lock = s.k === 'lock', f = lock ? clamp(s.t / w.lock, 0, 1) : 0, R = w.r * 256 / 232, z = s.y - i.scroll, pop = lock && s.t < 8 && !s.show ? 1.25 - s.t / 32 : 1;
       ring.position.set(X3(s.x), FLY, z); ring.scale.set(2 * R * pop, 1, 2 * R * pop); ring.rotation.y = lock ? Math.PI / 4 : gf * 0.05; ring.material.opacity = lock ? (f > 0.6 && (gf >> 2) & 1 ? 0.7 : 1) : 0.62;
@@ -86,9 +86,9 @@ export function createChase(c) {
       for (const t of w.shots) { if (n < 32) tracer.setMatrixAt(n++, new THREE.Matrix4().makeRotationY(Math.PI / 2 - t.a).setPosition(X3(t.x), Math.max(hAt(t.x, t.wy), 0.3) + 6, t.wy)); if (t.end && fresh) smoke.add({ x: X3(t.x), y: hAt(t.x, t.wy) + 4, z: t.wy, vx: 0, vy: 0.25, vz: 0, life: 16, s0: 1.4, s1: 5, c: DUST, drag: 0.95, air: true }); }
     }
     tracer.count = n; tracer.visible = n > 0; if (n) tracer.instanceMatrix.needsUpdate = true;
-    for (const o of craters) { if (!o.laid && !stale.size) lay(o); o.m.visible = o.laid && Math.abs(o.wy + i.scroll - i.H / 2) < 400; if (fresh && ++o.t < 500 && gf % 5 === 0) smoke.add({ x: X3(o.x) + rnd(-6, 6), y: hAt(o.x, o.wy) + 1, z: o.wy + rnd(-6, 6), vx: 0.08, vy: rnd(0.25, 0.45), vz: -0.05, life: rnd(60, 110), s0: 5, s1: 18, c: f => { const k = BLACK(f); k[3] *= 0.7 * (1 - o.t / 500); return k; }, drag: 0.985 }); }
+    for (const o of craters) { if (!o.laid && !(anew && anew.busy)) lay(o); o.m.visible = o.laid && Math.abs(o.wy + i.scroll - i.H / 2) < 400; if (fresh && ++o.t < 500 && gf % 5 === 0) smoke.add({ x: X3(o.x) + rnd(-6, 6), y: hAt(o.x, o.wy) + 1, z: o.wy + rnd(-6, 6), vx: 0.08, vy: rnd(0.25, 0.45), vz: -0.05, life: rnd(60, 110), s0: 5, s1: 18, c: f => { const k = BLACK(f); k[3] *= 0.7 * (1 - o.t / 500); return k; }, drag: 0.985 }); }
   }
   /* a crater of its own, dug by something else (main.js: fuel that blew up) */
   const dig = (x, wy, r) => { if (!ring) build(); crater(x, wy, r); };
-  return { event, frame, reset, dig, craters, warm() { if (!ring) build(); }, stale, get ring() { return ring; }, get lane() { return lane; }, get col() { return col; } };
+  return { event, frame, reset, dig, craters, warm() { if (!ring) build(); }, get busy() { return !!anew && anew.busy; }, get ring() { return ring; }, get lane() { return lane; }, get col() { return col; } };
 }

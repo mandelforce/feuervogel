@@ -10,7 +10,7 @@ const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.w
 const flat = (map, order) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false })); m.renderOrder = order; m.frustumCulled = false; m.visible = false; return m; };
 
 export function createLanding(c) {
-  const { X3, FLY, W, hAt, smoke, fire } = c, boats = new Map(), stale = new Set(); let K = null, guns = [], last = 0, lanes, shells, ring;
+  const { X3, FLY, W, hAt, smoke, fire } = c, boats = new Map(), anew = c.canyon ? c.canyon.renewer({ chunks: c.chunks, GW: c.GW, settle: c.settle }) : null; let K = null, guns = [], last = 0, lanes, shells, ring;
   function kit() {
     if (K) return K; const HELM = lin(0x4d5138), COAT = lin(0x6b6147), geo = (big, open, men) => { const T = new Soft(); if (!big) { craft(T, 0, 0, 0, 0, false, open); if (men) for (let i = 0; i < 15; i++) { const x = (i % 3 - 1) * 2.1 + 0.3 * (h2(i, 1) - 0.5), z = -9 + (i / 3 | 0) * 3.1; T.lump(x, 1.6, z, 1.05, 1.5, mul(COAT, 0.6), COAT, i, x, 0, z, 0); T.lump(x, 3.1, z, 0.8, 0.7, mul(HELM, 0.7), mul(HELM, 1.25), i + 3, x, 2.6, z, 0); } return T.geo(); }
       /* the tank carrier: a long flat hull, its hold open to the sky, bridge and funnel aft */
@@ -35,7 +35,7 @@ export function createLanding(c) {
     const F = new Soft(); for (const [x, s] of [[-5.5, 1], [7.5, 2]]) { let p = [x, 13.4, -4]; for (let i = 0; i < 6; i++) { const q = [x + 2.6 * Math.sin(i * 2 + s), 14 + i * 1.9, -4.5 - i * 2.4]; F.rod(p, q, 0.75, 0.6, INK, 4); p = q; } } const split = new THREE.Mesh(F.geo(), K.mat); root.add(split);
     split.position.x = (g.cx - g.x) / BIG; root.scale.setScalar(BIG); return { root, gun, slabs, split, base, kick: 0, fall: -1 };
   }
-  function reset() { for (const m of boats.values()) m.removeFromParent(); boats.clear(); for (const g of guns) g.root.removeFromParent(); guns = []; stale.clear(); if (K) for (const m of [...lanes, ...shells, ring]) m.visible = false; }
+  function reset() { for (const m of boats.values()) m.removeFromParent(); boats.clear(); for (const g of guns) g.root.removeFromParent(); guns = []; if (anew) anew.clear(); if (K) for (const m of [...lanes, ...shells, ring]) m.visible = false; }
   const put = (P, n, f) => { for (let k = 0; k < n; k++) P.add(f(k)); };
 
   function event(e) {
@@ -49,7 +49,7 @@ export function createLanding(c) {
     else if (e.k === 'Lbolt') { put(fire, 16, k => { const u = k / 15, sz = i.scroll; return { x: X3(e.x + (e.tx - e.x) * u) + rnd(-1, 1), y: FLY * (1 - u) + 4, z: (e.y - sz) * (1 - u) + e.wy * u, vx: 0, vy: 0, vz: 0, life: rnd(8, 15), s0: 6, s1: 2, c: GLARE, drag: 0.9, air: true }; }); }
     else if (e.k === 'Lcliff') { c.flash(e.x, e.wy, 24, 5200, 26); if (o) { o.fall = 0; o.t0 = i.gf; }
       /* the land itself: the cliff behind the gun gone, a fan of rubble over what stood before it */
-      const gx = e.x, gy = e.wy; if (c.canyon && c.canyon.land) { c.canyon.pit(gx, gy, 30); for (const p of c.canyon.dig(gx - 56, gy - 44, gx + 56, gy + 46, (x, wy, h) => { const dx = Math.abs(x - gx) + 5 * Math.sin(wy * 0.21 + x * 0.1), dn = wy - gy; if (dx > 54) return h; const side = 1 - ss(32, 52, dx), lump = 1.7 * Math.sin(x * 0.7) * Math.sin(wy * 0.6 + x * 0.2) + 1.2 * Math.sin(x * 0.31 + wy * 0.43); const want = dn < -30 + dx * 0.4 ? h : (15.5 - (dn + 30) * 0.2) * side + 2 * (1 - side) + lump * side; return dn > 42 - dx * 0.5 ? h : dn < 0 ? Math.min(h, h * (1 - side) + want * side) : Math.max(h, want * (1 - ss(18, 42, dn + dx * 0.4))); }, c.renderer)) stale.add(p); }
+      const gx = e.x, gy = e.wy; if (c.canyon && c.canyon.land) { c.canyon.pit(gx, gy, 30); anew.add(c.canyon.dig(gx - 56, gy - 44, gx + 56, gy + 46, (x, wy, h) => { const dx = Math.abs(x - gx) + 5 * Math.sin(wy * 0.21 + x * 0.1), dn = wy - gy; if (dx > 54) return h; const side = 1 - ss(32, 52, dx), lump = 1.7 * Math.sin(x * 0.7) * Math.sin(wy * 0.6 + x * 0.2) + 1.2 * Math.sin(x * 0.31 + wy * 0.43); const want = dn < -30 + dx * 0.4 ? h : (15.5 - (dn + 30) * 0.2) * side + 2 * (1 - side) + lump * side; return dn > 42 - dx * 0.5 ? h : dn < 0 ? Math.min(h, h * (1 - side) + want * side) : Math.max(h, want * (1 - ss(18, 42, dn + dx * 0.4))); }, c.renderer)); }
       c.groundDamage(gx, gy + 14, 30, true);
       put(smoke, 90, k => { const a = rnd(-0.2, Math.PI + 0.2), s = rnd(0.4, 3); return { x: X + rnd(-40, 40), y: rnd(3, 22), z: gy + rnd(-10, 14), vx: Math.cos(a) * s, vy: rnd(0, 0.7), vz: Math.sin(a) * s, life: rnd(70, 150), s0: rnd(7, 13), s1: rnd(24, 44), c: k % 4 ? CHALK : CHALK2, drag: 0.955, air: true }; });
       put(smoke, 60, () => { const s = rnd(0.8, 2.6); return { x: X + rnd(-38, 38), y: rnd(12, 24), z: gy + rnd(-14, 4), vx: rnd(-0.9, 0.9), vy: rnd(0.2, 1.4), vz: s, life: rnd(30, 55), s0: rnd(2, 4.5), s1: rnd(1.5, 3), c: () => [0.8, 0.78, 0.71, 1], drag: 0.985, rise: -0.07, air: true }; }); }
@@ -57,7 +57,7 @@ export function createLanding(c) {
 
   function frame(seen) {
     const w = c.B().landing && c.B().landing(), i = c.info(), gf = i.gf, fresh = gf !== last, sc = i.scroll; last = gf; if (!w) { if (K && (boats.size || guns.length)) reset(); return null; } kit(); const root = c.root(); if (ring.parent !== root) root.add(ring, ...lanes, ...shells);
-    if (c.canyon) for (const p of [...stale].slice(0, 2)) { stale.delete(p); const rec = c.chunks.get(p); if (rec && rec.old) { c.canyon.freshen(p, rec, c.GW); c.settle(p); } }
+    if (anew) anew.step();
     /* boats */
     const here = new Set(); for (const b of w.boats) { here.add(b.id); const open = b.k === 'land' && b.t > 14, geo = K[b.big ? 'big' : 'small'][open ? 1 : 0]; let m = boats.get(b.id); if (!m) { m = new THREE.Mesh(geo, K.mat); m.castShadow = m.receiveShadow = true; root.add(m); boats.set(b.id, m); } if (m.geometry !== geo) m.geometry = geo;
       const s = b.k === 'sunk' ? clamp(b.t / 200, 0, 1) : 0; m.position.set(X3(b.x), 0.6 + Math.sin(gf * 0.06 + b.tx) * 0.35 * (b.k === 'go' || b.k === 'sail' ? 1 : 0) - s * s * (b.big ? 14 : 9), b.wy); m.rotation.set((b.k === 'go' || b.k === 'sail' ? Math.sin(gf * 0.05 + b.tx) * 0.03 - 0.03 : 0) + s * 0.5, b.h, s * 0.45 * (b.tx % 2 ? 1 : -1));

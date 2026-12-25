@@ -59,7 +59,7 @@ function kit() {
   /* a tier: an uneven skirt from a rim up to the stem; its points hang; dark below, light on the tips */
   const tier = (t, y, h, r, n, s, a, b) => { const P = i => { const q = (i % n) / n * TAU + s, k = r * (i % 2 ? 0.74 : 1.06) * (0.92 + 0.16 * rn(s * 7 + (i % n), 3)); return [Math.cos(q) * k, y - (i % 2 ? 0 : 0.045), Math.sin(q) * k]; }, top = [0, y + h, 0], N = p => { const l = Math.hypot(p[0], p[2]) || 1; return [p[0] / l * 0.75, 0.66, p[2] / l * 0.75]; };
     for (let i = 0; i < n; i++) { const p = P(i), q = P(i + 1); for (const [v, c, m] of [[p, i % 2 ? a : b, N(p)], [top, mix(a, b, 0.35), N([(p[0] + q[0]) / 2, 0, (p[2] + q[2]) / 2])], [q, i % 2 ? b : a, N(q)]]) { t.p.push(...v); t.n.push(...m); t.c.push(...c); } } };
-  const spruce = (a, b, w, n) => s => t => { for (let i = 0; i < n; i++) { const u = i / n; tier(t, 0.1 + 0.74 * u, 0.36 - 0.06 * u, w * (1 - 0.72 * u), 8, s + i * 1.3, mul(a, 0.8 + 0.5 * u), mul(b, 0.85 + 0.4 * u)); } };
+  const spruce = (a, b, w, n) => s => t => { t.parts.push({ h0: 0.1, h1: 1.02, w }); for (let i = 0; i < n; i++) { const u = i / n; tier(t, 0.1 + 0.74 * u, 0.36 - 0.06 * u, w * (1 - 0.72 * u), 8, s + i * 1.3, mul(a, 0.8 + 0.5 * u), mul(b, 0.85 + 0.4 * u)); } };
   return KIT = { spruce: three(spruce([0.014, 0.030, 0.020], [0.052, 0.085, 0.043], 0.33, 4)), larch: three(spruce([0.17, 0.085, 0.018], [0.56, 0.33, 0.065], 0.27, 4)),
     birch: three(s => t => { t.rod([0, -0.05, 0], [0.04, 0.55, 0], 0.03, 0.02, [0.5, 0.48, 0.44], 4); t.rod([0.04, 0.55, 0], [0.02, 0.95, 0.03], 0.02, 0.006, [0.3, 0.27, 0.24], 3); for (let i = 0; i < 5; i++) { const a = i * 1.3 + s, y = 0.4 + 0.1 * i; t.rod([0.03, y, 0], [0.03 + Math.cos(a) * 0.22, y + 0.17, Math.sin(a) * 0.22], 0.013, 0.004, [0.3, 0.27, 0.24], 3); } t.lump(0.03, 0.62, 0, 0.17, 0.26, [0.20, 0.10, 0.025], [0.42, 0.25, 0.06], s, 0, 0.5, 0, 0); }),
     stump: three(s => t => { t.rod([0, -0.1, 0], [0.01, 0.34 + 0.4 * rn(s, 1), 0], 0.05, 0.03, [0.03, 0.027, 0.025], 5); }), rock: three(s => t => { t.lump(0, 0, 0, 0.5, 0.42, [0.11, 0.11, 0.12], [0.36, 0.35, 0.34], s, 0, 0, 0, 0); t.lump(0.3, -0.05, 0.12, 0.3, 0.26, [0.10, 0.10, 0.11], [0.30, 0.295, 0.285], s + 2, 0, 0, 0, 0); }) };
@@ -67,7 +67,7 @@ function kit() {
 
 /* all that grows on a chunk, as coast3d.js's coastTrees gives it: { T, list } */
 export function* forestTrees(plan, D, o) { /* (in parts, as coastTrees) */
-  const T = new Soft(), KT = kit(), list = [], { here, wyOf, X, hAt, field: F, at } = o, pick = (k, s) => KT[k][Math.floor(s * 2.99)], STEP = 8;
+  const T = new Soft(o.sun), KT = kit(), list = [], { here, wyOf, X, hAt, field: F, at } = o, pick = (k, s) => KT[k][Math.floor(s * 2.99)], STEP = 8;
   const put = (k, x, y, hgt, wide, s, tint) => { const wy = wyOf(y), g = hAt(x, wy), a = T.size; if (g + hgt > 33.5) hgt = 33.5 - g; if (hgt < 3) return; T.stamp(pick(k, s), X(x), g - 0.4, wy, wide, s * TAU * 3, tint, hgt); list.push({ x, y: wy, r: 2.5, h: g, bush: true, a, b: T.size, k }); };
   for (let l = STEP / 2; l < 64; l += STEP, yield) for (let x = 3; x < plan.W; x += STEP) { const y = o.row0 - l, s = h2(x, y, 175), s2 = h2(y, x, 176), px = clamp(x + s * 7 - 3.5, 1, plan.W - 1), py = y + s2 * 7 - 3.5; if (!here(py)) continue;
     const w = at(F.wood, px, py), u = at(F.dU, px, py), d = at(F.dR, px, py), g = Math.hypot(at(F.nx, px, py), at(F.nz, px, py)), h = hAt(px, wyOf(py)); if (u < 7 || d < 4 || h < 1.4 || py < 60) continue;
