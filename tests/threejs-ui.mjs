@@ -33,7 +33,7 @@ async function pc() {
   const { page, loaded, setup, shot, ev } = await open('pc', { viewport: { width: 560, height: 900 } });
   const a = await ev(() => { go(60); const c = __fv3.hud.cv, s = document.getElementById('stage').getBoundingClientRect(); return { u: __fv3.B.ui(), full: c.width === Math.round(s.width * devicePixelRatio), score: ink(0, 0, 0.5, 0.06), weapon: ink(0, 0.87, 0.25, 1), msg: ink(0.2, 0.36, 0.8, 0.5) }; });
   check("the HUD is drawn at the screen's full resolution: score and medals at the top, weapon, Novas and lives at the bottom", a.full && a.score > 0.05 && a.weapon > 0.05, a);
-  check("the level's name shows as the level starts", !!a.u.msg && /1/.test(a.u.msg.a) && a.msg > 0.01, a);
+  check('no words over the action as the level starts', a.msg === 0, a);
   check('the HUD has the game\'s numbers', a.u.score === 0 && a.u.lives === 2 && a.u.bombs === 3 && a.u.wpn.name === 'SCATTER', a.u);
   await shot('start');
 
@@ -45,12 +45,12 @@ async function pc() {
 
   const w = await ev(() => { sf("app.chainBan = null; showMsg('WARNING', '', 150)"); go(1); go(20); return { band: ink(0.02, 0.38, 0.98, 0.55) }; });
   await shot('warning');
-  check('WARNING has its band', w.band > 0.03, w);
+  check('no WARNING before the boss, nor any other message of the game', w.band === 0, w);
   const b = await ev(() => { sf('app.msg = null; world.enemies.length = 0; spawnBoss()'); let n = 0; while (!__fv3.B.ui().boss && n < 900) { __fv3.step(5); n += 5; } for (let i = 0; i < 50; i++) { __fv3.step(1); __fv3.drawUI(); }
-    const full = ink(0.03, 0.045, 0.97, 0.09), px = () => { const c = __fv3.hud.cv, S = c.width / 224; return [...c.getContext('2d').getImageData(Math.round(200 * S), Math.round(28 * S), 1, 1).data]; }, at0 = px();
-    sf("(() => { const e = world.enemies.find(e => e.type === 'boss'); for (const q of e.parts) q.hp *= 0.5; })()"); for (let i = 0; i < 90; i++) { __fv3.step(1); __fv3.drawUI(); } return { boss: __fv3.B.ui().boss, full, at0, at1: px() }; });
+    const full = ink(0.03, 0.045, 0.97, 0.09), under = ink(0.03, 0.095, 0.5, 0.12), px = () => { const c = __fv3.hud.cv, S = c.width / 224; return [...c.getContext('2d').getImageData(Math.round(200 * S), Math.round(28 * S), 1, 1).data]; }, at0 = px();
+    sf("(() => { const e = world.enemies.find(e => e.type === 'boss'); for (const q of e.parts) q.hp *= 0.5; })()"); for (let i = 0; i < 90; i++) { __fv3.step(1); __fv3.drawUI(); } return { boss: __fv3.B.ui().boss, full, under, at0, at1: px() }; });
   await shot('boss');
-  check("the boss bar carries the boss's name", b.boss && b.boss.name === 'IRON LEVIATHAN' && b.full > 0.2, b);
+  check('the boss has its bar, and no name under it', b.boss && b.full > 0.2 && b.under === 0, b);
   check('it drains with the damage', b.at0[0] > 150 && b.at1[0] < 100, b);
 
   /* the pause menu, by keyboard */

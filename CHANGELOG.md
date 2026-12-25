@@ -12,6 +12,22 @@
     forward through a hall of ice, the eye going down under the vault with the ship, the avalanche filling the hall behind: boulders, slides, curtains of ice with one weak pillar, icicles that break from the roof (a ring shows where), lamps along the
     rails, daylight through holes. On the far side of the mountain the plane swings round, all the land turning about it, and sees the snow burst out of the ice.
   - Flown by a simple pilot from start to end: about 5 to 6 minutes, mostly about 5:30, with the starting weapon as with a stronger one. New tests: `tests/winter.test.mjs`, `tests/threejs-gorge.mjs`.
+- Feuervogel 3D, level 3 made anew (`demos/threejs/?level=3&land=valley`; the 2D game is unchanged): one moonlit night land from the coast to the gun, about five minutes (4:23 to 4:33 with the test's pilot).
+  - **The land** (`night.js`, `night3d.js`): fortified beach, fields, power station, river with its bridges, airfield, burnt town, wood, small works, marshalling yard, and a heath that goes on for ever under the boss. Lamplight is baked on the
+    ground and falls on what stands there; the grid can go dark. A railway up the middle leads to the gun.
+  - **The Night Hammer reaches very far:** from the first minute its shells come from beyond the horizon, down a lane that shows first. They sweep away enemies in it too, dig craters, and pay when they pass close.
+  - **Power station and searchlight belt:** a beam that holds the ship brings the flak down on it. With the turbine hall shot down the country goes dark, and its gunners fire half as often.
+  - **An ammunition train** keeps level with the ship for a while; one car of shells sets off the next. Three cars or more burnt, and the gun fires fewer shells.
+  - **The boss:** a chase along the rails, then three attacks from ninety degrees above: up through the clouds, over the top with the horizon in sight, straight down between balloons, flak and the gun's own shell, and out at the last moment.
+    The later the pull-out (down key, dragging down, or the Nova's button, which costs no Nova; two blinking chevrons show when), the more it pays: x1, x2, x3. Too late is a crash and a life; the first dive pulls out by itself. The third bomb goes down the barrel.
+  - Rules in `night-rules.js` (put into `bridge.js` when the page loads), drawn by `night-scenes.js`. New tests: `tests/threejs-night.mjs`, `tests/night.test.mjs`.
+- Feuervogel 3D runs smoother and without words over the action (owner: "there are hickups / lags", "remove the text during gameplay, we don't need to announce encounters or during the boss fight"):
+  - **No text in play:** no level title, WARNING, encounter or boss messages, and no name under the boss's bar. Points won, the chain's number, GET READY, CONTINUE, the results and GAME OVER stay.
+  - **The ground is built in smaller parts:** the game's own painting in bands of 4 rows instead of 16 and more, the 3D ground in up to 19 steps instead of 8 (`chunkSteps`, `terrainSteps` in `main.js`, `chunkSteps` in `water.js`), one a frame.
+  - **The coast and the canyon the same way:** ground mesh, plants and what stands on the shore are built in parts (`groundSteps`, `coastProps` in `canyon.js`, `coastTrees` in `coast3d.js`).
+  - **Made behind the loading screen, no longer in play:** the wood's thinning (`warmTrees`), what hides the guns (`coverGeo`), the weapons' sprites (`B.warmArt`), the craters' pictures (`chase.warm`), the wakes' shader (`wakes.warm`).
+  - **Less is sent to the graphics chip:** the overlay only when something is drawn into it (it was 0.9 MB in every frame), of particles and wakes only what is in use.
+  - **AUTO quality** starts where it ended the last time and tries a higher step less often, as each change can be seen as a hitch.
 - Feuervogel 3D, level 1 polished from start to end (owner: "this is the first level and it needs to feel extra polished"; `?land=valley`):
   - **The new coast shows when the level is begun normally.** It only did after a jump with `&at=`: the 3D page asked for the level's plan before the game had built it, so whoever flew from the start met the old bright fields under the
     Landing (`B.plan` in `bridge.js` builds it now, behind the loading screen).

@@ -105,7 +105,7 @@ Flying upstream: port, the first hills with a dry wadi, village, station, salt l
 
 1. Try level 2 on a real phone.
 2. Level 4. (Level 5 is built: `winter.js`, and its boss fight in the gorge, `gorge.js` and `gorge-rules.js`.)
-3. Level 1's mainland, then level 3 (mostly light), then level 6 (mostly buildings, the least like the others).
+3. Level 1's mainland (done), then level 3 (done: `?level=3&land=valley`, `&at=4250` for the boss; not yet tried on a real phone), then level 6 (mostly buildings, the least like the others).
 
 Each level ends with pictures before and after, a count of draws and triangles, its own test, and its climate's Daily Sorties.
 
