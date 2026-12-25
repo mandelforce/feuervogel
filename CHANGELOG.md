@@ -1,7 +1,7 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
-- **Feuervogel 3D in the menu** (build 1.2.6.114; owner: "add a menu option to start feuervogel 3D from within the 2D version"): on the title, Menu > Feuervogel 3D opens `feuervogel3D/`; offline the row says so. The 3D game's menu has **Quit to 2D game**. The 3D game reads the 2D game's settings and writes nothing to its saves, as before.
+- **Feuervogel 3D in the menu** (build 1.2.6.114; owner: "add a menu option to start feuervogel 3D from within the 2D version"): on the title, Menu > Feuervogel 3D opens `feuervogel3D/`; **Offline too:** once 3D has been opened online, the service worker keeps all its files (about 7 MB with the game's page) as one set, renewed when a new version is played; until then the row says OFFLINE. The 3D game asks the network first, so updates are never held back. The 3D game's menu has **Quit to 2D game**. The 3D game reads the 2D game's settings and writes nothing to its saves, as before.
 - Feuervogel 3D, **level 6 has a new city** (owner: "completely redesigning the city to make space for tanks in the streets, having scenes of the player flying down tank hunting in 3D in the city while keeping performance in check [...] a huge
   Flying Fortress version that needs to be taken down"; `?level=6&land=valley`, plain `?level=6` is as it was):
   - **One city from the sea to its far side** (`city.js`): the harbour with its dock road, cranes, freighters and a fuel depot where one tank takes the next with it; the Grand Avenue, 208 px wide; the cathedral square; the river between its quays with

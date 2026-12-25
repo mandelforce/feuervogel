@@ -24931,8 +24931,13 @@ function drawToasts() {
   textS('ACHIEVEMENT', x + 26, y + 5, '#f4d050', 1, 'left'); textS(a.name.toUpperCase(), x + 26, y + 15, '#ffffff', 1, 'left');
   ctx.restore();
 }
-/* Feuervogel 3D has its own page (feuervogel3D/), which is not kept for offline play: without a network the row says so and the game stays */
-document.getElementById('pm3D').addEventListener('click', e => { if (app.state !== 'title') return; if (navigator.onLine === false) { e.currentTarget.lastChild.textContent = 'OFFLINE'; return; } showPauseMenu(false); location.href = 'feuervogel3D/'; });
+/* Feuervogel 3D has its own page (feuervogel3D/), stored for offline play once it has been opened online (sw.js); without a network and not stored yet, the row says so and the game stays */
+document.getElementById('pm3D').addEventListener('click', async () => {
+  if (app.state !== 'title') return;
+  let stored = false; if (navigator.onLine === false) { try { stored = !!(await caches.match(new URL('feuervogel3D/stored', location.href).href)); } catch (e) { /* (no storage: not stored) */ } if (app.state !== 'title') return; }
+  if (navigator.onLine === false && !stored) { document.getElementById('pm3D').lastChild.textContent = 'OFFLINE'; return; }
+  showPauseMenu(false); location.href = 'feuervogel3D/';
+});
 document.getElementById('pmQuit').addEventListener('click', () => { showPauseMenu(false); app.paused = false; setPauseIcon(); stopMusic(); if (app.state === 'play' && fortressOn()) fortressEnd('withdrawn'); if (app.state === 'play' && lbEligible()) { rrSend('quit'); saveEndless(); saveHi(); app.state = 'over'; app.overT = 0; openLB('submit'); } else toTitle(); });
 setPauseIcon();
 

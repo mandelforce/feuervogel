@@ -87,7 +87,7 @@ for (const dev of ['key', 'pad']) {
 {
   const page = await fresh(), shown = () => page.isVisible('#pm3D');
   await sf(page, 'openMenu(), 0'); ok(await shown(), 'the title menu offers Feuervogel 3D');
-  await page.context().setOffline(true); await page.click('#pm3D');
+  await page.context().setOffline(true); await page.click('#pm3D'); await page.waitForTimeout(300);
   ok(/OFFLINE/.test(await page.textContent('#pm3D')) && !/feuervogel3D/.test(page.url()), 'offline: the row says so, the game stays');
   await page.context().setOffline(false);
   await sf(page, 'showPauseMenu(false), startEnigma(1, true), openMenu(), 0'); ok(!(await shown()), 'in a run the menu does not offer it');

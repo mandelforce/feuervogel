@@ -20,7 +20,7 @@ const BROWSER = {
   retro: ['Retro Run test', 'node tests/retro.mjs', true],
   vogelfrei: ['Vogelfrei demo test', 'node tests/vogelfrei.mjs', true],
   // The 3D version: its quick test on pull requests, the long one nightly. The other tests/threejs-*.mjs are run by hand on the model they cover.
-  ui3d: ['3D version, quick test', 'node tests/threejs-ui.mjs', true],
+  ui3d: ['3D version, quick test', 'node tests/threejs-ui.mjs && node tests/threejs-offline.mjs', true],
   full3d: ['3D version, full test', 'node tests/threejs-demo.mjs', false],
 };
 const GAME = Object.keys(BROWSER).filter(id => BROWSER[id][2]);
@@ -33,7 +33,8 @@ const RULES = [
   [/^tools\/fortress\.js$/, ['unit', 'copies', 'fortress']],
   [/^scripts\/embed-citygen\.mjs$/, ['copies']],
   [/^(demos\/threejs|feuervogel3D)\//, ['ui3d']],
-  [/^(sw\.js|manifest\.json|icons\/.*)$/, ['smoke']],
+  [/^sw\.js$/, ['smoke', 'ui3d']],
+  [/^(manifest\.json|icons\/.*)$/, ['smoke']],
   [/^worker\.js$|^tests\/([^/]+\.test\.mjs|(compose-fingerprint|fortress-enc-facts)\.json)$/, ['unit']],
   /* a CI test's own files */
   [/^tests\/(citygen|citysegs)\.mjs$/, ['citygen']],
@@ -43,7 +44,7 @@ const RULES = [
   [/^tests\/golden\.json$/, ['smoke', 'enigma']],
   [/^tests\/(enigma|fixed-seed)\.mjs$/, ['enigma']],
   [/^tests\/(layout|daily|fortress|jitter|retro|vogelfrei)\.mjs$/, m => [m[1]]],
-  [/^tests\/threejs-(ui|demo|clip)\.mjs$/, ['ui3d']], // most 3D work edits threejs-demo.mjs: the full test stays nightly all the same
+  [/^tests\/threejs-(ui|offline|demo|clip)\.mjs$/, ['ui3d']], // most 3D work edits threejs-demo.mjs: the full test stays nightly all the same
   [/^tests\/perf(\.js|\.mjs|-baseline\.json)$/, ['perf']],
   /* nothing CI checks: documents, settings, the Worker's own workflow, tools and tests run by hand */
   [/\.md$|^(docs|licenses|\.claude|demos\/lighting)\/|^(LICENSE|\.gitignore|og-image\.png|schema\.sql|wrangler\.toml)$/, []],

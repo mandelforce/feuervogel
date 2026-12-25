@@ -291,6 +291,11 @@ const AIM = [
   ['if (e.y >= 4 && e.y < p.y - 16) near.push({ e, x: e.x, y: e.y, low:', 'const sn = fvSeen(e, e.x, e.y); if (e.y >= 4 && sn[1] < p.y - 16) near.push({ e, x: sn[0], y: sn[1], low:'],
   ['const d = Math.hypot(e.x - cur.x, e.y - cur.y); if (d < bd) { bd = d; nb = { e, x: e.x, y: e.y }; }', 'const sn = fvSeen(e, e.x, e.y), d = Math.hypot(sn[0] - cur.x, sn[1] - cur.y); if (d < bd) { bd = d; nb = { e, x: sn[0], y: sn[1] }; }'],
 ];
+/* offline play: once the game runs, the site's service worker (sw.js) stores all it needs on the device; next time it starts without a network too */
+function keepOffline() {
+  if (!('serviceWorker' in navigator) || !location.protocol.startsWith('http')) return;
+  navigator.serviceWorker.register(new URL('../../sw.js', document.baseURI).href).then(() => navigator.serviceWorker.ready).then(r => { if (navigator.onLine !== false) r.active.postMessage({ keep3d: true }); }).catch(() => {});
+}
 async function bootGame() {
   const get = u => fetch(u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(u + ': ' + r.status); return r.text(); });
   let g, bridge, rules, rules2, cityRules;
@@ -311,6 +316,7 @@ async function bootGame() {
   await new Promise(res => { const t = setInterval(() => { const w = frame.contentWindow; if (w && w.FV3B && w.FV3B.ready) { clearInterval(t); res(); } }, 50); });
   B = frame.contentWindow.FV3B; frame.contentWindow.fvSeen = seenAt; frame.contentWindow.fvPart = levPart; frame.contentWindow.fvPose = levPose; frame.contentWindow.fvTower = towSeen; frame.contentWindow.fvGol = goliath.at; B.cityPlan = cityPlan; /* (level 6's new city) */
   if (B.warn.length) console.warn('3D demo bridge:', B.warn);
+  setTimeout(keepOffline, 4000); /* (not while the first level is being built) */
   if (SHOWROOM) return;
   hud.setArt(B.uiArt());
   startLevel(opt.level);
