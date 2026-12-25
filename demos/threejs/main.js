@@ -291,6 +291,11 @@ const AIM = [
   ['if (e.y >= 4 && e.y < p.y - 16) near.push({ e, x: e.x, y: e.y, low:', 'const sn = fvSeen(e, e.x, e.y); if (e.y >= 4 && sn[1] < p.y - 16) near.push({ e, x: sn[0], y: sn[1], low:'],
   ['const d = Math.hypot(e.x - cur.x, e.y - cur.y); if (d < bd) { bd = d; nb = { e, x: e.x, y: e.y }; }', 'const sn = fvSeen(e, e.x, e.y), d = Math.hypot(sn[0] - cur.x, sn[1] - cur.y); if (d < bd) { bd = d; nb = { e, x: sn[0], y: sn[1] }; }'],
 ];
+/* offline play: once the game runs, the site's service worker (sw.js) stores all it needs on the device; next time it starts without a network too */
+function keepOffline() {
+  if (!('serviceWorker' in navigator) || !location.protocol.startsWith('http')) return;
+  navigator.serviceWorker.register(new URL('../../sw.js', document.baseURI).href).then(() => navigator.serviceWorker.ready).then(r => { if (navigator.onLine !== false) r.active.postMessage({ keep3d: true }); }).catch(() => {});
+}
 async function bootGame() {
   const get = u => fetch(u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(u + ': ' + r.status); return r.text(); });
   let g, bridge, rules, rules2, cityRules;
@@ -311,6 +316,7 @@ async function bootGame() {
   await new Promise(res => { const t = setInterval(() => { const w = frame.contentWindow; if (w && w.FV3B && w.FV3B.ready) { clearInterval(t); res(); } }, 50); });
   B = frame.contentWindow.FV3B; frame.contentWindow.fvSeen = seenAt; frame.contentWindow.fvPart = levPart; frame.contentWindow.fvPose = levPose; frame.contentWindow.fvTower = towSeen; frame.contentWindow.fvGol = goliath.at; B.cityPlan = cityPlan; /* (level 6's new city) */
   if (B.warn.length) console.warn('3D demo bridge:', B.warn);
+  setTimeout(keepOffline, 4000); /* (not while the first level is being built) */
   if (SHOWROOM) return;
   hud.setArt(B.uiArt());
   startLevel(opt.level);
@@ -2404,7 +2410,7 @@ const menu = createMenu(stage, {
     main: { title: 'Menu', rows: () => [
       { id: 'resume', label: 'Resume', primary: true, act: () => menu.close() }, { id: 'freeze', label: 'Freeze for screenshot', act: freeze }, ...(B ? [audioRow('music', 'Music', 'musicOn'), audioRow('sound', 'Sound', 'sfxOn')] : []), null,
       { id: 'level', label: 'Level', value: String(opt.level), act: () => 'level' }, { id: 'picture', label: 'Picture', act: () => 'picture' }, { id: 'how', label: 'How to play', act: () => 'how' }, { id: 'lag', label: 'Lag recorder', value: lagRec.on ? 'REC' : '', act: () => 'lag' }, null,
-      { id: 'restart', label: 'Restart level', danger: true, act: () => { startLevel(opt.level); } }, { id: 'showroom', label: 'Quit to showroom', danger: true, act: () => { location.search = '?showroom'; } }] },
+      { id: 'restart', label: 'Restart level', danger: true, act: () => { startLevel(opt.level); } }, { id: 'showroom', label: 'Quit to showroom', danger: true, act: () => { location.search = '?showroom'; } }, { id: 'flat', label: 'Quit to 2D game', danger: true, act: () => { location.href = new URL('../../', document.baseURI).href; } }] }, /* (a Home Screen app has no back button) */
     level: { title: 'Level', rows: () => Object.keys(LEVEL_NAMES).map(n => ({ id: 'l' + n, label: n + ' ' + LEVEL_NAMES[n], primary: +n === opt.level, act: () => { startLevel(+n); } })).concat([null, { id: 'loop', label: 'Second loop', value: opt.loop ? 'ON' : 'OFF', on: !!opt.loop, act: () => { opt.loop = opt.loop ? 0 : 1; } }]) },
     picture: { title: 'Picture', rows: () => [{ id: 'ground', label: 'Ground', value: opt.tex.toUpperCase(), act: setTex }, flag('bloom', 'Bloom', 'bloom'), flag('shadows', 'Shadows', 'shadows'), flag('clouds', 'Clouds', 'clouds'), { id: 'models', label: 'Small models', value: opt.models.toUpperCase(), act: () => setModels(simple() ? 'detailed' : 'simple') }, flag('letters', 'Pickup letters', 'letters', () => { keep('letters', opt.letters ? '1' : '0'); still = 0; }), { id: 'water', label: 'Level 1 sea', value: opt.water === 'north' ? 'NORTHERN' : 'PAINTED', act: () => { opt.water = opt.water === 'north' ? 'painted' : 'north'; makeWater(lvNight); } }, flag('fps', 'FPS', 'fps', showFps), { id: 'quality', label: 'Quality', value: opt.quality.toUpperCase(), act: () => { const L = ['auto', 'high', 'medium', 'low']; opt.quality = L[(L.indexOf(opt.quality) + 1) % 4]; auto.held = false; auto.from = -1; setQuality(['auto', 'high'].includes(opt.quality) ? 0 : opt.quality === 'medium' ? 1 : 3); } }, flag('god', 'Immortal', 'god')] },
     lag: { title: 'Lag recorder', get html() { return lagRec.on ? '<p>Recording. Play on where it lags, then come back here and stop.</p>' : lagRec.text ? '<p>Copy this and send it. It holds the frame times and your browser and graphics chip, nothing else.</p><textarea id="lagText" readonly aria-label="Lag report" rows="9"></textarea>' : '<p>It times every frame while you play. Play for a minute or two where it lags, then stop: it writes a short report to send.</p>'; },

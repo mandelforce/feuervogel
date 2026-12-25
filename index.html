@@ -433,6 +433,7 @@ body[data-results="1"] #bombBtn{display:none !important}
         <div class="menu">
           <button type="button" class="primary" id="pmResume">Resume</button>
           <button type="button" id="pmFreeze">Freeze for screenshot</button>
+          <button type="button" id="pm3D">Feuervogel 3D<i></i></button>
           <button type="button" id="pmMusic" aria-label="Music: On">Music<i>ON</i></button>
           <button type="button" id="pmSound" aria-label="Sound: On">Sound<i>ON</i></button>
           <div class="sep" aria-hidden="true"></div>
@@ -7298,7 +7299,7 @@ function rsRun(o, k, fn) { const po = rsObj, pk = rsKey; rsObj = o; rsKey = k; t
 const onStream = (on, fn) => function (...a) { const was = simOn; simOn = on; try { return fn.apply(this, a); } finally { simOn = was; } };
 // fx(): run a visual-effect block on the free stream. Used where an effect only runs when lowFX is off (a speed setting that differs between devices).
 const fx = fn => onStream(false, fn)();
-const VERSION = '1.2.6.113'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
+const VERSION = '1.2.6.114'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
 const FRAME2 = document.documentElement.classList.contains('standalone') ? 0 : 12; // the 6px frame on both sides (none in the Home Screen app)
 /* W: the width of the world the game is flown in; SW: the screen's (the canvas, the HUD, the menus). They are the same 224, except in the Vogelfrei demo
    (VF, Settings > Vogelfrei demo), whose world is twice as wide: W is 448 while it runs, and the screen shows a 224 px window of it (vfCam). */
@@ -24820,6 +24821,7 @@ function showPauseMenu(v) {
   pauseMenu.classList.toggle('open', !!v);
   const inGame = app.state === 'play';
   for (const id of ['pmSep2', 'pmRestart', 'pmQuit', 'pmFreeze']) document.getElementById(id).style.display = inGame ? '' : 'none';
+  { const b = document.getElementById('pm3D'); b.style.display = app.state === 'title' ? '' : 'none'; b.lastChild.textContent = ''; } /* (another page: only from the title, never out of a run) */
   document.getElementById('pmResume').textContent = inGame ? 'Resume' : 'Close';
   setSoundLabel(); achLabel(); if (v) { const b = document.getElementById('pmResume'); if (b && b.focus) b.focus(); } }
 
@@ -24929,6 +24931,13 @@ function drawToasts() {
   textS('ACHIEVEMENT', x + 26, y + 5, '#f4d050', 1, 'left'); textS(a.name.toUpperCase(), x + 26, y + 15, '#ffffff', 1, 'left');
   ctx.restore();
 }
+/* Feuervogel 3D has its own page (feuervogel3D/), stored for offline play once it has been opened online (sw.js); without a network and not stored yet, the row says so and the game stays */
+document.getElementById('pm3D').addEventListener('click', async () => {
+  if (app.state !== 'title') return;
+  let stored = false; if (navigator.onLine === false) { try { stored = !!(await caches.match(new URL('feuervogel3D/stored', location.href).href)); } catch (e) { /* (no storage: not stored) */ } if (app.state !== 'title') return; }
+  if (navigator.onLine === false && !stored) { document.getElementById('pm3D').lastChild.textContent = 'OFFLINE'; return; }
+  showPauseMenu(false); location.href = 'feuervogel3D/';
+});
 document.getElementById('pmQuit').addEventListener('click', () => { showPauseMenu(false); app.paused = false; setPauseIcon(); stopMusic(); if (app.state === 'play' && fortressOn()) fortressEnd('withdrawn'); if (app.state === 'play' && lbEligible()) { rrSend('quit'); saveEndless(); saveHi(); app.state = 'over'; app.overT = 0; openLB('submit'); } else toTitle(); });
 setPauseIcon();
 

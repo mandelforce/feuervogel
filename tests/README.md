@@ -29,7 +29,7 @@ The workflow (`.github/workflows/smoke.yml`) runs its checks as parallel jobs, a
 | Changed | Checks on the pull request |
 |---|---|
 | Documents, settings, tests run by hand | none |
-| `demos/threejs/` | the 3D version's quick test (`threejs-ui.mjs`) |
+| `demos/threejs/`, `feuervogel3D/` | the 3D version's quick test (`threejs-ui.mjs`) and its offline test (`threejs-offline.mjs`, about 45 s, with a server of its own: stored once opened online, played with the server gone) |
 | `index.html` | unit tests, embedded copies, and the smoke, layout, Enigma Run, Fortress Run, jitter, Retro Run, Vogelfrei and quick 3D tests |
 | `tools/citygen.js`, `tools/sortie-compose.js` | the same, plus the city generator, the composer and the Daily Sortie test |
 | A CI test's own file | that test (for `threejs-demo.mjs`, the quick 3D test) |
