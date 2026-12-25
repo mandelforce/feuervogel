@@ -135,7 +135,7 @@ try {
 const ids = new WeakMap(); let idN = 0;
 const idOf = o => { if (!ids.has(o)) ids.set(o, ++idN); return ids.get(o); };
 B.ui = () => {
-  const p = player, w = p && (WPN[p.wpn] || WPN.S), sum = (e, k) => e.parts ? e.parts.reduce((n, q) => n + Math.max(0, q[k] || 0), 0) : Math.max(0, e[k] || 0);
+  const p = player, w = p && (WPN[p.wpn] || WPN.S), sum = (e, k) => e.parts ? e.parts.reduce((n, q) => n + (e.cl && q.k === 'wing' ? 0 : Math.max(0, q[k] || 0)), 0) : Math.max(0, e[k] || 0);
   const big = app.state === 'over' ? null : world.enemies.find(e => e.big && !e.dying && !e.barHide && (e.y > -20 || e.type === 'boss'));
   if (app.medalPop > 0) app.medalPop--; /* (the game counts these two down where it draws them) */
   if (app.roll && app.roll.t < 30) app.roll.t++;
@@ -288,7 +288,7 @@ B.drawAtlas = A => {
       out.push({ id: e.__fv, type: e.type, cover: e.type === 'camo' ? { k: e.cv, warn: !!e.warn } : null, rpg: !!e.rpg, x: e.x, y: e.y, wy: e.wy !== undefined && Math.abs(e.y - e.wy - Math.floor(world.scroll)) < 0.01 ? e.wy : e.y - world.scroll /* (the game keeps what stands on the ground on whole pixels of the screen; drawn there it would hop against the ground, which glides) */, sx, sy, s, boss, ground: !!e.ground, surface: !!e.surface, air: boss ? !!e.air && e.phase !== 'parked' && e.phase !== 'spool' : !e.ground && !e.surface, dying: !!e.dying, hw: e.hw, hh: e.hh, hd, onCv: e.type === 'cgun' ? 'gun' : e.type === 'cparked' || e.type === 'cfighter' ? 'deck' : null, cvAir: e.type === 'cfighter' ? e.air || 0 : 0, rise: e.rise || 0, dam: !!e.dam, ga: e.ga || 0, cd: e.cd || 0, hit: e.hit || 0, plane: planeOf(e), h: headOf(e), bank: e.bank || 0, k: e.k || 1, crash: e.crash ? (e.ct || 0) : -1, tank: tankOf(e), hunt: e.hunt ? e.hunt.aim : -1, car: carOf(e), up: !!e.up, ang: e.ang || 0, hdT: e.hd || 0, ta: e.ta === undefined ? e.hd || 0 : e.ta, moving: !!e.moving, turDead: !!e.turDead, rv: RVS.has(e.type) ? e.type : null, kind: boss ? e.kind : null, fort: boss && e.kind === 'fortress' ? fortOf(e) : null, rail: boss && e.kind === 'railgun' ? railOf(e) : null, cas: boss && e.kind === 'castle' ? castleOf(e) : null, wolf: boss && e.kind === 'train' ? wolfOf(e) : null, sky: boss && e.kind === 'skyfort' ? skyOf(e) : null, esc: e.escape || 0, raven: RAVENS.has(e.type) ? ravenOf(e) : null, wing: e.type === 'wing' ? wingOf(e) : null, small: SMALLS.has(e.type) ? { h: e.type === 'pod' || e.type === 'flare' ? PI / 2 : e.h, ft: e.ft || 0 } : null, yard: e.type === 'cgate' ? 'gate'  : e.type === 'bldg' && HOUSES.has(e.bk) ? e.works || e.bk : null, lit: e.type === 'flare' && !e.dead && e.r > 1 ? [e.r, e.caught > 0] : null, bp: model ? e.parts.filter(p => e.kind !== 'ship' || p.k === 'main' || p.k === 'aa').map(p => ({ k: p.mortar ? 'mortar' : p.k, x: p.box !== undefined ? p.box : p.bx === undefined ? p.ox : p.bx, y: p.boy !== undefined ? p.boy : p.by === undefined ? p.oy : p.by, a: p.ang || 0, dead: !!p.dead, hit: p.hit > 0, off: !!p.off })) : null, core: boss && e.kind === 'ship' ? coreOf(e) : null, side: boss && e.lv ? { sd: e.lv.sd, out: e.lv.out, rec: e.lv.rec, roll: e.lv.roll } : null, K: boss && e.lv ? e.lv.K : 1, men: boss && e.kind === 'ship' && e.crew ? e.crew.map(c => [c.ox, c.oy]) : null, boat: BOATS.has(e.type) ? e.type : null, bh: (e.rv || e.sail) && e.hd !== undefined ? e.hd : PI / 2, dv: e.dive ? { a: e.dive.a, p: e.dive.p, r: e.dive.r, g: e.dive.g } : null, z: planeOf(e) || e.type === 'wing' ? heightOf(e) : 0, evade: e.liftV || 0, tb: e.tb || 0, st: e.st || '', stT: e.stT || 0, mother: !!e.mother, def: defOf(e), gas: e.gas ? e.gas.slice() : null, rc: e.rc ? (Array.isArray(e.rc) ? e.rc.slice() : e.rc) : 0, rot: e.rot || 0, ba: e.ba === undefined ? PI / 2 : e.ba, off: !!(e.off && e.off > 60), empty: !!e.empty, rocket: !!e.rocket });
     }
   } finally { ctx = keep; W = keepW; }
-  return out;
+  const pro = proOut(); if (pro) out.push(pro); return out;
 };
 
 /* the overlay: the part of renderMain that draws the shots, the beams and arcs, the enemy bullets and the pickups, cut from the game's own source
@@ -408,6 +408,9 @@ B.moth = () => ({ id: -1, x: W / 2, wy: 0, hit: 0, esc: 0, raven: { moth: true, 
 B.loops = () => run.loops | 0;
 B.raven = () => { const e = B.moth(); e.raven.moth = false; e.raven.mouth = 0; return e; };
 for (const k of ['spawnProtoDuel', 'spawnProtoFly']) { const real = eval(k), f = function () { const had = new Set(world.enemies), r = real.apply(this, arguments); for (const e of world.enemies) if (!had.has(e) && RAVENS.has(e.type)) e.x = AX(e.x); return r; }; if (k === 'spawnProtoDuel') spawnProtoDuel = f; else spawnProtoFly = f; } /* (into the middle of the wide world) */
+/* on the new land the Prototype has fallen with the tower of level 4 (PRO): no flyby before level 5's boss, no duel in level 6, and no fight over the castle's yard in the second loop (a mid-level duel of the Daily Sortie stays) */
+{ const fly = spawnProtoFly, duel = spawnProtoDuel, yard = castleAerial, gone = () => !!(B.land3 && run && !run.loops && !(run.sortie && run.sortie.daily)); /* (the second loop's level 4 is another, without the climb, and a Daily Sortie is a single level: the Prototype still flies there) */
+  spawnProtoFly = function () { if (!gone()) fly.apply(this, arguments); }; spawnProtoDuel = function (done, mid) { if (!gone() || mid) return duel.apply(this, arguments); if (done) done(); }; castleAerial = function (e) { if (towOn()) e.aerialT0 = gf; else yard.apply(this, arguments); }; }
 B.snowy = () => !!(run.sortie && run.sortie.climate === 'winter');
 B.wolf = () => { const e = { x: W / 2, y: H / 2, parts: [] }, e0 = { x: W / 2, y: H / 2, maxhp: 1, parts: BOSS.train.parts.map(p => Object.assign({ maxhp: p.hp }, p)) }; e.parts = e0.parts; yardInit(e); e.trains.forEach((t, i) => { t.on = true; t.x = W / 2 + (i ? 22 : -22); t.y = H / 2 + 73; });
   return { id: -1, kind: 'train', x: e.x, wy: 0, hd: 0, wolf: wolfOf(e), bp: e.parts.map(p => ({ k: p.mortar ? 'mortar' : p.k, x: 0, y: 0, a: PI / 2, dead: false, hit: false, off: false })) }; };
@@ -1401,14 +1404,14 @@ B.FIRE = FIRE; B.DAM = DAM; B.fireAt = fireAtX; B.fireGap = inGap; B.woods = () 
      guns     the Gun Gallery: twelve casemates in a ring, five of them in sight at a time. Two thirds gone, the magazine takes the rest
      hangar   the Hangar Deck: four doors, which open to launch fighters and can be hurt only then; between them AA guns
      wheel    the Furnace: two wheels turn round the tower, their arms sweep curtains of fire past the plane, one high, one low, in turn; six vents feed them
-     raven    on the top an iron raven, the size of the crown. It beats its wings and throws its feathers; its four wing guns gone, it tears itself loose and dives at the player with its heart open
+     raven    the crown: an iron raven of its size, whose four wing guns fire and which throws its feathers, and round it the Raven Prototype in its last fight (PRO)
    Between the decks masonry falls down the wall. e.cl keeps it all; every part has its place on the tower (th: its angle, h: its height, r: how far from the axis), and towPut puts it where it is seen (window.fvTower, main.js) */
-const TOW = { u: 1290, ward: 900, far: 420, axis: 140, start: -70, tip: 150, up: 430, row: 350, look: 130, climb: 2.1, dead: 24, spin: 0.026, limit: 1900, pause: 70,
-  decks: [{ k: 'guns', h: 1130, name: 'THE GUN GALLERY', sub: 'FLY ROUND IT' }, { k: 'hangar', h: 1730, name: 'THE HANGAR DECK', sub: 'HIT THE OPEN DOORS' }, { k: 'wheel', h: 2330, name: 'THE FURNACE', sub: 'PASS OVER AND UNDER THE FIRE' }, { k: 'raven', h: 2960, name: 'THE IRON RAVEN', sub: 'SILENCE ITS WINGS' }],
-  hp: { cas: 24, door: 38, taa: 14, vent: 22, wing: 34, core: 165 }, pay: { cas: 800, door: 3000, taa: 800, vent: 1500, wing: 3000 }, magazine: 8, ripple: 5, volley: 118,
+const PRO_BOX = [33, 19], TOW = { u: 1290, ward: 900, far: 420, axis: 140, start: -70, tip: 150, up: 430, row: 350, look: 130, climb: 2.1, dead: 24, spin: 0.026, limit: 1900, pause: 70,
+  decks: [{ k: 'guns', h: 1130, name: 'THE GUN GALLERY', sub: 'FLY ROUND IT' }, { k: 'hangar', h: 1730, name: 'THE HANGAR DECK', sub: 'HIT THE OPEN DOORS' }, { k: 'wheel', h: 2330, name: 'THE FURNACE', sub: 'PASS OVER AND UNDER THE FIRE' }, { k: 'raven', h: 2960, name: 'THE CROWN', sub: '' }],
+  hp: { cas: 20, door: 34, taa: 14, vent: 18, wing: 30, core: 480 }, pay: { cas: 800, door: 3000, taa: 800, vent: 1500, wing: 3000 }, magazine: 6, ripple: 5, volley: 118,
   door: { shut: 40, open: 26, stay: 240, launch: [36, 84, 132] }, arms: 4, turn: 0.0105, fire: { hi: [34, 214], lo: [236, 440], w: 9 }, bay: 6 };
 { const T = Math.PI * 2; TOW.plan = [...Array.from({ length: 12 }, (_, i) => ({ k: 'cas', d: 0, i, th: i * T / 12, h: 1130, r: 134, w: 10, H: 9 })), ...Array.from({ length: 4 }, (_, i) => ({ k: 'door', d: 1, i, th: i * T / 4, h: 1722, r: 128, w: 24, H: 17 })), ...Array.from({ length: 4 }, (_, i) => ({ k: 'taa', d: 1, i, th: (i + 0.5) * T / 4, h: 1752, r: 130, w: 9, H: 9 })),
-  ...Array.from({ length: 6 }, (_, i) => ({ k: 'vent', d: 2, i, th: i * T / 6, h: 2330, r: 122, w: 14, H: 11 })), ...[[-88, 6], [-46, 24], [46, 24], [88, 6]].map(([x, y], i) => ({ k: 'wing', d: 3, i, x, y, h: 2960, r: 60, w: 13, H: 13 })), { k: 'core', d: 3, i: 0, x: 0, y: -14, h: 2960, r: 60, w: 17, H: 19 }]; }
+  ...Array.from({ length: 6 }, (_, i) => ({ k: 'vent', d: 2, i, th: i * T / 6, h: 2330, r: 122, w: 14, H: 11 })), ...[[-88, 6], [-46, 24], [46, 24], [88, 6]].map(([x, y], i) => ({ k: 'wing', d: 3, i, x, y, h: 2960, r: 60, w: 13, H: 13 })), { k: 'core', d: 3, i: 0, x: 0, y: 0, h: 2960, r: 60, w: PRO_BOX[0], H: PRO_BOX[1] }]; }
 const towOn = () => !!(run && run.sortie && run.sortie.forest3), towOf = () => world.enemies.find(q => q.type === 'boss' && q.kind === 'castle' && q.cl && !q.dead) || null;
 const towY = (L, h) => L.wy0 - h + world.scroll; /* (the row of the screen at the height h of the tower, on the plane the ship flies in) */
 function towSeen(x, dep, y) { return window.fvTower ? window.fvTower(x, dep, y) : [x, y, 1]; }
@@ -1416,14 +1419,15 @@ function towSeen(x, dep, y) { return window.fvTower ? window.fvTower(x, dep, y) 
 function towPut(e) {
   const L = e.cl, D = TOW.decks[L.n], on = L.st === 'deck';
   for (const p of e.parts) {
-    let x, dep, y, c = 1; if (p.d === 3) { const R = L.raven, k = R.near; dep = (TOW.axis - p.r) * (1 - k) + 6 * k; x = W / 2 + R.x + p.x0 * R.s; y = (R.free ? R.y : towY(L, p.h)) + p.y0 * R.s; }
+    let x, dep, y, c = 1; if (p.k === 'core') { const P = e.pr; dep = P.dep; x = W / 2 + P.x; y = P.y; } else if (p.d === 3) { const R = L.raven; dep = TOW.axis - p.r; x = W / 2 + R.x + p.x0; y = (R.free ? R.y : towY(L, p.h)) + p.y0; }
     else { const a = p.th + (p.k === 'vent' ? L.counter : 0) - L.phi; c = Math.cos(a); x = W / 2 + Math.sin(a) * p.r; dep = TOW.axis - c * p.r; y = towY(L, p.h); }
     const [sx, sy, k] = towSeen(x, dep, y); p.ox = sx - e.x; p.oy = sy - e.y; p.face = c; p.hw = p.w * k * Math.max(0.45, c); p.hh = p.H * k; p.cd = 1e9; p.ang = PI / 2;
-    p.off = !on || p.d !== L.n || c < 0.3 || (p.k === 'door' && !(p.open > 0.6) && !p.dead) || (p.k === 'core' && !L.raven.free);
+    p.off = p.k === 'core' ? !(e.pr.st === 'pass' && !e.pr.off || e.pr.st === 'top') || dep > PRO.reach || y < -10 : !on || p.d !== L.n || c < 0.3 || (p.k === 'door' && !(p.open > 0.6) && !p.dead);
   }
 }
 function towStart(e) {
-  const m = hpm(), L = e.cl = { st: 'tip', t: 0, n: -1, phi: 0, pv: 0, wy0: TOW.row - world.scroll + 36 + TOW.up, sc0: world.scroll, spin: 0, counter: 0, rocks: [], arms: [], warn: null, raven: { x: 0, y: 0, s: 1, near: 0, free: false, dive: null, beat: 0 }, on: 0, won: [], jolt: 0, id: 0 };
+  e.pr.st = 'away';
+  const m = hpm(), L = e.cl = { st: 'tip', t: 0, n: -1, phi: 0, pv: 0, wy0: TOW.row - world.scroll + 36 + TOW.up, sc0: world.scroll, spin: 0, counter: 0, rocks: [], arms: [], warn: null, raven: { x: 0, y: 0, free: false }, on: 0, won: [], jolt: 0, id: 0 };
   for (const o of world.enemies) if (o !== e) o.dead = true; world.ebul.length = 0; e.hatches = []; e.squads = []; e.halt = true; e.stage1 = true; e.wheel = null; e.x = W / 2; e.y = 150; e.hw = e.hh = 30; e.far = 1e9;
   e.parts = TOW.plan.map(q => { const hp = TOW.hp[q.k] * m; return { k: q.k, d: q.d, i: q.i, th: q.th, h: q.h, r: q.r, w: q.w, H: q.H, x0: q.x, y0: q.y, ox: 0, oy: 0, hw: q.w, hh: q.H, hp, maxhp: hp, ang: PI / 2, cd: 1e9, hit: 0, dead: false, off: true, open: 0, dt: q.i * 40 }; });
   world.scrollTarget = 0; sfx('horn'); haptic('warn'); showMsg('PULL UP', 'THE TOWER OF RAVENHOLD', 130); towPut(e);
@@ -1432,13 +1436,13 @@ const towLeft = (e, k) => e.parts.filter(p => p.k === k && !p.dead).length;
 /* one deck is done with: beaten (ok), or its time is up */
 function towNext(e, ok) {
   const L = e.cl; if (L.n >= 0) { L.won[L.n] = ok ? gf : -1; if (ok) { addScore(5000 * (L.n + 1)); checkExtend(); showMsg('DECK DESTROYED', '+' + 5000 * (L.n + 1), 100); feel.shake = Math.max(feel.shake, 14); sfx('bigboom'); haptic('big'); L.jolt = 1; world.enemies.push(E('pod', { x: W / 2 + rnd(-40, 40), y: -16, bossPod: true })); for (let i = 0; i < 10; i++) world.later.push({ at: gf + i * 7, fn: () => { if (e.cl && !e.dead) boom(W / 2 + rnd(-62, 62), towY(L, TOW.decks[L.n < 1 ? 0 : L.n - 1].h) + rnd(-16, 16), 26, 'g'); } }); } else showMsg('CLIMB ON', '', 80); }
-  L.n++; L.st = 'climb'; L.t = 0; L.arms = [];
+  L.n++; L.st = 'climb'; L.t = 0; L.arms = []; if (L.n === 1 || L.n === 2) proPass(e, L.n);
 }
 /* the player flies round the tower by steering out to a side */
 function towOrbit(L) { const p = player, dx = p && !p.dead ? p.x - W / 2 : 0, a = Math.max(0, Math.abs(dx) - TOW.dead) / (LEV.half - TOW.dead), want = Math.sign(dx) * a * TOW.spin; L.pv += (want - L.pv) * 0.09; L.phi += L.pv; }
 /* masonry breaks out of the wall and falls down it: a shadow of dust first, then the block. Shots break it */
 function towRocks(e) {
-  const L = e.cl, p = player; if (L.st === 'climb' && L.t > 50 && towY(L, TOW.decks[L.n].h) < 0 && L.t % 34 === 0) { const near = L.rocks.length % 2 === 0 && p ? clamp(p.x + rnd(-14, 14), W / 2 - 84, W / 2 + 84) : W / 2 + rnd(-84, 84); L.rocks.push({ id: ++L.id, x: near, y: -20, vy: 0, t: 0, r: rnd(8, 13), hp: 5, vx: rnd(-0.15, 0.15), a: rnd(0, 6) }); }
+  const L = e.cl, p = player; if (L.st === 'climb' && e.pr.st !== 'pass' && L.t > 50 && towY(L, TOW.decks[L.n].h) < 0 && L.t % 34 === 0) { const near = L.rocks.length % 2 === 0 && p ? clamp(p.x + rnd(-14, 14), W / 2 - 84, W / 2 + 84) : W / 2 + rnd(-84, 84); L.rocks.push({ id: ++L.id, x: near, y: -20, vy: 0, t: 0, r: rnd(8, 13), hp: 5, vx: rnd(-0.15, 0.15), a: rnd(0, 6) }); }
   for (const o of L.rocks) { o.t++; if (o.t < 42) continue; if (o.t === 42) sfx('clunk'); o.vy = Math.min(4.6, o.vy + 0.09); o.y += o.vy; o.x += o.vx; o.a += 0.05;
     for (const s of world.shots) if (!s.dead && Math.abs(s.x - o.x) < o.r + 2 && Math.abs(s.y - o.y) < o.r + 4) { o.hp -= s.dmg || 1; s.y = -99; if (o.hp <= 0) break; }
     if (o.hp <= 0) { o.gone = true; boom(o.x, o.y, 12, 'a'); addScore(200); label(o.x, o.y, '200'); } else if (p && !p.dead && Math.hypot(p.x - o.x, p.y - o.y) < o.r + 1) { hitShip('masonry'); o.gone = true; boom(o.x, o.y, 12, 'a'); } }
@@ -1447,6 +1451,55 @@ function towRocks(e) {
 const towAt = (e, p) => [e.x + p.ox, e.y + p.oy], towGun = (e, p, a, v, kind) => { const [x, y] = towAt(e, p); eshot(x, y + 6, a, v, kind || 'B'); flash(x, y + 6, 4); p.kick = gf; };
 /* the magazine: gun after gun goes up */
 function towChain(e, k, every) { const L = e.cl; if (!L.chain) { L.chain = 1; showMsg('MAGAZINE HIT', '', 90); sfx('bigboom'); } if (++L.chain % every) return; const q = e.parts.find(p => p.k === k && !p.dead); if (!q) return; B.inChain = true; try { damagePart(e, q, 1e6); } finally { B.inChain = false; } }
+/* ================= the Raven Prototype on the tower (the 3D version's: it dies here, so it is seen in no later level). It stands behind the third wall, takes off when the inner ward has fallen and flees up the tower. In the
+   climb it comes back twice: round the wall from behind, and from above; it shoots stones out of the masonry and vanishes behind the tower again. At the crown it fights to the end round the iron raven, and shot down it
+   flies into it. It is the boss's core: the hits, the bar and the Nova are the game's own. e.pr: q: its angle round the tower (0: before the player, PI: behind it), x from the middle, y its row, dep how deep below the plane */
+const PRO = { u: 1012, go: -230, spool: 80, lift: 230, side: 158, reach: 34, len: 520, leave: 415, floor: [1, 0.86, 0.72], pay: 4000, ph: [0.5, 0.24], front: [330, 280, 330], crash: 66 };
+const proNew = e => { e.pr = { st: 'pad', t: 0, q: PI, x: 0, y: 110, dep: 280, dive: null, s: 1, ph: 0, flare: 0, roll: 0 }; }, sm = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const proCore = e => e.parts.find(p => p.k === 'core'), proRound = P => { P.x = Math.sin(P.q) * PRO.side; P.dep = TOW.axis * (1 - Math.cos(P.q)); };
+function proPad(e) { const P = e.pr; if (P.st === 'pad' && e.breach && e.gateWy - PRO.u + world.scroll > PRO.go) { P.st = 'go'; P.t = 0; sfx('spool'); haptic('warn'); } if (P.st !== 'go') return; if (++P.t === PRO.spool) { boostOutSfx(); feel.shake = Math.max(feel.shake, 8); } if (P.t > PRO.spool + PRO.lift) P.st = 'away'; }
+const proTop = e => { const P = e.pr; Object.assign(P, { st: 'top', t: 0, mode: 'in', s: player && player.x > W / 2 ? -1 : 1, n: 0, dive: null }); e.open = true; };
+function proPass(e, n) { const P = e.pr; Object.assign(P, { st: 'pass', n, t: 0, s: n % 2 ? 1 : -1, q: PI, dive: null, off: false }); e.open = true; sfx('horn'); }
+/* stones shot out of the wall, one of three places left free */
+function proStones(e) { const L = e.cl, free = Math.floor(rnd(0, 3)); for (let i = 0; i < 3; i++) if (i !== free) L.rocks.push({ id: ++L.id, x: W / 2 + (i - 1) * 56 + rnd(-8, 8), y: -20, vy: 0, t: i * 5, r: rnd(9, 13), hp: 5, vx: 0, a: rnd(0, 6) }); sfx('cannon'); feel.shake = Math.max(feel.shake, 5); }
+/* its guns: bursts of three from the wings at the player, a fan from the beak; at last a turning pair of streams */
+function proFire(e, k) {
+  const P = e.pr, x = W / 2 + P.x, y = P.y, sp = bspeed(); if (!hasT() || P.dep > PRO.reach) return; const every = Math.round([54, 48, 78][P.ph] * fireSlow());
+  if (k % every === 10) for (const s of [-1, 1]) { const a = aim(x + s * 30, y + 10); for (let i = 0; i < 3; i++) world.later.push({ at: gf + i * 5, fn: () => { if (!e.dead && !e.dying && P.dep < PRO.reach) eshot(W / 2 + P.x + s * 30, P.y + 10, a, sp * 1.05, 'B'); } }); sfx('gun'); }
+  P.mouth = k % 190 > 80 && k % 190 < 122 ? 1 : 0; if (k % 190 === 110) { const n = 5 + P.ph; for (let i = 0; i < n; i++) eshot(x, y + 24, PI / 2 + (i - (n - 1) / 2) * 0.2, sp * 0.75, 'B'); flash(x, y + 24, 6); sfx('cannon'); }
+  if (P.ph === 2 && k % 14 === 0) { e.spin = (e.spin || 0) + 0.41; for (const s of [0, PI]) eshot(x, y, e.spin + s, sp * 0.7, 'B'); }
+}
+/* straight down the wall at the player: arrows first; then it is below and out of sight. True when done */
+function proDive(e) {
+  const P = e.pr, V = P.dive, p = player, d = ++V.t; if (d === 1) { sfx('horn'); haptic('warn'); } e.cl.warn = d < 62 ? { x: W / 2 + V.x, t: d } : null; P.q = 0; P.dep = 0; P.flare = d > 30 ? 1 : 0;
+  if (d < 62) { P.x += (V.x - P.x) * 0.09; P.y += ((V.top ? -90 : 66) - P.y) * (V.top ? 1 : 0.06); return false; } if (d === 63) sfx('flyin'); V.v = Math.min(9, (V.v || 0) + 0.3); P.y += V.v; if (p && !p.dead && Math.abs(p.x - W / 2 - P.x) < 34 && Math.abs(p.y - P.y) < 20) hitShip('prototype'); if (P.y < H + 90) return false; P.flare = 0; return true;
+}
+const proAim = () => clamp(player && !player.dead ? player.x - W / 2 : 0, -70, 70);
+function proTick(e) {
+  const L = e.cl, P = e.pr, core = proCore(e), f = core.hp / core.maxhp; P.t++; P.mouth = 0;
+  if (P.st === 'pass') { const second = P.n === 2; if (P.dive) { if (proDive(e)) { P.dive = null; P.q = PI; P.t = 150; } return; } if (second && P.t === 1) { P.dive = { t: 0, x: proAim(), top: true }; P.x = P.dive.x; P.y = -90; return; }
+    const a = second ? 185 : 0; if (f <= PRO.floor[P.n] && !P.off) { P.off = true; P.t = Math.max(P.t, PRO.leave); addScore(PRO.pay); checkExtend(); label(W / 2 + P.x, P.y, '+' + PRO.pay); boom(W / 2 + P.x, P.y, 22, 'a'); sfx('bigboom'); feel.shake = Math.max(feel.shake, 7); }
+    if (P.t < a) { P.q = PI; proRound(P); return; } if (P.t < a + 110) { P.q = P.s * PI * (1 - sm(a, a + 110, P.t)); P.y = 150 - 40 * sm(a, a + 110, P.t); } else if (P.t < PRO.leave) { const k = P.t - a - 110; P.q = 0.5 * Math.sin(k * 0.021); P.y = 110 + 14 * Math.sin(k * 0.03); proFire(e, k); if (k === 70 || k === 200) proStones(e); }
+    else { if (P.q0 === undefined) P.q0 = P.q; P.q = P.q0 + (-P.s * PI - P.q0) * sm(PRO.leave, PRO.len - 10, P.t); P.y -= 0.5; } proRound(P); if (P.t >= PRO.len) { P.st = 'away'; P.q0 = undefined; } return; }
+  if (P.st !== 'top') return;
+  const ph = f > PRO.ph[0] ? 0 : f > PRO.ph[1] ? 1 : 2; if (ph > P.ph) { P.ph = ph; boom(W / 2 + P.x, P.y, 24, 'a'); sfx('bigboom'); feel.shake = Math.max(feel.shake, 8); cancelBullets(W / 2 + P.x, P.y, 120); }
+  const go = (m, o) => { P.mode = m; P.t = 0; P.q0 = P.q; Object.assign(P, o); };
+  if (P.mode === 'dive') { if (proDive(e)) { P.q = PI; P.dive = null; go('wait'); } return; }
+  if (P.mode === 'wait') { P.q = PI; if (P.t > 30) go('in', { s: Math.random() < 0.5 ? 1 : -1 }); }
+  else if (P.mode === 'in') { P.q = P.s * PI * (1 - sm(0, 105, P.t)); P.y = 140 - 40 * sm(0, 105, P.t); if (P.t >= 105) go('front'); }
+  else if (P.mode === 'front') { const k = P.t; P.q = 0.56 * Math.sin(k * (0.019 + 0.004 * P.ph)); P.y = 100 + 15 * Math.sin(k * 0.027); proFire(e, k); if (P.ph === 1 && k === 150) proStones(e); if (k >= PRO.front[P.ph]) { P.n++; if (P.ph && P.n % 2) go('dive', { dive: { t: 0, x: proAim() } }); else go('out'); } }
+  else { P.q = P.q0 + (-P.s * PI - P.q0) * sm(0, 100, P.t); if (P.t >= 100) go('wait'); }
+  proRound(P);
+}
+/* shot down: it spins into the iron raven; both and the tower fall */
+function proFall(e) { const L = e.cl, P = e.pr, R = L.raven; if (P.st !== 'die') { Object.assign(P, { st: 'die', t: 0, x0: P.x, y0: P.y, d0: P.dep, flare: 0, dive: null }); sfx('spool'); } const t = ++P.t, k = clamp(t / PRO.crash, 0, 1), y = towY(L, TOW.decks[3].h), k2 = k * k; if (t < PRO.crash) { P.x = P.x0 * (1 - k2) + 16 * Math.sin(t * 0.2) * (1 - k); P.y = P.y0 + (y - 6 - P.y0) * k2; P.dep = P.d0 + (74 - P.d0) * k2; P.roll = k2 * 2.4; if (t % 9 === 0) boom(W / 2 + P.x + rnd(-24, 24), P.y + rnd(-12, 12), 14, 'a'); return false; }
+  if (t === PRO.crash) { R.free = true; R.y = y; feel.shake = 20; sfx('bigboom'); sfx('gboom'); haptic('boss'); L.broken = gf; for (let i = 0; i < 9; i++) world.later.push({ at: gf + i * 5, fn: () => boom(W / 2 + rnd(-60, 60), y + rnd(-34, 34), 30, 'a') }); for (const p of e.parts) if (p.k === 'wing') p.dead = true; } return true; }
+/* (what main.js draws: ravenFrame) */
+function proOut() {
+  const e = towOn() && world.enemies.find(q => q.type === 'boss' && q.kind === 'castle' && !q.dead && q.pr), P = e && e.pr; if (!P || P.st === 'away') return null; const core = e.cl && proCore(e), sc = world.scroll, m = { moth: false, at: 'duel', t: 999, ph: P.ph, flare: P.flare, blink: false, weak: P.ph === 2, hp: core ? Math.max(0, core.hp / core.maxhp) : 1, flee: false, die: -1, dust: 0, mouth: P.mouth || 0 }, o = { id: -7, type: 'protoTow', x: W / 2 + P.x, hit: core ? core.hit : 0, esc: 0, raven: m };
+  if (P.st === 'pad' || P.st === 'go') { const k = clamp((P.t - PRO.spool) / PRO.lift, 0, 1); if (e.gateWy - PRO.u + sc < -900 || e.cl) return null; o.wy = e.gateWy - PRO.u - 74 * sm(0.05, 0.5, k); o.pad = e.gateWy - PRO.u; o.id = -8; o.x = W / 2; o.esc = P.st === 'go' ? 10 + P.t : 0; m.at = 'pad'; m.tow = { lift: 34 * sm(0, 0.3, k) + 1100 * Math.pow(Math.max(0, k - 0.22), 1.9), pitch: -1.45 * sm(0.12, 0.5, k), roll: 0, yaw: PI }; return o; }
+  if (!e.cl) return null; if (P.st === 'die' && P.t > PRO.crash + 110) return null; o.wy = P.y - sc; m.tow = { dep: P.dep, pitch: P.dive && P.dive.t > 62 ? 0.25 : 0, roll: -P.q - P.roll, yaw: P.st === 'die' ? P.roll * 0.5 : 0 }; if (P.st === 'die') m.weak = true; return o;
+}
 const weak = (e, k) => !!(e.fw && e.fw.works[k].dead);
 const DECK = {
   guns(e, L, t) {
@@ -1468,22 +1521,12 @@ const DECK = {
     for (const o of L.arms) { if (o.x === null || Math.abs(o.x - W / 2) > 124) { o.was = null; continue; } if (o.hot >= 1 && p && !p.dead && Math.abs(p.x - o.x) < TOW.fire.w && p.y > o.y0 - 2 && p.y < o.y1 + 2) hitShip('furnace'); }
     for (const v of e.parts) if (v.k === 'vent' && !v.dead && !v.off && hasT() && (t + v.i * 31) % 150 === 60) { const [x, y] = towAt(e, v); for (let k = -1; k <= 1; k++) towGun(e, v, aim(x, y) + k * 0.34, bspeed() * 0.62); sfx('cannon'); } return false;
   },
+  /* the crown: the iron raven's wing guns and feathers, and the Prototype that circles it */
   raven(e, L, t) {
-    const R = L.raven, wings = e.parts.filter(p => p.k === 'wing' && !p.dead), core = e.parts.find(p => p.k === 'core'), p = player, sp = bspeed(); if (core.dead) return false;
-    if (t === 1) { sfx('toll'); haptic('boss'); } R.beat = (R.beat || 0) + 1;
-    if (!R.free) { if (!wings.length) { R.free = true; R.t = 0; R.y = towY(L, TOW.decks[3].h); showMsg('IT TEARS ITSELF LOOSE', 'STRIKE ITS HEART', 130); sfx('horn'); sfx('bigboom'); feel.shake = Math.max(feel.shake, 16); cancelBullets(W / 2, 130, 400); L.broken = gf; e.open = true; return false; }
-      R.x = 10 * Math.sin(t * 0.017); if (!hasT()) return false; const c = t % 420;
-      if (c === 60 || c === 84 || c === 108) { for (const w of wings) { const [x, y] = towAt(e, w); towGun(e, w, aim(x, y), sp); } sfx('cannon'); } /* its wing guns */
-      if (c === 170) { R.fan = gf; sfx('charge'); } if (c >= 200 && c < 260 && c % 10 === 0) { const k = (c - 200) / 10; for (const s of [-1, 1]) eshot(W / 2 + R.x + s * (76 - k * 9), 118 + k * 3, PI / 2 + s * (0.42 - k * 0.13), sp * 0.85, 'B'); sfx('gun'); } /* feathers, from the tips inwards */
-      if (c === 330) { R.cry = gf; sfx('horn'); } if (c === 356) { ring(W / 2 + R.x, 176, 18, sp * 0.62, t * 0.05, 'B'); feel.shake = Math.max(feel.shake, 5); } return false; }
-    /* free: it comes up to the plane, circles before it, and dives */
-    const k = ++R.t; R.near = clamp(k / 110, 0, 1); R.near = R.near * R.near * (3 - 2 * R.near); L.counter = 0; const V = R.dive;
-    if (!V) { const y = 128 + 14 * Math.sin(k * 0.03); R.y += (y - R.y) * 0.04; R.x += (58 * Math.sin(k * 0.016) - R.x) * 0.05; R.lean = Math.cos(k * 0.016) * 0.3; if (k < 130 || !hasT()) return false; const c = (k - 130) % 400;
-      if (c < 210 && c % 13 === 0) { e.spin += 0.41; const [x, y2] = towAt(e, core); for (const s of [0, PI]) eshot(x, y2, e.spin + s, sp * 0.72, 'B'); if (c % 39 === 0) sfx('gun'); } if (c === 230) ring(W / 2 + R.x, R.y, 16, sp * 0.6, k * 0.03, 'B');
-      if (c === 290 && p && !p.dead) R.dive = { t: 0, x: clamp(p.x, W / 2 - 70, W / 2 + 70) - W / 2, y0: R.y }; return false; }
-    const d = ++V.t; if (d === 1) { sfx('horn'); haptic('warn'); } L.warn = d < 62 ? { x: W / 2 + V.x, t: d } : null; if (d < 62) { R.x += (V.x - R.x) * 0.08; R.y += (70 - R.y) * 0.05; R.lean = 0; }
-    else if (d < 150) { V.v = Math.min(9, (V.v || 0) + 0.28); R.y += V.v; if (d === 63) sfx('flyin'); if (p && !p.dead && Math.abs(p.x - W / 2 - R.x) < 27 && Math.abs(p.y - R.y) < 34) hitShip('raven'); if (R.y > H + 130) { V.t = 149; } } else { if (d === 150) { R.y = -150; R.x = 0; } R.y += (118 - R.y) * 0.04; if (d > 220) R.dive = null; }
-    return false;
+    const R = L.raven, wings = e.parts.filter(p => p.k === 'wing' && !p.dead), sp = bspeed(); if (e.pr.st !== 'top') proTop(e);
+    if (t === 1) { sfx('toll'); haptic('boss'); } R.x = 6 * Math.sin(t * 0.017); if (!hasT() || !wings.length) return false; const c = t % 480;
+    if (c === 60 || c === 84) { for (const w of wings) { const [x, y] = towAt(e, w); towGun(e, w, aim(x, y), sp); } sfx('cannon'); }
+    if (c === 270) { R.fan = gf; sfx('charge'); } if (c >= 300 && c < 350 && c % 10 === 0) { const k = (c - 300) / 10; for (const s of [-1, 1]) eshot(W / 2 + R.x + s * (76 - k * 9), 118 + k * 3, PI / 2 + s * (0.42 - k * 0.13), sp * 0.85, 'B'); sfx('gun'); } return false;
   },
 };
 
@@ -1525,14 +1568,14 @@ B.FORT = FORT; B.fort = () => { const h = hillU(), e = world.enemies.find(q => q
   if (!towOn()) return real.apply(this, arguments);
   if (!e.cl) { const fresh = !e.rvInit, h = fresh && hillU(); if (h) { e.wy += h.gate - e.gateWy; e.gateWy = h.gate; } /* (it stands on its hill, whenever the game brings it) */ const r = real.apply(this, arguments);
     if (fresh) { e.held = 0; for (const p of e.parts) p.off = true; e.sideT = 1e9; for (const o of world.enemies) if (o !== e && o.ground && o.keep && e.gateWy - o.wy > 905) o.dead = true; world.enemies = world.enemies.filter(o => !o.dead || o === e); } /* (behind the inner ward nothing stands but the tower) */
-    if (fresh) fortBuild(e); fortTick(e); 
+    if (fresh) { fortBuild(e); proNew(e); } fortTick(e); proPad(e);
     /* (the inner ward never holds the flight for long: after a while what bars the way crumbles by itself) */
     if (!e.breach && e.gateWy + world.scroll > 0 && world.scrollV < 0.05 && ++e.held > TOW.ward && gf % 12 === 0) for (const o of world.enemies) if (o.inner && !o.dead && o.y > 40) damage(o, 4);
     const y = e.gateWy + Math.floor(world.scroll) - TOW.u; if (e.breach && y <= TOW.start - 330) world.scrollTarget = SCROLL * 1.6; /* (time for the works on both sides) */ if (e.breach && y > TOW.start - 330) { world.scrollTarget = SCROLL * 2.6; world.waveCd = Math.max(world.waveCd, 60); } if (y >= TOW.start) towStart(e); return r; }
   const L = e.cl, t = ++L.t; e.x = W / 2; e.y = 150; e.mt = (e.mt || 0) + 1; world.waveCd = Math.max(world.waveCd, 90); L.on = Math.min(1, L.on + 0.02); L.jolt *= 0.95;
   if (L.st === 'tip') { world.scrollTarget = 0; L.sc0 = world.scroll; L.wy0 = TOW.row - world.scroll + 36 + TOW.up; const p = player; if (p && !p.dead) { p.x += (W / 2 - p.x) * 0.06; p.y += (TOW.row - p.y) * 0.05; } world.ebul.length = 0; if (t % 6 === 0) feel.shake = Math.max(feel.shake, 2); if (t >= TOW.tip) towNext(e, false); }
   for (const f of world.enemies) if (f.rise > 0) f.rise--; /* (they come up from the doors to the plane's height) */
-  if (L.st !== 'tip') { towOrbit(L); if (L.st === 'climb') { const y = towY(L, TOW.decks[L.n].h), d = TOW.look - y; world.scrollTarget = clamp(d * 0.02, 0.12, TOW.climb); if (t === 20) { const D = TOW.decks[L.n]; world.later.push({ at: gf + 60, fn: () => { if (e.cl && !e.dying) { showMsg(D.name, D.sub, 120); sfx('horn'); } } }); } if (L.n && t % 150 === 100 && d > 120 && !weak(e, 'airfield')) { for (const s of [-1, 1]) world.enemies.push(mkFighter(W / 2 + s * 60, -14, PI / 2 - s * 0.25, 1.6)); } if (d < 3) { L.st = 'deck'; L.t = 0; L.chain = 0; L.row = []; world.scrollTarget = 0; } }
+  if (L.st !== 'tip') { towOrbit(L); proTick(e); if (L.st === 'climb') { const y = towY(L, TOW.decks[L.n].h), d = TOW.look - y; const pass = e.pr.st === 'pass'; world.scrollTarget = d < 3 ? 0 : clamp(d * 0.02, 0.12, pass ? 1.15 : TOW.climb); if (t === 20) { const D = TOW.decks[L.n]; world.later.push({ at: gf + 60, fn: () => { if (e.cl && !e.dying) { showMsg(D.name, D.sub, 120); sfx('horn'); } } }); } if (L.n === 3 && t % 150 === 100 && d > 120 && !weak(e, 'airfield')) { for (const s of [-1, 1]) world.enemies.push(mkFighter(W / 2 + s * 60, -14, PI / 2 - s * 0.25, 1.6)); } if (d < 3 && !pass) { L.st = 'deck'; L.t = 0; L.chain = 0; L.row = []; world.scrollTarget = 0; } }
     else { world.scrollTarget = 0; const D = TOW.decks[L.n], done = DECK[D.k](e, L, t); if (done || (L.n < 3 && t > TOW.limit)) { if (!L.end) L.end = t; if (!done || t - L.end > TOW.pause) { L.end = 0; for (const q of e.parts) if (q.d === L.n) q.off = true; towNext(e, done); } } } towRocks(e); }
   /* which way the next target is, when none is in sight: -1 left, 1 right */
   L.hint = 0; if (L.st === 'deck' && L.n < 3) { const G = e.parts.filter(p => p.d === L.n && !p.dead && p.k !== 'taa'); if (G.length && !G.some(p => p.face > 0.45)) L.hint = Math.sign(G.map(p => { let a = (p.th + (p.k === 'vent' ? L.counter : 0) - L.phi) % TAU; if (a > PI) a -= TAU; if (a < -PI) a += TAU; return a; }).sort((a, b) => Math.abs(a) - Math.abs(b))[0]); }
@@ -1542,9 +1585,9 @@ B.FORT = FORT; B.fort = () => { const h = hillU(), e = world.enemies.find(q => q
   own('deflect', (e, p) => { if (B.inChain || (!p.off && !(p.k === 'core' && !e.open))) return false; if (gf % 6 === 0 && !p.off) sfx('ping'); return true; });
   own('damageScale', (e, p) => B.inNova ? 0.7 : 1); own('holdFire', () => 14); own('shielded', (e, p) => !!p.off || (p.k === 'core' && !e.open)); own('delayClear', () => false); own('coreFire', () => {}); own('introEarly', () => true);
   own('partLost', (e, p) => { p.at = gf; const v = TOW.pay[p.k]; if (v) { addScore(v); label(e.x + p.ox, e.y + p.oy, String(v)); checkExtend(); } e.cl.jolt = 1; });
-  own('dyingDrift', e => { const L = e.cl, R = L.raven; L.fall = (L.fall || 0) + 1; L.warn = null; L.arms = []; L.rocks = []; world.scrollTarget = 0; R.near = Math.max(0, R.near - 0.008); R.y += 0.5 + L.fall * 0.006; R.lean = (R.lean || 0) + 0.012; feel.shake = Math.max(feel.shake, 4); if (gf % 12 === 0) sfx('gboom'); towPut(e); }); }
+  own('dyingDrift', e => { const L = e.cl, R = L.raven, P = e.pr; L.warn = null; L.arms = []; L.rocks = []; world.scrollTarget = 0; if (!proFall(e)) { towPut(e); return; } L.fall = (L.fall || 0) + 1; R.y += 0.5 + L.fall * 0.006; P.y = R.y - 6; R.lean = (R.lean || 0) + 0.012; feel.shake = Math.max(feel.shake, 4); if (gf % 12 === 0) sfx('gboom'); towPut(e); }); }
 /* (what tower3d.js draws) */
-B.TOW = TOW; B.tow = () => { const e = towOf(); if (!e) return null; const L = e.cl; return { id: e.__fv, st: L.st, t: L.t, n: L.n, phi: L.phi, pv: L.pv, wy0: L.wy0, sc0: L.sc0, wheel: L.wheel || 0, counter: L.counter, arms: L.arms, cold: weak(e, 'foundry'), rocks: L.rocks, raven: L.raven, warn: L.warn, hint: L.hint || 0, won: L.won, jolt: L.jolt, broken: L.broken || 0, dying: e.dying || 0, fall: L.fall || 0, parts: e.parts }; };
+B.TOW = TOW; B.tow = () => { const e = towOf(); if (!e) return null; const L = e.cl; return { id: e.__fv, st: L.st, t: L.t, n: L.n, phi: L.phi, pv: L.pv, wy0: L.wy0, sc0: L.sc0, wheel: L.wheel || 0, counter: L.counter, arms: L.arms, cold: weak(e, 'foundry'), rocks: L.rocks, raven: L.raven, pro: e.pr, warn: L.warn, hint: L.hint || 0, won: L.won, jolt: L.jolt, broken: L.broken || 0, dying: e.dying || 0, fall: L.fall || 0, parts: e.parts }; };
 /* how far ahead the tower stands while the castle is flown over (the view leans towards it) */
 B.towAhead = () => { const e = towOn() && world.enemies.find(q => q.type === 'boss' && q.kind === 'castle' && !q.dead && q.gateWy !== undefined); return e ? { wy: e.gateWy - TOW.u, y: e.gateWy - TOW.u + world.scroll, breach: !!e.breach, up: !!e.cl } : aheadOfIt(); };
 const aheadOfIt = () => { const h = world.fortOf !== run.sortie && hillU(); /* (until the castle is there: the warning before it takes four seconds) */ return h && h.u > -1100 ? { wy: h.gate - TOW.u, y: h.u - TOW.u, breach: false, up: false } : null; }; /* (seen from the hill's foot) */
