@@ -50,9 +50,9 @@ vec3 land(){ vec2 p = vec2(vP.x + vP.y * .55, vP.z); float h = vP.y; vec3 N = no
         .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vRot * gN); vec3 nonPerturbedNormal = normal;'); };
     m.customProgramCacheKey = () => 'gorge'; return m;
   }
-  function stripGeo(i) {
+  function* stripGeo(i) {
     const n = STRIP / 6 + 1, k = ACROSS.length, N = n * k, pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), aG = new Float32Array(N * 2), idx = new Uint16Array((n - 1) * (k - 1) * 6);
-    for (let j = 0; j < n; j++) { const u = i * STRIP + j * 6, m = CX(u), l0 = footAt(u, 0), l1 = footAt(u, 1), wide = u < 0 ? 1 + 0.5 * ss(0, -400, u) : u > ICE_B ? 1 + 0.5 * ss(0, 400, u - ICE_B) : 1, t0 = trackA(0, u), t1 = trackA(1, u); for (let q = 0; q < k; q++) { const o = j * k + q, sd = ACROSS[q], a = m + (Math.abs(sd) < 90 ? sd : Math.sign(sd) * ((sd < 0 ? l0 : l1) + (Math.abs(sd) - 97) * (Math.abs(sd) < 97 ? 1 : wide))), y = gorgeY(a, u), e = 1.6, gx = (gorgeY(a + e, u) - gorgeY(a - e, u)) / (2 * e), gu = (gorgeY(a, u + e) - gorgeY(a, u - e)) / (2 * e), L = Math.hypot(gx, 1, gu), s = Math.abs(a - m);
+    for (let j = 0; j < n; j++) { if (j % 7 === 6) yield; const u = i * STRIP + j * 6, m = CX(u), l0 = footAt(u, 0), l1 = footAt(u, 1), wide = u < 0 ? 1 + 0.5 * ss(0, -400, u) : u > ICE_B ? 1 + 0.5 * ss(0, 400, u - ICE_B) : 1, t0 = trackA(0, u), t1 = trackA(1, u); for (let q = 0; q < k; q++) { const o = j * k + q, sd = ACROSS[q], a = m + (Math.abs(sd) < 90 ? sd : Math.sign(sd) * ((sd < 0 ? l0 : l1) + (Math.abs(sd) - 97) * (Math.abs(sd) < 97 ? 1 : wide))), y = gorgeY(a, u), e = 1.6, gx = (gorgeY(a + e, u) - gorgeY(a - e, u)) / (2 * e), gu = (gorgeY(a, u + e) - gorgeY(a, u - e)) / (2 * e), L = Math.hypot(gx, 1, gu), s = Math.abs(a - m);
       pos.set([a, y, -u], o * 3); nor.set([-gx / L, 1 / L, gu / L], o * 3); aG[o * 2] = s; aG[o * 2 + 1] = s > EDGE + 3 && s < 96 && end(u) > 60 ? 1 + Math.min(Math.abs(a - t0), Math.abs(a - t1), 40) : 0; } }
     let o = 0; for (let j = 0; j < n - 1; j++) for (let q = 0; q < k - 1; q++) { const a = j * k + q, b = a + 1, d = a + k, e = d + 1; idx.set([a, b, e, a, e, d], o); o += 6; }
     const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); G.setAttribute('aG', new THREE.BufferAttribute(aG, 2)); G.setIndex(new THREE.BufferAttribute(idx, 1)); G.computeBoundingSphere(); return G;
@@ -60,22 +60,22 @@ vec3 land(){ vec2 p = vec2(vP.x + vP.y * .55, vP.z); float h = vP.y; vec3 N = no
 
   /* ================= what stands in it: the rails and their bridges, ice under the ledges, firs on the rim, telegraph poles, lamps */
   const TIMBER = lin(0x5a4432), TIMB2 = lin(0x3b2d22), STEEL = [0.42, 0.44, 0.5], ICE0 = [0.36, 0.58, 0.72], ICE1 = [0.74, 0.87, 0.95], WARM = [2.4, 1.35, 0.5];
-  function props(i) {
+  function* props(i) {
     const T = new Soft(), u0 = i * STRIP, u1 = u0 + STRIP, box = (a, b, d, e, f, h, k, t) => slabBox(T, a, b, d, e, f, h, k, t), rod = (a, b, r, k, r2 = r, n = 4) => T.rod(a, b, r, r2, k, n), over = u => BRIDGES.find(b => u > b - 6 && u < b + CROSS + 6);
-    if (u1 > 90) for (let k = 0; k < 2; k++) for (let u = Math.max(u0, 90); u < u1; u += 6) { if (u > ICE_B - 90) break;
+    if (u1 > 90) for (let k = 0; k < 2; k++) for (let u = Math.max(u0, 90); u < u1; u += 6) { if (u > ICE_B - 90) break; if (u % 48 === 0) yield;
       const a = trackA(k, u + 3), da = (trackA(k, u + 6) - trackA(k, u)) / 6, y = rail(u) + 0.3, z = -(u + 3), br = over(u), mid = Math.abs(a - CX(u + 3)) < EDGE + 6;
       { const L = 5.4, w = 1.1; T.rod([a - L, y + 0.2, z - L * da], [a + L, y + 0.2, z + L * da], w, w, br ? TIMBER : TIMB2, 4); } for (const s of [-3.4, 3.4]) { const b = [trackA(k, u) + s, y + 1.4, -u], e = [trackA(k, u + 6) + s, y + 1.4, -(u + 6)]; rod(b, e, 0.5, STEEL, 0.5, 4); }
       if (br && mid) { /* the trestle: beams under the rails, legs down to the river's scree every fifth step, braces between them */
         const n = Math.round((u - br) / 6); for (const s of [-5.2, 5.2]) rod([trackA(k, u) + s, y - 1.6, -u], [trackA(k, u + 6) + s, y - 1.6, -(u + 6)], 1.2, TIMBER, 1.2, 4);
         if (n % 5 === 2) { const f = gorgeY(a, u + 3); for (const s of [-5, 5]) { rod([a + s, y - 2, z], [a + s * 2.3, f - 2, z], 1.5, TIMBER, 1.9, 5); } for (let q = 1; q < 5; q++) { const h = lerp(y - 2, f, q / 5), h1 = lerp(y - 2, f, (q - 1) / 5), x = 5 + 6.5 * q / 5, x1 = 5 + 6.5 * (q - 1) / 5; if (y - 2 - f < 12) break; rod([a - x, h, z], [a + x, h, z], 0.9, TIMB2); rod([a - x1, h1, z], [a + x, h, z], 0.6, TIMB2); } } }
     }
-    for (let u = u0; u < u1; u += 7) { if (end(u) < 60) continue; for (const s of [-1, 1]) { const r = h2(u, s + 3, 5), r2 = h2(s + 3, u, 6), d = deepAt(u), m = CX(u), f = footAt(u, s < 0 ? 0 : 1); if (r < 0.5 && d > 0.5) { const a = m + s * (EDGE - 0.5), y = rail(u) - 0.5, l = 5 + 15 * r2; T.rod([a, y, -u], [a + s * 0.5, y - l, -u], 0.9 + r2, 0.05, ICE1, 4); } /* icicles under the ledge */
+    yield; for (let u = u0; u < u1; u += 7) { if (end(u) < 60) continue; for (const s of [-1, 1]) { const r = h2(u, s + 3, 5), r2 = h2(s + 3, u, 6), d = deepAt(u), m = CX(u), f = footAt(u, s < 0 ? 0 : 1); if (r < 0.5 && d > 0.5) { const a = m + s * (EDGE - 0.5), y = rail(u) - 0.5, l = 5 + 15 * r2; T.rod([a, y, -u], [a + s * 0.5, y - l, -u], 0.9 + r2, 0.05, ICE1, 4); } /* icicles under the ledge */
       if (r2 > 0.8 && d > 0.4) { const a = m + s * (f - 1.5 - 4 * r); T.lump(a, rail(u), -u, 2 + 3.4 * r, 1.7 + 2.2 * r, [0.13, 0.13, 0.15], [0.66, 0.72, 0.82], u, a, rail(u) - 2, -u, 0); } } }
     /* poles with a wire along the left ledge, a lamp on every other */
     for (let n = Math.ceil(Math.max(u0, 150) / 58); n * 58 < u1; n++) { const u = n * 58, s = n % 2 ? 1 : -1; if (over(u) || end(u) < 90) continue; const a = CX(u) + s * 62, y = rail(u), z = -u; rod([a, y - 1, z], [a, y + 11, z], 0.55, TIMB2, 0.42, 5); rod([a - 2.4, y + 9.6, z], [a + 2.4, y + 9.6, z], 0.35, TIMB2); if (n % 4 < 2) { T.lump(a + s * 2.6, y + 8.2, z, 1.25, 1.4, WARM, WARM, 1, a, y, z, 0); } }
     /* firs on the rim and before the mouth */
-    const KT = firKit(); for (let u = u0 + 3; u < u1; u += 9) for (const s of [-1, 1]) for (let q = 0; q < 6; q++) { const r = h2(u, q * 2 + s, 11), r2 = h2(q * 2 + s, u, 12), out = 40 + 34 * q + 20 * r, a = CX(u) + s * (footAt(u, s < 0 ? 0 : 1) + out), y = gorgeY(a, u); if (u > ICE_A - 50 && u < ICE_B + 60) continue; if (vn(a / 60, u / 60, 13) + 0.2 * r2 < 0.62) continue; const z = 6.4 + 4 * r2; T.stamp(KT[Math.floor(r2 * 3.99)], a, y - 0.8, -u, z, r * TAU, 0.85 + 0.25 * r, z * 1.25); }
-    return T.size ? T.geo() : null;
+    yield; const KT = firKit(); let n = 0; for (let u = u0 + 3; u < u1; u += 9) for (const s of [-1, 1]) for (let q = 0; q < 6; q++) { if (s < 0 && !q && ++n % 6 === 0) yield; const r = h2(u, q * 2 + s, 11), r2 = h2(q * 2 + s, u, 12), out = 40 + 34 * q + 20 * r, a = CX(u) + s * (footAt(u, s < 0 ? 0 : 1) + out), y = gorgeY(a, u); if (u > ICE_A - 50 && u < ICE_B + 60) continue; if (vn(a / 60, u / 60, 13) + 0.2 * r2 < 0.62) continue; const z = 6.4 + 4 * r2; T.stamp(KT[Math.floor(r2 * 3.99)], a, y - 0.8, -u, z, r * TAU, 0.85 + 0.25 * r, z * 1.25); }
+    yield; return T.size ? T.geo() : null;
   }
   /* ================= the ice. Its vault: seen from inside only; its two faces; the light that falls through where it has broken in */
   function iceMat() {
@@ -104,7 +104,9 @@ vec3 land(){ vec2 p = vec2(vP.x + vP.y * .55, vP.z); float h = vP.y; vec3 N = no
   }
   function shaft(s) { const h = ROOF + 24, q = new THREE.CylinderGeometry(s.r * 0.9, s.r * 1.7, h, 20, 14, true), p = q.attributes.position, col = []; for (let i = 0; i < p.count; i++) { const t = p.getY(i) / h + 0.5; p.setX(i, p.getX(i) + (1 - t) * -s.a * 0.9); col.push(...[0.34, 0.52, 0.64].map(v => v * t * t * 0.4 * (1 - ss(0.72, 0.98, t)))); } q.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); const m = new THREE.Mesh(q, mats.shaft); m.position.set(CX(s.u) + s.a, h / 2 - 40, -s.u); m.renderOrder = 4; m.userData.u = s.u; return m; }
   function icicles(i) { const T = new Soft(), u0 = i * STRIP; for (let n = 0; n < 34; n++) { const u = u0 + STRIP * h2(n, i, 81), th = PI * (0.16 + 0.68 * h2(i, n, 82)), [a, y] = vault(u, th); if (!iced(u) || SKYLIGHTS.some(s => Math.hypot(u - s.u, a - CX(u) - s.a) < s.r * 1.5)) continue; const l = 16 + 46 * h2(n, i, 83) ** 2; T.rod([a, y + 4, -u], [a, y - l, -u], 2 + l * 0.05, 0.2, [0.14, 0.38, 0.56], 5); } return T.size ? T.geo() : null; }
-  function make(i) { if (strips.has(i)) return strips.get(i); if (!mats) build(); const grp = new THREE.Group(), m = new THREE.Mesh(stripGeo(i), mats.ground), p = props(i); m.receiveShadow = m.castShadow = true; grp.add(m); if (p) { const q = new THREE.Mesh(p, mats.prop); q.castShadow = q.receiveShadow = true; grp.add(q); } if (iced((i + 0.5) * STRIP)) { const hang = m => { m.userData.ice = true; grp.add(m); }; hang(vaultMesh(i)); const ic = icicles(i); if (ic) hang(new THREE.Mesh(ic, mats.icicle)); for (const s of SKYLIGHTS) if (Math.floor(s.u / STRIP) === i) grp.add(shaft(s)); } if (i * STRIP === ICE_A) grp.add(faceMesh(ICE_A, -1)); if ((i + 1) * STRIP === ICE_B) grp.add(faceMesh(ICE_B, 1)); root.add(grp); strips.set(i, grp); return grp; }
+  function* making(i) { if (!mats) build(); const grp = new THREE.Group(), m = new THREE.Mesh(yield* stripGeo(i), mats.ground); yield; const p = yield* props(i); yield; m.receiveShadow = m.castShadow = true; grp.add(m); if (p) { const q = new THREE.Mesh(p, mats.prop); q.castShadow = q.receiveShadow = true; grp.add(q); } if (iced((i + 0.5) * STRIP)) { const hang = m => { m.userData.ice = true; grp.add(m); }; hang(vaultMesh(i)); yield; const ic = icicles(i); if (ic) hang(new THREE.Mesh(ic, mats.icicle)); for (const s of SKYLIGHTS) if (Math.floor(s.u / STRIP) === i) grp.add(shaft(s)); } if (i * STRIP === ICE_A) grp.add(faceMesh(ICE_A, -1)); if ((i + 1) * STRIP === ICE_B) grp.add(faceMesh(ICE_B, 1)); root.add(grp); strips.set(i, grp); }
+  let job = null; /* the strip in work: { i, it } */
+  function make(i) { if (strips.has(i)) return strips.get(i); const it = job && job.i === i ? job.it : making(i); if (job && job.i === i) job = null; while (!it.next().done); return strips.get(i); }
 
   /* ================= snow on the move: lumps (one mesh, many places), the cornices, the front of the avalanche */
   const MANY = 150, FRONT = 150, ARMS = 210;
@@ -201,8 +203,8 @@ vec3 land(){ vec2 p = vec2(vP.x + vP.y * .55, vP.z); float h = vP.y; vec3 N = no
     veil.visible = g.white > 0.004; if (veil.visible) { mats.veil.opacity = Math.min(1, g.white); const cam = c.camera; veil.quaternion.copy(root.quaternion).invert().multiply(cam.quaternion); V.set(0, 0, -60).applyQuaternion(cam.quaternion).add(cam.position); root.worldToLocal(V); veil.position.copy(V); }
     return true;
   }
-  /* a strip ahead of time, while the level is flown: so that none has to be made in the fight */
-  function idle() { if (strips.size >= KS.length) return; for (const k of KS) if (!strips.has(k)) { make(k).visible = false; return; } }
+  /* a strip ahead of time, while the level is flown: so that none has to be made in the fight; a part of it a frame */
+  function idle(begin) { if (!job && begin && strips.size < KS.length) for (const k of KS) if (!strips.has(k)) { job = { i: k, it: making(k) }; break; } if (job && job.it.next().done) { strips.get(job.i).visible = false; job = null; } }
   /* the height under a point of the world, or null where the gorge is not */
   function hAt(x, wy) { if (!g || !root.visible) return null; const v = local(x, wy), u = -v.z; return u < (g.held ? 0 : FIRST * STRIP) ? null : gorgeY(v.x, u); }
   function railAt(x, wy) { if (!g || !root.visible) return null; return rail(-local(x, wy).z); }

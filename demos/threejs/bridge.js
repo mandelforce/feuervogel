@@ -58,7 +58,7 @@ B.keys = keys;
 /* the Enigma Run's own sprites (PNGs) come in a moment after a level's start: true once they are in use */
 B.artReady = () => ENIG_ART.on;
 /* the weapons' sprites, which the game makes one a frame in its own loop (stopped here): all behind the loading screen */
-B.warmArt = () => { while (warmJob < warmJobs.length) warmJobs[warmJob++](); };
+B.warmArt = () => { while (warmJob < warmJobs.length) warmJobs[warmJob++](); void SPR.drillG; void SPR.drillS; const s = SPR.pfeil; if (s) { s.rot64 = s.rot64 || rotSet(s, 64); s.lrot = s.lrot || leaderSet(s); } }; /* (and those it turns to every heading when they are first seen) */
 B.start = (level, loops) => { /* (loops: 1 for the Campaign's second loop, with The Moth) */
   if (app.booting) finishBoot();
   warOff(); chaseOff(); settings.diff = 1; VF.level = level; vfSetup(); startEnigma(level, false, loops || 0);

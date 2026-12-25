@@ -1,6 +1,10 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, **far fewer stutters in all levels** (build 1.2.6.116; owner: "fix the remaining freezes, starting with level 6", "fix as much as possible without destroying the aesthetics"); the picture is the same:
+  - **Level 6:** coming out of Goliath's throat no longer freezes the game (0.12 s before): the hidden city goes to the graphics chip one piece a frame while you are inside.
+  - **Houses:** a hit rebuilds only the house that was hit, not all of its chunk. **Craters** and the ground round them are built in parts, a part a frame, and put in place at once; so is the smoothing of the painted ground, which is also several times faster, and level 5's gorge.
+  - **Shaders:** what was still compiled in the middle of a level (level 1's coast, the halos and searchlights of level 3, the tower's sky in level 4, level 6's ground, sky and water) is ready behind the loading screen, as are the sprites turned to 64 headings. Things drawn many times over have a shadow material of their own and flat see-through ones are drawn in one pass: three.js chose their shaders anew about ten times a frame.
 - Feuervogel 3D, **far fewer triangles in levels 1 to 5** (build 1.2.6.115; owner: "work out a smart solution to limit detail in the problematic levels"; `demos/threejs/net.js`), with nothing taken out of the picture:
   - **The ground's net** is fine where the land bends and coarse where it is flat: its light and paint come from textures and look the same on either. No gaps, inside a chunk or between two.
   - **The shadow map** gets of what stands still only the faces turned from the sun (it threw the others away), of planes, tanks and guns no outlines (these never threw a shadow), of a tree a flat plate square to the light for each part instead of all its leaves.

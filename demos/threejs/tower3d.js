@@ -131,5 +131,5 @@ export function createTower(c) {
   }
   /* where the tower's wall is, for blasts */
   function hAt(x) { const a = Math.abs(x - 224); return a < 100 ? FLY - TW_AXIS + Math.sqrt(12100 - a * a) : -140; }
-  return { frame, reset, hAt, build, get up() { return st === 'climb' || st === 'after'; }, get st() { return st; }, look() { const A = c.B().towAhead && c.B().towAhead(); if (st === 'climb') return last && last.n === 3 ? LOOKS.raven : last && last.st === 'tip' && last.t < 70 ? LOOKS.lead : LOOKS.climb; if (st === 'after') return LOOKS.raven; return A && A.breach && A.y > -760 ? LOOKS.lead : A && c.B().hill() > FOOT - 190 ? LOOKS.hill : null; }, get S() { return S; } };
+  return { dome, frame, reset, hAt, build, get up() { return st === 'climb' || st === 'after'; }, get st() { return st; }, look() { const A = c.B().towAhead && c.B().towAhead(); if (st === 'climb') return last && last.n === 3 ? LOOKS.raven : last && last.st === 'tip' && last.t < 70 ? LOOKS.lead : LOOKS.climb; if (st === 'after') return LOOKS.raven; return A && A.breach && A.y > -760 ? LOOKS.lead : A && c.B().hill() > FOOT - 190 ? LOOKS.hill : null; }, get S() { return S; } };
 }

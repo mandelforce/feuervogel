@@ -13,11 +13,11 @@ import { placeTextures, placeMat } from './place3d.js';
 import { coastField } from './coast.js';
 import { COAST_LOOK, coastTextures, coastMat, coastTrees, coastShore, warmTrees, coastBuilding, Soft } from './coast3d.js';
 import { nightField, NLOOP } from './night.js';
-import { NIGHT_LOOK, nightTextures, nightMat, nightLit, nightBuilding, nightProps, nightTrees, nightHalos, haloFrame } from './night3d.js';
+import { NIGHT_LOOK, nightTextures, nightMat, nightLit, nightBuilding, nightProps, nightTrees, nightHalos, haloFrame, haloMat } from './night3d.js';
 import { WINTER_LOOK, winterField, winterMat, winterTrees, winterThings, snowOn } from './winter3d.js';
 import { forestField } from './forest.js';
 import { FOREST_LOOK, forestMat, forestTrees } from './forest3d.js';
-import { netNeed, netIndex, withShadow } from './net.js';
+import { netNeed, netIndex, sunward, withShadow } from './net.js';
 import { fieldOf, heightOf, inLand, vn, h2, UP, DOWN, RISER, DROP, TOP, RIVER } from './landform.js';
 
 const ss = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); }, TAU = Math.PI * 2, lin = h => new THREE.Color(h).toArray();
@@ -158,7 +158,6 @@ vec3 ground(vec3 painted){
   const dry = (x, wy) => D.forest ? 1 : D.place ? ss(4, 14, at(F.dS, x, wy)) : 1; /* (by the sea the game's own shore) */
   /* the net's columns: S px apart over the world, 16 beyond its edges (mirrored land, seen at most in a corner of the picture) */
   const columns = S => { const L = []; for (let x = -XPAD; x < 0; x += 16) L.push(x); for (let x = 0; x <= W; x += S) L.push(x); for (let x = W + 16; x <= W + XPAD; x += 16) L.push(x); return L; };
-  function groundGeo(...a) { const s = groundSteps(...a); let r; while (!(r = s.next()).done); return r.value; }
   function* groundSteps(p, old, GW) { /* (in parts, a part a frame: main.js, chunkSteps) */
     const wy0 = -p * CH, row = planY0 - wy0, near = dug.has(p) || (D.place ? D.fine && row > D.fine[0] && row - CH < D.fine[1] : D.scenes && row > D.scenes[0] - 20 && row - CH < D.scenes[1] || D.ravine && planY0 - wy0 > D.ravine.y0 - 50 && planY0 - wy0 - CH < D.ravine.y1 + 50), S = near ? 2 : 4, xs = columns(S), ni = xs.length, nj = CH / S + 1, N = ni * nj, pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), uv = new Float32Array(N * 2), aF = new Float32Array(N * 4), aR = new Float32Array(N * 4), idx = N > 65535 ? new Uint32Array((ni - 1) * (nj - 1) * 6) : new Uint16Array((ni - 1) * (nj - 1) * 6);
     for (let j = 0; j < nj; j++) { if (j && j % (S === 2 ? 8 : 9) === 0) yield; const wy = wy0 + j * S, kr = inLand(D, planY0 - wy); for (let i = 0; i < ni; i++) {
@@ -193,10 +192,10 @@ vec3 ground(vec3 painted){
   const still = g => { if (!D || !g.attributes.position.count) return g; const P = g.attributes.position.array, n = P.length / 3, I = new Uint32Array(n); for (let i = 0; i < n; i++) I[i] = i; return withShadow(g, P, I, look().sun.slice(2), THREE.BufferAttribute, D.winter ? 0.5 : undefined); };
 
   /* ================= props: everything small on a chunk in one mesh, plate by plate */
-  const INK = lin(LOOK.ink), LAY = LOOK.rock.map(lin), layer = (h, wob = 0) => LAY[((Math.floor((h + 44 + wob) * 0.23) % 8) + 8) % 8], BUSH = lin(LOOK.bush), mul = (k, f) => [k[0] * f, k[1] * f, k[2] * f];
+  const PART = 4000 /* (points: what is made of them in one frame) */, INK = lin(LOOK.ink), LAY = LOOK.rock.map(lin), layer = (h, wob = 0) => LAY[((Math.floor((h + 44 + wob) * 0.23) % 8) + 8) % 8], BUSH = lin(LOOK.bush), mul = (k, f) => [k[0] * f, k[1] * f, k[2] * f];
   class Plates { constructor() { this.p = []; this.c = []; }
     get n() { return this.p.length; }
-    tri(a, b, d, k) { this.p.push(...a, ...b, ...d); this.c.push(...k, ...k, ...k); }
+    tri(a, b, d, k) { this.p.push(a[0], a[1], a[2], b[0], b[1], b[2], d[0], d[1], d[2]); this.c.push(k[0], k[1], k[2], k[0], k[1], k[2], k[0], k[1], k[2]); }
     quad(a, b, d, e, k) { this.tri(a, b, d, k); this.tri(a, d, e, k); }
     /* a box between two corners; its top a little lighter */
     box(x0, y0, z0, x1, y1, z1, k, top = mul(k, 1.25)) { const P = (x, y, z) => [x, y, z]; this.quad(P(x0, y1, z1), P(x1, y1, z1), P(x1, y1, z0), P(x0, y1, z0), top); this.quad(P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1), k); this.quad(P(x1, y0, z1), P(x1, y0, z0), P(x1, y1, z0), P(x1, y1, z1), k); this.quad(P(x1, y0, z0), P(x0, y0, z0), P(x0, y1, z0), P(x1, y1, z0), k); this.quad(P(x0, y0, z0), P(x0, y0, z1), P(x0, y1, z1), P(x0, y1, z0), k); }
@@ -226,7 +225,12 @@ vec3 ground(vec3 painted){
   /* a small house at the oasis (village.js builds it) */
   const house = (T, o, wy, y) => villageHouse(T, { x: X3(o.x), z: wy, w: o.w, d: o.d, y, h: o.h * 0.85, seed: Math.floor(h2(o.x, o.y, 9) * 1e6), wash: h2(o.x, o.y, 10) < 0.6 ? 0 : 1, age: 0.25, dome: o.dome, court: false });
   /* the plan's buildings, a chunk's together (sites.js): { x0, wy0, w, h, ht, y, it, fell, gun } */
-  const buildings = list => { const T = new Plates(), f = plan && plan.fort; for (const b of list) (D && D.night ? nightBuilding : D && D.coast ? coastBuilding : siteBuilding)(T, { x: X3(b.x0 + b.w / 2), z: b.wy0 + b.h / 2, w: b.w, d: b.h, y: b.y, H: b.ht, it: b.hurt && b.it.dmg < 1 ? { ...b.it, dmg: 1 } : b.it, fell: b.fell, gun: b.gun, cx: f ? X3(f.x) : 0, cz: f ? planY0 - f.y : 0 }); return still(D && D.winter ? snowOn(T.geo()) : T.geo()); };
+  /* one of them: its numbers are kept, and made anew only when it has changed (a hit, new ground under it) */
+  const piece = b => { const key = [b.fell, b.hurt && b.it.dmg < 1, b.it.dmg, b.y, b.ht].join(), old = b.plates; if (old && old.key === key) return old; const T = new Plates(), f = plan && plan.fort; (D && D.night ? nightBuilding : D && D.coast ? coastBuilding : siteBuilding)(T, { x: X3(b.x0 + b.w / 2), z: b.wy0 + b.h / 2, w: b.w, d: b.h, y: b.y, H: b.ht, it: b.hurt && b.it.dmg < 1 ? { ...b.it, dmg: 1 } : b.it, fell: b.fell, gun: b.gun, cx: f ? X3(f.x) : 0, cz: f ? planY0 - f.y : 0 }); const g = D && D.winter ? snowOn(T.geo()) : T.geo(), A = g.attributes, n = T.n / 3, I = new Uint32Array(n); for (let i = 0; i < n; i++) I[i] = i;
+    return b.plates = { key, n, p: A.position.array, m: A.normal.array, c: A.color.array, dark: D && n ? sunward(A.position.array, I, look().sun.slice(2), D.winter ? 0.5 : undefined) : [] }; };
+  const buildings = list => { let n = 0, s = 0; const L = list.map(piece); for (const q of L) { n += q.n; s += q.dark.length; } const P = new Float32Array(n * 3), M = new Float32Array(n * 3), C = new Float32Array(n * 3), I = new Uint32Array(n + s), g = new THREE.BufferGeometry(); let o = 0, d = n; for (let i = 0; i < n; i++) I[i] = i;
+    for (const q of L) { P.set(q.p, o * 3); M.set(q.m, o * 3); C.set(q.c, o * 3); for (const i of q.dark) I[d++] = o + i; o += q.n; } for (const [k, a] of [['position', P], ['normal', M], ['color', C]]) g.setAttribute(k, new THREE.BufferAttribute(a, 3)); if (D && n) { g.setIndex(new THREE.BufferAttribute(I, 1)); g.setDrawRange(0, n); g.userData.shadow = { start: n, count: s }; } return g; };
+  function* buildingSteps(list) { let n = 0; for (const b of list) { n += piece(b).n; if (n > PART) { n = 0; yield; } } }
   /* and all that is no building; made once a level, drawn chunk by chunk */
   let things = null; const thingsIn = (wy0, wy1) => { if (!things) things = siteThings(plan, { K: c.K(), X: X3, Z: y => planY0 - y, hAt: (x, y) => { const wy = planY0 - y; return c.chunks().has(-Math.floor(wy / CH)) ? c.hAt(x, wy) : heightAt(x, wy); }, land: plan.land ? plan.land.y0 : 0, railAt: y => { const wy = planY0 - y; return 224 - at(F.rail, 224, wy); } }); return things.filter(t => planY0 - t.y >= wy0 && planY0 - t.y < wy1); };
   /* a hidden depot: a long tent, stacks of crates and drums round the lorries' stand, a net on poles over one end */
@@ -247,11 +251,11 @@ vec3 ground(vec3 painted){
 
   /* what stands in a chunk (sites.js); where a big shell has dug its crater nothing is left of it (pits: x, wy, r) */
   const pits = []; const pit = (x, wy, r) => { pits.push([X3(x), wy, r]); if (pits.length > 40) pits.shift(); };
-  function siteGeo(p) {
+  function* siteSteps(p) {
     if (D.coast) return null;
-    const wy0 = -p * CH, q = new Plates(); for (const t of thingsIn(wy0, wy0 + CH)) if (inLand(D, t.y) > 0.6) t.f(q); if (!q.n) return null;
+    const wy0 = -p * CH, q = new Plates(); let m = 0; for (const t of thingsIn(wy0, wy0 + CH)) if (inLand(D, t.y) > 0.6) { t.f(q); if (q.n - m > PART * 3) { m = q.n; yield; } } if (!q.n) return null; yield;
     const near = pits.filter(o => o[1] > wy0 - 60 && o[1] < wy0 + CH + 60); if (near.length) { const a = [], k = [], P = q.p, C = q.c; for (let i = 0; i < P.length; i += 9) { const x = (P[i] + P[i + 3] + P[i + 6]) / 3, z = (P[i + 2] + P[i + 5] + P[i + 8]) / 3; if (near.some(o => Math.hypot(x - o[0], z - o[1]) < o[2])) continue; for (let j = i; j < i + 9; j++) { a.push(P[j]); k.push(C[j]); } } q.p = a; q.c = k; }
-    return still(q.geo());
+    const g = q.geo(); yield; return still(g);
   }
   /* level 1's coast (coast3d.js): what grows, and what stands on the shore */
   function* coastProps(p, rec) {
@@ -282,7 +286,7 @@ vec3 ground(vec3 painted){
     }
     for (const A of D.arches) { const wy = planY0 - A.y; if (wy >= wy0 && wy < wy0 + CH) arch(T, A); }
     if (D.ravine) { const mid = planY0 - (D.ravine.y0 + D.ravine.y1) / 2; if (mid >= wy0 && mid < wy0 + CH) bridges(T, mid, rec); }
-    if (D.place) { const g = siteGeo(p); if (g) { const m = new THREE.Mesh(g, c.wall); m.castShadow = m.receiveShadow = true; rec.grp.add(m); rec.site = m; } }
+    if (D.place) { const g = yield* siteSteps(p); if (g) { const m = new THREE.Mesh(g, c.wall); m.castShadow = m.receiveShadow = true; rec.grp.add(m); rec.site = m; } }
     if (!T.n) return; const m = new THREE.Mesh(still(T.geo()), c.wall); m.castShadow = m.receiveShadow = true; rec.grp.add(m); rec.plants = { m, list: plants };
   }
 
@@ -306,13 +310,15 @@ vec3 ground(vec3 painted){
   riverMat.customProgramCacheKey = () => 'canyonRiver';
 
   /* the ground dug up for good (a place only): fn(x, wy, h, k) gives a point's new height, k: 0 on the rails, 1 clear of them; the river, its bridges and the sea stay. The slopes and the light follow, in the
-     textures too, of which only the piece that changed is sent. Gives back the chunks to be built anew (freshen) */
+     textures too, of which only the piece that changed is sent. Gives back the chunks to be built anew (renewer) */
   const dug = new Set();
   function dig(x0, wy0, x1, wy1, fn, renderer) {
     if (!D || !D.place || rowOf(wy0) >= F.h - 2) return []; const { w, h, H } = F, i0 = clamp(Math.floor(x0 / 2), 0, w - 1), i1 = clamp(Math.ceil(x1 / 2), 0, w - 1), j0 = clamp(Math.floor(rowOf(wy1)), 0, h - 1), j1 = clamp(Math.ceil(rowOf(wy0)), 0, h - 1);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const q = j * w + i; if (H[q] < -0.5 || F.dS[q] < 14) continue; const was = H[q]; H[q] = fn(i * 2, planY0 - F.y0 - j * 2, H[q], D.forest ? 1 : ss(7, 13, Math.abs(F.rail[q]))); if (D.coast) { H[q] = Math.max(Math.min(was, 1.15), H[q]); F.mud[q] = Math.min(1, F.mud[q] + 0.8 * Math.min(1, Math.abs(H[q] - was) / 0.7)); maps[2].image.data[q * 4] = F.mud[q] * 255; } } /* (level 1: never down to the sea, and the earth lies bare there) */
     const a0 = Math.max(0, i0 - 6), a1 = Math.min(w - 1, i1 + 6), b0 = Math.max(0, j0 - 6), b1 = Math.min(h - 1, j1 + 6), A = maps[0].image.data, C = maps[1].image.data, half = THREE.DataUtils.toHalfFloat, get = (i, j) => H[clamp(j, 0, h - 1) * w + clamp(i, 0, w - 1)];
-    const mean = (i, j, r) => { let t = 0; for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) t += get(i + a * r, j + b * r); return t / 49; };
+    /* the mean of 7 x 7 points, r apart: each row's sums first, then down */
+    const bw7 = a1 - a0 + 1, sums = r => { const S = new Float64Array(bw7 * (b1 - b0 + 1 + 6 * r)); let k = 0; for (let j = b0 - 3 * r; j <= b1 + 3 * r; j++) for (let i = a0; i <= a1; i++) { let t = 0; for (let a = -3; a <= 3; a++) t += get(i + a * r, j); S[k++] = t; } return S; }, S1 = sums(1), S3 = sums(3);
+    const mean = (i, j, r) => { const S = r === 1 ? S1 : S3; let t = 0, k = (j - b0) * bw7 + i - a0; for (let b = 0; b < 7; b++, k += r * bw7) t += S[k]; return t / 49; };
     for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) { const q = j * w + i, o = q * 4; F.nx[q] = (get(i + 1, j) - get(i - 1, j)) / 4; F.nz[q] = (get(i, j - 1) - get(i, j + 1)) / 4; F.ao[q] = H[q] - (mean(i, j, 1) + mean(i, j, 3)) / 2; A[o] = half(H[q]); A[o + 1] = half(F.nx[q]); A[o + 2] = half(F.nz[q]); if (D.coast) maps[2].image.data[o + 1] = clamp(0.5 + F.ao[q] / 16, 0, 1) * 255; else C[o + 1] = clamp(0.5 + F.ao[q] / 40, 0, 1) * 255; }
     const bw = a1 - a0 + 1, bh = b1 - b0 + 1; for (const [m, T] of [[maps[0], Uint16Array], [maps[D.coast ? 2 : 1], Uint8Array]]) { const d = new T(bw * bh * 4); for (let j = 0; j < bh; j++) d.set(m.image.data.subarray(((b0 + j) * w + a0) * 4, ((b0 + j) * w + a0 + bw) * 4), j * bw * 4); const t = new THREE.DataTexture(d, bw, bh, THREE.RGBAFormat, m.type); t.needsUpdate = true; renderer.copyTextureToTexture(t, m, null, new THREE.Vector2(a0, b0)); t.dispose(); }
     const out = []; for (let p = Math.floor(-(wy1 + 4) / CH); p <= Math.ceil(-(wy0 - 4) / CH) + 1; p++) if (-p * CH <= wy1 + 4 && -p * CH + CH >= wy0 - 4) { dug.add(p); out.push(p); } return out;
@@ -324,7 +330,11 @@ vec3 ground(vec3 painted){
   /* the game's painted ground taken off a box (a fort that fell): the bare land shows there */
   function strip(x0, wy0, x1, wy1, renderer) { if (!D || !D.place) return; const { w, h } = F, i0 = clamp(x0 >> 1, 0, w - 1), i1 = clamp(x1 >> 1, 0, w - 1), j0 = clamp(Math.floor(rowOf(wy1)), 0, h - 1), j1 = clamp(Math.ceil(rowOf(wy0)), 0, h - 1), bw = i1 - i0 + 1, bh = j1 - j0 + 1, m = maps[2], d = new Uint8Array(bw * bh * 4);
     for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) { const q = (j0 + j) * w + i0 + i; F.paint[q] = 0; m.image.data[q * 4] = 0; for (let k = 0; k < 4; k++) d[(j * bw + i) * 4 + k] = m.image.data[q * 4 + k]; } const t = new THREE.DataTexture(d, bw, bh, THREE.RGBAFormat, m.type); t.needsUpdate = true; renderer.copyTextureToTexture(t, m, null, new THREE.Vector2(i0, j0)); t.dispose(); }
-  function freshen(p, rec, GW) { rec.h = heights(p, rec.old, GW); const g = groundGeo(p, rec.old, GW); rec.ter.geometry.dispose(); rec.ter.geometry = g; if (rec.site) { const s = siteGeo(p); rec.site.geometry.dispose(); if (s) rec.site.geometry = s; else { rec.grp.remove(rec.site); rec.site = null; } } }
+  /* ground that was dug up, built anew in parts (3 ms a frame, so within a few frames, while the blast still hides it) and put in place all at once. o: { chunks, GW, settle(p) }; stale: the chunks it is wanted for */
+  function renewer(o) { const stale = new Set(); let it = null;
+    function* steps(L) { const made = []; for (const p of L) { const rec = o.chunks.get(p); if (!rec || !rec.old) continue; const h = heights(p, rec.old, o.GW); yield; const g = yield* groundSteps(p, rec.old, o.GW); yield; const site = rec.site ? yield* siteSteps(p) : null; made.push({ p, rec, h, g, site }); yield; }
+      for (const { p, rec, h, g, site } of made) { if (o.chunks.get(p) !== rec) { g.dispose(); if (site) site.dispose(); continue; } rec.h = h; rec.ter.geometry.dispose(); rec.ter.geometry = g; if (rec.site) { rec.site.geometry.dispose(); if (site) rec.site.geometry = site; else { rec.grp.remove(rec.site); rec.site = null; } } o.settle(p); } }
+    return { add(L) { for (const p of L) stale.add(p); }, get busy() { return !!it || stale.size > 0; }, step() { if (!it && stale.size) { it = steps([...stale]); stale.clear(); } const t = performance.now(); while (it && performance.now() - t < 3) if (it.next().done) it = null; }, clear() { stale.clear(); it = null; } }; }
   /* a blast: the plants in it burn away. Gives back whether any did */
   function burn(rec, x, wy, r, rocks) { const P = rec.plants; if (!P) return; const a = P.m.geometry.attributes.position; let any = false; for (const t of P.list) if (!t.gone && (rocks || !t.rock) && Math.hypot(t.x - x, t.y - wy) < r + 4) { t.gone = any = true; for (const [lo, hi] of [[t.a, t.b], [t.sa, t.sb]]) for (let i = lo; i < hi; i++) a.array[i] = i % 3 === 1 ? -60 : a.array[i]; } if (any) a.needsUpdate = true; }
   /* the light at a place along the level: k 0 .. 1 */
@@ -336,7 +346,9 @@ vec3 ground(vec3 painted){
   const sunAt = k => { const S = look().sun; return [-260 + (S[2] + 260) * k, 420 + (S[3] - 420) * k, -220 + (S[4] + 220) * k]; };
   /* (gentle country throws no shadow worth its triangles: on the coast only the cliffs do) */
   const casts = p => !(D && D.coast && D.fine) || (planY0 + p * CH > D.fine[0] && planY0 + p * CH - CH < D.fine[1]);
-  return { casts, char, start, matFor, noise, uP, buildings, pit, dig, strip, freshen, chunkIn, heights, groundSteps, groundMat, props, burn, light, sunAt, uT, get field() { return F; }, get land() { return D; }, over: wy => F && inRows(planY0 - wy),
+  /* its materials, for the loading screen (main.js, warmUp). The ground's is kept, one of each kind of land: a shader goes with the last material that uses it */
+  const kept = new Map(), warm = m => { const k = D.winter ? 'w' : D.night ? 'n' : D.forest ? 'f' : D.coast ? 'c' : 'p'; if (!kept.has(k)) kept.set(k, groundMat(noise)); return [kept.get(k), matFor(m), c.wall, c.leaf, ...(D.night ? [haloMat] : [])]; };
+  return { warm, casts, char, start, matFor, noise, uP, buildings, buildingSteps, pit, dig, strip, renewer, chunkIn, heights, groundSteps, groundMat, props, burn, light, sunAt, uT, get field() { return F; }, get land() { return D; }, over: wy => F && inRows(planY0 - wy),
     /* is the gorge (on the journey: any of it) in the picture (world rows a .. b)? The painted levels' water sheet would lie over it */
     gorgeIn: (a, b) => { if (!F) return false; const [lo, hi] = D.place ? D.deep || [1, 0] : D.scenes ? [D.y0, D.y1] : D.ravine ? [D.ravine.y0 - 40, D.ravine.y1 + 40] : [1, 0]; return hi > lo && planY0 - a >= lo && planY0 - b <= hi; } };
 }

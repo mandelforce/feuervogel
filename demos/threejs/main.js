@@ -35,7 +35,7 @@ import { hammerKit, hammerGun, moon } from './models-hammer.js';
 import { wolfKit, wolfGun, DECK as WOLF_DECK, headAt } from './models-wolf.js';
 import { wingKit, HINGE as WING_HINGE, TURRET } from './models-wing.js';
 import { SMALL, night as ownLight } from './models-small.js';
-import { lightShadows } from './net.js';
+import { lightShadows, manyShadows } from './net.js';
 import { troopKit, tracerGeo, TROOP_LOOKS, HIP, SHOULDER } from './models-troop.js';
 import { talonKit, talonPose } from './models-talon.js';
 import { shotKits } from './models-shots.js';
@@ -147,7 +147,7 @@ composer.addPass(new OutputPass());
 
 const hemi = new THREE.HemisphereLight(0xc8dcff, 0x4a3a2a, 1.1);
 const sun = new THREE.DirectionalLight(0xfff0d8, 2.4);
-sun.castShadow = true; lightShadows(THREE.Object3D);
+sun.castShadow = true; lightShadows(THREE.Object3D); manyShadows(THREE.InstancedMesh, () => new THREE.MeshDepthMaterial());
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -300, right: 300, top: 340, bottom: -340, near: 10, far: 1400 });
 sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.6;
@@ -552,19 +552,24 @@ function treesMesh(p, px, c) {
 /* one chunk's ground, built in parts (yield), so that in play no frame has to take all of it */
 /* the game's painted ground where it still shows on the new land (streets, quays, the beach): its pixels are smoothed away and its edges kept. Every point takes the mean of the calmest of the four squares it is a corner of
    (a Kuwahara filter); only where paint shows */
-function soften(cv, p) {
+function* soften(cv, p) { /* (in parts: see chunkSteps) */
   const R = 3, x2 = cv.getContext('2d'), F = canyon.field, PL = B.plan(); if (!F || !PL) return;
   const st = document.createElement('canvas'); st.width = W; st.height = CH + 2 * R; const g = st.getContext('2d', { willReadFrequently: true }), up = B.chunk(p + 1), dn = B.chunk(p - 1);
   if (up) g.drawImage(up, 0, CH - R, W, R, 0, 0, W, R); else g.drawImage(cv, 0, 0, W, 1, 0, 0, W, R);
   if (dn) g.drawImage(dn, 0, 0, W, R, 0, CH + R, W, R); else g.drawImage(cv, 0, CH - 1, W, 1, 0, CH + R, W, R);
   g.drawImage(cv, 0, R);
   const s = g.getImageData(0, 0, W, CH + 2 * R).data, out = x2.getImageData(0, 0, W, CH), d = out.data, row = y => { const j = Math.floor((PL.planY0 + p * CH - y - F.y0) / 2); return j < 0 ? -1 : Math.min(j, F.h - 1) * F.w; }; let any = false; /* (before the field begins: the open sea, all paint) */
-  for (let y = 0; y < CH; y++) { const j = row(y); for (let x = 0; x < W; x++) {
-    if (j >= 0 && F.paint[j + (x >> 1)] <= 0.02) continue; any = true; let best = 1e9, a = 0, b = 0, c = 0;
-    for (let q = 0; q < 4; q++) { const X0 = x + (q & 1 ? 0 : -R), Y0 = y + R + (q & 2 ? 0 : -R); let n = 0, r1 = 0, g1 = 0, b1 = 0, v = 0;
-      for (let v1 = Y0; v1 <= Y0 + R; v1++) for (let u = X0; u <= X0 + R; u++) { const o = (v1 * W + (u < 0 ? 0 : u >= W ? W - 1 : u)) * 4, l = s[o] + s[o + 1] + s[o + 2]; r1 += s[o]; g1 += s[o + 1]; b1 += s[o + 2]; v += l * l; n++; }
-      const m = r1 + g1 + b1, e = v - m * m / n; if (e < best) { best = e; a = r1 / n; b = g1 / n; c = b1 / n; } }
-    const o = (y * W + x) * 4; d[o] = a; d[o + 1] = b; d[o + 2] = c; } }
+  /* every square of (R + 1) x (R + 1) px is summed once (red, green, blue, the brightness squared), along the rows and then down: the four round a point are then only looked up. Square (i, j) begins at x = i - R, row j of the strip */
+  const w = W + R, h = CH + R, n = (R + 1) * (R + 1), L4 = [0, 1, 2, 3].map(() => new Int32Array(w * (CH + 2 * R))), [Lr, Lg, Lb, Lv] = L4;
+  for (let y = 0; y < CH + 2 * R; y++) for (let i = 0; i < w; i++) { let r = 0, a = 0, b = 0, v = 0; for (let u = i - R; u <= i; u++) { const o = (y * W + (u < 0 ? 0 : u >= W ? W - 1 : u)) * 4, l = s[o] + s[o + 1] + s[o + 2]; r += s[o]; a += s[o + 1]; b += s[o + 2]; v += l * l; } const q = y * w + i; Lr[q] = r; Lg[q] = a; Lb[q] = b; Lv[q] = v; }
+  yield;
+  const B4 = [0, 1, 2, 3].map(() => new Int32Array(w * h));
+  for (let k = 0; k < 4; k++) { const A = L4[k], S = B4[k]; for (let q = 0; q < w * h; q++) S[q] = A[q] + A[q + w] + A[q + 2 * w] + A[q + 3 * w]; }
+  const [Sr, Sg, Sb, Sv] = B4; yield;
+  for (let y = 0; y < CH; y++) { if (y === CH / 2) yield; const j = row(y); for (let x = 0; x < W; x++) {
+    if (j >= 0 && F.paint[j + (x >> 1)] <= 0.02) continue; any = true; let best = 1e9, t = 0;
+    for (let q = 0; q < 4; q++) { const k = (y + (q & 2 ? R : 0)) * w + x + (q & 1 ? R : 0), m = Sr[k] + Sg[k] + Sb[k], e = Sv[k] - m * m / n; if (e < best) { best = e; t = k; } }
+    const o = (y * W + x) * 4; d[o] = Sr[t] / n; d[o + 1] = Sg[t] / n; d[o + 2] = Sb[t] / n; } }
   if (any) x2.putImageData(out, 0, 0);
 }
 /* level 1's islands before the new coast: the game's paint is far brighter than that coast, so here it fades towards the same dry, dusty tones (the shallows, blue, stay as they are) */
@@ -579,7 +584,7 @@ function* chunkSteps(p) {
   const above = B.chunk(p + 1); if (above && !raw.has(p + 1)) { raw.set(p + 1, rawHeights(p + 1, copyChunk(above).getContext('2d').getImageData(0, 0, W, CH).data)); yield; }
   if (curLevel === 1) { const a = raw.get(p + 1), b = raw.get(p - 1); const ci = B.chunkInfo(p); yield* shoreField.chunkSteps(p, a && a.land, raw.get(p).land, b && b.land, !(ci && ci.plan)); }
   yield;
-  const newLand = canyon && canyon.chunkIn(p), dull = !newLand && muted(); let mpx = null; if (dull) { mpx = mutePx(px); yield; mute(cv, mpx); yield; } const soft = !!(canyon && canyon.land && canyon.land.place && !canyon.land.coast && B.chunkInfo(p) && B.chunkInfo(p).plan); if (soft) { soften(cv, p); yield; }
+  const newLand = canyon && canyon.chunkIn(p), dull = !newLand && muted(); let mpx = null; if (dull) { mpx = mutePx(px); yield; mute(cv, mpx); yield; } const soft = !!(canyon && canyon.land && canyon.land.place && !canyon.land.coast && B.chunkInfo(p) && B.chunkInfo(p).plan); if (soft) { yield* soften(cv, p); yield; }
   let h = chunkHeights(p); const tex = chunkTex(cv), old = h; if (soft) tex.magFilter = THREE.LinearFilter; if (newLand) { yield; h = canyon.heights(p, old, GW); }
   yield;
   const mat = newLand ? canyon.groundMat(tex) : new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92, metalness: 0 });
@@ -602,7 +607,7 @@ function* chunkSteps(p) {
     }
   }
   yield;
-  if (newLand) { const L = chunkVillage(p); if (L.length) { const m = new THREE.Mesh(canyon.buildings(L), canyon.matFor(M.canyon)); m.castShadow = m.receiveShadow = true; grp.add(m); rec.village = { m, list: L }; yield; } }
+  if (newLand) { const L = chunkVillage(p); if (L.length) { yield* canyon.buildingSteps(L); for (const b of L) { const d = B.isDown(b.it); if (d === 2) b.fell = true; if (d === 1) b.hurt = true; } /* (hit while they were being built) */ const m = new THREE.Mesh(canyon.buildings(L), canyon.matFor(M.canyon)); m.castShadow = m.receiveShadow = true; grp.add(m); rec.village = { m, list: L }; yield; } }
   if (curLevel === 1 && !newLand) { const w = land.build(p, px, c, rec); while (!w.next().done) yield; }
   else if (newLand) yield* canyon.props(p, rec);
   else { const tr = treesMesh(p, px, c); if (tr) { grp.add(tr); rec.trees = tr; } }
@@ -635,12 +640,14 @@ function dropChunk(p) {
 function keepChunks(budget) {
   if (city.on) { city.work(budget > 50); return; }
   if (tower.up) return; /* (the ground lies far below) */
-  const [lo, hi] = groundSpan();
+  const [lo, hi] = groundSpan(), whole = budget > 0; let smoothed = false;
   for (const k of [...chunks.keys()]) if (k < lo - 1 || k > hi + 2) dropChunk(k);
   for (let k = lo; k <= hi; k++) {
     const rec = chunks.get(k), c = B.chunk(k);
     if (!rec) { if (budget > 0 && c && B.chunk(k + 1) && buildChunk(k)) budget--; continue; }
-    if (c && (c._rv | 0) !== rec.rv) { rec.rv = c._rv | 0; rec.cv.getContext('2d').drawImage(c, 0, 0); if (rec.soft) soften(rec.cv, k); if (rec.dull) mute(rec.cv); rec.tex.needsUpdate = true; }
+    if (c && (c._rv | 0) !== rec.rv) { rec.rv = c._rv | 0; rec.cv.getContext('2d').drawImage(c, 0, 0); if (rec.soft) rec.again = soften(rec.cv, k); else { if (rec.dull) mute(rec.cv); rec.tex.needsUpdate = true; } }
+    /* (smoothed in parts, one chunk's a frame; the picture on the chip stays the old one until it is done) */
+    if (rec.again && !smoothed) { smoothed = !whole; let q; do q = rec.again.next(); while (whole && !q.done); if (q.done) { rec.again = null; rec.tex.needsUpdate = true; } }
   }
 }
 /* a building of the new land that was shot down, or half (bridge.js, WORKS): its chunk's houses are built anew; what burns goes on burning (villageFires) */
@@ -717,15 +724,16 @@ function solveRig() {
 /* where on the game's screen a target at (x, y) is seen from the height the shots are drawn at (AIM, above). The height is its model's: a boss's gun its own, anything else the middle of the model; before it is first drawn, the ground's */
 const seenV = new THREE.Vector3(), seenBox = new THREE.Box3();
 function midOf(o) { if (o.mid === undefined) { o.grp.updateMatrixWorld(true); seenBox.setFromObject(o.grp); o.mid = seenBox.isEmpty() ? 2 : clamp((seenBox.min.y + seenBox.max.y) / 2 - o.grp.position.y, 0, 8); } return o.grp.position.y + o.mid; }
+let aimed = null;
 function targetY(e, x, wy, part) {
-  const id = e.__fv, floor = () => Math.max(hAt(x, wy), 0.3) + 3;
+  if (!aimed) aimed = [tanks, defs, rvs, trains, boats, yards, cvGuns]; const id = e.__fv, floor = () => Math.max(hAt(x, wy), 0.3) + 3;
   if (e.type === 'boss') {
     const o = [boss3, fort3, rail3, castle3, wolf3, sky3].find(q => q && q.id === id); if (!o) return e.air ? FLY + 1 : floor();
     const i = e.parts.indexOf(part), all = o.trains ? o.trains.flatMap(t => t.cars.flatMap(c => c.guns)) : o.guns, g = all.find((q, k) => (q.at === undefined ? k : q.at) === i) || (o.engines && o.engines.find(q => q.at === i)), m = g && (g.m && g.m.grp || g.g);
     return m ? m.getWorldPosition(seenV).y + 1.5 : o.trains ? floor() + 6 : o === castle3 ? floor() : o.grp.position.y + (o === sky3 ? 0 : 8);
   }
   if ((!e.ground && !e.surface) || e.spire !== undefined) return FLY + 1; /* (a spire is hit where it cuts the plane) */
-  for (const M of [tanks, defs, rvs, trains, boats, yards, cvGuns]) { const o = M.get(id); if (o && o.grp) return midOf(o); }
+  for (let q = 0; q < aimed.length; q++) { const M = aimed[q], o = M.get(id); if (o && o.grp) return midOf(o); }
   const c = cards.get(id); return c ? c.grp.position.y : floor();
 }
 function seenAt(e, x, y, part) {
@@ -1416,7 +1424,7 @@ function talonsFrame(p, sc) {
 function dustFrame() { dustP.p.length = 0; for (const [x, wy, t] of B.dust()) dustP.p.push({ x: X3(x), y: FLY, z: wy, t, life: B.DUST.life, s0: 2.6, s1: 6, c: dustCol }); dustP.write(); }
 /* the searchlights' beams: a hollow cone of light from the lamp (uA) to the pool (uB, uR wide), and the pool with its thin rim, where the game's catch ends; a star shell has the pool alone */
 const spots = [];
-const spotShader = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide };
+const spotShader = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true };
 const coneGeo = (() => { const N = 40, p = []; for (let i = 0; i < N; i++) { const a = i / N * TAU, b = (i + 1) / N * TAU; for (const [t, h] of [[a, 0], [a, 1], [b, 1], [a, 0], [b, 1], [b, 0]]) p.push(Math.cos(t), h, Math.sin(t)); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); return g; })();
 function spotPut(i, A, x, z, r, red, k = 1) {
   let s = spots[i]; if (!s) { const u = { uA: { value: new THREE.Vector3() }, uB: { value: new THREE.Vector3() }, uR: { value: 26 }, uC: { value: new THREE.Color() } };
@@ -1531,7 +1539,7 @@ function carrierFrame() {
    game's own bank, for the bombers and the Sower), its propellers turning where the game draws them; white when hit; a fighter shot down
    spirals down trailing smoke. One mesh a plane and one for its propellers: fewer draws than the stacked cards they replace. */
 const planeKit = new KitMap('plane'), planes = new Map();
-const propMat = new THREE.MeshBasicMaterial({ color: 0xdcdcd2, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false });
+const propMat = new THREE.MeshBasicMaterial({ color: 0xdcdcd2, transparent: true, opacity: 0.3, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false }); /* (one pass: flat discs look the same, and three.js would choose the shader anew twice for each, every frame) */
 const PLANES = { fighter: () => fighterKit(false), fighterL: () => fighterKit(true), pfeil: () => pfeilKit(false), pfeilL: () => pfeilKit(true), heavy: heavyKit, bomber: bomberKit, sower: sowerKit };
 function planeKitFor(key) { /* (built by hand: models.js) { geo, mat, matHit, pg (the propellers' discs), tip (a wingtip's distance from the spine) } */
   if (!planeKit.has(key)) planeKit.set(key, PLANES[key] ? PLANES[key]() : null);
@@ -1901,7 +1909,7 @@ function boatsSweep(seen) {
 const defKit = new KitMap('def'), defs = new Map();
 function defKitFor(key) { const id = kitId(key); if (!defKit.has(id)) defKit.set(id, !DEF_KEYS.includes(key) ? null : simple() ? simpleDef[key]() : defModel(key)); return defKit.get(id); }
 const lensMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.55, 1.3) }), lensOff = new THREE.MeshStandardMaterial({ color: 0xb8c4cc, roughness: 0.15, metalness: 0.6 });
-const beamMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.26, 0.26, 0.21), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
+const beamMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.26, 0.26, 0.21), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true, fog: false });
 /* the beam: a cone, its tip at the origin, opening along +Z (one unit long, one wide at the end) */
 const beamGeo = (() => { const g = new THREE.ConeGeometry(1, 1, 24, 8, true).translate(0, -0.5, 0).rotateX(-Math.PI / 2), p = g.attributes.position, c = new Float32Array(p.count * 3);
   for (let i = 0; i < p.count; i++) { const k = Math.pow(1 - p.getZ(i), 1.6); c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = k; } /* (bright at the lamp, fading to nothing at the beam's reach: added onto the night, black adds nothing) */
@@ -2066,6 +2074,7 @@ function warmUp() {
   const one = new THREE.PlaneGeometry(1, 1); one.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12).fill(1), 3));
   for (const m of mats) { const q = new THREE.Mesh(one, m); q.castShadow = q.receiveShadow = true; if (m === cardMat) q.customDepthMaterial = cardDepth; g.add(q); }
   /* (all shadows share one material, whose shader is chosen anew where trees and other things follow each other, by whether that next thing has a texture: so each of these orders once) */
+  if (canyon && canyon.land) g.add(...canyon.warm(M.canyon).map(m => { const q = new THREE.Mesh(one, m); q.castShadow = !m.transparent; q.receiveShadow = true; return q; }));
   const trees = [gunMat, stackMats[0], null].map(next => {
     const w = new THREE.InstancedMesh(one, M.tree, 1); w.setMatrixAt(0, new THREE.Matrix4()); w.setColorAt(0, new THREE.Color(1, 1, 1)); w.castShadow = w.receiveShadow = true; g.add(w);
     if (next) { const q = new THREE.Mesh(one, next); q.castShadow = true; g.add(q); } return w; });
@@ -2074,10 +2083,10 @@ function warmUp() {
     const q = o.isInstancedMesh ? new THREE.InstancedMesh(o.geometry, o.material, 1) : new THREE.Mesh(o.geometry, o.material); if (o.isInstancedMesh) { q.setMatrixAt(0, new THREE.Matrix4()); if (o.instanceColor || o === wreck3.mesh) q.setColorAt(0, new THREE.Color(1, 1, 1)); trees.push(q); } q.castShadow = o.castShadow; q.receiveShadow = o.receiveShadow; g.add(q); }
   if (curLevel === 1) { const e = B.ship(), o = leviathan(e); leviathanGuns(o, e); playRoot.remove(o.grp); g.add(o.grp, new THREE.Mesh(one, bossHit)); for (const k of ['ally', 'allyD']) { const K = tankKitFor(k); if (K) g.add(tankBuild(K).grp); } }
   if (curLevel === 2) { const o = colossus(B.fortress()); playRoot.remove(o.grp); mats.add(fortBurnt); g.add(o.grp, new THREE.Mesh(one, o.K.mats.hit), new THREE.Mesh(one, fortBurnt)); } /* (its skin takes a moment to paint: not in the middle of the fight) */
-  if (curLevel === 3) { const o = hammer(B.hammer()); playRoot.remove(o.grp); g.add(o.grp, new THREE.Mesh(one, o.K.mats.hit), new THREE.Mesh(one, fortBurnt), new THREE.Mesh(one, lensRed)); spotPut(0, new THREE.Vector3(X3(info.cam + 112), 20, -info.scroll + 100), X3(info.cam + 112), -info.scroll + 200, 22, false); }
+  if (curLevel === 3) { const o = hammer(B.hammer()); playRoot.remove(o.grp); g.add(o.grp, new THREE.Mesh(one, o.K.mats.hit), new THREE.Mesh(one, fortBurnt), new THREE.Mesh(one, lensRed)); spotPut(0, new THREE.Vector3(X3(info.cam + 112), 20, -info.scroll + 100), X3(info.cam + 112), -info.scroll + 200, 22, false); for (const q of [spots[0].cone, spots[0].pool]) g.add(new THREE.Mesh(q.geometry, q.material)); } /* (stand-ins: the beams themselves are put out again before the picture is drawn) */
   if (curLevel === 5) { const e = B.wolf(), o = wolf(e); wolfFrame(o, e); playRoot.remove(o.grp); o.grp.position.set(0, 0, 0); g.add(o.grp, new THREE.Mesh(one, o.trains[0].K.mats.hit), new THREE.Mesh(one, fortBurnt)); }
-  if (city.on) g.add(...goliath.warm()); else if (curLevel === 6) { const o = sky(B.sky()); playRoot.remove(o.grp); g.add(o.grp, new THREE.Mesh(one, o.K.mats.hit), new THREE.Mesh(one, fortBurnt)); }
-  const kept = []; if (curLevel === 4 && canyon && canyon.land && canyon.land.forest) { const T = tower.build(); for (const o of [T.root, T.raven.rv]) { o.traverse(q => kept.push([q, q.visible, q.frustumCulled])); g.add(o); } g.add(...woods.warm()); } /* (the tower takes a moment to build: not at the end of the courtyard) */
+  if (city.on) { for (const o of city.warm()) { const q = new THREE.Mesh(o.geometry, o.material); q.customDepthMaterial = o.customDepthMaterial; q.castShadow = o.castShadow; q.receiveShadow = o.receiveShadow; g.add(q); } g.add(...goliath.warm()); } else if (curLevel === 6) { const o = sky(B.sky()); playRoot.remove(o.grp); g.add(o.grp, new THREE.Mesh(one, o.K.mats.hit), new THREE.Mesh(one, fortBurnt)); }
+  const kept = []; if (curLevel === 4 && canyon && canyon.land && canyon.land.forest) { const T = tower.build(); for (const o of [T.root, T.raven.rv, tower.dome]) { o.traverse(q => kept.push([q, q.visible, q.frustumCulled])); g.add(o); } g.add(...woods.warm()); } /* (the tower takes a moment to build: not at the end of the courtyard) */
   if (curLevel === 4) { const e = B.castle(), o = castle(e); castleGuns(o, e); playRoot.remove(o.grp, o.keep, o.crows); if (o.town) { g.add(...fortress.warm(o.M2)); o.keep.visible = false; } for (const k of o.town ? ['gate', 'foundry', 'airfield'] : ['gate', 'rbarracks', 'barracks', 'chapel', 'armoury', 'rarmoury']) { const K = yardKits[k] || (yardKits[k] = yardKit(k)), q = new THREE.Group(); solid3(K, o.M2, q); g.add(q); } o.crows.count = 1; o.keep.position.set(0, 0, 0); g.add(o.grp, o.keep, o.crows, new THREE.Mesh(one, o.M2.hitS), new THREE.Mesh(one, o.M2.hitI), new THREE.Mesh(one, fortBurnt)); }
   { const o = swingBuild(clamp(curLevel - 1, 0, 5)); playRoot.remove(o.grp); g.add(o.grp, new THREE.Mesh(one, o.K.mats.hit), new THREE.Mesh(one, fortBurnt)); }
   if (B.loops()) { const o = [mothBuild(), ravenBuild()]; for (const q of o) { playRoot.remove(q.grp); g.add(q.grp); } for (const m of [o[0].hot, o[1].hot, mothBurnt, fortBurnt]) g.add(new THREE.Mesh(one, m)); }
@@ -2190,7 +2199,7 @@ function step() {
   if (curLevel === 1) land.step(info.scroll, view.H);
   stormFrame();
   { const q = tower.look(); if (q) leanStep(true, q); else leanStep(lev3.over() || city.dive() || !!(B.gw && B.gw() && B.gw().lean)); }
-  { const w = B.gw && B.gw(), f = w && !w.held && w.ph !== 'turn' ? w.v : 0; fire.step(dz, f); smoke.step(dz, f); if (w && f) for (const q of [fire, smoke]) for (const o of q.p) if (o.air) o.z += f * 0.35; if (curLevel === 5 && canyon && canyon.land && info.gf % 60 === 0) gorge3.idle(); } /* (in the gorge the ground goes by though the game's stands still) */
+  { const w = B.gw && B.gw(), f = w && !w.held && w.ph !== 'turn' ? w.v : 0; fire.step(dz, f); smoke.step(dz, f); if (w && f) for (const q of [fire, smoke]) for (const o of q.p) if (o.air) o.z += f * 0.35; if (curLevel === 5 && canyon && canyon.land) gorge3.idle(info.gf % 60 === 0); } /* (in the gorge the ground goes by though the game's stands still) */
   for (const f of flashes) if (f.t < f.life) f.t++;
   if (opt.clouds && info.gf % 150 === 0 && clouds.length < 9) {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, transparent: true, opacity: lvNight ? 0.14 : 0.34, depthWrite: false, fog: false, color: lvNight ? 0x5a6a8a : 0xffffff }));

@@ -43,3 +43,10 @@ export function lightShadows(Object3D) {
   Object3D.prototype.onBeforeShadow = function (r, o, c, sc, g) { const s = g.userData.shadow; if (!s) return; const d = g.drawRange; s.was = d.start; s.n = d.count; d.start = s.start; d.count = s.count; };
   Object3D.prototype.onAfterShadow = function (r, o, c, sc, g) { const s = g.userData.shadow; if (!s) return; g.drawRange.start = s.was; g.drawRange.count = s.n; };
 }
+
+/* a thing drawn many times over (InstancedMesh) throws its shadow with a material of its own. three.js has one for all, and chooses its shader anew at every change from such a thing to a single one and back, many times a frame. make: gives a new one.
+   (What has holes in it, by its picture, keeps the variant three.js makes for it) */
+export function manyShadows(InstancedMesh, make) {
+  const own = [null, null], holes = m => Array.isArray(m) || m.alphaTest > 0 || m.alphaMap || m.displacementMap;
+  Object.defineProperty(InstancedMesh.prototype, 'customDepthMaterial', { configurable: true, set(v) { this.ownDepth = v; }, get() { if (this.ownDepth || !this.material || holes(this.material)) return this.ownDepth; const k = this.instanceColor ? 1 : 0; return own[k] || (own[k] = make()); } });
+}
