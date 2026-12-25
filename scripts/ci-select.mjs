@@ -32,7 +32,7 @@ const RULES = [
   [/^tools\/(citygen|sortie-compose)\.js$/, ['unit', 'copies', 'citygen', 'compose', 'daily', ...GAME]],
   [/^tools\/fortress\.js$/, ['unit', 'copies', 'fortress']],
   [/^scripts\/embed-citygen\.mjs$/, ['copies']],
-  [/^demos\/threejs\//, ['ui3d']],
+  [/^(demos\/threejs|feuervogel3D)\//, ['ui3d']],
   [/^(sw\.js|manifest\.json|icons\/.*)$/, ['smoke']],
   [/^worker\.js$|^tests\/([^/]+\.test\.mjs|(compose-fingerprint|fortress-enc-facts)\.json)$/, ['unit']],
   /* a CI test's own files */
