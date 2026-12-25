@@ -1126,7 +1126,7 @@ function ravenBuild(look = opt.raven) {
 }
 /* the pad's things, on the ground and gone with it; the hose is let go as the engines start */
 const docks = []; const ravenKs = {};
-function dockBuild(e, K) { const grp = new THREE.Group(); mesh3(K.dock, K.mats.skin, grp); const hose = mesh3(K.hose, mothInk2, grp); grp.position.set(X3(e.x), FLOOR, e.wy); grp.rotation.y = Math.PI; playRoot.add(grp); const d = { grp, hose, wy: e.wy }; docks.push(d); return d; }
+function dockBuild(e, K) { const grp = new THREE.Group(); mesh3(K.dock, K.mats.skin, grp); const hose = mesh3(K.hose, mothInk2, grp); grp.position.set(X3(e.x), FLOOR + (e.raven.rise || 0), e.wy); grp.rotation.y = Math.PI; playRoot.add(grp); const d = { grp, hose, wy: e.wy }; docks.push(d); return d; }
 const mothInk2 = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
 function ravenPose(o, m, n, fold) {
   const T = o.tick = (o.tick || 0) + n, air = m.at !== 'pad' || m.up > 0.02, give = air ? Math.sin(T * 0.05) * 0.018 + 0.02 : 0; o.mouth = lerp(o.mouth, m.die >= 0 ? 0.35 : m.mouth || 0, 1 - 0.82 ** n);
@@ -1139,7 +1139,7 @@ function ravenPose(o, m, n, fold) {
   const g = m.at === 'pad' ? 1 - clamp((m.up - 0.25) / 0.4, 0, 1) : 0; o.gear.visible = g > 0.02; o.gear.scale.y = Math.max(0.02, g);
 }
 function ravenFrame(e) {
-  const m = e.raven, gf = info.gf; let o = ravens.get(e.id);
+  const m = e.raven, gf = info.gf; let o = ravens.get(e.id); if (m.tow && m.at === 'pad' && castle3) m.rise = wardAt(0, castle3.gate - e.pad);
   if (!o) { o = m.moth ? mothBuild() : ravenBuild(); ravens.set(e.id, o); if (!o.moth && m.at === 'pad') o.dock = dockBuild(e, o.K); Object.assign(o, { gf: gf - 1, x: e.x, wy: e.wy, bank: 0, pitch: 0, about: m.at === 'duel' ? 0 : 1 }); }
   const n = Math.min(8, gf - o.gf), dx = n > 0 ? (e.x - o.x) / n : 0; o.gf = gf; o.e = e; o.x = e.x; o.wy = e.wy; o.at = m.at;
   const pad = m.at === 'pad', up = pad ? clamp((e.esc - 90) / 150, 0, 1) : 1, run = pad ? clamp((e.esc - 50) / 40, 0, 1) : 1, dying = m.die >= 0, rise = up * up * (3 - 2 * up);
@@ -1148,7 +1148,8 @@ function ravenFrame(e) {
   const inn = m.at === 'duel' ? Math.max(0, 1 - m.t / 90) : 0, ab = o.about * o.about * (3 - 2 * o.about); let y = pad ? lerp(FLOOR + (o.moth ? 8.6 : PAD), FLY, rise) : FLY + (o.moth ? 2 : info.loops ? -15 : 0) + inn * inn * 46; /* (in the second loop the first hull flies under The Moth, as in the game) */
   let roll = o.bank + (m.flee ? Math.sin(Math.PI * ab) * 0.9 : 0), pitch = o.pitch + inn * 0.35 - (pad ? 0.1 * Math.sin(Math.PI * up) : 0), fold = 0;
   if (dying) { const f = clamp(m.die / 90, 0, 1), gy = Math.max(hAt(e.x, e.wy), 0.5) + 3; y = lerp(FLY, gy, f ** 1.8); roll += f * f * 0.75 + Math.sin(m.die * 0.21) * 0.12 * (1 - f); pitch += 0.3 * Math.sin(Math.PI * f); fold = f * 0.75; }
-  o.grp.position.set(X3(e.x), y + (pad || dying ? 0 : Math.sin(gf * 0.045) * 0.7), e.wy); o.grp.rotation.y = Math.PI * ab + (dying ? (m.die / 90) ** 2 * 0.7 : 0); o.body.rotation.set(pitch, 0, roll);
+  if (m.tow) { const q = m.tow; y = pad ? FLOOR + m.rise + (o.moth ? 8.6 : PAD) + q.lift : FLY - q.dep; pitch = q.pitch; roll = q.roll; } /* (level 4's tower: its pad behind the third wall, then round the wall, its belly to the masonry: PRO in bridge.js) */
+  o.grp.position.set(X3(e.x), y + (pad || dying ? 0 : Math.sin(gf * 0.045) * 0.7), e.wy); o.grp.rotation.y = m.tow ? m.tow.yaw : Math.PI * ab + (dying ? (m.die / 90) ** 2 * 0.7 : 0); o.body.rotation.set(pitch, 0, roll);
   if (o.moth) mothPose(o, m, n, pad && !e.esc ? 0 : dying ? 0.4 : 1, fold); else { m.up = up; m.run = run; ravenPose(o, m, n, fold); if (o.dock) o.dock.hose.visible = !e.esc; }
   const q = e.hit > 0 && !dying ? o.hot : o.skin; for (const s of o.skins) s.material = q;
   const dark = m.blink && (gf & 4), fl = (0.75 + ((gf >> 1) & 1) * 0.15 + (m.flee ? 1 : m.flare) * 1.1 + (m.at === 'fly' ? 0.6 : 0)) * (o.moth ? 1.25 : 1.5);
@@ -1342,7 +1343,7 @@ const landing = createLanding({ settle, B: () => B, info: () => info, hAt, X3, F
 let nearSea = 1;
 const lev3 = createLeviathan({ B: () => B, info: () => info, X3, FLY, smoke, fire, hitMat: bossHit, near: k => { nearSea = k; }, pose: levPose, leaning: () => lean, sea: seaY });
 /* the climb up Ravenhold's tower (tower3d.js). fog: the sky's colours and light by height, null: as the level's own */
-const tower = createTower({ B: () => B, info: () => info, X3, FLY, view, camera, scene, groundRoot, playRoot, smoke, fire, cloud: cloudTex, stays: o => o === ship || o === ovMesh || o === heart || o === halo || o.isSprite || talons.some(t => t && (t.grp === o || t === o)) || [...planes.values()].some(q => q.grp === o),
+const tower = createTower({ B: () => B, info: () => info, X3, FLY, view, camera, scene, groundRoot, playRoot, smoke, fire, cloud: cloudTex, stays: o => o === ship || o === ovMesh || o === heart || o === halo || o.isSprite || talons.some(t => t && (t.grp === o || t === o)) || [...planes.values(), ...ravens.values()].some(q => q.grp === o),
   castleGone() { if (castle3) { playRoot.remove(castle3.crows); castle3 = null; casU.value.set(0, 0, 0); } fortress.reset(); yards.clear(); defs.clear(); rvs.clear(); },
   fog(s, k) { if (!s || !scene.fog || !k) return; scene.fog.color.set(0xa8bfd4).lerp(s.lo, k).lerp(towWhite, s.white); sun.color.copy(s.sun); sun.intensity = lerp(2.5, s.pow * (1 - 0.5 * s.white), k); hemi.color.copy(s.mid).lerp(towWhite, 0.45); hemi.intensity = 1.15; } }), towWhite = new THREE.Color(0xccced2);
 const woods = createWoods({ B: () => B, info: () => info, X3, FLY, W, view, hAt, smoke, fire, flash, leaf: M.leaf, hitMat: bossHit, land: () => canyon && canyon.land, planY0: () => B.plan().planY0, char: (x0, a, x1, b, fn) => canyon.char(x0, a, x1, b, fn, renderer), burn: (x, wy, r) => { for (const rec of chunks.values()) canyon.burn(rec, x, wy, r); } });

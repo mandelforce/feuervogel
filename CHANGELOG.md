@@ -1,6 +1,12 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, level 4 (`?land=valley`): **the Raven Prototype is fought on the Tower and dies there** (`PRO` in `bridge.js`; owner: "I thought about moving this fight to the tower in level 4").
+  - It stands behind the castle's third wall, takes off when the inner ward has fallen and flees up the Tower. In the climb it comes back twice: round the wall from behind, then straight down from above. It shoots stones out of the masonry
+    and vanishes behind the Tower again. Hit hard enough, it breaks off early.
+  - **The last fight:** at the crown it circles the iron raven, whose wing guns help it; from half its health on it dives at the ship (arrows show where), at a quarter it burns and fires a turning stream. Shot down, it flies into the iron raven, and
+    both fall with the Tower. The iron raven no longer tears itself loose to fight. The gun gallery, the hangar and the furnace are a little shorter to make room.
+  - **Seen no more afterwards:** with `?land=valley` there is no flyby before level 5's boss and no duel in level 6. The second loop (whose level 4 has no climb), the Daily Sorties and the 2D game keep both.
 - Feuervogel 3D, **level 4 made anew** (owner: "make the castle much larger and higher so players have to fly up and around a high tower in order to beat different attack decks that launch fighters"; `?level=4&land=valley`):
   - **One place** (`forest.js`, `forest3d.js`): a river valley in wooded granite mountains in the late autumn, flown upstream from the sea cliffs through the spruce wood to the dam, its lake, the hill and the castle on it.
   - **The castle's hill** (`hill.js`; owner: "focus on having the castle on a hill that starts already outside of the castle"): it begins about 560 px before the gate and goes up in rock steps, the road on ramps between them. The view leans, so
