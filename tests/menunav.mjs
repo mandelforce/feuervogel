@@ -83,6 +83,19 @@ for (const dev of ['key', 'pad']) {
   ok(r === '{"tut":false,"diff":2,"lv":1,"ranked":true}', `${dev}: the choice starts the Campaign on Ace (${r})`);
   await page.close();
 }
+// Menu > Feuervogel 3D: on the title only; offline it stays in the game; else it opens the 3D game's page
+{
+  const page = await fresh(), shown = () => page.isVisible('#pm3D');
+  await sf(page, 'openMenu(), 0'); ok(await shown(), 'the title menu offers Feuervogel 3D');
+  await page.context().setOffline(true); await page.click('#pm3D');
+  ok(/OFFLINE/.test(await page.textContent('#pm3D')) && !/feuervogel3D/.test(page.url()), 'offline: the row says so, the game stays');
+  await page.context().setOffline(false);
+  await sf(page, 'showPauseMenu(false), startEnigma(1, true), openMenu(), 0'); ok(!(await shown()), 'in a run the menu does not offer it');
+  await sf(page, 'showPauseMenu(false), app.paused = false, toTitle(), openMenu(), 0');
+  await page.route(/feuervogel3D\/$/, r => r.fulfill({ contentType: 'text/html', body: 'the 3D game' })); await page.click('#pm3D');
+  await page.waitForURL(/\/feuervogel3D\/$/, { timeout: 10000 }).catch(() => {}); ok(/\/feuervogel3D\/$/.test(page.url()), `it opens the 3D game's page (${page.url()})`);
+  await page.close();
+}
 await browser.close();
 console.log(bad ? `${bad} failed, ${passed} passed` : `all ${passed} checks passed`);
 process.exit(bad ? 1 : 0);

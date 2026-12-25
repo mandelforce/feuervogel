@@ -138,7 +138,9 @@ await Promise.all([pc(), phone(), lag()].map(q => q.catch(e => { fail++; console
   await page.goto(BASE + 'feuervogel3D/?god=1&sound=0&quality=low&bloom=0&shadows=0');
   await page.waitForFunction(() => window.__fv3 && window.__fv3.info && window.__fv3.info.state === 'play' && document.getElementById('loading').style.display === 'none', null, { timeout: 180000 });
   const o = await page.evaluate(() => ({ land: window.__fv3.opt.land, land3: document.querySelector('iframe').contentWindow.FV3B.land3 }));
-  check('feuervogel3D/ plays the redesigned levels', o.land === 'valley' && o.land3 === true, o); await page.close();
+  check('feuervogel3D/ plays the redesigned levels', o.land === 'valley' && o.land3 === true, o);
+  await page.keyboard.press('Escape'); await page.click('#menu [data-id=flat]'); await page.waitForFunction(() => typeof window.__sf === 'function', null, { timeout: 30000 }).catch(() => {});
+  check('its menu quits to the 2D game', page.url() === BASE, page.url()); await page.close();
 }
 check('no page errors', errors.length === 0, errors.slice(0, 5));
 await browser.close();
