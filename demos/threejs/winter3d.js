@@ -72,13 +72,13 @@ vec3 land(){
 let KIT = null;
 export function firKit() {
   if (KIT) return KIT; const D0 = [0.022, 0.045, 0.034], D1 = [0.05, 0.085, 0.062], S0 = [0.58, 0.66, 0.78], S1 = [0.86, 0.89, 0.94];
-  return KIT = [1, 2, 3, 4].map(s => { const t = new Soft(), n = 7; const ring = (y, r, k) => i => { const a = (i % n) / n * TAU + s + y * 3, q = r * (1 + 0.16 * Math.sin((i % n) * 2.3 + s * 3 + y * 9)); return [[Math.cos(a) * q, y - 0.05 * ((i % n) % 2), Math.sin(a) * q], k, [Math.cos(a) * 0.8, 0.6, Math.sin(a) * 0.8]]; };
+  return KIT = [1, 2, 3, 4].map(s => { const t = new Soft(), n = 7; t.parts.push({ h0: 0.16, h1: 1.82, w: 0.5 }); const ring = (y, r, k) => i => { const a = (i % n) / n * TAU + s + y * 3, q = r * (1 + 0.16 * Math.sin((i % n) * 2.3 + s * 3 + y * 9)); return [[Math.cos(a) * q, y - 0.05 * ((i % n) % 2), Math.sin(a) * q], k, [Math.cos(a) * 0.8, 0.6, Math.sin(a) * 0.8]]; };
     const tri = (...v) => { for (const [p, k, u] of v) { t.p.push(...p); t.n.push(...u); t.c.push(...k); } };
     for (let i = 0; i < 3; i++) { const y0 = 0.16 + i * 0.52, r = 0.5 - i * 0.135, y1 = y0 + 0.62, lo = ring(y0, r, i ? D1 : D0), mi = ring(y0 + 0.17, r * 0.74, D1), mj = ring(y0 + 0.18, r * 0.72, s === 4 ? D1 : S0), top = [[0, y1, 0], S1, [0, 1, 0]]; for (let j = 0; j < n; j++) { tri(lo(j), mi(j + 1), lo(j + 1)); tri(lo(j), mi(j), mi(j + 1)); if (j % 3 !== s % 3) tri(mj(j), top, mj(j + 1)); else tri(ring(y0 + 0.17, r * 0.74, D1)(j), [[0, y1, 0], S0, [0, 1, 0]], ring(y0 + 0.17, r * 0.74, D1)(j + 1)); } }
     return t; });
 }
 export function winterTrees(plan, D, o) {
-  const T = new Soft(), KT = firKit(), list = [], { here, wyOf, X, hAt } = o;
+  const T = new Soft(o.sun), KT = firKit(), list = [], { here, wyOf, X, hAt } = o;
   for (const t of D.firs) if (here(t.y)) { const s = h2(Math.round(t.x * 3), Math.round(t.y * 3), 71), wy = wyOf(t.y), g = hAt(t.x, wy), a = T.size, q = t.r * 1.75; T.stamp(KT[Math.floor(s * 3.99)], X(t.x), g - 0.6, wy, q, s * TAU, 0.86 + 0.24 * h2(t.x | 0, t.y | 0, 3), q * (1.02 + 0.35 * s)); list.push({ x: t.x, y: wy, r: q * 0.45, h: g, bush: true, a, b: T.size }); }
   return { T, list };
 }

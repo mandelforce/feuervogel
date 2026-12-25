@@ -1,6 +1,10 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, **far fewer triangles in levels 1 to 5** (build 1.2.6.115; owner: "work out a smart solution to limit detail in the problematic levels"; `demos/threejs/net.js`), with nothing taken out of the picture:
+  - **The ground's net** is fine where the land bends and coarse where it is flat: its light and paint come from textures and look the same on either. No gaps, inside a chunk or between two.
+  - **The shadow map** gets of what stands still only the faces turned from the sun (it threw the others away), of planes, tanks and guns no outlines (these never threw a shadow), of a tree a flat plate square to the light for each part instead of all its leaves.
+  - **Trees** have no faces inside their own crowns any more, and the small lumps of a crown are simpler; **enemy bullets** and mines have as many faces as their size on the screen can show.
 - **Feuervogel 3D in the menu** (build 1.2.6.114; owner: "add a menu option to start feuervogel 3D from within the 2D version"): on the title, Menu > Feuervogel 3D opens `feuervogel3D/`; **Offline too:** once 3D has been opened online, the service worker keeps all its files (about 7 MB with the game's page) as one set, renewed when a new version is played; until then the row says OFFLINE. The 3D game asks the network first, so updates are never held back. The 3D game's menu has **Quit to 2D game**. The 3D game reads the 2D game's settings and writes nothing to its saves, as before.
 - Feuervogel 3D, **level 6 has a new city** (owner: "completely redesigning the city to make space for tanks in the streets, having scenes of the player flying down tank hunting in 3D in the city while keeping performance in check [...] a huge
   Flying Fortress version that needs to be taken down"; `?level=6&land=valley`, plain `?level=6` is as it was):

@@ -1,6 +1,6 @@
 // StarFall service worker: keeps the game on the device so it opens instantly and works offline.
 // When you upload a new version of index.html, change VERSION so players get the update.
-const VERSION = 'starfall-1.2.6.114';
+const VERSION = 'starfall-1.2.6.115';
 const APP = ['./', 'index.html', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
 
 /* Feuervogel 3D (feuervogel3D/, its files in demos/threejs/) offline. When its page has started online it sends { keep3d: true }; everything it needs is then

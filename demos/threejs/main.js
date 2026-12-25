@@ -35,6 +35,7 @@ import { hammerKit, hammerGun, moon } from './models-hammer.js';
 import { wolfKit, wolfGun, DECK as WOLF_DECK, headAt } from './models-wolf.js';
 import { wingKit, HINGE as WING_HINGE, TURRET } from './models-wing.js';
 import { SMALL, night as ownLight } from './models-small.js';
+import { lightShadows } from './net.js';
 import { troopKit, tracerGeo, TROOP_LOOKS, HIP, SHOULDER } from './models-troop.js';
 import { talonKit, talonPose } from './models-talon.js';
 import { shotKits } from './models-shots.js';
@@ -146,7 +147,7 @@ composer.addPass(new OutputPass());
 
 const hemi = new THREE.HemisphereLight(0xc8dcff, 0x4a3a2a, 1.1);
 const sun = new THREE.DirectionalLight(0xfff0d8, 2.4);
-sun.castShadow = true;
+sun.castShadow = true; lightShadows(THREE.Object3D);
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -300, right: 300, top: 340, bottom: -340, near: 10, far: 1400 });
 sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.6;
@@ -851,7 +852,7 @@ function crushUnder(e, w, l) {
   const c = Math.cos(e.hd), s = Math.sin(e.hd), p0 = -Math.floor(e.wy / CH); let puffs = 4;
   for (let p = p0 - 2; p <= p0 + 2; p++) { const rec = chunks.get(p); if (!rec) continue;
     if (rec.plants) { const at = rec.plants.m.geometry.attributes.position; let ch = false; /* (the new land's plants are one mesh: canyon.js) */
-      for (const t of rec.plants.list) { if (t.gone) continue; const dx = t.x - e.x, dy = t.y - e.wy; if (Math.abs(dx * c + dy * s) > w + t.r * 0.7 || Math.abs(dy * c - dx * s) > l + t.r * 0.7) continue; t.gone = t.flat = ch = true; for (let i = t.a + 1; i < t.b; i += 3) at.array[i] = Math.min(at.array[i], t.h + 0.45); if (puffs-- > 0) smoke.add({ x: X3(t.x), y: t.h + 1.5, z: t.y, vx: rnd(-0.3, 0.3), vy: rnd(0.1, 0.3), vz: rnd(-0.3, 0.3), life: rnd(35, 60), s0: 5, s1: rnd(12, 20), c: sandCol, drag: 0.97 }); }
+      for (const t of rec.plants.list) { if (t.gone) continue; const dx = t.x - e.x, dy = t.y - e.wy; if (Math.abs(dx * c + dy * s) > w + t.r * 0.7 || Math.abs(dy * c - dx * s) > l + t.r * 0.7) continue; t.gone = t.flat = ch = true; for (const [lo, hi] of [[t.a, t.b], [t.sa, t.sb]]) for (let i = lo + 1; i < hi; i += 3) at.array[i] = Math.min(at.array[i], t.h + 0.45); if (puffs-- > 0) smoke.add({ x: X3(t.x), y: t.h + 1.5, z: t.y, vx: rnd(-0.3, 0.3), vy: rnd(0.1, 0.3), vz: rnd(-0.3, 0.3), life: rnd(35, 60), s0: 5, s1: rnd(12, 20), c: sandCol, drag: 0.97 }); }
       if (ch) at.needsUpdate = true; }
     if (!rec.trees) continue;
     for (const m of rec.trees.children) { let ch = false; m.userData.trees.forEach((t, i) => { if (t.gone) return; const dx = t.x - e.x, dy = t.y - e.wy; if (Math.abs(dx) > 90 || Math.abs(dy) > 90 || Math.abs(dx * c + dy * s) > w + t.r * 0.7 || Math.abs(dy * c - dx * s) > l + t.r * 0.7) return;

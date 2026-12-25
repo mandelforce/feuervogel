@@ -17,6 +17,7 @@ import { NIGHT_LOOK, nightTextures, nightMat, nightLit, nightBuilding, nightProp
 import { WINTER_LOOK, winterField, winterMat, winterTrees, winterThings, snowOn } from './winter3d.js';
 import { forestField } from './forest.js';
 import { FOREST_LOOK, forestMat, forestTrees } from './forest3d.js';
+import { netNeed, netIndex, withShadow } from './net.js';
 import { fieldOf, heightOf, inLand, vn, h2, UP, DOWN, RISER, DROP, TOP, RIVER } from './landform.js';
 
 const ss = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); }, TAU = Math.PI * 2, lin = h => new THREE.Color(h).toArray();
@@ -166,9 +167,30 @@ vec3 ground(vec3 painted){
       aF[q * 4] = f; aF[q * 4 + 1] = sg * (at(F.f, m + 2, wy) - at(F.f, m - 2, wy)) / 4; aF[q * 4 + 2] = (at(F.f, m, wy + 2) - at(F.f, m, wy - 2)) / 4; aF[q * 4 + 3] = at(F.paint, m, wy);
       aR[q * 4] = at(F.road, m, wy); aR[q * 4 + 1] = at(F.rail, m, wy); if (!D.place) { aR[q * 4 + 2] = Math.min(40, at(F.foot, m, wy)); aR[q * 4 + 3] = at(F.green, m, wy); } } }
     if (S === 2) for (const j of [0, nj - 1]) for (let i = 1; i < ni - 1; i++) if (xs[i] % 4) { const q = j * ni + i; pos[q * 3 + 1] = (pos[q * 3 - 2] + pos[q * 3 + 4]) / 2; } /* (its edge fits the coarser net beside it) */
+    const made = () => { const g = new THREE.BufferGeometry(); for (const [n, a, s] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['aF', aF, 4], ['aR', aR, 4]]) g.setAttribute(n, new THREE.BufferAttribute(a, s)); g.computeBoundingSphere(); return g; };
+    if (D.place) { yield; const I = yield* placeNet(pos, aR, ni, nj, S), g = made(); yield; if (casts(p)) withShadow(g, pos, I, look().sun.slice(2), THREE.BufferAttribute, D.winter ? 0.5 : undefined); else g.setIndex(I); return g; }
     yield; let o = 0; for (let j = 0; j < nj - 1; j++) for (let i = 0; i < ni - 1; i++) { const a = j * ni + i, b = a + 1, d = a + ni, e = d + 1; if (Math.abs(pos[a * 3 + 1] - pos[e * 3 + 1]) < Math.abs(pos[b * 3 + 1] - pos[d * 3 + 1])) { idx.set([a, d, e, a, e, b], o); } else idx.set([a, d, b, b, d, e], o); o += 6; }
-    const g = new THREE.BufferGeometry(); for (const [n, a, s] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['aF', aF, 4], ['aR', aR, 4]]) g.setAttribute(n, new THREE.BufferAttribute(a, s)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingSphere(); return g;
+    const g = made(); g.setIndex(new THREE.BufferAttribute(idx, 1)); return g;
   }
+  /* a place's net (net.js): its light and paint come from textures, so it may be coarse wherever it is flat and still look the same. Gives back its triangles. Two chunks that meet leave out the same points of the row they share, and
+     what is left out there is put on the straight line between its neighbours, whatever each side does with it: no gap */
+  function* placeNet(pos, aR, ni, nj, S) {
+    const T = nj - 1, e = XPAD / 16, n = W / S + 1, at = (i, j) => j * ni + e + i, Y = q => pos[q * 3 + 1], low = D.coast && !D.forest && !D.winter, rail = !D.coast || D.night ? 0.4 : D.forest || D.winter ? 0 : 0.08;
+    const high = (a, b, m) => { const h = Y(m); return Math.abs((Y(a) + Y(b)) / 2 - h) / (low && Math.abs(h) < 2.5 ? 0.05 : 0.18); }; /* (finer at the water's edge: the sea cuts it there) */
+    /* (px to the road and the rails: exact near them. Where a line of rails ends and the next begins the number jumps from one side to the other: there too, or a road would be painted across the jump) */
+    const line = (a, b, m, k, t) => { const u = aR[a * 4 + k], v = aR[b * 4 + k], w = aR[m * 4 + k]; return t !== 0.08 && (Math.min(u, v, w) > 14 || Math.max(u, v, w) < -14) ? 0 : Math.abs((u + v) / 2 - w) / t; };
+    for (const j of [0, T]) for (let s = T / 2; s >= 1; s /= 2) for (let i = s; i < n; i += 2 * s) { const a = at(i - s, j), b = at(i + s, j), m = at(i, j); if (high(a, b, m) <= 1) pos[m * 3 + 1] = (Y(a) + Y(b)) / 2; }
+    /* beyond the map's edges: as few rows as its heights allow, joined to the net at the edge */
+    const step = c0 => { for (let r = T; r > 1; r /= 2) { let ok = true; for (let i = c0; ok && i < c0 + e; i++) for (let j = 0; ok && j < T; j += r) for (let k = 1; k < r; k++) if (Math.abs(Y((j + k) * ni + i) - Y(j * ni + i) - (Y((j + r) * ni + i) - Y(j * ni + i)) * k / r) > 1) { ok = false; break; } if (ok) return r; } return 1; }, rs = [step(0), step(ni - e)];
+    yield; const need = netNeed(n, nj, (a, b, m) => { const q = v => (v / n | 0) * ni + e + v % n, i = m % n, j = m / n | 0; if (i === 0 && j % rs[0] === 0 || i === n - 1 && j % rs[1] === 0) return 2; a = q(a); b = q(b); m = q(m); return Math.max(high(a, b, m), line(a, b, m, 0, 0.4), rail ? line(a, b, m, 1, rail) : 0); });
+    yield; const I = netIndex(n, nj, need); for (let t = 0; t < I.length; t++) I[t] = at(I[t] % n, I[t] / n | 0);
+    for (const sd of [0, 1]) { const r = rs[sd], col = k => sd ? ni - 1 - e + k : e - k, up = (a, b, c) => sd ? I.push(a, b, c) : I.push(a, c, b); /* (col 0: the map's edge) */
+      for (let j = 0; j < T; j += r) { const U = col(1) + j * ni, V = col(1) + (j + r) * ni; let was = at(sd ? n - 1 : 0, j); up(U, was, V); for (let k = 1; k <= r; k++) if (need[(j + k) * n + (sd ? n - 1 : 0)]) { const q = at(sd ? n - 1 : 0, j + k); up(V, was, q); was = q; }
+        for (let k = 1; k < e; k++) { const a = col(k) + j * ni, b = col(k + 1) + j * ni, c = a + r * ni, d = b + r * ni; up(a, d, b); up(a, c, d); } } }
+    return I;
+  }
+  /* a mesh that stands still: into the shadow map go only its faces turned from the sun */
+  const still = g => { if (!D || !g.attributes.position.count) return g; const P = g.attributes.position.array, n = P.length / 3, I = new Uint32Array(n); for (let i = 0; i < n; i++) I[i] = i; return withShadow(g, P, I, look().sun.slice(2), THREE.BufferAttribute, D.winter ? 0.5 : undefined); };
 
   /* ================= props: everything small on a chunk in one mesh, plate by plate */
   const INK = lin(LOOK.ink), LAY = LOOK.rock.map(lin), layer = (h, wob = 0) => LAY[((Math.floor((h + 44 + wob) * 0.23) % 8) + 8) % 8], BUSH = lin(LOOK.bush), mul = (k, f) => [k[0] * f, k[1] * f, k[2] * f];
@@ -204,7 +226,7 @@ vec3 ground(vec3 painted){
   /* a small house at the oasis (village.js builds it) */
   const house = (T, o, wy, y) => villageHouse(T, { x: X3(o.x), z: wy, w: o.w, d: o.d, y, h: o.h * 0.85, seed: Math.floor(h2(o.x, o.y, 9) * 1e6), wash: h2(o.x, o.y, 10) < 0.6 ? 0 : 1, age: 0.25, dome: o.dome, court: false });
   /* the plan's buildings, a chunk's together (sites.js): { x0, wy0, w, h, ht, y, it, fell, gun } */
-  const buildings = list => { const T = new Plates(), f = plan && plan.fort; for (const b of list) (D && D.night ? nightBuilding : D && D.coast ? coastBuilding : siteBuilding)(T, { x: X3(b.x0 + b.w / 2), z: b.wy0 + b.h / 2, w: b.w, d: b.h, y: b.y, H: b.ht, it: b.hurt && b.it.dmg < 1 ? { ...b.it, dmg: 1 } : b.it, fell: b.fell, gun: b.gun, cx: f ? X3(f.x) : 0, cz: f ? planY0 - f.y : 0 }); return D && D.winter ? snowOn(T.geo()) : T.geo(); };
+  const buildings = list => { const T = new Plates(), f = plan && plan.fort; for (const b of list) (D && D.night ? nightBuilding : D && D.coast ? coastBuilding : siteBuilding)(T, { x: X3(b.x0 + b.w / 2), z: b.wy0 + b.h / 2, w: b.w, d: b.h, y: b.y, H: b.ht, it: b.hurt && b.it.dmg < 1 ? { ...b.it, dmg: 1 } : b.it, fell: b.fell, gun: b.gun, cx: f ? X3(f.x) : 0, cz: f ? planY0 - f.y : 0 }); return still(D && D.winter ? snowOn(T.geo()) : T.geo()); };
   /* and all that is no building; made once a level, drawn chunk by chunk */
   let things = null; const thingsIn = (wy0, wy1) => { if (!things) things = siteThings(plan, { K: c.K(), X: X3, Z: y => planY0 - y, hAt: (x, y) => { const wy = planY0 - y; return c.chunks().has(-Math.floor(wy / CH)) ? c.hAt(x, wy) : heightAt(x, wy); }, land: plan.land ? plan.land.y0 : 0, railAt: y => { const wy = planY0 - y; return 224 - at(F.rail, 224, wy); } }); return things.filter(t => planY0 - t.y >= wy0 && planY0 - t.y < wy1); };
   /* a hidden depot: a long tent, stacks of crates and drums round the lorries' stand, a net on poles over one end */
@@ -229,18 +251,18 @@ vec3 ground(vec3 painted){
     if (D.coast) return null;
     const wy0 = -p * CH, q = new Plates(); for (const t of thingsIn(wy0, wy0 + CH)) if (inLand(D, t.y) > 0.6) t.f(q); if (!q.n) return null;
     const near = pits.filter(o => o[1] > wy0 - 60 && o[1] < wy0 + CH + 60); if (near.length) { const a = [], k = [], P = q.p, C = q.c; for (let i = 0; i < P.length; i += 9) { const x = (P[i] + P[i + 3] + P[i + 6]) / 3, z = (P[i + 2] + P[i + 5] + P[i + 8]) / 3; if (near.some(o => Math.hypot(x - o[0], z - o[1]) < o[2])) continue; for (let j = i; j < i + 9; j++) { a.push(P[j]); k.push(C[j]); } } q.p = a; q.c = k; }
-    return q.geo();
+    return still(q.geo());
   }
   /* level 1's coast (coast3d.js): what grows, and what stands on the shore */
   function* coastProps(p, rec) {
-    const wy0 = -p * CH, row0 = planY0 - wy0, o = { here: y => planY0 - y >= wy0 && planY0 - y < wy0 + CH && inLand(D, y) > 0.6, wyOf: y => planY0 - y, X: X3, hAt: heightAt, field: F, at: (M, x, y) => at(M, x, planY0 - y), row0 }, { T, list } = D.winter ? winterTrees(plan, D, o) : yield* (D.forest ? forestTrees : coastTrees)(plan, D, o), S = new Soft(); yield; if (!D.forest) (D.winter ? winterThings : coastShore)(S, plan, D, o); yield;
-    if (T.size) { const m = new THREE.Mesh(T.geo(), c.leaf); m.castShadow = m.receiveShadow = true; rec.grp.add(m); rec.plants = { m, list }; yield; } if (S.size) { const m = new THREE.Mesh(S.geo(), c.leaf); m.castShadow = m.receiveShadow = true; rec.grp.add(m); }
+    const wy0 = -p * CH, row0 = planY0 - wy0, o = { here: y => planY0 - y >= wy0 && planY0 - y < wy0 + CH && inLand(D, y) > 0.6, wyOf: y => planY0 - y, X: X3, hAt: heightAt, field: F, at: (M, x, y) => at(M, x, planY0 - y), row0, sun: look().sun.slice(2) }, { T, list } = D.winter ? winterTrees(plan, D, o) : yield* (D.forest ? forestTrees : coastTrees)(plan, D, o), S = new Soft(); yield; if (!D.forest) (D.winter ? winterThings : coastShore)(S, plan, D, o); yield;
+    if (T.size) { const m = new THREE.Mesh(T.geo(list), c.leaf); m.castShadow = m.receiveShadow = true; rec.grp.add(m); rec.plants = { m, list }; yield; } if (S.size) { const m = new THREE.Mesh(still(S.geo()), c.leaf); m.castShadow = m.receiveShadow = true; rec.grp.add(m); }
   }
   /* level 3's night (night3d.js): the railway, bridges, pylons and lamps, what grows, the lamps' halos; each of the page's materials here has a twin that takes the lamplight */
   const lit = new Map(), matFor = m => { if (!D || !D.night) return m; let q = lit.get(m); if (!q) lit.set(m, q = nightLit(m, uT, uP)); return q; };
   function* nightAll(p, rec) {
-    const wy0 = -p * CH, row0 = planY0 - wy0, o = { here: y => planY0 - y >= wy0 && planY0 - y < wy0 + CH, wyOf: y => planY0 - y, X: X3, hAt: heightAt, field: F, at: (M, x, y) => at(M, x, planY0 - y), row0 }, { T, list } = yield* nightTrees(plan, D, o), q = new Plates(), S = new Soft(), add = (g, m) => { const x = new THREE.Mesh(g, matFor(m)); x.castShadow = x.receiveShadow = true; rec.grp.add(x); return x; };
-    yield; if (T.size) rec.plants = { m: add(T.geo(), c.leaf), list }; yield; nightProps(q, plan, D, o); yield; if (q.n) add(q.geo(), c.wall); yield; if (row0 < 200) { coastShore(S, plan, D, o); if (S.size) add(S.geo(), c.leaf); } const h = nightHalos(D, plan, o); if (h) rec.grp.add(h);
+    const wy0 = -p * CH, row0 = planY0 - wy0, o = { here: y => planY0 - y >= wy0 && planY0 - y < wy0 + CH, wyOf: y => planY0 - y, X: X3, hAt: heightAt, field: F, at: (M, x, y) => at(M, x, planY0 - y), row0, sun: look().sun.slice(2) }, { T, list } = yield* nightTrees(plan, D, o), q = new Plates(), S = new Soft(), add = (g, m) => { const x = new THREE.Mesh(g, matFor(m)); x.castShadow = x.receiveShadow = true; rec.grp.add(x); return x; };
+    yield; if (T.size) rec.plants = { m: add(T.geo(list), c.leaf), list }; yield; nightProps(q, plan, D, o); yield; if (q.n) add(still(q.geo()), c.wall); yield; if (row0 < 200) { coastShore(S, plan, D, o); if (S.size) add(still(S.geo()), c.leaf); } const h = nightHalos(D, plan, o); if (h) rec.grp.add(h);
   }
   function* props(p, rec) {
     if (D.night) { yield* nightAll(p, rec); return; }
@@ -261,7 +283,7 @@ vec3 ground(vec3 painted){
     for (const A of D.arches) { const wy = planY0 - A.y; if (wy >= wy0 && wy < wy0 + CH) arch(T, A); }
     if (D.ravine) { const mid = planY0 - (D.ravine.y0 + D.ravine.y1) / 2; if (mid >= wy0 && mid < wy0 + CH) bridges(T, mid, rec); }
     if (D.place) { const g = siteGeo(p); if (g) { const m = new THREE.Mesh(g, c.wall); m.castShadow = m.receiveShadow = true; rec.grp.add(m); rec.site = m; } }
-    if (!T.n) return; const m = new THREE.Mesh(T.geo(), c.wall); m.castShadow = m.receiveShadow = true; rec.grp.add(m); rec.plants = { m, list: plants };
+    if (!T.n) return; const m = new THREE.Mesh(still(T.geo()), c.wall); m.castShadow = m.receiveShadow = true; rec.grp.add(m); rec.plants = { m, list: plants };
   }
 
   /* ================= over the gorge */
@@ -298,13 +320,13 @@ vec3 ground(vec3 painted){
   /* level 4's burnt ground: a strip across the map, k 0 .. 1 by place; the trees in it turn black and thin */
   function char(x0, wy0, x1, wy1, fn, renderer) { if (!D || !D.forest) return; const { w, h } = F, i0 = clamp(x0 >> 1, 0, w - 1), i1 = clamp(x1 >> 1, 0, w - 1), j0 = clamp(Math.floor(rowOf(wy1)), 0, h - 1), j1 = clamp(Math.ceil(rowOf(wy0)), 0, h - 1), bw = i1 - i0 + 1, bh = j1 - j0 + 1, m = maps[2], d = new Uint8Array(bw * bh * 4);
     for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) { const q = (j0 + j) * w + i0 + i; if (F.dR[q] > 1) F.char[q] = Math.max(F.char[q], fn((i0 + i) * 2, planY0 - F.y0 - (j0 + j) * 2)); m.image.data[q * 4 + 3] = F.char[q] * 255; for (let k = 0; k < 4; k++) d[(j * bw + i) * 4 + k] = m.image.data[q * 4 + k]; } const t = new THREE.DataTexture(d, bw, bh, THREE.RGBAFormat, m.type); t.needsUpdate = true; renderer.copyTextureToTexture(t, m, null, new THREE.Vector2(i0, j0)); t.dispose();
-    for (const rec of c.chunks().values()) { const P = rec.plants; if (!P) continue; const a = P.m.geometry.attributes.position, k = P.m.geometry.attributes.color; let any = false; for (const t of P.list) if (!t.gone && !t.burnt && !t.rock && t.x >= x0 && t.x <= x1 && t.y >= wy0 && t.y <= wy1 && fn(t.x, t.y) > 0.45) { t.burnt = any = true; const X = X3(t.x); for (let i = t.a; i < t.b; i += 3) { a.array[i] = X + (a.array[i] - X) * 0.34; a.array[i + 2] = t.y + (a.array[i + 2] - t.y) * 0.34; k.array[i] = 0.02; k.array[i + 1] = 0.017; k.array[i + 2] = 0.016; } } if (any) a.needsUpdate = k.needsUpdate = true; } }
+    for (const rec of c.chunks().values()) { const P = rec.plants; if (!P) continue; const a = P.m.geometry.attributes.position, k = P.m.geometry.attributes.color; let any = false; for (const t of P.list) if (!t.gone && !t.burnt && !t.rock && t.x >= x0 && t.x <= x1 && t.y >= wy0 && t.y <= wy1 && fn(t.x, t.y) > 0.45) { t.burnt = any = true; const X = X3(t.x); for (const [lo, hi] of [[t.a, t.b], [t.sa, t.sb]]) for (let i = lo; i < hi; i += 3) { a.array[i] = X + (a.array[i] - X) * 0.34; a.array[i + 2] = t.y + (a.array[i + 2] - t.y) * 0.34; k.array[i] = 0.02; k.array[i + 1] = 0.017; k.array[i + 2] = 0.016; } } if (any) a.needsUpdate = k.needsUpdate = true; } }
   /* the game's painted ground taken off a box (a fort that fell): the bare land shows there */
   function strip(x0, wy0, x1, wy1, renderer) { if (!D || !D.place) return; const { w, h } = F, i0 = clamp(x0 >> 1, 0, w - 1), i1 = clamp(x1 >> 1, 0, w - 1), j0 = clamp(Math.floor(rowOf(wy1)), 0, h - 1), j1 = clamp(Math.ceil(rowOf(wy0)), 0, h - 1), bw = i1 - i0 + 1, bh = j1 - j0 + 1, m = maps[2], d = new Uint8Array(bw * bh * 4);
     for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) { const q = (j0 + j) * w + i0 + i; F.paint[q] = 0; m.image.data[q * 4] = 0; for (let k = 0; k < 4; k++) d[(j * bw + i) * 4 + k] = m.image.data[q * 4 + k]; } const t = new THREE.DataTexture(d, bw, bh, THREE.RGBAFormat, m.type); t.needsUpdate = true; renderer.copyTextureToTexture(t, m, null, new THREE.Vector2(i0, j0)); t.dispose(); }
   function freshen(p, rec, GW) { rec.h = heights(p, rec.old, GW); const g = groundGeo(p, rec.old, GW); rec.ter.geometry.dispose(); rec.ter.geometry = g; if (rec.site) { const s = siteGeo(p); rec.site.geometry.dispose(); if (s) rec.site.geometry = s; else { rec.grp.remove(rec.site); rec.site = null; } } }
   /* a blast: the plants in it burn away. Gives back whether any did */
-  function burn(rec, x, wy, r, rocks) { const P = rec.plants; if (!P) return; const a = P.m.geometry.attributes.position; let any = false; for (const t of P.list) if (!t.gone && (rocks || !t.rock) && Math.hypot(t.x - x, t.y - wy) < r + 4) { t.gone = any = true; for (let i = t.a; i < t.b; i++) a.array[i] = i % 3 === 1 ? -60 : a.array[i]; } if (any) a.needsUpdate = true; }
+  function burn(rec, x, wy, r, rocks) { const P = rec.plants; if (!P) return; const a = P.m.geometry.attributes.position; let any = false; for (const t of P.list) if (!t.gone && (rocks || !t.rock) && Math.hypot(t.x - x, t.y - wy) < r + 4) { t.gone = any = true; for (const [lo, hi] of [[t.a, t.b], [t.sa, t.sb]]) for (let i = lo; i < hi; i++) a.array[i] = i % 3 === 1 ? -60 : a.array[i]; } if (any) a.needsUpdate = true; }
   /* the light at a place along the level: k 0 .. 1 */
   const look = () => D && D.night ? NIGHT_LOOK : D && D.winter ? WINTER_LOOK : D && D.forest ? FOREST_LOOK : D && D.coast ? COAST_LOOK : LOOK;
   function light(wy, sun, hemi, base) {

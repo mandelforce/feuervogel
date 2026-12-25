@@ -30,13 +30,15 @@ import * as THREE from 'three';
 import { lin, merge, INK, DARK, GUN, STEEL, WHITE, cyl, rod, box, rim, skin, tube, fin } from './models.js';
 
 const { PI, sin, cos } = Math, ball = (r, x, y, z, c, n = 12) => [new THREE.SphereGeometry(r, n, Math.round(n * 0.7)).translate(x, y, z), c], torus = (R, r, c, n = 20) => [new THREE.TorusGeometry(R, r, 5, n), c];
+/* of what always lies the same way up only the top is seen from above; its outline is the far side of a whole ball (a bullet is 5 to 7 px wide, and there may be two hundred) */
+const cap = (r, x, y, z, c, n = 9, k = 0.55, m = 3) => [new THREE.SphereGeometry(r, n, m, 0, 2 * Math.PI, 0, Math.PI * k).translate(x, y, z), c], shellOf = (r, n, t) => rim(ball(r, 0, 0, 0, INK, n), t).slice(1);
 const HOT = lin(0xfff2a8), AMBER = lin(0xffa02c), ORANGE = lin(0xe2500e), RED = lin(0xd02a1a), BRASS = lin(0xe0a832), IRON = lin(0x767c86), PALE = lin(0xb4b8c0), YEL = lin(0xf0bc34);
 const turned = (part, f) => { f(part[0]); return part; };
 /* fins round a rocket's tail */
 const fins = (P, t, c, o, n = 4) => Array.from({ length: n }, (_, i) => rim(fin(0, P, t, c), o).map(q => turned(q, g => g.rotateZ(PI / 4 + i * 2 * PI / n)))).flat();
 
 function orb(r, big) {
-  const P = [...rim(ball(r, 0, 0, 0, ORANGE), 0.75), ball(r * 0.78, 0, r * 0.38, 0, AMBER), ball(r * 0.42, -r * 0.12, r * 0.86, -r * 0.12, HOT, 8)];
+  const P = [...shellOf(r, big ? 11 : 10, 0.75), cap(r, 0, 0, 0, ORANGE, big ? 12 : 10), cap(r * 0.78, 0, r * 0.38, 0, AMBER, big ? 11 : 9, 0.5), cap(r * 0.42, -r * 0.12, r * 0.86, -r * 0.12, HOT, 7, 0.5, 2)];
   if (big) P.push(turned(torus(r * 1.02, 0.42, lin(0x7a1c0a)), g => g.rotateX(PI / 2)));
   return P;
 }
@@ -51,8 +53,8 @@ function mega() {
   return P;
 }
 function mine() {
-  const P = [...rim(ball(2.5, 0, 0, 0, lin(0x4c525c)), 0.5), ball(1.7, 0, 1.1, 0, IRON, 10)];
-  for (let i = 0; i < 8; i++) { const a = i * PI / 4; P.push(turned([new THREE.CylinderGeometry(0.16, 0.5, 1.7, 6).translate(0, 3, 0), PALE], g => g.rotateX(PI / 2).rotateY(a))); }
+  const P = [...rim(ball(2.5, 0, 0, 0, lin(0x4c525c), 10), 0.5), cap(1.7, 0, 1.1, 0, IRON, 9, 0.5)];
+  for (let i = 0; i < 8; i++) { const a = i * PI / 4; P.push(turned([new THREE.CylinderGeometry(0.16, 0.5, 1.7, 4, 1, true).translate(0, 3, 0), PALE], g => g.rotateX(PI / 2).rotateY(a))); }
   return P;
 }
 const bomb = () => [...rim(tube([[-3.4, 0.7, 0.7], [-1.6, 1.9, 1.9], [1.4, 2.4, 2.4], [3.2, 1.7, 1.7], [4.4, 0.3, 0.3]], 0, 0, (i, k) => i === 3 ? RED : k % 5 < 2 ? lin(0xa4a88e) : lin(0x6a7060), 12), 0.55), turned(torus(2.36, 0.3, YEL, 16), g => g.translate(0, 0, 0.6)), ...fins([[-3.2, 0.6], [-4.8, 2.9], [-3.4, 2.9], [-1.6, 1.6]], 0.26, IRON, 0.3)];
@@ -105,7 +107,7 @@ function glass() { const g = new THREE.SphereGeometry(6.4, 28, 12, 0, 2 * PI, 0,
 
 export function shotKits() {
   const K = (parts, w, l) => ({ geo: merge(parts), w, l, light: false }), L = geo => ({ geo, w: 1, l: 1, light: true });
-  return { orb: K(orb(2.5), 5, 5), big: K(orb(3.5, true), 7, 7), shell: K(shell(), 3, 7), flak: K(flak(), 5, 5), rocket: K(rocket(), 3, 8), salvo: K(salvo(), 4, 8), mega: K(mega(), 12, 12), mine: K(mine(), 7, 7), bomb: K(bomb(), 5, 9), mortar: K(mortar(), 5, 6), lamp: K([ball(1, 0, 0, 0, [1, 1, 1], 20)], 2, 2),
+  return { orb: K(orb(2.5), 5, 5), big: K(orb(3.5, true), 7, 7), shell: K(shell(), 3, 7), flak: K(flak(), 5, 5), rocket: K(rocket(), 3, 8), salvo: K(salvo(), 4, 8), mega: K(mega(), 12, 12), mine: K(mine(), 7, 7), bomb: K(bomb(), 5, 9), mortar: K(mortar(), 5, 6), lamp: K([ball(1, 0, 0, 0, [1, 1, 1], 8)], 2, 2),
     dart: K(dart(), 3, 7), lance: K(lance(), 9, 16), laser: K(laser(), 5, 14), seeker: K(seeker(), 5, 9), bolt: K(bolt(), 2, 14),
     medal: K(medal(), 9.2, 9.2), gem: K(gem(), 11, 11), spark: K(spark(), 5, 5), S: K(weapon(CRYS), 16, 16), L: K(weapon(LIME), 16, 16), H: K(weapon(PINK), 16, 16), A: K(weapon(ARC), 16, 16),
     inS: K(fan(), 12, 12), inL: K(sword(), 12, 12), inH: K(pair(), 12, 12), inA: K(zigzag(), 12, 12), ...Object.fromEntries([...'SLHA'].map(k => ['abc' + k, K(letter(k), 12, 12)])), nova: K(nova(), 16, 16),
