@@ -90,6 +90,7 @@ const X3 = x => x - W / 2;
 
 /* ================= options */
 const qs = new URLSearchParams(location.search);
+const LAND = qs.get('land') || document.documentElement.dataset.land; /* (feuervogel3D/index.html, the 3D game's own page, asks for the new land without a ?land=) */
 const SHOWROOM = qs.has('showroom'); /* (the showroom: every 3D model so far on a turntable, showroom.js; no game played) */
 /* what is remembered on this device (a browser may forbid it) */
 function kept(k) { try { return localStorage.getItem('fv3.' + k); } catch { return null; } }
@@ -100,7 +101,7 @@ const opt = {
   water: qs.get('water') === 'painted' ? 'painted' : 'north', /* (level 1's sea: water.js, or the painted one under a tinted sheet, as every other level has) */
   quality: ['high', 'medium', 'low'].includes(qs.get('quality')) ? qs.get('quality') : 'auto',
   bloom: qs.get('bloom') !== '0', shadows: qs.get('shadows') !== '0', clouds: qs.get('clouds') !== '0',
-  land: qs.get('land') in CANYON_LOOKS || qs.get('land') === 'journey' ? qs.get('land') : null, style: STYLES.includes(qs.get('style')) ? qs.get('style') : 'relief', /* (?land=journey: five kinds of land one after the other; ?style= how it is drawn) */ /* (?land=red, pale or dusk: the new landscape, a proof on level 2's pass: landform.js, canyon.js) */
+  land: LAND in CANYON_LOOKS || LAND === 'journey' ? LAND : null, style: STYLES.includes(qs.get('style')) ? qs.get('style') : 'relief', /* (?land=journey: five kinds of land one after the other; ?style= how it is drawn) */ /* (?land=red, pale or dusk: the new landscape, a proof on level 2's pass: landform.js, canyon.js) */
   at: Math.max(0, parseInt(qs.get('at') || '0', 10) || 0), /* (?at=3000: start that far along the level) */
   daily: /^\d{4}-\d\d-\d\d$/.test(qs.get('daily') || '') ? qs.get('daily') : null, kit: /^[a-z]+$/.test(qs.get('kit') || '') ? qs.get('kit') : null, /* (?daily=2026-12-24&kit=desert: that day's Daily Sortie, or its desert) */
   loop: qs.get('loop') === '2' ? 1 : 0, /* (?loop=2: the Campaign's second loop, where The Moth flies) */
@@ -302,7 +303,7 @@ async function bootGame() {
   /* the game paints its ground (still wanted here for its colours) in bands of 16 rows and more, each a hitch on a phone: here in bands of 4, a few a frame, there is time enough before it comes into view */
   swap('Math.max(rows, 16)', 'Math.max(rows, 4)'); swap('lowFX ? 1.6 : 2.6', '1.2');
   for (const [a, b] of AIM) { if (!g.includes(a)) console.warn('3D demo: not found in the game:', a); g = g.split(a).join(b); }
-  const base = new URL('../../', location.href).href;
+  const base = new URL('../../', document.baseURI).href;
   const tail = `<script>(function go() { if (!window.__sf) { setTimeout(go, 50); return; } window.__sf(${JSON.stringify(bridge).replace(/<\//g, '<\\/')}); window.__sf(${JSON.stringify(rules).replace(/<\//g, '<\\/')}); window.__sf(${JSON.stringify(rules2).replace(/<\//g, '<\\/')}); window.__sf(${JSON.stringify(cityRules).replace(/<\//g, '<\\/')}); })();<\/script>`;
   g = g.replace('<head>', () => `<head><base href="${base}"><script>window.fvSeen = (e, x, y) => [x, y];<\/script>`).replace(/<\/body>(?![\s\S]*<\/body>)/, () => tail + '</body>');
   frame.srcdoc = g;

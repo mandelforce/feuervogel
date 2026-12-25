@@ -253,7 +253,7 @@ export default function showroom(api) {
     scene.fog = new THREE.Fog(scene.background, orb.d * 4, orb.d * 12);
     const sc = sun.shadow.camera, R = r * 1.4; Object.assign(sc, { left: -R, right: R, top: R, bottom: -R, near: r * 0.5, far: r * 12 }); sc.updateProjectionMatrix();
     sun.shadow.bias = -0.0004; sun.shadow.normalBias = Math.max(0.05, r * 0.004);
-    if (qs.get('item') !== it.key) history.replaceState(null, '', '?showroom&item=' + it.key + (look.night ? '&night=1' : '') + (which === 'both' ? '' : '&models=' + which));
+    if (qs.get('item') !== it.key) history.replaceState(null, '', location.pathname + '?showroom&item=' + it.key + (look.night ? '&night=1' : '') + (which === 'both' ? '' : '&models=' + which));
   }
   function setNight(n) {
     look.night = n; api.setLook(n); if (api.water) api.water.visible = !!(ITEMS[cur] && ITEMS[cur].sea);
