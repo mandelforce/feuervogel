@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D has an address of its own, `feuervogel3D/`: the 3D game with all its redesigned levels, no `?land=valley` needed (the same options work, such as `?level=3`). `demos/threejs/` stays as it was.
 - Feuervogel 3D, level 5 rebuilt as one place with a new boss fight inside a gorge (`?level=5&land=valley`; `&at=3180` the dam, `&at=3560` the gorge). The game file and the 2D level 5 are not changed:
   - **The land** (`winter.js`, `winter3d.js`): a frozen fjord, its harbour and village under snow, a valley with spurs, gullies and fir woods, a dam over the last lake, and behind it the mountains close to the gorge.
   - **On the way** (`winter-rules.js`, `snow3d.js`): submarines break up through the ice and leave open water; slabs of snow marked with orange poles hang over the road and bury the convoy below when shot down; a whiteout with gusts over the

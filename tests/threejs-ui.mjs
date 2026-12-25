@@ -132,6 +132,14 @@ async function lag() {
 }
 
 await Promise.all([pc(), phone(), lag()].map(q => q.catch(e => { fail++; console.log('FAIL ' + e.message); })));
+/* Feuervogel 3D's own page (feuervogel3D/): the same game, with the redesigned levels on without a ?land= */
+{
+  const page = await browser.newPage(); page.on('pageerror', e => errors.push('own page: ' + e.message));
+  await page.goto(BASE + 'feuervogel3D/?god=1&sound=0&quality=low&bloom=0&shadows=0');
+  await page.waitForFunction(() => window.__fv3 && window.__fv3.info && window.__fv3.info.state === 'play' && document.getElementById('loading').style.display === 'none', null, { timeout: 180000 });
+  const o = await page.evaluate(() => ({ land: window.__fv3.opt.land, land3: document.querySelector('iframe').contentWindow.FV3B.land3 }));
+  check('feuervogel3D/ plays the redesigned levels', o.land === 'valley' && o.land3 === true, o); await page.close();
+}
 check('no page errors', errors.length === 0, errors.slice(0, 5));
 await browser.close();
 console.log(`${pass} passed, ${fail} failed`);

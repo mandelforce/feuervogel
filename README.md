@@ -4,7 +4,7 @@
 
 FEUERVOGEL is a pixel-art vertical shoot 'em up and a love letter to the arcade shmups of the 90s: six levels, four weapons with four upgrade stages each, and a lot of action. It runs in any modern browser, on phone or desktop. No download, no account.
 
-**[▶ Play FEUERVOGEL](https://mandelforce.github.io/feuervogel/)**
+**[▶ Play FEUERVOGEL](https://mandelforce.github.io/feuervogel/)** · **[▶ Play FEUERVOGEL 3D](https://mandelforce.github.io/feuervogel/feuervogel3D/)**
 
 ![FEUERVOGEL title screen](og-image.png)
 
@@ -57,6 +57,7 @@ The whole game is one file, `index.html`, with no build step and no dependencies
 | File | Purpose |
 |---|---|
 | `index.html` | The game |
+| `feuervogel3D/` | Feuervogel 3D's page: the 3D game in `demos/threejs/` with its redesigned levels |
 | `sw.js` | Service worker for offline play |
 | `manifest.json`, `icons/` | Home-screen app setup |
 | `worker.js`, `schema.sql` | Leaderboard backend (Cloudflare Worker + D1). See [SETUP.md](SETUP.md) |
