@@ -12,6 +12,25 @@
     forward through a hall of ice, the eye going down under the vault with the ship, the avalanche filling the hall behind: boulders, slides, curtains of ice with one weak pillar, icicles that break from the roof (a ring shows where), lamps along the
     rails, daylight through holes. On the far side of the mountain the plane swings round, all the land turning about it, and sees the snow burst out of the ice.
   - Flown by a simple pilot from start to end: about 5 to 6 minutes, mostly about 5:30, with the starting weapon as with a stronger one. New tests: `tests/winter.test.mjs`, `tests/threejs-gorge.mjs`.
+- Feuervogel 3D, level 4 (`?land=valley`): **the Raven Prototype is fought on the Tower and dies there** (`PRO` in `bridge.js`; owner: "I thought about moving this fight to the tower in level 4").
+  - It stands behind the castle's third wall, takes off when the inner ward has fallen and flees up the Tower. In the climb it comes back twice: round the wall from behind, then straight down from above. It shoots stones out of the masonry
+    and vanishes behind the Tower again. Hit hard enough, it breaks off early.
+  - **The last fight:** at the crown it circles the iron raven, whose wing guns help it; from half its health on it dives at the ship (arrows show where), at a quarter it burns and fires a turning stream. Shot down, it flies into the iron raven, and
+    both fall with the Tower. The iron raven no longer tears itself loose to fight. The gun gallery, the hangar and the furnace are a little shorter to make room.
+  - **Seen no more afterwards:** with `?land=valley` there is no flyby before level 5's boss and no duel in level 6. The second loop (whose level 4 has no climb), the Daily Sorties and the 2D game keep both.
+- Feuervogel 3D, **level 4 made anew** (owner: "make the castle much larger and higher so players have to fly up and around a high tower in order to beat different attack decks that launch fighters"; `?level=4&land=valley`):
+  - **One place** (`forest.js`, `forest3d.js`): a river valley in wooded granite mountains in the late autumn, flown upstream from the sea cliffs through the spruce wood to the dam, its lake, the hill and the castle on it.
+  - **The castle's hill** (`hill.js`; owner: "focus on having the castle on a hill that starts already outside of the castle"): it begins about 560 px before the gate and goes up in rock steps, the road on ramps between them. The view leans, so
+    that castle and Tower stand ahead from its foot; the country beside it sinks away; before the walls lies a gorge with a viaduct.
+  - **Ravenhold is a fortress town** (`models-fortress.js`, `fortress3d.js`, `FORT`; owner: "larger and use almost the width of the level"): 424 of the level's 448 px wide, three walls, two wards of houses. Left the foundry, right the airfield, which
+    sends fighters up. The foundry destroyed, half the furnace's arms in the Tower stay cold; the airfield destroyed, the Tower's hangar launches fewer. Two spires, higher than the ship flies, fire and must be flown round; shot down, they fall
+    on what stands behind them.
+  - **The Firestorm** (`FIRE`): five strips of logs and oil drums across the valley. A fuse burns along each, then the flames shoot up to the plane's height; the breaks in the strip are marked. The fire burns the enemy's guns too, and the wood stays black.
+  - **The Dam** (`DAM`): the flight stops before it. With its three gates shot in it gives way, and the flood sweeps the tank company down the valley. Not broken in 25 seconds, the flight goes on over it.
+  - **The Tower of Ravenhold** (`TOW`, `tower3d.js`, `models-tower.js`): behind the inner ward the world tips back and the flight goes straight up a tower 3,000 px high; flying to a side turns it. The gun gallery all round it; the hangar deck,
+    whose doors open to launch fighters and can only be hit then; the furnace, whose arms of fire are passed over and under; and on the top, above the clouds, the Iron Raven: its wing guns first, then it flies free and dives. Beaten, the tower falls.
+  - Flown from start to end by a simple pilot (protected from being shot down): 5:30 with a weak ship (5:15 before the hill and the town; with a stronger one it was 4:25 then). The Shadow Wing comes between the fire and the dam. New tests: `tests/forest.test.mjs`, `tests/threejs-forest.mjs`.
+  - Without `?land=valley` level 4 is as it was; so is the 2D game.
 - Feuervogel 3D, level 3 made anew (`demos/threejs/?level=3&land=valley`; the 2D game is unchanged): one moonlit night land from the coast to the gun, about five minutes (4:23 to 4:33 with the test's pilot).
   - **The land** (`night.js`, `night3d.js`): fortified beach, fields, power station, river with its bridges, airfield, burnt town, wood, small works, marshalling yard, and a heath that goes on for ever under the boss. Lamplight is baked on the
     ground and falls on what stands there; the grid can go dark. A railway up the middle leads to the gun.
