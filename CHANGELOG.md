@@ -1,6 +1,17 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, level 5 rebuilt as one place with a new boss fight inside a gorge (`?level=5&land=valley`; `&at=3180` the dam, `&at=3560` the gorge). The game file and the 2D level 5 are not changed:
+  - **The land** (`winter.js`, `winter3d.js`): a frozen fjord, its harbour and village under snow, a valley with spurs, gullies and fir woods, a dam over the last lake, and behind it the mountains close to the gorge.
+  - **On the way** (`winter-rules.js`, `snow3d.js`): submarines break up through the ice and leave open water; slabs of snow marked with orange poles hang over the road and bury the convoy below when shot down; a whiteout with gusts over the
+    woods and the airfield; the grey train runs over the dam, guns blazing, and escapes into the gorge.
+  - **The gorge** (`gorge.js` its shape, `gorge-rules.js` the fight, `gorge3d.js` the drawing): the view leans forward and the ship flies between the walls, with a frozen river far below and rails on both ledges that change sides over trestle bridges.
+    **Alpha** flees ahead: its wagons are shot off and fall into the gorge, a cut in the middle takes all behind it, and the locomotive comes back alone and charges down its rails. **Omega** comes from behind, passes with broadsides, then holds ahead; its
+    core is shut but for its howls, it shoots snow down from the walls and lets bomb wagons roll back. Cornices on the rim can be shot down on the trains.
+  - **The avalanche, and why the ship cannot just climb away** (owner): Omega's end brings the mountain down over both rims at once; no sky is left. Ahead a glacier closes the gorge, and the only way is the cave in its foot. The flight goes on
+    forward through a hall of ice, the eye going down under the vault with the ship, the avalanche filling the hall behind: boulders, slides, curtains of ice with one weak pillar, icicles that break from the roof (a ring shows where), lamps along the
+    rails, daylight through holes. On the far side of the mountain the plane swings round, all the land turning about it, and sees the snow burst out of the ice.
+  - Flown by a simple pilot from start to end: about 5 to 6 minutes, mostly about 5:30, with the starting weapon as with a stronger one. New tests: `tests/winter.test.mjs`, `tests/threejs-gorge.mjs`.
 - Feuervogel 3D, level 4 (`?land=valley`): **the Raven Prototype is fought on the Tower and dies there** (`PRO` in `bridge.js`; owner: "I thought about moving this fight to the tower in level 4").
   - It stands behind the castle's third wall, takes off when the inner ward has fallen and flees up the Tower. In the climb it comes back twice: round the wall from behind, then straight down from above. It shoots stones out of the masonry
     and vanishes behind the Tower again. Hit hard enough, it breaks off early.

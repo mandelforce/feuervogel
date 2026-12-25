@@ -54,6 +54,10 @@ import { createLanding } from './landing3d.js';
 import { createBroadside } from './broadside3d.js';
 import { createLeviathan } from './leviathan3d.js';
 import { shapeCoast, coastSegs } from './coast.js';
+import { shapeWinter, winterSegs } from './winter.js';
+import * as gorgeShape from './gorge.js';
+import { createGorge } from './gorge3d.js';
+import { createSnow } from './snow3d.js';
 import { shapeNight, nightSegs, nightParams } from './night.js';
 import { createNight } from './night-scenes.js';
 import { siteHeight } from './sites.js';
@@ -236,9 +240,9 @@ class Particles {
   }
   add(o) { if (this.p.length >= this.cap) this.p.shift(); this.p.push(Object.assign({ t: 0, drag: 0.96, rise: 0, s0: 3, s1: 6 }, o)); }
   clear() { this.p.length = 0; }
-  step(dz) {
+  step(dz, flow = 0) {
     const ps = this.p;
-    for (let i = ps.length - 1; i >= 0; i--) { const q = ps[i]; q.t++; if (q.t >= q.life) { ps.splice(i, 1); continue; } q.x += q.vx; q.y += q.vy; q.z += q.vz; q.vx *= q.drag; q.vy = q.vy * q.drag + q.rise; q.vz *= q.drag; if (q.air) q.z += dz; }
+    for (let i = ps.length - 1; i >= 0; i--) { const q = ps[i]; q.t++; if (q.t >= q.life) { ps.splice(i, 1); continue; } q.x += q.vx; q.y += q.vy; q.z += q.vz; q.vx *= q.drag; q.vy = q.vy * q.drag + q.rise; q.vz *= q.drag; q.z += q.air ? dz : flow; }
   }
   write() {
     const ps = this.p, n = ps.length;
@@ -285,8 +289,8 @@ const AIM = [
 ];
 async function bootGame() {
   const get = u => fetch(u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(u + ': ' + r.status); return r.text(); });
-  let g, bridge;
-  try { let night; [g, bridge, night] = await Promise.all([get('../../index.html'), get('./bridge.js'), get('./night-rules.js')]); bridge = bridge.replace('/* NIGHT RULES */', () => night); }
+  let g, bridge, rules, rules2;
+  try { let night; [g, bridge, night, rules, rules2] = await Promise.all([get('../../index.html'), get('./bridge.js'), get('./night-rules.js'), get('./gorge-rules.js'), get('./winter-rules.js')]); bridge = bridge.replace('/* NIGHT RULES */', () => night); }
   catch (e) { loadText.textContent = 'CANNOT LOAD THE GAME: ' + e.message; return; }
   gameStyle(g); /* (its font and its panel frame, for the menu) */
   const swap = (a, b) => { if (!g.includes(a)) console.warn('3D demo: not found in the game:', a); g = g.replace(a, () => b); };
@@ -296,7 +300,7 @@ async function bootGame() {
   swap('Math.max(rows, 16)', 'Math.max(rows, 4)'); swap('lowFX ? 1.6 : 2.6', '1.2');
   for (const [a, b] of AIM) { if (!g.includes(a)) console.warn('3D demo: not found in the game:', a); g = g.split(a).join(b); }
   const base = new URL('../../', location.href).href;
-  const tail = `<script>(function go() { if (!window.__sf) { setTimeout(go, 50); return; } window.__sf(${JSON.stringify(bridge).replace(/<\//g, '<\\/')}); })();<\/script>`;
+  const tail = `<script>(function go() { if (!window.__sf) { setTimeout(go, 50); return; } window.__sf(${JSON.stringify(bridge).replace(/<\//g, '<\\/')}); window.__sf(${JSON.stringify(rules).replace(/<\//g, '<\\/')}); window.__sf(${JSON.stringify(rules2).replace(/<\//g, '<\\/')}); })();<\/script>`;
   g = g.replace('<head>', () => `<head><base href="${base}"><script>window.fvSeen = (e, x, y) => [x, y];<\/script>`).replace(/<\/body>(?![\s\S]*<\/body>)/, () => tail + '</body>');
   frame.srcdoc = g;
   loadText.textContent = 'STARTING THE GAME';
@@ -393,6 +397,7 @@ function chunkHeights(p) {
 function hAt(x, wy) {
   if (tower.up) return tower.hAt(x);
   if (castle3) { const h = castleAt(x, wy); if (h !== null) return h; }
+  if (gorge3.state) { const h = gorge3.hAt(x, wy); if (h !== null) return h; }
   if (x < 0) x = -x; if (x > W) x = 2 * W - x;
   const p = -Math.floor(wy / CH), c = chunks.get(p); if (!c || !c.h) return 0;
   const fi = clamp(x / 2, 0, GW - 1.001), fj = clamp((wy + p * CH) / 2, 0, 31.999), i = fi | 0, j = fj | 0, u = fi - i, v = fj - j, H = c.h;
@@ -665,10 +670,12 @@ function groundDamage(x, wy, r, bare) { /* (bare: no small crater on the spot) *
 const ray = new THREE.Raycaster(), flyPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -FLY), hitV = new THREE.Vector3();
 function onFly(nx, ny) { ray.setFromCamera(new THREE.Vector2(nx, ny), camera); return ray.ray.intersectPlane(flyPlane, hitV) ? { x: hitV.x, y: hitV.z } : null; }
 /* the view leans forward for the run over the Leviathan's deck, until the horizon is in sight, and back when the ship is gone: by one step a game frame. The width of the view at its lower edge stays, so the ship keeps its size there */
-const DIVE = { at: 64 * Math.PI / 180, n: 150, fov: 62, wide: 176, sea: -60 }; /* (a wider lens from closer by: things near and high loom; the sea lies far below) */ let tilt = TILT, lean = 0; const LEVI = { at: DIVE.at, fov: DIVE.fov, wide: DIVE.wide };
+const DIVE = { at: 64 * Math.PI / 180, n: 150, fov: 62, wide: 176, sea: -60 }; /* (a wider lens from closer by: things near and high loom; the sea lies far below) */ let tilt = TILT, lean = 0, hall = 0; /* hall: under a roof (the glacier): the eye lower, looking further ahead */ const LEVI = { at: DIVE.at, fov: DIVE.fov, wide: DIVE.wide };
 function leanStep(want, how = LEVI) { /* (how: how far and with what lens; it may change while the view leans: the climb up the tower, tower3d.js) */
-  const was = lean; let same = true; for (const k of ['at', 'fov', 'wide']) if (want && DIVE[k] !== how[k]) { const d = how[k] - DIVE[k], q = { at: 0.006, fov: 0.12, wide: 0.3 }[k]; DIVE[k] = lean === 0 || Math.abs(d) < q ? how[k] : DIVE[k] + Math.sign(d) * q; same = false; }
-  lean = clamp(lean + clamp((want ? 1 : 0) - lean, -1 / DIVE.n, 1 / DIVE.n), 0, 1); if (lean === was && same) return; const k = leanK(); tilt = lerp(TILT, Math.max(TILT, DIVE.at), k); camera.fov = lerp(FOV, DIVE.fov, k); camera.updateProjectionMatrix(); solveRig(); }
+  const was = lean, h0 = hall; let same = true; hall = clamp(hall + (want && gorge3.mood.hall ? 1 : -1) / 110, 0, 1); for (const k of ['at', 'fov', 'wide']) if (want && DIVE[k] !== how[k]) { const d = how[k] - DIVE[k], q = { at: 0.006, fov: 0.12, wide: 0.3 }[k]; DIVE[k] = lean === 0 || Math.abs(d) < q ? how[k] : DIVE[k] + Math.sign(d) * q; same = false; }
+  lean = clamp(lean + clamp((want ? 1 : 0) - lean, -1 / DIVE.n, 1 / DIVE.n), 0, 1); if (lean === was && hall === h0 && same) return; const k = leanK(); tilt = lerp(TILT, Math.max(TILT, DIVE.at), k) + 0.145 * hall * hall * (3 - 2 * hall); camera.fov = lerp(FOV, DIVE.fov, k); camera.updateProjectionMatrix(); solveRig(); }
+/* how high the eye is under the glacier's vault: it depends on the screen's shape (a tall phone looks from further off), and the vault is made as much higher (gorge3d.js) */
+let hallFor = '', hallY = 0; function hallEye() { const key = view.H + ' ' + camera.aspect.toFixed(4); if (key === hallFor) return hallY; const t = tilt, l = lean, r = { ...rig }, f = camera.fov, d = { ...DIVE }; Object.assign(DIVE, LEVI); lean = 1; tilt = Math.max(TILT, DIVE.at) + 0.145; camera.fov = DIVE.fov; camera.updateProjectionMatrix(); solveRig(); hallY = FLY + rig.D * Math.cos(tilt); tilt = t; lean = l; Object.assign(rig, r); Object.assign(DIVE, d); camera.fov = f; camera.updateProjectionMatrix(); hallFor = key; return hallY; }
 const leanK = () => lean * lean * (3 - 2 * lean), seaY = () => DIVE.sea * leanK();
 /* the Leviathan in that run: how it stands in the space below the ship: its scale each way (it is as tall as it should be only here: from straight above, height does not show), how deep its waterline lies */
 function levPose(K) { const k = leanK(); return { x: K * (1 - 0.04 * k), y: lerp(1 + (K - 1) * 0.2, 4, k), z: K * (1 + 0.32 * k), up: seaY() }; }
@@ -909,21 +916,25 @@ function wolfTrain3(e, t, root) {
     c.guns.push(o); }
   return T;
 }
+/* the gorge the two trains fight in (gorge-rules.js, gorge3d.js) */
+const gorge3 = createGorge({ B: () => B, info: () => info, X3, FLY, W, smoke, fire, camera, eye: hallEye, get noise() { return canyon.noise; }, kit: w => wolfKits[w] || (wolfKits[w] = wolfKit(w)), get burnt() { return fortBurnt; }, headAt, boom: (x, wy, alt, size) => explodeAt(x, wy, alt, size, true) }); playRoot.add(gorge3.root);
+const STORM = new THREE.Color(0xdce6f2); let fogWas = null, iceWas = null; const ICE = new THREE.Color(), DAYL = new THREE.Color(0xcfe2f0);
+const snow3 = createSnow({ B: () => B, info: () => info, X3, W, smoke, fire, hAt, kit: w => wolfKits[w] || (wolfKits[w] = wolfKit(w)), headAt, run: () => B.SLAB.run });
 function wolfFrame(o, e) {
   const gf = info ? info.gf : 0, dt = o.gf === gf ? 0 : 1, fl = e.dying && (gf >> 2) & 1; o.e = e; o.gf = gf;
   e.wolf.forEach((t, ti) => { const T = o.trains[ti], K = T.K; T.grp.visible = t.on && !T.gone; if (!t.on || T.gone) return;
     if (t.dead) { wolfBurn(T); }
     t.cars.forEach(([x, y, a], i) => { const c = T.cars[i], gx = e.x + x, gy = e.wy + y; if (T.dead && c.last !== null) return; /* (a wreck stays where it was hit) */
-      const h = Math.max(hAt(gx, gy), hAt(gx - 6, gy - 12), hAt(gx + 6, gy + 12), 0.3); c.y = c.y === null ? h : lerp(c.y, h, 0.12); c.grp.position.set(X3(gx), c.y, gy); c.grp.rotation.y = -a;
+      const rl = gorge3.railAt(gx, gy), h = rl !== null ? rl + 1.9 : Math.max(hAt(gx, gy), hAt(gx - 6, gy - 12), hAt(gx + 6, gy + 12), 0.3); if (t.st) c.grp.visible = t.st[i]; c.y = c.y === null || rl !== null ? h : lerp(c.y, h, 0.12); c.grp.position.set(X3(gx), c.y, gy); c.grp.rotation.y = -a;
       const d = c.last === null || Math.abs(gy - c.last) > 40 ? 0 : gy - c.last; c.last = gy; if (!i) T.roll += d * (T.white ? -1 : 1) / 3.6; c.d = d;
       c.W.forEach(([wx, wy, wz, r], n) => c.wheels.setMatrixAt(n, wM.compose(wP.set(wx, wy, wz), wQ.setFromAxisAngle(wX, T.roll * 3.6 / r), wS.set(r, r, r)))); c.wheels.instanceMatrix.needsUpdate = true; });
     if (T.dead) return;
     T.rod.position.set(0, 3.6 - Math.sin(T.roll) * 1.7, Math.cos(T.roll) * 1.7);
-    const p = e.bp[t.core], hit = p.hit && (gf & 2), hurt = 1 - t.hp, L = T.cars[0].grp, angry = !!t.pack || t.hp < 0.5;
+    const p = e.bp[t.core], hit = p.hit && (gf & 2), hurt = 1 - t.hp, L = T.cars[0].grp, angry = !!t.pack || t.ram || t.hp < 0.5;
     /* the howl: the head goes back for the first 70 frames of the Wolf Pack; a shot of the core jerks it */
     if (dt) { const up = t.pack && t.pack[0] < 74 ? Math.min(1, t.pack[0] / 16) : 0; T.howl = lerp(T.howl, up, 0.16); T.jerk *= 0.86; if (t.ready && t.cd > T.cd + 5) { T.jerk = 1; wolfBreath(T); } T.cd = t.cd; if (t.pack && t.pack[0] > 14 && t.pack[0] < 66 && gf % 3 === 0) wolfBreath(T, 1); }
     T.head.rotation.x = -0.34 * T.howl - 0.12 * T.jerk + Math.sin(gf * 0.05 + ti * 2) * 0.012;
-    const b = 0.8 + 0.2 * Math.sin(gf * 0.13 + ti) + hurt * 0.4 + T.jerk * 0.8; if (hit) T.coreMat.color.setRGB(3, 3, 3); else T.coreMat.color.setRGB(2.1 * b, 0.42 * b + hurt * 0.25, 0.1 * b);
+    const b = (0.8 + 0.2 * Math.sin(gf * 0.13 + ti) + hurt * 0.4 + T.jerk * 0.8) * (t.shut ? 0.16 : t.st ? 1.7 : 1); if (hit) T.coreMat.color.setRGB(3, 3, 3); else T.coreMat.color.setRGB(2.1 * b, 0.42 * b + hurt * 0.25, 0.1 * b);
     const f = 0.8 + 0.2 * Math.sin(gf * 0.15); if (angry) T.eyeMat.color.setRGB(2.4 * f, 0.3, 0.14); else T.eyeMat.color.setRGB(0.4 * f, 1.35 * f, 2.2 * f); T.jawMat.color.setRGB(0.35 + (T.howl + T.jerk) * 2.2, 0.05 + (T.howl + T.jerk) * 0.6, 0.02 + T.howl * 0.1);
     for (const c of T.cars) { for (const q of c.hull) q.material = fl ? K.mats.hit : K.mats.skin;
       for (const g of c.guns) { const q = e.bp[g.at], h = fl || (q.hit && (gf & 2)); g.m.yaw.rotation.y = -q.a - c.grp.rotation.y; g.m.grp.visible = !q.dead && !q.off; g.stub.visible = q.dead; for (const m of g.meshes) m.material = h ? K.mats.hit : K.mats.skin;
@@ -2018,7 +2029,7 @@ function startLevel(n) {
   opt.level = n; opt.paused = false; menu.close(true); hud.reset();
   loadEl.style.display = 'flex'; loadText.textContent = 'BUILDING LEVEL ' + n;
   /* a frame for the message first: building a level's ground holds the page for a moment */
-  setTimeout(() => requestAnimationFrame(() => setTimeout(() => { B.god = opt.god; if (canyon) B.reshape = (S, P, K) => opt.land === 'valley' ? S.level === 1 ? shapeCoast(S, P, K) : S.level === 3 ? shapeNight(S, P, K) : S.forest3 ? shapeForest(S, P, K) : shapePlace(S, P, K) : reshape(S, P, K, opt.land === 'journey'); B.land3 = opt.land === 'valley'; B.mainland = coastSegs; B.woodland = forestSegs; B.night = { segs: nightSegs, params: nightParams }; if (opt.daily) { n = B.daily(opt.daily, opt.kit); opt.level = n; opt.daily = null; } else B.start(n, opt.loop); if (opt.at) { B.jump(opt.at); opt.at = 0; } onLevel(); keepChunks(99);
+  setTimeout(() => requestAnimationFrame(() => setTimeout(() => { B.god = opt.god; if (canyon) B.reshape = (S, P, K) => opt.land === 'valley' ? S.level === 1 ? shapeCoast(S, P, K) : S.level === 3 ? shapeNight(S, P, K) : S.forest3 ? shapeForest(S, P, K) : S.level === 5 ? shapeWinter(S, P, K) : shapePlace(S, P, K) : reshape(S, P, K, opt.land === 'journey'); B.land3 = opt.land === 'valley'; B.mainland = coastSegs; B.woodland = forestSegs; B.winterland = winterSegs; B.gorgeShape = gorgeShape; B.night = { segs: nightSegs, params: nightParams }; if (opt.daily) { n = B.daily(opt.daily, opt.kit); opt.level = n; opt.daily = null; } else B.start(n, opt.loop); if (opt.at) { B.jump(opt.at); opt.at = 0; } onLevel(); keepChunks(99);
     /* (the game's sprites first: a model is made from them, once) */
     const t0 = performance.now(), go = () => { if (opt.level !== n) return; const ok = B.artReady(); if (!ok && performance.now() - t0 < 5000) { setTimeout(go, 20); return; } if (ok) warmUp(); loadEl.style.display = 'none'; }; go(); }, 0)), 30);
 }
@@ -2041,7 +2052,7 @@ function warmUp() {
     const w = new THREE.InstancedMesh(one, M.tree, 1); w.setMatrixAt(0, new THREE.Matrix4()); w.setColorAt(0, new THREE.Color(1, 1, 1)); w.castShadow = w.receiveShadow = true; g.add(w);
     if (next) { const q = new THREE.Mesh(one, next); q.castShadow = true; g.add(q); } return w; });
   /* stand-ins for what the convoys, their tracks and the Landing will show (instanced where they are) */
-  for (const o of [...tracks.warm(), ...convoy3.warm(), allyKit(), remains.mesh, wreck3.mesh, ...(curLevel === 1 && canyon && canyon.land && canyon.land.coast ? [...landing.warm(), ...broadside.warm(), ...lev3.warm()] : []), ...(curLevel === 3 && nightLand() ? night3.warm() : [])]) {
+  for (const o of [...tracks.warm(), ...convoy3.warm(), allyKit(), remains.mesh, wreck3.mesh, ...(curLevel === 1 && canyon && canyon.land && canyon.land.coast ? [...landing.warm(), ...broadside.warm(), ...lev3.warm()] : []), ...(curLevel === 3 && nightLand() ? night3.warm() : []), ...(curLevel === 5 && canyon && canyon.land && canyon.land.winter ? [...gorge3.warm(), ...snow3.warm()] : [])]) {
     const q = o.isInstancedMesh ? new THREE.InstancedMesh(o.geometry, o.material, 1) : new THREE.Mesh(o.geometry, o.material); if (o.isInstancedMesh) { q.setMatrixAt(0, new THREE.Matrix4()); if (o.instanceColor || o === wreck3.mesh) q.setColorAt(0, new THREE.Color(1, 1, 1)); trees.push(q); } q.castShadow = o.castShadow; q.receiveShadow = o.receiveShadow; g.add(q); }
   if (curLevel === 1) { const e = B.ship(), o = leviathan(e); leviathanGuns(o, e); playRoot.remove(o.grp); g.add(o.grp, new THREE.Mesh(one, bossHit)); for (const k of ['ally', 'allyD']) { const K = tankKitFor(k); if (K) g.add(tankBuild(K).grp); } }
   if (curLevel === 2) { const o = colossus(B.fortress()); playRoot.remove(o.grp); mats.add(fortBurnt); g.add(o.grp, new THREE.Mesh(one, o.K.mats.hit), new THREE.Mesh(one, fortBurnt)); } /* (its skin takes a moment to paint: not in the middle of the fight) */
@@ -2070,7 +2081,7 @@ function onLevel() {
   info = B.info(); curLevel = info.level; lastScroll = info.scroll; opt.level = curLevel || opt.level;
   if (!KH) { KK = B.K(); KH = kindHeights(KK); }
   sea.wind = 0; sea.rings.length = 0; auto.t = auto.n = auto.slow = auto.good = 0; auto.up = false; auto.wait = 2.5; /* (a level's first moments are slow on any device: they do not count) */
-  setLook(info.night); view.H = info.H; lean = 0; tilt = TILT; camera.fov = FOV; camera.updateProjectionMatrix(); solveRig(); resetGround(); if (canyon) canyon.start(B.plan()); if (nightLand()) { scene.background.set(NIGHT_SKY); scene.fog.color.set(NIGHT_SKY); } if (curLevel === 1 || (canyon && canyon.land)) land.reset(); chase.reset(); landing.reset(); broadside.reset(); tower.reset(); woods.reset(); fortress.reset(); tracks.reset(); convoy3.reset(); wreck3.clear();
+  setLook(info.night); view.H = info.H; lean = 0; tilt = TILT; camera.fov = FOV; camera.updateProjectionMatrix(); solveRig(); resetGround(); if (canyon) canyon.start(B.plan()); if (nightLand()) { scene.background.set(NIGHT_SKY); scene.fog.color.set(NIGHT_SKY); } if (curLevel === 1 || (canyon && canyon.land)) land.reset(); chase.reset(); landing.reset(); broadside.reset(); tower.reset(); woods.reset(); fortress.reset(); gorge3.reset(); snow3.reset(); fogWas = iceWas = null; tracks.reset(); convoy3.reset(); wreck3.clear();
   rs = 1989 + curLevel * 77;
 }
 function readEvents() {
@@ -2159,8 +2170,8 @@ function step() {
   sea.wind = clamp(sea.wind + (boss3 && !boss3.sink && !boss3.e.dying ? 1 : -1) / 600, 0, 1); /* (the breeze freshens over 10 s when the Iron Leviathan comes, not for the Shadow Wing, and falls again once it is beaten) */
   if (curLevel === 1) land.step(info.scroll, view.H);
   stormFrame();
-  { const q = tower.look(); if (q) leanStep(true, q); else leanStep(lev3.over()); }
-  fire.step(dz); smoke.step(dz);
+  { const q = tower.look(); if (q) leanStep(true, q); else leanStep(lev3.over() || !!(B.gw && B.gw() && B.gw().lean)); }
+  { const w = B.gw && B.gw(), f = w && !w.held && w.ph !== 'turn' ? w.v : 0; fire.step(dz, f); smoke.step(dz, f); if (w && f) for (const q of [fire, smoke]) for (const o of q.p) if (o.air) o.z += f * 0.35; if (curLevel === 5 && canyon && canyon.land && info.gf % 60 === 0) gorge3.idle(); } /* (in the gorge the ground goes by though the game's stands still) */
   for (const f of flashes) if (f.t < f.life) f.t++;
   if (opt.clouds && info.gf % 150 === 0 && clouds.length < 9) {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, transparent: true, opacity: lvNight ? 0.14 : 0.34, depthWrite: false, fog: false, color: lvNight ? 0x5a6a8a : 0xffffff }));
@@ -2216,13 +2227,17 @@ const feelShake = () => B.shake ? B.shake() * (((info.gf * 7919) % 13) / 6 - 1) 
 function draw() {
   const sc = info.scroll, H = view.H;
   view.camX = lerp(view.camX, info.cam + 112, 0.3);
-  const up3 = night3.pose(B.night3 && (B.night3() || {}).high, tilt), upK = up3 ? up3.k : 0; if (up3) highCam(up3, sc, H); else { if (highWas) { highWas = false; camera.fov = lerp(FOV, DIVE.fov, leanK()); camera.far = 3000; camera.updateProjectionMatrix(); } placeCam(X3(view.camX), (H - sc) - rig.b, rig.D); } { const w = B.lev && B.lev(); if (w && w.bank) { camera.rotateZ(-0.3 * w.bank); camera.updateMatrixWorld(); } } /* (the plane turns by itself between two attacks on the Leviathan: the view banks with it) */ novaFrame();
+  const up3 = night3.pose(B.night3 && (B.night3() || {}).high, tilt), upK = up3 ? up3.k : 0; if (up3) highCam(up3, sc, H); else { if (highWas) { highWas = false; camera.fov = lerp(FOV, DIVE.fov, leanK()); camera.far = 3000; camera.updateProjectionMatrix(); } placeCam(X3(view.camX), (H - sc) - rig.b, rig.D); } { const w = B.lev && B.lev(); if (w && w.bank) { camera.rotateZ(-0.3 * w.bank); camera.updateMatrixWorld(); } const q = B.gw && B.gw(); if (q && q.bank) { camera.rotateZ(-0.42 * q.bank); camera.updateMatrixWorld(); } } /* (the plane turns by itself between two attacks on the Leviathan: the view banks with it) */ novaFrame();
   const cx = X3(view.camX), cz = -sc + H * 0.45;
   sun.target.position.set(cx, 0, cz); { const k = canyon ? canyon.light(cz, sun, hemi, DAY) : 0, [a, b, d] = canyon ? canyon.sunAt(k) : [-260, 420, -220]; const low = 1 / (1 + (nearSea - 1) * 0.75); sun.position.set(cx + a * low, b, cz + d * low); if (canyon) water.visible = !canyon.gorgeIn(-sc - 160, -sc + H + 60) && !(chase.craters.length && !(canyon.land && canyon.land.coast));  if (canyon && canyon.land) { canyon.uT.value = info.gf / 60; for (const c of chunks.values()) if (c.span) c.span.visible = !B.spanDown(0); } } sun.castShadow = opt.shadows;
   if (up3) water.visible = false; /* (its sheet ends in sight, and the far country has its water painted) */
   scene.fog.near = lerp(rig.D + 120, 1700, upK); scene.fog.far = lerp(rig.D + 1100, 7000, upK); const lit0 = [hemi.intensity, sun.intensity]; if (night3.flash > 0) { hemi.intensity += night3.flash * 5; sun.intensity += night3.flash * 2.4; } /* (the great gun fires: for a moment the whole land is lit) */
   water.position.set(cx, seaY(), cz); if (!northOn()) water.material.normalMap.offset.set(info.gf * 0.0006, info.gf * 0.0011 + sc / 240);
   /* the game's art: enemies and bosses into the atlas, shots and bullets into the overlay */
+  { if (gorge3.root.parent !== playRoot) playRoot.add(gorge3.root, snow3.root); const on = curLevel === 5 && gorge3.frame(), q = on && gorge3.state; groundRoot.visible = !q || q.held || ((q.ph === 'mouth' || q.ph === 'alpha') && q.u < 160); if (on) { const k = leanK(); sun.position.x = lerp(sun.position.x, cx - 190, k); sun.position.y = lerp(sun.position.y, 400, k); if (q.u > -420 || !q.held) water.visible = false; const G0 = canyon.land.G0, P0 = B.plan().planY0; for (const [n, rec] of chunks) rec.grp.visible = P0 + n * CH < G0; } } /* (where the gorge begins, the game's own ground ends) */
+  if (curLevel === 5) { const s = snow3.frame(!!(gorge3.state && gorge3.state.ph !== 'far')); if (s > 0) { scene.fog.near = lerp(scene.fog.near, rig.D - 190, s); scene.fog.far = lerp(scene.fog.far, rig.D + 190, s); } scene.fog.color.copy(fogWas || (fogWas = scene.fog.color.clone())).lerp(STORM, s);
+    /* in the ice: dark and blue, the fog closer, and white where the day comes in at the end */
+    const m = gorge3.mood, k = gorge3.state ? m.k : 0; if (k > 0 || iceWas) { iceWas = iceWas || { sun: sun.intensity, hemi: hemi.intensity, bg: scene.background.clone() }; ICE.setHex(0x0d3049).lerp(DAYL, m.bright * 0.85); scene.fog.color.lerp(ICE, k); scene.background.copy(iceWas.bg).lerp(ICE, k); scene.fog.near = lerp(scene.fog.near, rig.D - 40, k); scene.fog.far = lerp(scene.fog.far, rig.D + 1000, k); sun.intensity = iceWas.sun * (1 - 0.72 * k * (1 - 0.6 * m.bright)); hemi.intensity = iceWas.hemi * (1 - 0.3 * k); if (!k) iceWas = null; } for (const q of clouds) q.s.visible = k < 0.05; }
   lagRec.mark('models'); const list = B.drawAtlas(actx);
   const CV = carrierFrame(); /* (the carrier first: the guns and planes on its deck stand on its heights) */
   if (ovWas) ovx.clearRect(0, 0, W, ov.height); ovInk = false; B.drawOverlay(ovx, 0, 0);
@@ -2313,7 +2328,7 @@ function draw() {
     const lowY = CV ? CV_DT * CV.s + 2.5 : FLY; /* (on the carrier's deck, then climbing away as the game's altitude rises) */
     ship.position.set(X3(p.x), lerp(lowY, FLY, p.alt) + Math.sin(info.gf * 0.05) * 0.5 * p.alt + (up3 ? up3.alt : 0), wy); ship.rotation.x = up3 ? up3.pitch : 0;
     ship.userData.body.rotation.set(0, -shipBank * 0.15, -shipBank * 0.6, 'YXZ');
-    ship.visible = !p.dead && !p.out && !(p.inv > 0 && (info.gf >> 2) % 2);
+    ship.visible = !p.dead && !p.out && !(p.inv > 0 && (info.gf >> 2) % 2 && !(gorge3.state && ['quake', 'dive', 'turn', 'out', 'end'].includes(gorge3.state.ph)));
     for (const f of ship.userData.flames) f.scale.set(1, 1, 0.7 + Math.sin(info.gf * 0.9 + f.position.x) * 0.25 + rnd(0, 0.2));
     engineLight.position.set(X3(p.x), FLY - 4 + (up3 ? up3.alt : 0), wy + 14); engineLight.intensity = lvNight && ship.visible ? nightLand() ? 420 : 900 : 0;
   } else ship.visible = false;
@@ -2328,7 +2343,7 @@ function draw() {
   fire.write(); smoke.write();
   fire.mat.uniforms.scale.value = smoke.mat.uniforms.scale.value = dustP.mat.uniforms.scale.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
   /* the clouds over the strip beyond the game's top edge, where its enemies appear */
-  const top = new THREE.Vector3(cx, FLY, -sc).project(camera), f = clamp((1 - top.y) / 2, 0, 0.4); haze.draw(up3 ? 0 : f * 0.5 + 0.03, lvNight, info.gf);
+  const top = new THREE.Vector3(cx, FLY, -sc).project(camera), f = clamp((1 - top.y) / 2, 0, 0.4); haze.draw(up3 ? 0 : f * 0.5 + 0.03, lvNight, info.gf); haze.box.style.opacity = 1 - gorge3.mood.k; /* (none in the ice) */
   lagRec.mark('models');
   bloom.enabled = opt.bloom && Q.bloom;
   renderer.info.reset();
@@ -2467,4 +2482,4 @@ else requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { tower, woods, fortress, lights: () => [hemi.intensity, sun.intensity, night3.flash], covers, landing, broadside, lev3, get tilt() { return tilt; }, tracks, convoy3, remains, night3, groundDamage, chargeU, chargeDim, halo, seenAt, targetY, heart, camera, tanks, defs, boats, trains, rvs, groundWork, land, canyon, chase, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smalls, talons, talonItems, get troop3() { return troop3; }, get shots3() { return shots3; }, ov, BLOOM, get ally3() { return ally3; }, get tracer3() { return tracer3; }, troopMen, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, setModels, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
+window.__fv3 = { gorge3, snow3, tower, woods, fortress, lights: () => [hemi.intensity, sun.intensity, night3.flash], covers, landing, broadside, lev3, get tilt() { return tilt; }, tracks, convoy3, remains, night3, groundDamage, chargeU, chargeDim, halo, seenAt, targetY, heart, camera, tanks, defs, boats, trains, rvs, groundWork, land, canyon, chase, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smalls, talons, talonItems, get troop3() { return troop3; }, get shots3() { return shots3; }, ov, BLOOM, get ally3() { return ally3; }, get tracer3() { return tracer3; }, troopMen, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, setModels, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
