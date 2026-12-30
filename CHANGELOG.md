@@ -1,6 +1,12 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, **level 1's mainland as rich as level 2's desert** (build 1.2.6.121; owner: "Look at the visual fidelity of level 2 and check what would further improve level 1 in the same way while keeping the level 1 biome"); looks only, the 2D game is unchanged. It is still the chalk coast and the farmland behind it, in the light of a late summer afternoon:
+  - **Light:** a lower, warmer sun with longer shadows, as over the desert (`COAST_LOOK` in `coast3d.js`).
+  - **The ground has sharp edges and small things in it:** every crop has its own pattern (wheat in drills, stubble, hay in windrows, beet plant by plant, the plough's ridges), with a grass verge between two fields; tufts, poppies, stones, clods and puddles; the mud ends in a clear line; the road is pale dust with two ruts; the beach has a tide line. The river has gravel banks, green shallows and a current.
+  - **Chalk scars:** at the valley's sides low hills are cut open in two steps, white in clear beds with fallen boulders at their foot: this land's answer to the desert's rock (`cuts` in `coast.js`). They keep clear of roads, houses, guns, water and waiting tanks, and nothing drives over them.
+  - **Things of the country:** stooks and haycocks in the fields, fences where no hedge grows, telegraph poles along the road, leaning or gone near the front. What the fight hits is swept away as the trees are.
+  - **Houses:** roofs in courses of uneven red tiles, stone gables, dormers, second chimneys, limewashed walls. The islands before the coast keep more of their colour.
 - Feuervogel 3D, **the title screen's own music** (build 1.2.6.120; owner: "Write title music based on the level 1 theme but in a modern version"); the 2D game is unchanged.
   - Level 1's melody and chords, read from the game, in a modern arrangement at 120 beats a minute (`demos/threejs/title-music.js`, synthesised as it plays): bells and pads with the first phrase at half speed, the whole theme on a soft lead as the beat comes in, then all of it an octave up in harmony over a rolling bass, a quiet break on the second phrase, and round again. 96 s, then a loop of 80 s.
   - It follows the Music switch and fades out under START, where the level's own song takes over; the level's song no longer plays behind the title. A browser allows no sound before the first tap, so on a page just opened a line says TAP FOR MUSIC; after GAME OVER and from the menu it plays at once.
