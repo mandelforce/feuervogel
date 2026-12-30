@@ -33,9 +33,11 @@ async function pc() {
   const { page, loaded, setup, shot, ev } = await open('pc', { viewport: { width: 560, height: 900 } });
   const a = await ev(() => { go(60); const c = __fv3.hud.cv, s = document.getElementById('stage').getBoundingClientRect(); return { u: __fv3.B.ui(), full: c.width === Math.round(s.width * devicePixelRatio), score: ink(0, 0, 0.5, 0.06), weapon: ink(0, 0.87, 0.25, 1), msg: ink(0.2, 0.36, 0.8, 0.5) }; });
   check("the HUD is drawn at the screen's full resolution: score and medals at the top, weapon, Novas and lives at the bottom", a.full && a.score > 0.05 && a.weapon > 0.05, a);
-  check('no words over the action as the level starts', a.msg === 0, a);
+  check('STAGE 1 shows as the level starts, the number alone', a.msg > 0.02 && a.u.begin > 0 && a.u.stage === '1', a);
   check('the HUD has the game\'s numbers', a.u.score === 0 && a.u.lives === 2 && a.u.bombs === 3 && a.u.wpn.name === 'SCATTER', a.u);
   await shot('start');
+  const a2 = await ev(() => { let n = 0; while (__fv3.B.ui().begin && n++ < 200) go(1); go(1); return { n, msg: ink(0.2, 0.36, 0.8, 0.5) }; });
+  check('and goes again', a2.n > 60 && a2.n < 200 && a2.msg === 0, a2);
 
   const m = await ev(() => { sf("app.msg = null; run.score = 48250; run.medalT = 170; run.medalMul = 4; run.stats.medals = 23; player.wpn = 'A'; player.lvl = 4; player.sup = 4; player.supT = 500; app.chainBan = { n: 7, rec: true, t: 150 }"); go(1);
     sf("label(player.x + 20, player.y - 60, '1200')"); go(25); const u = __fv3.B.ui(); return { mul: u.medalMul, sup: u.wpn.sup, labels: u.labels.length, chain: u.chain, ring: ink(0.36, 0, 0.45, 0.06), banner: ink(0.15, 0.1, 0.85, 0.17) }; });
@@ -45,12 +47,12 @@ async function pc() {
 
   const b = await ev(() => { sf('app.msg = null; world.later.length = 0; world.enemies.length = 0; spawnBoss()'); let n = 0; while (!__fv3.B.ui().boss && n < 900) { __fv3.step(5); n += 5; } for (let i = 0; i < 50; i++) { __fv3.step(1); __fv3.drawUI(); }
     const full = ink(0.03, 0.045, 0.97, 0.09), under = ink(0.03, 0.095, 0.5, 0.12), px = () => { const c = __fv3.hud.cv, S = c.width / 224; return [...c.getContext('2d').getImageData(Math.round(200 * S), Math.round(28 * S), 1, 1).data]; }, at0 = px();
-    sf("(() => { const e = world.enemies.find(e => e.type === 'boss'); for (const q of e.parts) q.hp *= 0.5; })()"); for (let i = 0; i < 90; i++) { __fv3.step(1); __fv3.drawUI(); } return { boss: __fv3.B.ui().boss, full, under, at0, at1: px() }; });
+    sf("(() => { const e = world.enemies.find(e => e.type === 'boss'); for (const q of e.parts) q.hp *= 0.5; })()"); for (let i = 0; i < 90; i++) { sf('player.cd = 99; world.shots.length = 0'); /* (fire held: the pale part of the bar stays as long as the boss is hit) */ __fv3.step(1); __fv3.drawUI(); } return { boss: __fv3.B.ui().boss, full, under, at0, at1: px() }; });
   await shot('boss');
   check('the boss has its bar, and no name under it', b.boss && b.full > 0.2 && b.under === 0, b);
   check('it drains with the damage', b.at0[0] > 150 && b.at1[0] < 100, b);
 
-  const w = await ev(() => { const band = () => ink(0.02, 0.38, 0.98, 0.55); sf("app.chainBan = null; showMsg('LEVEL 1', 'THE CAMPAIGN', 150)"); go(1); go(20); const words = band(); sf("app.msg = null; bossWarn()"); go(1); go(12); let on = 0, most = 0; for (let i = 0; i < 16; i++) { go(1); const k = band(); most = Math.max(most, k); on += k > 0.02; } while (__fv3.info.gf % 16 !== 4) go(1); return { words, on, most, left: __fv3.B.ui().warn }; });
+  const w = await ev(() => { const band = () => ink(0.02, 0.38, 0.98, 0.55); sf("app.chainBan = null; showMsg('SOMETHING HUGE', 'IS ABOVE THE CLOUDS', 150)"); go(1); go(20); const words = band(); sf("app.msg = null; bossWarn()"); go(1); go(12); let on = 0, most = 0; for (let i = 0; i < 16; i++) { go(1); const k = band(); most = Math.max(most, k); on += k > 0.02; } while (__fv3.info.gf % 16 !== 4) go(1); return { words, on, most, left: __fv3.B.ui().warn }; });
   await shot('warning');
   const w2 = await ev(() => { let n = 0; while (__fv3.B.ui().warn && n++ < 300) go(1); go(1); return { n, band: ink(0.02, 0.38, 0.98, 0.55) }; });
   await ev(() => sf('world.later.length = 0'));
@@ -85,11 +87,14 @@ async function pc() {
   check('CONTINUE? counts down and waits; Enter continues', c0.cont > 0 && c0.cont < 420 && c1.cont === 0 && c1.lives === 2 && c1.left === c0.left - 1, { c0, c1 });
 
   /* the results: they stay until the player goes on, then the next level is flown */
-  await ev(() => { __fv3.step(130); sf('world.enemies.length = 0; openResults()'); for (let i = 0; i < 26; i++) go(20); }); await shot('results');
+  const cl = await ev(() => { __fv3.step(130); sf('app.msg = null; world.enemies.length = 0; clearBanner()'); const words = () => ink(0.15, 0.36, 0.85, 0.46); go(20); const on = words(), t = __fv3.B.ui().clear; go(200); return { on, t, late: words() }; }); await shot('clear');
+  const cl2 = await ev(() => { let n = 0; while (!__fv3.B.ui().results && n++ < 200) go(1); go(30); return { n, clear: __fv3.B.ui().clear, title: ink(0.15, 0.12, 0.85, 0.24) }; });
+  check('STAGE 1 CLEAR shows once the boss is beaten, until it is the title of the score screen', cl.on > 0.02 && cl.t > 0 && cl.late > 0.02 && cl2.n < 100 && cl2.clear === 0 && cl2.title > 0.02, { cl, cl2 });
+  await ev(() => { for (let i = 0; i < 26; i++) go(20); }); await shot('results');
   const r = await ev(() => { const u = __fv3.B.ui(); return { done: !!(u.results && u.results.done), ink: ink(0.05, 0.1, 0.95, 0.9), score: u.score }; });
   check('the results count up and stay', r.done && r.ink > 0.05, r);
-  await page.keyboard.press('Enter'); const n = await ev(() => { __fv3.step(3); const lv = [__fv3.B.ui().fade]; __fv3.step(40); return { fade: lv[0], level: __fv3.info.level, score: __fv3.info.score }; });
-  check('Enter fades to the next level, the score kept', n.fade > 0 && n.level === 2 && n.score >= r.score, n);
+  await page.keyboard.press('Enter'); const n = await ev(() => { __fv3.step(3); const lv = [__fv3.B.ui().fade]; __fv3.step(40); const u = __fv3.B.ui(); return { fade: lv[0], level: __fv3.info.level, score: __fv3.info.score, begin: u.begin, stage: u.stage }; });
+  check('Enter fades to the next level, the score kept', n.fade > 0 && n.level === 2 && n.score >= r.score && n.begin > 0 && n.stage === '2', n);
   await ev(() => { sf('app.congrats = { t: 0 }'); for (let i = 0; i < 10; i++) go(20); }); await shot('congrats'); await ev(() => { sf('app.congrats = null'); go(1); });
 
   /* game over, then the same level again */

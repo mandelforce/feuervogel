@@ -59,7 +59,7 @@ B.keys = keys;
 B.artReady = () => ENIG_ART.on;
 /* the weapons' sprites, which the game makes one a frame in its own loop (stopped here): all behind the loading screen */
 B.warmArt = () => { while (warmJob < warmJobs.length) warmJobs[warmJob++](); void SPR.drillG; void SPR.drillS; const s = SPR.pfeil; if (s) { s.rot64 = s.rot64 || rotSet(s, 64); s.lrot = s.lrot || leaderSet(s); } }; /* (and those it turns to every heading when they are first seen) */
-B.start = (level, loops) => { /* (loops: 1 for the Campaign's second loop, with The Moth) */
+B.start = (level, loops) => { clearedAt = -1; /* (loops: 1 for the Campaign's second loop, with The Moth) */
   if (app.booting) finishBoot();
   warOff(); chaseOff(); settings.diff = 1; VF.level = level; vfSetup(); startEnigma(level, false, loops || 0);
   acc = -1e15; app.paused = false; B.events.length = 0;
@@ -151,6 +151,7 @@ try {
 } catch (err) { B.warn.push('boss name: ' + err.message); }
 const ids = new WeakMap(); let idN = 0;
 const idOf = o => { if (!ids.has(o)) ids.set(o, ++idN); return ids.get(o); };
+let clearedAt = -1; { const real = clearBanner; clearBanner = function () { clearedAt = gf; return real.apply(this, arguments); }; }
 B.ui = () => {
   const p = player, w = p && (WPN[p.wpn] || WPN.S), sum = (e, k) => e.parts ? e.parts.reduce((n, q) => n + (e.cl && q.k === 'wing' ? 0 : Math.max(0, q[k] || 0)), 0) : Math.max(0, e[k] || 0);
   const big = app.state === 'over' ? null : world.enemies.find(e => e.big && !e.dying && !e.barHide && (e.y > -20 || e.type === 'boss'));
@@ -161,8 +162,10 @@ B.ui = () => {
     medals: run.stats ? run.stats.medals : 0, artifact: !!(run.stats && run.stats.artifact), medalT: run.medalT, medalWin: MEDAL_WIN, medalMul: run.medalMul, medalPop: app.medalPop || 0, roll: app.roll && app.roll.t < 30 ? app.roll : null,
     wpn: w ? { name: w.name, hud: w.hud, lvl: p.lvl, sup: p.sup || 0, supT: p.supT === undefined ? SUP_TIME : p.supT, supMax: SUP_MAX, supTime: SUP_TIME } : null,
     boss: big ? { ref: idOf(big), boss: big.type === 'boss', name: bossName(big), hp: sum(big, 'hp'), mx: sum(big, 'maxhp'), ar: sum(big, 'armor'), am: sum(big, 'armorMax') } : null,
-    /* (no words over the action, the owner's wish: the game's messages (the level's name, STAGE CLEAR) are not handed out; of what is won only the number. But WARNING before a boss is, by the owner's wish too: the steps it still has) */
-    warn: app.msg && app.msg.a === 'WARNING' ? app.msg.t : 0,
+    /* (no words over the action, the owner's wish: the game's messages are not handed out; of what is won only the number. But for three, by the owner's wish too: WARNING before a boss (warn: the steps it still has), STAGE and its number, without the
+       level's name, as a level begins (begin: the same), and STAGE CLEAR from the boss's end until the score screen, whose title it becomes (clear: the steps since)) */
+    warn: app.msg && app.msg.a === 'WARNING' ? app.msg.t : 0, begin: app.msg && /^(LEVEL|STAGE) \d/.test(app.msg.a) && !(app.resumeT > 0) ? app.msg.t : 0,
+    clear: clearedAt >= 0 && gf - clearedAt < 300 && !app.results && !app.congrats && !app.fade ? gf - clearedAt + 1 : 0,
     chain: app.chainBan ? { id: idOf(app.chainBan), n: app.chainBan.n, rec: app.chainBan.rec } : null,
     labels: world.parts.filter(q => q.kind === 'label' && /\d/.test(q.text)).map(q => ({ x: q.x, y: q.y, s: String(q.text).replace(/[^\d]*?(\+?\d[\d,.]*).*/, '$1'), life: q.life })),
     resumeT: app.resumeT || 0, cont: app.cont, contsLeft: maxCont() - run.conts, contsUsed: run.camp ? Math.max(0, app.credits - run.camp.credits0) : 0,

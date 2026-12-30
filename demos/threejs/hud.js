@@ -175,13 +175,19 @@ export function createHud(stage, touch) {
     });
   }
 
+  /* STAGE 1 as a level begins; STAGE 1 CLEAR when its boss is beaten: that one stays until the score screen comes and glides up to be its title (results) */
+  function stageWords(u, TY) {
+    if (u.begin) alpha(Math.min(ease((170 - u.begin) / 12), u.begin / 20), () => textO('STAGE ' + u.stage, SW / 2, 118 + TY, '#fff0a0', 3, 'center', '#f8a83a'));
+    else if (u.clear) alpha(ease(u.clear / 12), () => textO('STAGE ' + u.stage + ' CLEAR', SW / 2, 120 + TY, '#fff0a0', 2, 'center', '#f8a83a'));
+  }
+
   function line(y) { const l = g.createLinearGradient(px(12), 0, px(SW - 12), 0); l.addColorStop(0, 'rgba(242,236,216,.15)'); l.addColorStop(0.5, '#f2ecd8'); l.addColorStop(1, 'rgba(242,236,216,.15)'); rect(12, y, SW - 24, 1, l); }
   const blink = (gf, s, y) => { if ((gf >> 4) & 1) text(s, SW / 2, y, '#ffffff', 1, 'center', '#c4c9ce'); };
   const go = touch ? 'TAP TO CONTINUE' : 'CLICK OR PRESS ENTER';
 
   function results(u, TY) {
     const r = u.results, Y = y => y + TY; dim(0.72 * ease(r.t / 14)); line(Y(58)); line(Y(218));
-    textO('STAGE ' + u.stage + ' CLEAR', SW / 2, Y(34), '#fff0a0', 2, 'center', '#f8a83a');
+    textO('STAGE ' + u.stage + ' CLEAR', SW / 2, Y(120 - 86 * ease(r.t / 18)), '#fff0a0', 2, 'center', '#f8a83a');
     r.lines.forEach((l, i) => {
       if (i >= r.shown) return;
       const y = Y(72 + i * 38), ix = l[4] ? 30 : 16;
@@ -256,7 +262,7 @@ export function createHud(stage, touch) {
     else if (u.state === 'play') {
       const c = u.chain; if (c) { if (c.id !== chain.id) { chain.id = c.id; chain.t = 0; } else chain.t += steps;
         if (chain.t < 150) alpha(Math.min(ease(chain.t / 10), (150 - chain.t) / 20), () => textO('x' + c.n, SW / 2, safeT + (u.boss ? 56 : 42), u.gf % 16 < 8 ? '#fff0a0' : '#ffffff', 2, 'center', '#f8a83a')); }
-      warning(u, TY, steps);
+      warning(u, TY, steps); stageWords(u, TY);
       if (u.resumeT > 0) ready(u);
     }
     if (o.dive && u.state === 'play' && !u.cont) dive(o.dive);
