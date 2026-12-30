@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- **Light ground fade** (build 1.2.6.123; owner: "Do the light ground fade"): a thin cool veil over the ground and what stands on it, under the planes, so aircraft stand out from towns and fields (`drawGroundFade`, `GROUND_FADE`). Looks only; not in the Retro Run or Ash mode.
 - **Resuming a saved run puts everything back** (build 1.2.6.122): the old land's raised city blocks, chimneys and church spires were missing after a resume, and ground guns could then appear in their place, so the run went on differently (`props` is now saved); the Campaign's ruins of bunkers, casemates and flak towers are kept too (`RUINS_N`). `tests/resume-exact.mjs` passes again.
 - **Visual polish of the 2D game** (build 1.2.6.121; owner: "what doesn't cost a lot of performance?", "Soften the hit flash", "add the wingtip trails and foam along the shore", "Very light vignette"); looks only, every run plays as before, and the Retro Run keeps its own look:
   - **Hit flash:** a big enemy that is hit shows a pale tint of its own picture instead of a solid white shape (`flashOf`, sprites from 44 px on); small ones still flash white.
