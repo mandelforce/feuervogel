@@ -14,7 +14,7 @@ function strip(seed, n, night, deep) {
 }
 const ROWS = [{ seed: 71, n: 9, deep: 0.42, h: 1, v: 0.05, o: 1 }, { seed: 1213, n: 7, deep: 0.75, h: 1.25, v: -0.085, o: 0.85 }, { seed: 5, n: 5, deep: 1, h: 1.5, v: 0.14, o: 0.6 }];
 export function createHaze(stage, before) {
-  const box = document.createElement('div'); box.style.cssText = 'position:absolute;left:0;right:0;top:0;pointer-events:none;overflow:hidden;'; stage.insertBefore(box, before);
+  const box = document.createElement('div'); box.className = 'haze'; box.style.cssText = 'position:absolute;left:0;right:0;top:0;pointer-events:none;overflow:hidden;'; stage.insertBefore(box, before);
   const rows = ROWS.map(R => { const d = document.createElement('div'); d.style.cssText = `position:absolute;left:0;top:0;height:${(R.h / 1.5 * 100).toFixed(1)}%;opacity:${R.o};will-change:transform;background-repeat:repeat-x;background-size:auto 100%;`; box.appendChild(d); return { R, d }; });
   let F = -1, N = null, H = 0; const art = {};
   return { box, get share() { return F; },

@@ -19,7 +19,7 @@ export function createMenu(stage, { pages, onOpen, onClose, onNova }) {
   const title = el('h2', { id: 'menuTitle' }), list = el('div', { className: 'menu' }), root = el('div', { id: 'menu' }, el('div', { className: 'panel' }, title, list));
   root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-labelledby', 'menuTitle');
   stage.append(pips, nova, btn, root);
-  let page = null, from = null, pipN = -1, pipSrc = '';
+  let page = null, from = null, alone = false, pipN = -1, pipSrc = '';
 
   function render(focus) {
     const P = pages[page]; title.textContent = P.title; list.textContent = '';
@@ -34,8 +34,9 @@ export function createMenu(stage, { pages, onOpen, onClose, onNova }) {
     if (P.shown) P.shown();
     const all = [...list.querySelectorAll('button')]; (all.find(b => b.dataset.id === focus) || all.find(b => b.classList.contains('primary')) || all[0]).focus({ preventScroll: true });
   }
-  function back() { if (page !== 'main') { page = 'main'; render(from); } else close(); }
-  function open(at) { if (page) return; page = typeof at === 'string' ? at : 'main'; from = page; root.classList.add('open'); render(); onOpen(); }
+  function back() { if (page !== 'main' && !alone) { page = 'main'; render(from); } else close(); }
+  /* only: just this page; Back closes the menu */
+  function open(at, only) { if (page) return; alone = only === true; page = typeof at === 'string' ? at : 'main'; from = page; root.classList.add('open'); render(); onOpen(); }
   /* quiet: closed without going back to the flight (a level is being started) */
   function close(quiet) { if (!page) return; page = null; root.classList.remove('open'); if (document.activeElement) document.activeElement.blur(); if (quiet !== true) onClose(); }
   function move(d) { const all = [...list.querySelectorAll('button')], i = all.indexOf(document.activeElement); all[(i + d + all.length) % all.length].focus(); }

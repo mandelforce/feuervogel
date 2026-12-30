@@ -143,6 +143,7 @@ function landGuns() {
 B.spanDown = i => bridgeDown.has('via' + i);
 /* the in-game UI (hud.js): the game's pixel font and its two icons, and all the HUD, the messages and the screens over the game show, read from the
    game's state as drawHUDBody, drawBossBar and renderMain read it. A boss's name is worked out by drawBossBar's own line, cut from its source */
+B.logo = () => ({ font: LOGO_FONT, kanji: KANJI, version: VERSION.split('.').slice(0, 3).join('.') }); /* (the title screen's letters: title3d.js) */
 B.uiArt = () => ({ font: FONT, life: SPR.life, nova: SPR.novaIcon });
 let bossName = () => '';
 try {

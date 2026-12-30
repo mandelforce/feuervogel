@@ -1,6 +1,10 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, **a title screen** (build 1.2.6.119; owner: "Can you create a title screen for the 3D version"); the 2D game is unchanged.
+  - The ship over the open sea at dusk, the camera going slowly round it, and the 2D title's logo as solid 3D letters with a glint now and then (`demos/threejs/title3d.js`; the letters come from the game). It stands still for who asked their device for less motion.
+  - **START** flies the level that is ready behind it, and is the tap an iPhone needs for the sound, in place of TAP TO START. **LEVEL n** chooses another one. Arrows and Enter, or a pad, work too.
+  - The title also comes back after GAME OVER (with the same level) and after THE END, and by the menu's new "Quit to title". `?title=0` skips it, as `?sound=0` does.
 - Feuervogel 3D, **sound from the first moment, and a longer crossing to the landing** (build 1.2.6.118; owner: "The sound is still not playing unless I trigger a nova bomb", "The level needs more ocean space before the allied landing", "Can the boats be designed that they show what they carry?"); the 2D game is unchanged.
   - **Sound on iPhones:** only a real tap may start a sound there, and a finger that steers is none, so the first Nova was the first tap. The first level now waits for TAP TO START (or a click, a key, a pad's button), as the 2D game has its START.
   - **The crossing:** eight more stretches of open sea (some 21 s) between the airbase's island and level 1's beach. The coast came into view with the island still on the screen, and boats drove over its runway. The first six boats now sail along with the ship and break for the beach once it is in sight; they steer round the enemy's hulls, and no enemy formation is sent into them. The level now takes some five and a half minutes (5:11 to 5:31 with the test's pilot; it was cut to five before). Places after that sea lie 512 px later (`&at=2344` the Landing, `&at=4342` the Broadside, `&at=4662` the boss).

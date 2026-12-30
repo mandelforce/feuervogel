@@ -272,5 +272,5 @@ export function createHud(stage, touch) {
     if (o.note) text(o.note, SW / 2, H - safeB - 10, '#a8f6dc', 1, 'center', '#4ccfae');
     if (u.fade > 0) { g.fillStyle = `rgba(10,8,16,${u.fade})`; g.fillRect(0, 0, cv.width, cv.height); }
   }
-  return { cv, resize, setArt, reset, draw, get H() { return H; } };
+  return { cv, resize, setArt, reset, draw, get H() { return H; }, get top() { return safeT * S / (cv.width / Math.max(1, cv.clientWidth)); } }; /* (top: what a notch takes, in the page's pixels) */
 }
