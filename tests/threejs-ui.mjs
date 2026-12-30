@@ -163,7 +163,35 @@ async function sound() {
   check('and come back when the player continues', c.cont > 0 && c.rb && c.rb.x === 224 && c.rb.size === 1 && c.parts, c);
 }
 
-await Promise.all([pc(), phone(), lag(), sound()].map(q => q.catch(e => { fail++; console.log('FAIL ' + e.message); })));
+/* with the sound on the first level waits for a real tap: on an iPhone a finger that steers may not start a sound */
+async function start() {
+  const page = await browser.newPage({ viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true }); page.on('pageerror', e => errors.push('start: ' + e.message));
+  await page.goto(BASE + 'feuervogel3D/?level=2&god=1&quality=low&bloom=0&shadows=0');
+  await page.waitForFunction(() => window.__fv3 && window.__fv3.info && window.__fv3.info.state === 'play' && document.getElementById('loading').style.display === 'none', null, { timeout: 180000 });
+  const st = () => page.evaluate(() => { const T = document.getElementById('title'); return { gf: __fv3.info.gf, level: __fv3.info.level, shown: !T.hidden, text: T.textContent, hud: getComputedStyle(__fv3.hud.cv).display, menu: __fv3.menu.page, rows: [...document.querySelectorAll('#menu [data-id]')].map(b => b.dataset.id), on: __fv3.B.sounds(), song: !!document.querySelector('iframe').contentWindow.__sf('Music.song'), ready: __fv3.B.ui().resumeT, tune: !!__fv3.tune && __fv3.tune.on, at: __fv3.tune ? __fv3.tune.step : 0, vol: __fv3.tune ? __fv3.tune.fader.gain.value : 0, hint: document.getElementById('tapHint').classList.contains('on'), focus: document.activeElement.id }; });
+  const loaded = (n, shown) => page.waitForFunction(([n, shown]) => __fv3.info.level === n && document.getElementById('loading').style.display === 'none' && document.getElementById('title').hidden !== shown, [n, shown], { timeout: 90000 }).catch(() => {});
+  await loaded(2, true); await page.waitForTimeout(700); const a = await st(); await page.waitForTimeout(500); const b = await st(); await page.screenshot({ path: SHOTS ? SHOTS + '/title.png' : undefined });
+  check('the page opens on the title screen, the level waiting behind it, without the HUD', a.shown && /Start.*Level 2/.test(a.text) && a.hud === 'none' && !a.on && a.gf === b.gf, { a, b });
+  await page.click('#menuBtn'); const m = await st(); await page.click('#menu [data-id=resume]'); await page.click('#levelBtn'); const l = await st(); await page.click('#menu [data-id=back]'); const k = await st();
+  check('the menu and the levels open over the title and lead back to it', m.menu === 'main' && !m.rows.includes('restart') && !m.rows.includes('freeze') && l.menu === 'level' && !k.menu && k.shown && k.ready <= 0 && k.gf === a.gf, { m, l, k });
+  await page.touchscreen.tap(190, 450); await page.waitForFunction(() => __fv3.tune && __fv3.tune.step > 8, null, { timeout: 15000 }).catch(() => {}); const o = await st();
+  check('a tap beside START brings the title its own music, not the level its song', a.hint && !a.tune && o.tune && o.at > 8 && o.vol > 0.1 && !o.song && !o.hint, { a, o });
+  await page.tap('#startBtn'); await page.waitForFunction(g => __fv3.B.sounds() && __fv3.info.gf > g, a.gf, { timeout: 15000 }).catch(() => {}); const c = await st();
+  check('START, and only that, starts the level, with its sound and song', o.shown && o.gf === a.gf && !c.shown && !c.tune && c.hud !== 'none' && c.on && c.song && c.gf > a.gf, { o, c });
+  await page.click('#menuBtn'); await page.click('#menu [data-id=level]'); await page.click('#menu [data-id=l3]'); await loaded(3, false); await page.waitForFunction(() => __fv3.info.gf > 3, null, { timeout: 15000 }).catch(() => {}); const d = await st();
+  check('a level chosen in the menu starts without the title', !d.shown && d.on && d.gf > 3, d);
+  await page.evaluate(() => { const f = __fv3; document.querySelector('iframe').contentWindow.__sf('gameOver()'); f.opt.paused = true; for (let i = 0; i < 400 && f.B.ui().state === 'over'; i++) { f.step(5); if (f.B.ui().state === 'over') f.B.confirm(); } f.step(1); }); await loaded(3, true); const e = await st();
+  check('after GAME OVER comes the title, with the same level', e.shown && /Level 3/.test(e.text) && e.focus === 'startBtn', e); await page.waitForFunction(() => __fv3.tune.on, null, { timeout: 9000 }).catch(() => {}); const e2 = await st();
+  check('with its music, and the level silent', e2.tune && !e2.song, e2);
+  await page.keyboard.press('ArrowDown'); const f1 = (await st()).focus; await page.keyboard.press('ArrowUp'); await page.keyboard.press('Enter'); await page.waitForFunction(g => __fv3.info.gf > g, e.gf, { timeout: 15000 }).catch(() => {}); const g = await st();
+  check('the title works by keys', f1 === 'levelBtn' && !g.shown && g.gf > e.gf && g.song && !g.tune, { f1, g });
+  await page.click('#menuBtn'); await page.click('#menu [data-id=title]'); await loaded(3, true); const h = await st();
+  check('Quit to title', h.shown && !h.menu, h); await page.close();
+}
+
+const run = q => q.catch(e => { fail++; console.log('FAIL ' + e.message); }), closeAll = async () => { for (const c of browser.contexts()) await c.close(); };
+await Promise.all([pc(), phone(), lag(), sound()].map(run)); await closeAll();
+await run(start()); await closeAll(); /* (alone: its page plays on by itself, and beside the others it starved them on CI's machine) */
 /* Feuervogel 3D's own page (feuervogel3D/): the same game, with the redesigned levels on without a ?land= */
 {
   const page = await browser.newPage(); page.on('pageerror', e => errors.push('own page: ' + e.message));

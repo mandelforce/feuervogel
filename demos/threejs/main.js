@@ -76,6 +76,8 @@ import { cityPlan } from './city.js';
 import { createCity } from './city3d.js';
 import { createGoliath } from './goliath3d.js';
 import { createRebirth } from './rebirth3d.js';
+import { createTitle } from './title3d.js';
+import { createTitleMusic } from './title-music.js';
 import { createHud } from './hud.js';
 import { createMenu, gameStyle } from './menu.js';
 import { createRecorder } from './record.js';
@@ -138,7 +140,7 @@ stage.insertBefore(renderer.domElement, stage.firstChild);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(FOV, 0.625, 20, 3000);
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: 4 }));
-composer.addPass(new RenderPass(scene, camera));
+const worldPass = new RenderPass(scene, camera); composer.addPass(worldPass);
 /* the balance of the effects: only what is brighter than BLOOM.at glows. White paint in full light and a hit (models.js, HIT) stay below it; fire, sparks, flames and a shot's bright core are above.
    `overlay`: the marks'; `day`, `night`: how much of the sun the shots take and how much they shine by themselves; `beam`: the great laser and the lightning, by day and by night; the point lights' powers are given where a blast is made */
 const BLOOM = { strength: 0.35, radius: 0.45, at: 1, snow: 1.35 }, GAIN = { overlay: 0.95, day: [0.5, 0.36], night: [1, 0.62], beam: [1, 1.35] };
@@ -1376,7 +1378,7 @@ function settle(p) { const rec = chunks.get(p); if (!rec || !rec.village) return
 const chase = createChase({ settle, B: () => B, info: () => info, hAt, X3, FLY, W, smoke, fire, flash, explodeAt, groundDamage, splashAt, tankFrame, canyon, chunks, GW, renderer, root: () => playRoot, colossus, colossusGuns, fortDrive, tracerGeo });
 const tracks = createTracks({ info: () => info, hAt, X3, wet: (x, wy) => B.water(x, wy) || hAt(x, wy) < 0.4, crush: (x, wy) => { if (canyon && canyon.land && canyon.land.coast) for (const rec of chunks.values()) if (rec.plants) canyon.burn(rec, x, wy, 3); } }), convoy3 = createConvoy({ B: () => B, info: () => info, hAt, X3, FLY, smoke, flash });
 /* level 1's landing (bridge.js, LAND) drawn: landing3d.js */
-const landing = createLanding({ settle, B: () => B, info: () => info, hAt, X3, FLY, W, smoke, fire, flash, groundDamage, splashAt, tankFrame, canyon, chunks, GW, renderer, root: () => playRoot });
+const landing = createLanding({ tankModel: () => { const K = tankKitFor('ally'); return { grp: tankBuild(K).grp, under: K.under }; }, settle, B: () => B, info: () => info, hAt, X3, FLY, W, smoke, fire, flash, groundDamage, splashAt, tankFrame, canyon, chunks, GW, renderer, root: () => playRoot });
 /* how near the sea is (1: as always): its waves grow and pass faster, and the ship's shadow comes in under it */
 let nearSea = 1;
 const lev3 = createLeviathan({ B: () => B, info: () => info, X3, FLY, smoke, fire, hitMat: bossHit, near: k => { nearSea = k; }, pose: levPose, leaning: () => lean, sea: seaY });
@@ -2053,12 +2055,12 @@ function makeWater(night) {
   water.receiveShadow = true; water.renderOrder = 2; scene.add(water);
 }
 function startLevel(n) {
-  opt.level = n; opt.paused = false; menu.close(true); hud.reset();
+  if (waiting) titleOff(); if (titleNext) B.holdSong(true); opt.level = n; opt.paused = false; menu.close(true); hud.reset();
   loadEl.style.display = 'flex'; loadText.textContent = 'BUILDING LEVEL ' + n;
   /* a frame for the message first: building a level's ground holds the page for a moment */
   setTimeout(() => requestAnimationFrame(() => setTimeout(() => { B.god = opt.god; if (canyon) B.reshape = (S, P, K) => opt.land === 'valley' ? S.level === 1 ? shapeCoast(S, P, K) : S.level === 3 ? shapeNight(S, P, K) : S.forest3 ? shapeForest(S, P, K) : S.level === 5 ? shapeWinter(S, P, K) : shapePlace(S, P, K) : reshape(S, P, K, opt.land === 'journey'); B.land3 = opt.land === 'valley'; B.mainland = coastSegs; B.woodland = forestSegs; B.winterland = winterSegs; B.gorgeShape = gorgeShape; B.night = { segs: nightSegs, params: nightParams }; if (opt.daily) { n = B.daily(opt.daily, opt.kit); opt.level = n; opt.daily = null; } else B.start(n, opt.loop); if (opt.at) { B.jump(opt.at); opt.at = 0; } onLevel(); keepChunks(99);
     /* (the game's sprites first: a model is made from them, once) */
-    const t0 = performance.now(), go = () => { if (opt.level !== n) return; const ok = B.artReady(); if (!ok && performance.now() - t0 < 5000) { setTimeout(go, 20); return; } if (ok) warmUp(); loadEl.style.display = 'none'; }; go(); }, 0)), 30);
+    const t0 = performance.now(), go = () => { if (opt.level !== n) return; const ok = B.artReady(); if (!ok && performance.now() - t0 < 5000) { setTimeout(go, 20); return; } if (ok) warmUp(); loadEl.style.display = 'none'; askStart(); }; go(); }, 0)), 30);
 }
 /* Behind the loading screen: every enemy's model built and drawn once, with every material it can wear, so that in play none has to be built, sent to
    the graphics chip or have its shader made the moment it first appears (each a visible hitch, the shaders above all in Safari) */
@@ -2141,6 +2143,29 @@ const KEYMAP = { ArrowLeft: 'arrowleft', ArrowRight: 'arrowright', ArrowUp: 'arr
    (a call, another app). So every one of them asks for it, as in the 2D game; once it runs that costs nothing */
 function wakeSound() { if (SHOWROOM || !opt.sound || !B) return; try { B.sound(true); } catch (e) { console.warn('3D demo: no sound:', e); } }
 for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(ev, wakeSound, { capture: true, passive: true });
+/* ================= the title screen (title3d.js, #title in ui.css): when the page opens, and again after GAME OVER and THE END. The level is ready behind it; START flies it.
+   START is also the real tap an iPhone wants before a page may make a sound: a finger that steers does not count as one, so without it a player who only steered had no sound until the first Nova.
+   Not with ?sound=0 (the tests go straight into the level), unless ?title=1 */
+const TITLED = !SHOWROOM && (qs.get('title') === '1' || (opt.sound && qs.get('title') !== '0'));
+let waiting = false, titleNext = TITLED, title3 = null, tune3 = null;
+const titleEl = Object.assign(document.createElement('div'), { id: 'title', hidden: true });
+titleEl.innerHTML = '<h1>FEUERVOGEL 3D</h1><p id="tapHint">' + (matchMedia('(pointer: coarse)').matches ? 'Tap for music' : 'Click for music') + '</p><button type="button" id="startBtn">Start</button><button type="button" id="levelBtn"></button><p id="credit"></p>'; stage.append(titleEl);
+const startBtn = titleEl.querySelector('#startBtn'), levelBtn = titleEl.querySelector('#levelBtn');
+const titleSize = () => { if (title3) { const r = stage.getBoundingClientRect(); title3.resize(Math.max(1, r.width), Math.max(1, r.height), hud.top); } };
+function askStart() {
+  if (!titleNext) return; titleNext = false; waiting = true; letGo();
+  if (!title3) title3 = createTitle({ ship: playerModel(), art: B.logo(), cloudTex, calm: matchMedia('(prefers-reduced-motion: reduce)').matches });
+  title3.scene.environment = scene.environment; worldPass.scene = title3.scene; worldPass.camera = title3.camera; titleSize();
+  levelBtn.textContent = 'Level ' + opt.level; levelBtn.setAttribute('aria-label', 'Level ' + opt.level + ': choose another'); titleEl.querySelector('#credit').textContent = '© 1989 MANDELFORCE · ' + B.logo().version;
+  titleEl.hidden = false; stage.classList.add('titled'); startBtn.focus({ preventScroll: true });
+}
+/* its music plays as soon as the browser allows a sound: after GAME OVER at once, on a page just opened from the first tap anywhere (until then a line says so) */
+function titleSound() { const a = B.sounds() && B.audio(), v = a ? a.volume : 0; titleEl.querySelector('#tapHint').classList.toggle('on', !a && !!opt.sound && B.audioOn('musicOn')); if (!a) return; if (!tune3) tune3 = createTitleMusic(a.ctx, B.tune()); if (!tune3.on) tune3.start(a.out, v); else tune3.volume(v); }
+function titleOff() { if (tune3) tune3.stop(); B.holdSong(false); waiting = false; titleEl.hidden = true; stage.classList.remove('titled'); worldPass.scene = scene; worldPass.camera = camera; if (titleEl.contains(document.activeElement)) document.activeElement.blur(); }
+function begin() { if (!waiting) return; titleOff(); wakeSound(); B.playHeld(); last = performance.now(); uiDirty = true; }
+/* (a level chosen here starts at once: that was the tap) */
+const titleMove = () => (document.activeElement === startBtn ? levelBtn : startBtn).focus(), titlePress = () => (document.activeElement === levelBtn ? levelBtn : startBtn).click();
+startBtn.addEventListener('click', begin); levelBtn.addEventListener('click', () => menu.open('level', true));
 /* the pause menu's keys while it is open; Enter, Space or Z where the game waits for one (results, continue, game over); else the flight's */
 const letGo = () => { if (B) for (const k of Object.values(KEYMAP)) B.keys[k] = false; };
 addEventListener('keydown', e => {
@@ -2150,6 +2175,7 @@ addEventListener('keydown', e => {
     e.preventDefault(); return;
   }
   if (!B || loadEl.style.display !== 'none') return;
+  if (waiting) { if (e.code === 'Tab') return; if (/^(Enter|NumpadEnter|Space|KeyZ|KeyX)$/.test(e.code)) { if (!e.repeat) titlePress(); } else if (/^(Arrow(Up|Down)|Key[WS])$/.test(e.code)) titleMove(); else if (e.code === 'KeyP' || e.code === 'Escape') menu.open(); else return; e.preventDefault(); return; }
   if (/^Arrow|^Space$/.test(e.code)) e.preventDefault();
   if (KEYMAP[e.code]) B.keys[KEYMAP[e.code]] = true;
   if (e.repeat) return;
@@ -2171,7 +2197,7 @@ renderer.domElement.addEventListener('pointermove', e => {
 const endDrag = e => { if (drag && drag.id === e.pointerId) drag = null; };
 renderer.domElement.addEventListener('pointerup', endDrag); renderer.domElement.addEventListener('pointercancel', endDrag);
 renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
-document.addEventListener('visibilitychange', () => { if (document.hidden && !SHOWROOM && B && info && !opt.paused) menu.open(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && !SHOWROOM && B && info && !opt.paused && !waiting) menu.open(); });
 let padWas = {};
 function padInput() {
   if (!B || !navigator.getGamepads) return;
@@ -2180,6 +2206,7 @@ function padInput() {
     B.keys.arrowleft = p.axes[0] < -0.3 || b(14); B.keys.arrowright = p.axes[0] > 0.3 || b(15); B.keys.arrowup = p.axes[1] < -0.3 || b(12); B.keys.arrowdown = p.axes[1] > 0.3 || b(13);
     const now = { go: b(0), b: b(1), start: b(9), up: B.keys.arrowup, down: B.keys.arrowdown }, hit = k => now[k] && !padWas[k];
     if (menu.page) { if (hit('up')) menu.move(-1); if (hit('down')) menu.move(1); if (hit('go')) menu.press(); else if (hit('b') || hit('start')) menu.back(); letGo(); }
+    else if (waiting) { if (hit('up') || hit('down')) titleMove(); if (hit('go')) titlePress(); else if (hit('start')) begin(); letGo(); }
     else if (hit('start')) menu.open(); else if ((hit('go') || hit('b')) && !B.confirm()) B.bomb();
     padWas = now; return;
   }
@@ -2191,7 +2218,7 @@ function step() {
   B.god = opt.god;
   const st = B.step(); uiSteps++;
   info = B.info();
-  if (info.state === 'title') { if (!ending) { ending = true; const n = over ? opt.level : 1; if (!over) opt.loop = 0; over = false; startLevel(n); } return; }
+  if (info.state === 'title') { if (!ending) { ending = true; const n = over ? opt.level : 1; if (!over) opt.loop = 0; over = false; titleNext = TITLED; startLevel(n); } return; }
   if (st !== 'play' && st !== 'over') return;
   over = info.state === 'over' && !B.ui().won; ending = false;
   const again = curLevel === 6 && info.level === 1 && info.loops > 0; if (again) opt.loop = 1; /* (on into the second loop: a restart stays in it) */
@@ -2419,13 +2446,13 @@ function copyReport() {
 const showFps = () => { fpsEl.hidden = !opt.fps && !lagRec.on; }; showFps();
 const menu = createMenu(stage, {
   onOpen() { opt.paused = true; letGo(); drag = null; },
-  onClose() { opt.paused = false; if (B) B.resume(); },
+  onClose() { opt.paused = false; if (waiting) (titleEl.contains(document.activeElement) ? document.activeElement : startBtn).focus(); else if (B) B.resume(); }, /* (closed over the title: back to it) */
   onNova() { if (B && !B.confirm()) B.bomb(); },
   pages: {
     main: { title: 'Menu', rows: () => [
-      { id: 'resume', label: 'Resume', primary: true, act: () => menu.close() }, { id: 'freeze', label: 'Freeze for screenshot', act: freeze }, ...(B ? [audioRow('music', 'Music', 'musicOn'), audioRow('sound', 'Sound', 'sfxOn')] : []), null,
+      { id: 'resume', label: waiting ? 'Back to the title' : 'Resume', primary: true, act: () => menu.close() }, ...(waiting ? [] : [{ id: 'freeze', label: 'Freeze for screenshot', act: freeze }]), ...(B ? [audioRow('music', 'Music', 'musicOn'), audioRow('sound', 'Sound', 'sfxOn')] : []), null,
       { id: 'level', label: 'Level', value: String(opt.level), act: () => 'level' }, { id: 'picture', label: 'Picture', act: () => 'picture' }, { id: 'how', label: 'How to play', act: () => 'how' }, { id: 'lag', label: 'Lag recorder', value: lagRec.on ? 'REC' : '', act: () => 'lag' }, null,
-      { id: 'restart', label: 'Restart level', danger: true, act: () => { startLevel(opt.level); } }, { id: 'showroom', label: 'Quit to showroom', danger: true, act: () => { location.search = '?showroom'; } }, { id: 'flat', label: 'Quit to 2D game', danger: true, act: () => { location.href = new URL('../../', document.baseURI).href; } }] }, /* (a Home Screen app has no back button) */
+      ...(waiting ? [] : [{ id: 'restart', label: 'Restart level', danger: true, act: () => { startLevel(opt.level); } }, ...(TITLED ? [{ id: 'title', label: 'Quit to title', danger: true, act: () => { titleNext = true; startLevel(opt.level); } }] : [])]), { id: 'showroom', label: 'Quit to showroom', danger: true, act: () => { location.search = '?showroom'; } }, { id: 'flat', label: 'Quit to 2D game', danger: true, act: () => { location.href = new URL('../../', document.baseURI).href; } }] }, /* (a Home Screen app has no back button) */
     level: { title: 'Level', rows: () => Object.keys(LEVEL_NAMES).map(n => ({ id: 'l' + n, label: n + ' ' + LEVEL_NAMES[n], primary: +n === opt.level, act: () => { startLevel(+n); } })).concat([null, { id: 'loop', label: 'Second loop', value: opt.loop ? 'ON' : 'OFF', on: !!opt.loop, act: () => { opt.loop = opt.loop ? 0 : 1; } }]) },
     picture: { title: 'Picture', rows: () => [{ id: 'ground', label: 'Ground', value: opt.tex.toUpperCase(), act: setTex }, flag('bloom', 'Bloom', 'bloom'), flag('shadows', 'Shadows', 'shadows'), flag('clouds', 'Clouds', 'clouds'), { id: 'models', label: 'Small models', value: opt.models.toUpperCase(), act: () => setModels(simple() ? 'detailed' : 'simple') }, flag('letters', 'Pickup letters', 'letters', () => { keep('letters', opt.letters ? '1' : '0'); still = 0; }), { id: 'water', label: 'Level 1 sea', value: opt.water === 'north' ? 'NORTHERN' : 'PAINTED', act: () => { opt.water = opt.water === 'north' ? 'painted' : 'north'; makeWater(lvNight); } }, flag('fps', 'FPS', 'fps', showFps), { id: 'quality', label: 'Quality', value: opt.quality.toUpperCase(), act: () => { const L = ['auto', 'high', 'medium', 'low']; opt.quality = L[(L.indexOf(opt.quality) + 1) % 4]; auto.held = false; auto.from = -1; setQuality(['auto', 'high'].includes(opt.quality) ? 0 : opt.quality === 'medium' ? 1 : 3); } }, flag('god', 'Immortal', 'god')] },
     lag: { title: 'Lag recorder', get html() { return lagRec.on ? '<p>Recording. Play on where it lags, then come back here and stop.</p>' : lagRec.text ? '<p>Copy this and send it. It holds the frame times and your browser and graphics chip, nothing else.</p><textarea id="lagText" readonly aria-label="Lag report" rows="9"></textarea>' : '<p>It times every frame while you play. Play for a minute or two where it lags, then stop: it writes a short report to send.</p>'; },
@@ -2469,7 +2496,7 @@ function autoQuality(dt) {
 function resize() {
   const r = stage.getBoundingClientRect(), w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
   renderer.setSize(w, h, false); composer.setSize(w, h); bloom.resolution.set(w, h);
-  camera.aspect = w / h; camera.updateProjectionMatrix(); hud.resize();
+  camera.aspect = w / h; camera.updateProjectionMatrix(); hud.resize(); titleSize();
   if (B && info) { info = B.info(); view.H = info.H; }
   solveRig(); uiDirty = true;
 }
@@ -2492,14 +2519,15 @@ function loop(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   fpsN++; fpsT += dt; if (fpsT > 0.5) { const c = renderer.domElement; fpsEl.textContent = (lagRec.on ? 'REC · ' : '') + Math.round(fpsN / fpsT) + ' FPS · ' + renderer.info.render.calls + ' DRAWS · ' + c.width + 'x' + c.height + ' ' + QUALITY[quality].name + ' · CPU ' + (cpuT / fpsN).toFixed(1) + ' MS'; fpsN = 0; fpsT = 0; cpuT = 0; }
   if (!B || !info || loadEl.style.display !== 'none') { lagRec.skip(); return; }
-  if (opt.paused) lagRec.skip(); else lagRec.begin(now);
+  if (waiting) { const t0 = performance.now(); lagRec.skip(); padInput(); if (waiting) { keepChunks(2); titleSound(); title3.frame(dt); composer.render(); } cpuT += performance.now() - t0; return; }
+  const held = opt.paused; if (held) lagRec.skip(); else lagRec.begin(now);
   const t0 = performance.now(); padInput();
-  if (!opt.paused) { const n = stepsFor(dt) * (opt.fast ? 4 : 1); for (let k = 0; k < n; k++) step(); lagRec.steps(n); }
+  if (!held) { const n = stepsFor(dt) * (opt.fast ? 4 : 1); for (let k = 0; k < n; k++) step(); lagRec.steps(n); }
   lagRec.mark('game');
   /* paused: the world stands still, so after a moment (the ground still being built) the picture is left alone until a key, a tap or a resize (as in the game) */
-  if (!opt.paused || uiDirty) still = 0; else if (++still > 20) return;
-  if (!opt.paused) autoQuality(dt);
-  if (opt.paused) keepChunks(2); else groundWork(); lagRec.mark('ground'); draw();
+  if (!held || uiDirty) still = 0; else if (++still > 20) return;
+  if (!held) autoQuality(dt);
+  if (held) keepChunks(2); else groundWork(); lagRec.mark('ground'); draw();
   if (uiSteps > 0 || uiDirty) { uiDirty = false; drawUI(); } /* (once per step of the game, whatever the screen's rate) */
   lagRec.mark('ui'); lagRec.end();
   cpuT += performance.now() - t0;
@@ -2515,4 +2543,4 @@ else requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { get reborn() { return reborn; }, city, goliath, gorge3, snow3, tower, woods, fortress, lights: () => [hemi.intensity, sun.intensity, night3.flash], covers, landing, broadside, lev3, get tilt() { return tilt; }, tracks, convoy3, remains, night3, groundDamage, chargeU, chargeDim, halo, seenAt, targetY, heart, camera, tanks, defs, boats, trains, rvs, groundWork, land, canyon, chase, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smalls, talons, talonItems, get troop3() { return troop3; }, get shots3() { return shots3; }, ov, BLOOM, get ally3() { return ally3; }, get tracer3() { return tracer3; }, troopMen, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, setModels, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
+window.__fv3 = { get tune() { return tune3; }, get reborn() { return reborn; }, city, goliath, gorge3, snow3, tower, woods, fortress, lights: () => [hemi.intensity, sun.intensity, night3.flash], covers, landing, broadside, lev3, get tilt() { return tilt; }, tracks, convoy3, remains, night3, groundDamage, chargeU, chargeDim, halo, seenAt, targetY, heart, camera, tanks, defs, boats, trains, rvs, groundWork, land, canyon, chase, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smalls, talons, talonItems, get troop3() { return troop3; }, get shots3() { return shots3; }, ov, BLOOM, get ally3() { return ally3; }, get tracer3() { return tracer3; }, troopMen, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, setModels, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };

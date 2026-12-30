@@ -1,5 +1,5 @@
 /* The Three.js demo (demos/threejs/), level 1 on its new coast (?land=valley) flown from its very start to the end, by a simple pilot who only aims, once with the starting weapon and once with a strong one.
-   Checks: the new coast is there when the level is begun normally (not only when jumped to with ?at=); the scenes come in their order; the level is over within five minutes; once half a side's guns or both turrets of an end are gone the
+   Checks: the new coast is there when the level is begun normally (not only when jumped to with ?at=); the scenes come in their order; the level is over within five and a half minutes or so; once half a side's guns or both turrets of an end are gone the
    magazine takes the rest; what hides a gun there is a model; no warnings.
    Serve the folder (python3 -m http.server), then: node tests/threejs-length.mjs   (about a minute and a half; STARFALL_URL for another server) */
 import { chromium } from 'playwright';
@@ -24,7 +24,7 @@ async function fly(level) {
 const R = await Promise.all([fly(1), fly(4)]);
 check('begun normally, the level has its new coast', R.every(r => r.coast), R.map(r => r.coast));
 check('the landing, the broadside, the boss, in that order', R.every(r => r.seen.join() === 'landing,broadside,boss'), R.map(r => r.seen));
-check('over within five minutes, with the starting weapon and with a strong one', R.every(r => r.end > 200 && r.end <= 300), R.map(r => r.end));
+check('over within five minutes and a half (the crossing before the landing is 21 s longer than it was), with the starting weapon and with a strong one', R.every(r => r.end > 200 && r.end <= 340), R.map(r => r.end));
 check('half a side gone, its magazine takes the rest, one gun after the other', R.every(r => r.chain.length === 2 && r.chain.every(c => c[2] > 0 && c[2] <= 60)), R.map(r => r.chain));
 check('what hides a gun is a model', R.some(r => r.cards > 0 && r.covers > 0), R.map(r => [r.cards, r.covers]));
 check('no warnings, no errors', R.every(r => !r.warn.length && !r.errors.length), R.map(r => [r.warn, r.errors]));
