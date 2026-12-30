@@ -105,6 +105,7 @@ B.rebirth = () => {
    B.sound(true) may be called on every tap and key: the game's audio() also wakes a sound that was refused or that the device has stopped */
 let songWanted = null;
 { const play = playSong; playSong = function (name) { songWanted = name; return play.apply(this, arguments); }; const stop = stopMusic; stopMusic = function () { songWanted = null; return stop.apply(this, arguments); }; }
+B.sounds = () => !!actx && actx.state === 'running';
 B.sound = on => { const first = !actx; muted = !on; if (on) audio(); if (first && actx && songWanted) playSong(songWanted, true); if (master) master.gain.value = on ? 1 : 0; };
 /* Music and Sound, the pause menu's two switches (settings.musicOn / sfxOn), as the game's toggleAudio sets them */
 B.audioOn = k => settings[k] !== false;
@@ -717,7 +718,7 @@ function sailTick() {
     e.hd = h; e.far = 200; if (big) { e.tb = e.tb || h; } e.sail = newSail(h, { kind: 'solo', v: big ? 0.32 : 0.6, weave: big ? 0 : 0.2 }); sailBox(e); }
   if (app.results || app.congrats || app.cont > 0 || app.resumeT > 0 || world.quiet || !player || player.dead || flyLow()) return;
   if (sailAt > gf + SAIL.gap[1] || sailAt < gf - 60) sailAt = gf + 90;
-  if (gf < sailAt) return;
+  if (gf < sailAt || la && la.boats.some(b => b.k === 'go')) return; /* (no formation into the landing's boats) */
   sailAt = gf + 50;
   if (sailors().length > 3 || world.scrollV < 0.2) return;
   const kinds = ['line', 'wedge', 'escort', 'chase'];
@@ -916,17 +917,21 @@ B.leap = () => lp && { ...lp };
 B.chase = () => ch && ({ t: ch.t, open: ch.open, how: ch.how, n: ch.n, hurt: ch.hurt, lured: ch.lured, box: ch.box, gate: ch.gate, guns: ch.guns, tanks: ch.tanks, seek: CHASE.seek, lock: CHASE.lock, warn: CHASE.warn, r: CHASE.r, hw: CHASE.hw, shell: ch.shell && { ...ch.shell }, charge: ch.charge && { ...ch.charge },
   shots: ch.shots.map(s => ({ x: s.x + s.dx * s.d * s.t / s.n, wy: s.wy + s.dy * s.d * s.t / s.n, a: s.a, end: s.t === s.n - 1 })) });
 
-/* The Landing (this page only, level 1 on its new land: coast.js; drawn by landing3d.js). The Allies' boats overtake the ship out at sea and run for the one beach where the cliffs open; two heavy guns in the chalk on either
+/* The Landing (this page only, level 1 on its new land: coast.js; drawn by landing3d.js). The Allies' first boats overtake the ship out at sea, sail along with it until the coast is in sight, and run for the one beach where the cliffs open; two heavy guns in the chalk on either
    side of the gap fire flat over the water. A gun turns, its lane is marked, then the shell comes along exactly that lane: whatever is in it, boat or ship, is lost. Two ways to silence one: shoot the gun itself, quick, but
    from inside its field of fire; or the cracked chalk above it, slower and off to the side of it, which brings the cliff down on the gun and all that stands below. Every boat that lands pays. With the guns gone the big craft
    bring tanks, which roll up the road and seem to have won, until the Shadow Wing comes: it takes them one by one, each marked before it is struck, and is thrown off its aim when it is hit hard. Then its own fight begins. */
-const LAND = { boat: 0.95, hw: 11, turn: 70, lock: 58, rest: 84, fly: 12, gun: 46, chalk: 74, slow: 0.2, limit: 2300, waves: 6, pay: { boat: 300, gun: 2500, cliff: 6000, tank: 500 }, mark: 54, bomb: 17, flinch: 7 };
+/* fleet: how far below the screen's top edge, less its height, the guns may be when the first six boats set out (by then the island has left the screen), go: where the guns are when they break for the beach;
+   deck: where a big craft's tanks stand (across, along; the bow is -), by how many it carries: what is seen on it is what drives off (landing3d.js) */
+const LAND = { fleet: 795, go: -40, deck: { 2: [[-10, -3], [10, -3]], 3: [[-10, -17], [10, -17], [0, 10]], 4: [[-10, -17], [10, -17], [-10, 10], [10, 10]] }, boat: 0.95, hw: 11, turn: 70, lock: 58, rest: 84, fly: 12, gun: 46, chalk: 74, slow: 0.2, limit: 2300, waves: 6, pay: { boat: 300, gun: 2500, cliff: 6000, tank: 500 }, mark: 54, bomb: 17, flinch: 7 };
 let la = null, laN = 0;
 const lyOf = y => run.sortie.planY0 - y, laEase = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 const laOut = g => !!g.out, laLive = () => la && la.guns.some(g => !g.out);
 { const real = encHeld; encHeld = function (k) { return real.apply(this, arguments) || (!!la && (la.st === 'broad' || la.st === 'pass' || la.st === 'run' || la.st === 'won' || la.st === 'hunt')); }; }
-function laBoat(x, big, late = 0) { const D = la.D, X = clamp(Math.round(x), 14, W - 14), to = lyOf(D.shore.sY[X]) + 7; la.boats.push({ id: 'lc' + (++laN), x: X + rnd(-6, 6), tx: X, wy: H + 46 + late - world.scroll, to, big: !!big, k: 'go', t: 0, h: 0, v: big ? 1.15 : LAND.boat * rnd(0.96, 1.05), load: big || 6 }); }
-function laWave() { const m = la.D.shore.mx, n = la.wave++, xs = [[-48, 2, 50], [-92, -26, 72], [-60, 22, 98], [-108, -40, 40], [-20, 58, 112], [-70, 6, 80]][n % 6]; xs.forEach((d, i) => laBoat(m + d, 0, i * 24)); }
+function laBoat(x, big, late = 0) { const D = la.D, X = clamp(Math.round(x), 14, W - 14), to = lyOf(D.shore.sY[X]) + 7; la.boats.push({ id: 'lc' + (++laN), x: X + rnd(-6, 6), tx: X, wy: H + 46 + late - world.scroll, to, big: !!big, k: 'go', t: 0, h: 0, v: big ? 1.15 : LAND.boat * rnd(0.96, 1.05), load: big || 6, full: big || 6 }); return la.boats[la.boats.length - 1]; }
+function laWave() { const m = la.D.shore.mx, n = la.wave++, xs = [[-48, 2, 50], [-92, -26, 72], [-60, 22, 98], [-108, -40, 40], [-20, 58, 112], [-70, 6, 80]][n % 6]; return xs.map((d, i) => laBoat(m + d, 0, i * 24)); }
+/* the first two waves, in two lines, abreast of the ship */
+function laFleet() { [0, 1].forEach(r => laWave().forEach((b, i) => { b.wy += r * 60; b.sail = H * 0.64 + r * 62 + (i === 1 ? -14 : 6); })); }
 function laSink(b) { b.k = 'sunk'; b.t = 0; la.lost++; const y = b.wy + world.scroll; boom(b.x, y, b.big ? 24 : 16, 'g'); B.events.push({ k: 'Lsink', x: b.x, wy: b.wy, big: b.big }); feel.shake = Math.max(feel.shake, 5); sfx('bigboom'); }
 function laGunOut(g, cliff) {
   if (g.out) return; g.out = cliff ? 'cliff' : 'gun'; g.k = 'out'; g.t = 0; for (const e of [g.eg, g.ec]) if (e && !e.dead) { e.dead = true; }
@@ -947,7 +952,7 @@ function laGuns() {
       const to = clamp(Math.atan2(ty - my, tx - mx), 0.3, PI - 0.3); g.a += clamp(angDiff(g.a, to), -0.035, 0.035); g.L = clamp(Math.hypot(tx - mx, ty - my) + (g.at === 'ship' ? 46 : 16), 90, 560); if (g.t >= LAND.turn) { g.k = 'lock'; g.t = 0; if (!muted && actx) tone(520, 0.08, 'square', 0.03, 520); } }
     else if (g.k === 'lock') { if (!muted && actx && g.t > LAND.lock - 24 && g.t % 8 === 0) tone(760, 0.05, 'square', 0.03, 760); if (g.t >= LAND.lock) { g.k = 'fire'; g.t = 0; g.s = 0; B.events.push({ k: 'Lfire', i: g.i, a: g.a }); sfx('cannon'); feel.shake = Math.max(feel.shake, 7); haptic('big'); } }
     else if (g.k === 'fire') { const s0 = g.s; g.s = Math.min(g.L, g.s + LAND.fly); const cx = Math.cos(g.a), cy = Math.sin(g.a), inLane = (x, y, hw, r) => { const u = (x - mx) * cx + (y - my) * cy; return u > s0 - 10 - r && u < g.s + 6 + r && Math.abs((y - my) * cx - (x - mx) * cy) < hw; };
-      for (const b of w.boats) if (b.k === 'go' || b.k === 'land') { const [bx, by] = seenG(b.x, b.wy); if (inLane(bx, by, LAND.hw + (b.big ? 7 : 3), 9)) laSink(b); } if (p && !p.dead && inLane(p.x, p.y, LAND.hw, 2)) hitShip('cliffgun');
+      for (const b of w.boats) if (b.k === 'go' || b.k === 'land') { const [bx, by] = seenG(b.x, b.wy); if (inLane(bx, by, LAND.hw + (b.big ? 20 : 5), b.big ? 30 : 11)) laSink(b); } if (p && !p.dead && inLane(p.x, p.y, LAND.hw, 2)) hitShip('cliffgun');
       if (g.s >= g.L) { const [gx, gwy] = underShip(mx + cx * g.L, my + cy * g.L); B.events.push(B.water(gx, gwy) ? { k: 'Lcol', x: gx, wy: gwy } : { k: 'shell', x: gx, wy: gwy, r: 13 }); sfx('bigboom'); g.k = 'rest'; g.t = 0; g.wait = LAND.rest + (g.i ? 14 : 0); g.at = null; } }
   }
 }
@@ -959,19 +964,27 @@ function laMen() {
   w.men = w.men.filter(m => !m.gone && m.wy + sc < H + 30 && m.wy + sc > -40);
   w.shots = w.shots.filter(s => ++s.t < s.n); if (gf % 7 === 0 && w.st !== 'over') { const L = w.men.filter(m => m.k !== 'dead'), G2 = world.enemies.filter(e => e.type === 'bunker' && !e.dead && !e.dying && !e.war && e.y > 0 && e.y < H - 20); if (L.length && G2.length) { const g = G2[(gf / 63 | 0) % G2.length], m = L[(gf / 21 | 0) % L.length], a = Math.atan2(m.wy - g.wy, m.x - g.wx), d = Math.hypot(m.wy - g.wy, m.x - g.wx); if (d < 190 && gf % 63 < 40) { const q = a + rnd(-0.05, 0.05); w.shots.push({ x: g.wx + Math.cos(q) * 10, wy: g.wy + Math.sin(q) * 10, dx: Math.cos(q), dy: Math.sin(q), d: d + rnd(-14, 6), a: q, t: 0, n: Math.max(4, Math.round(d / 5)) }); } } }
 }
+/* a boat keeps clear of the enemy's hulls: it steers round them in good time (sideways only: it is never slower for it) */
+function laClear(b) {
+  let push = 0; const hw = b.big ? 23 : 7, hl = b.big ? 36 : 17;
+  for (const e of world.enemies) { const T = TRAFFIC[e.type]; if (!T || T[0] !== 's' || e.dead || e.wx === undefined || e.type === 'sub' && e.st === 'under') continue; const a = e.hd === undefined ? PI / 2 : e.hd, ex = Math.abs(Math.cos(a)) * T[2] + Math.abs(Math.sin(a)) * T[3], ey = Math.abs(Math.sin(a)) * T[2] + Math.abs(Math.cos(a)) * T[3], dx = b.x - e.wx, dy = Math.abs(b.wy - e.wy), over = ex + hw + 5 - Math.abs(dx);
+    if (over > 0 && dy < ey + hl + 40) push += (dx < 0 ? -1 : 1) * Math.min(1, over / 12); }
+  b.dodge = lerp(b.dodge || 0, clamp(push, -1, 1) * 0.85, 0.06); b.x = clamp(b.x + b.dodge, hw + 2, W - hw - 2); b.h -= b.dodge * 0.22;
+}
 function laBoats() {
   const w = la, sc = world.scroll, D = w.D, m0 = D.shore.mx;
   for (const b of w.boats) { b.t++;
-    if (b.k === 'go') { const near = 1 - 0.62 * laEase(90, 0, b.wy - b.to); b.wy -= b.v * near; b.x += (b.tx - b.x) * 0.01 + Math.sin(gf * 0.03 + b.tx) * 0.07; b.h = Math.sin(gf * 0.022 + b.tx) * 0.05; if (b.wy <= b.to) { b.k = 'land'; b.t = 0; w.landed++; const y = b.wy + sc; if (y < H + 10) { addScore(LAND.pay.boat); label(b.x, y - 14, '+' + LAND.pay.boat); } } }
-    else if (b.k === 'land') { const n = b.big ? 74 : 11; if (b.t > 24 && (b.t - 24) % n === 0 && b.load > 0) { b.load--; const wy = b.wy - (b.big ? 32 : 17);
-        if (b.big) { const i = w.tanks.length; w.tanks.push({ id: 'at' + (++laN), i, x: b.x, wy: wy + 14, h: -PI / 2, ta: -PI / 2, k: 'go', t: 0, off: i % 2 ? 12 : -12, still: false, v: 0.5 }); }
-        else if (w.men.length < 44) { const o = rnd(-15, 15), s = b.x < m0 ? -1 : 1; w.men.push({ id: 9000 + (++laN), x: b.x + rnd(-2, 2), wy, h: -PI / 2, way: rnd(0, 6), k: 'run', mg: laN % 5 === 1, t: 0, v: rnd(0.36, 0.5), way3: [[b.x + o, wy - rnd(8, 22)], [m0 + s * rnd(6, 34), lyOf(D.shore.y + rnd(0, 16))], [m0 + s * rnd(8, 40), lyOf(D.shore.y + 330)]] }); } } } }
+    if (b.sail) { const sy = b.wy + sc; b.wy -= world.scrollV - clamp((b.sail - sy) * 0.02, -0.75, 0.3); b.x += Math.sin(gf * 0.03 + b.tx) * 0.07; b.h = Math.sin(gf * 0.022 + b.tx) * 0.05; laClear(b); continue; }
+    if (b.k === 'go') { const near = 1 - 0.62 * laEase(90, 0, b.wy - b.to); b.wy -= b.v * near; b.x += (b.tx - b.x) * 0.01 + Math.sin(gf * 0.03 + b.tx) * 0.07; b.h = Math.sin(gf * 0.022 + b.tx) * 0.05; laClear(b); if (b.wy <= b.to) { b.k = 'land'; b.t = 0; w.landed++; const y = b.wy + sc; if (y < H + 10) { addScore(LAND.pay.boat); label(b.x, y - 14, '+' + LAND.pay.boat); } } }
+    else if (b.k === 'land') { const n = b.big ? 74 : 15; if (b.t > 24 && (b.t - 24) % n === 0 && b.load > 0) { const at = b.big && LAND.deck[b.full][b.full - b.load]; b.load--; const wy = b.wy - 22;
+        if (b.big) { const i = w.tanks.length; w.tanks.push({ id: 'at' + (++laN), i, x: b.x + at[0], wy: b.wy + at[1], h: -PI / 2, ta: -PI / 2, k: 'go', t: 0, ramp: b.wy - 46, off: i % 2 ? 12 : -12, still: false, v: 0.5 }); }
+        else for (const q of [-1, 1]) if (w.men.length < 44) { const o = rnd(-15, 15), s = b.x < m0 ? -1 : 1; w.men.push({ id: 9000 + (++laN), x: b.x + q * 2.4, wy, h: -PI / 2, way: rnd(0, 6), k: 'run', mg: laN % 5 === 1, t: 0, v: rnd(0.36, 0.5), way3: [[b.x + o, wy - rnd(8, 22)], [m0 + s * rnd(6, 34), lyOf(D.shore.y + rnd(0, 16))], [m0 + s * rnd(8, 40), lyOf(D.shore.y + 330)]] }); } } } }
   w.boats = w.boats.filter(b => b.wy + sc < H + 420 && !(b.k === 'sunk' && b.t > 260));
 }
 function laTanks() {
   const w = la, S = run.sortie, P = w.P, D = w.D, sc = world.scroll, live = w.tanks.filter(t => t.k === 'go'); live.forEach((t, n) => {
     const y = S.planY0 - t.wy, sy = t.wy + sc, on = y > D.shore.base + 40, mx = P.mx[clamp(Math.round(y + 14), 0, P.L - 1)], br = (P.bridges || []).reduce((d, b) => b.y0 > D.shore.base ? Math.min(d, Math.max(b.y0 - y, y - b.y1)) : d, 999), off = t.off * laEase(18, 70, br), tx = mx + off, want = w.away ? -80 : H * 0.36 + Math.floor(n / 2) * 34 + (n % 2) * 9;
-    const ahead = live.some(o => o !== t && Math.abs(o.x - t.x) < 11 && t.wy - o.wy > 0 && t.wy - o.wy < 27), v = ahead ? 0.12 : clamp(world.scrollV + (sy - want) * 0.012, 0.08, w.away ? 1.1 : 0.78); t.v += clamp(v - t.v, -0.03, 0.03); const h = -PI / 2 + clamp((tx - t.x) * 0.05, -0.6, 0.6); t.h += clamp(angDiff(t.h, h), -0.035, 0.035); t.x += Math.cos(t.h) * t.v; t.wy += Math.sin(t.h) * t.v; t.still = t.v < 0.1; if (on) t.ashore = true;
+    const ahead = live.some(o => o !== t && Math.abs(o.x - t.x) < 11 && t.wy - o.wy > 0 && t.wy - o.wy < 27), v = ahead ? 0.12 : clamp(world.scrollV + (sy - want) * 0.012, 0.08, w.away ? 1.1 : 0.78); t.v += clamp(v - t.v, -0.03, 0.03); const h = t.wy > t.ramp ? -PI / 2 : -PI / 2 + clamp((tx - t.x) * 0.05, -0.6, 0.6); /* (straight ahead until it is off the ramp) */ t.h += clamp(angDiff(t.h, h), -0.035, 0.035); t.x += Math.cos(t.h) * t.v; t.wy += Math.sin(t.h) * t.v; t.still = t.v < 0.1; if (on) t.ashore = true;
     let q = null, bd = 118; for (const e of world.enemies) if (e.ground && !e.dead && !e.dying && !e.untarget && !e.lg && e.y > 0 && e.y < H && e.type !== 'boss' && e.type !== 'bridge') { const d = Math.hypot(e.x - t.x, e.wy - t.wy); if (d < bd) { bd = d; q = e; } }
     const a = q ? Math.atan2(q.wy - t.wy, q.x - t.x) : t.h; t.ta += clamp(angDiff(t.ta, a), -0.05, 0.05); if (t.ashore && q && ++t.t % 64 === 0 && Math.abs(angDiff(t.ta, a)) < 0.2) { w.shots.push({ x: t.x + Math.cos(a) * 12, wy: t.wy + Math.sin(a) * 12, dx: Math.cos(a), dy: Math.sin(a), d: bd - 12, a, t: 0, n: Math.max(3, Math.round(bd / 9)) }); B.events.push({ k: 'Lmuz', x: t.x + Math.cos(a) * 14, wy: t.wy + Math.sin(a) * 14 }); damage(q, 4); }
     if (sy < -40) { t.k = 'away'; w.saved++; } });
@@ -1178,16 +1191,16 @@ function landTick() {
   if (!la) la = { P, D, run, st: 'sea', t: 0, wave: 0, landed: 0, lost: 0, saved: 0, died: 0, hits: 0, gapT: 0, ht: 0, boats: [], men: [], tanks: [], shots: [], mark: null, away: false, guns: D.guns.map((g, i) => ({ i, x: g.x, wy: S.planY0 - g.y, cx: g.cx, cwy: S.planY0 - g.cy, s: g.s, k: 'rest', t: 0, wait: i ? 130 : 40, n: i, a: PI / 2, L: 0, s0: 0, crack: 0, out: null })) };
   if (app.state !== 'play' || app.results || app.congrats || app.cont > 0 || app.resumeT > 0) return;
   const w = la, sc = world.scroll, g0 = w.guns[0].wy + sc; w.t++;
-  if (w.st === 'sea') { if (g0 > H * 0.6) { w.st = 'over'; S.wingU = S.wingU === Infinity ? 1e-4 : S.wingU; } else if (g0 > -150) { world.scrollTarget = SCROLL; w.st = 'run'; w.t = 0; laWave(); } return; } /* (flown in past it: only the Wing) */
-  if (w.st === 'over') return;
+  if (w.st === 'sea') { if (!w.wave && g0 > Math.min(-170, H - LAND.fleet) && g0 < -160) laFleet(); if (g0 > H * 0.6) { w.st = 'over'; S.wingU = S.wingU === Infinity ? 1e-4 : S.wingU; } else if (g0 > -150) { world.scrollTarget = SCROLL; w.st = 'run'; w.t = 0; if (!w.wave) laWave(); } laBoats(); return; } /* (flown in past it: only the Wing) */
+  if (w.st === 'over') return; if (g0 > LAND.go) for (const b of w.boats) b.sail = 0;
   if (w.st === 'run') { const gy = w.guns[0].wy + sc, slow = laLive() && gy > 58 && w.t < LAND.limit; if (w.t % 300 === 0 && w.wave < LAND.waves && laLive()) laWave(); if (slow) world.scrollTarget = SCROLL * LAND.slow; else if (w.slowed) world.scrollTarget = SCROLL; w.slowed = slow;
-    if (!laLive() || gy > H * 0.8) { w.st = 'won'; w.t = 0; world.scrollTarget = SCROLL * 0.45; const n = laLive() ? 2 : w.landed >= 8 ? 4 : 3; laBoat(D.shore.mx - 26, n); laBoat(D.shore.mx + 30, n, 70); } }
+    if (!laLive() || gy > H * 0.8) { w.st = 'won'; w.t = 0; world.scrollTarget = SCROLL * 0.45; const n = laLive() ? 2 : w.landed >= 8 ? 4 : 3; laBoat(D.shore.mx - 32, n); laBoat(D.shore.mx + 34, n, 70); } }
   else if (w.st === 'won') { const on = w.tanks.filter(t => t.ashore && t.k === 'go').length, all = !w.boats.some(b => b.big && b.k === 'go') && !w.boats.some(b => b.big && b.k === 'land' && b.load > 0); if (all && !w.free) { w.free = w.t; world.scrollTarget = SCROLL; } if (w.t > 1500 && !w.free) { w.free = w.t; world.scrollTarget = SCROLL; } if (w.free && w.t > w.free + 520) { w.st = 'hunt'; w.ht = 0; w.quota = Math.max(1, on); S.wingU = 1e-4; } }
   else if (w.st === 'hunt') laHunt(); else if (w.st === 'after' && !w.tanks.some(t => t.k === 'go') && w.men.length === 0) { /* (the wrecks scroll away by themselves) */ }
   laGuns(); laBoats(); laMen(); laTanks();
 }
 B.LAND = LAND;
-B.landing = () => la && la.st !== 'sea' && la.st !== 'over' ? { st: la.st, t: la.t, landed: la.landed, lost: la.lost, saved: la.saved, died: la.died, hits: la.hits, boats: la.boats, men: la.men, tanks: la.tanks, mark: la.mark && { t: la.mark.t, x: la.mark.sx, y: la.mark.sy }, guns: la.guns.map(g => ({ i: g.i, x: g.x, wy: g.wy, cx: g.cx, cwy: g.cwy, k: g.k, t: g.t, a: g.a, L: g.L, s: g.s, mx: g.mx, my: g.my, out: g.out, crack: g.crack, gun: g.eg ? g.eg.hp : -1, chalk: g.ec ? g.ec.hp : -1, hit: g.eg ? g.eg.hit | 0 : 0, chit: g.ec ? g.ec.hit | 0 : 0 })), shots: la.shots.map(s => ({ x: s.x + s.dx * s.d * s.t / s.n, wy: s.wy + s.dy * s.d * s.t / s.n, a: s.a, end: s.t === s.n - 1 })) } : null;
+B.landing = () => la && (la.st !== 'sea' || la.boats.length) && la.st !== 'over' ? { st: la.st, t: la.t, landed: la.landed, lost: la.lost, saved: la.saved, died: la.died, hits: la.hits, boats: la.boats, men: la.men, tanks: la.tanks, mark: la.mark && { t: la.mark.t, x: la.mark.sx, y: la.mark.sy }, guns: la.guns.map(g => ({ i: g.i, x: g.x, wy: g.wy, cx: g.cx, cwy: g.cwy, k: g.k, t: g.t, a: g.a, L: g.L, s: g.s, mx: g.mx, my: g.my, out: g.out, crack: g.crack, gun: g.eg ? g.eg.hp : -1, chalk: g.ec ? g.ec.hp : -1, hit: g.eg ? g.eg.hit | 0 : 0, chit: g.ec ? g.ec.hit | 0 : 0 })), shots: la.shots.map(s => ({ x: s.x + s.dx * s.d * s.t / s.n, wy: s.wy + s.dy * s.d * s.t / s.n, a: s.a, end: s.t === s.n - 1 })) } : null;
 /* the traffic (this page only): no vehicle runs through another. On the ground each brakes before it would touch the one ahead, and waits for a train that is
    coming; ships give way in good time, the smaller to the bigger (giveWay), and stop short; a submarine stays down while a hull is over it; planes whose
    ways cross pass one over the other (lift: a height of this page's, in steps of LIFT; the game's own rules do not see it, but a plane lifted clear cannot ram the

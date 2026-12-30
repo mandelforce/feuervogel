@@ -163,7 +163,21 @@ async function sound() {
   check('and come back when the player continues', c.cont > 0 && c.rb && c.rb.x === 224 && c.rb.size === 1 && c.parts, c);
 }
 
-await Promise.all([pc(), phone(), lag(), sound()].map(q => q.catch(e => { fail++; console.log('FAIL ' + e.message); })));
+/* with the sound on the first level waits for a real tap: on an iPhone a finger that steers may not start a sound */
+async function start() {
+  const page = await browser.newPage({ viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true }); page.on('pageerror', e => errors.push('start: ' + e.message));
+  await page.goto(BASE + 'feuervogel3D/?level=2&god=1&quality=low&bloom=0&shadows=0');
+  await page.waitForFunction(() => window.__fv3 && window.__fv3.info && window.__fv3.info.state === 'play' && document.getElementById('loading').style.display === 'none', null, { timeout: 180000 });
+  const st = () => page.evaluate(() => ({ gf: __fv3.info.gf, shown: !document.getElementById('startTap').hidden, text: document.getElementById('startTap').textContent, on: __fv3.B.sounds(), song: !!document.querySelector('iframe').contentWindow.__sf('Music.song') }));
+  await page.waitForTimeout(700); const a = await st(); await page.waitForTimeout(500); const b = await st(); await page.screenshot({ path: SHOTS ? SHOTS + '/start-tap.png' : undefined });
+  check('with the sound on the first level waits for a tap', a.shown && /TAP TO START/.test(a.text) && !a.on && a.gf === b.gf, { a, b });
+  await page.touchscreen.tap(190, 560); await page.waitForFunction(g => __fv3.B.sounds() && __fv3.info.gf > g, a.gf, { timeout: 15000 }).catch(() => {}); const c = await st();
+  check('the tap starts the game, the sound and the song', !c.shown && c.on && c.song && c.gf > a.gf, c);
+  await page.click('#menuBtn'); await page.click('#menu [data-id=level]'); await page.click('#menu [data-id=l3]'); await page.waitForFunction(() => __fv3.info.level === 3 && document.getElementById('loading').style.display === 'none' && __fv3.info.gf > 3, null, { timeout: 90000 }).catch(() => {}); const d = await st();
+  check('the next level does not ask again', !d.shown && d.on, d); await page.close();
+}
+
+await Promise.all([pc(), phone(), lag(), sound(), start()].map(q => q.catch(e => { fail++; console.log('FAIL ' + e.message); })));
 /* Feuervogel 3D's own page (feuervogel3D/): the same game, with the redesigned levels on without a ?land= */
 {
   const page = await browser.newPage(); page.on('pageerror', e => errors.push('own page: ' + e.message));

@@ -1,6 +1,10 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, **sound from the first moment, and a longer crossing to the landing** (build 1.2.6.118; owner: "The sound is still not playing unless I trigger a nova bomb", "The level needs more ocean space before the allied landing", "Can the boats be designed that they show what they carry?"); the 2D game is unchanged.
+  - **Sound on iPhones:** only a real tap may start a sound there, and a finger that steers is none, so the first Nova was the first tap. The first level now waits for TAP TO START (or a click, a key, a pad's button), as the 2D game has its START.
+  - **The crossing:** eight more stretches of open sea (some 21 s) between the airbase's island and level 1's beach. The coast came into view with the island still on the screen, and boats drove over its runway. The first six boats now sail along with the ship and break for the beach once it is in sight; they steer round the enemy's hulls, and no enemy formation is sent into them.
+  - **The boats show what they carry:** the landing craft are a third larger, with twelve men in six ranks, wide pale helmets, packs and rifles, who go ashore rank by rank until the boat is empty; the big craft are wide open decks with the very tanks on them (two to four) that then drive off over the ramp.
 - Feuervogel 3D, **sound and music, and the ship's rebirth** (build 1.2.6.117; owner: "check why the sound and music are not working in feuervogel 3D", "when dying the game misses the effect of rebuilding the pieces of the ship of the original 2D game"):
   - **Music:** a level's song was asked for before the first tap or key had started the sound, and was lost: no music until the boss. It is now remembered and starts with the sound.
   - **Sound on phones:** the 3D page asked for the sound only once, as the first finger went down, which an iPhone does not accept, and never again. Now every tap and key asks, as in the 2D game; that also brings the sound back after a call or another app.

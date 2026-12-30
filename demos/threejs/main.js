@@ -1376,7 +1376,7 @@ function settle(p) { const rec = chunks.get(p); if (!rec || !rec.village) return
 const chase = createChase({ settle, B: () => B, info: () => info, hAt, X3, FLY, W, smoke, fire, flash, explodeAt, groundDamage, splashAt, tankFrame, canyon, chunks, GW, renderer, root: () => playRoot, colossus, colossusGuns, fortDrive, tracerGeo });
 const tracks = createTracks({ info: () => info, hAt, X3, wet: (x, wy) => B.water(x, wy) || hAt(x, wy) < 0.4, crush: (x, wy) => { if (canyon && canyon.land && canyon.land.coast) for (const rec of chunks.values()) if (rec.plants) canyon.burn(rec, x, wy, 3); } }), convoy3 = createConvoy({ B: () => B, info: () => info, hAt, X3, FLY, smoke, flash });
 /* level 1's landing (bridge.js, LAND) drawn: landing3d.js */
-const landing = createLanding({ settle, B: () => B, info: () => info, hAt, X3, FLY, W, smoke, fire, flash, groundDamage, splashAt, tankFrame, canyon, chunks, GW, renderer, root: () => playRoot });
+const landing = createLanding({ tankModel: () => { const K = tankKitFor('ally'); return { grp: tankBuild(K).grp, under: K.under }; }, settle, B: () => B, info: () => info, hAt, X3, FLY, W, smoke, fire, flash, groundDamage, splashAt, tankFrame, canyon, chunks, GW, renderer, root: () => playRoot });
 /* how near the sea is (1: as always): its waves grow and pass faster, and the ship's shadow comes in under it */
 let nearSea = 1;
 const lev3 = createLeviathan({ B: () => B, info: () => info, X3, FLY, smoke, fire, hitMat: bossHit, near: k => { nearSea = k; }, pose: levPose, leaning: () => lean, sea: seaY });
@@ -2058,7 +2058,7 @@ function startLevel(n) {
   /* a frame for the message first: building a level's ground holds the page for a moment */
   setTimeout(() => requestAnimationFrame(() => setTimeout(() => { B.god = opt.god; if (canyon) B.reshape = (S, P, K) => opt.land === 'valley' ? S.level === 1 ? shapeCoast(S, P, K) : S.level === 3 ? shapeNight(S, P, K) : S.forest3 ? shapeForest(S, P, K) : S.level === 5 ? shapeWinter(S, P, K) : shapePlace(S, P, K) : reshape(S, P, K, opt.land === 'journey'); B.land3 = opt.land === 'valley'; B.mainland = coastSegs; B.woodland = forestSegs; B.winterland = winterSegs; B.gorgeShape = gorgeShape; B.night = { segs: nightSegs, params: nightParams }; if (opt.daily) { n = B.daily(opt.daily, opt.kit); opt.level = n; opt.daily = null; } else B.start(n, opt.loop); if (opt.at) { B.jump(opt.at); opt.at = 0; } onLevel(); keepChunks(99);
     /* (the game's sprites first: a model is made from them, once) */
-    const t0 = performance.now(), go = () => { if (opt.level !== n) return; const ok = B.artReady(); if (!ok && performance.now() - t0 < 5000) { setTimeout(go, 20); return; } if (ok) warmUp(); loadEl.style.display = 'none'; }; go(); }, 0)), 30);
+    const t0 = performance.now(), go = () => { if (opt.level !== n) return; const ok = B.artReady(); if (!ok && performance.now() - t0 < 5000) { setTimeout(go, 20); return; } if (ok) warmUp(); loadEl.style.display = 'none'; askStart(); }; go(); }, 0)), 30);
 }
 /* Behind the loading screen: every enemy's model built and drawn once, with every material it can wear, so that in play none has to be built, sent to
    the graphics chip or have its shader made the moment it first appears (each a visible hitch, the shaders above all in Safari) */
@@ -2141,6 +2141,13 @@ const KEYMAP = { ArrowLeft: 'arrowleft', ArrowRight: 'arrowright', ArrowUp: 'arr
    (a call, another app). So every one of them asks for it, as in the 2D game; once it runs that costs nothing */
 function wakeSound() { if (SHOWROOM || !opt.sound || !B) return; try { B.sound(true); } catch (e) { console.warn('3D demo: no sound:', e); } }
 for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(ev, wakeSound, { capture: true, passive: true });
+/* the first level waits for a tap (or a key, or a pad's button) before it starts. On an iPhone nothing but a real tap may start the sound: a finger that steers, moving or staying down, does not count as one when it lifts,
+   so a player who only steered had no sound until the first Nova. The 2D game has its START button for that; this page began to play at once. (With the sound off, as in the tests, nothing waits) */
+let waiting = false, begun = false;
+const startEl = Object.assign(document.createElement('button'), { id: 'startTap', type: 'button', hidden: true }); startEl.innerHTML = '<b>FEUERVOGEL 3D</b><i>' + (matchMedia('(pointer: coarse)').matches ? 'TAP TO START' : 'CLICK OR PRESS A KEY') + '</i>'; stage.append(startEl);
+function askStart() { if (begun || SHOWROOM || !opt.sound || B.sounds()) return; waiting = true; startEl.hidden = false; }
+function begin() { if (!waiting) return; begun = true; waiting = false; startEl.hidden = true; startEl.blur(); wakeSound(); last = performance.now(); }
+startEl.addEventListener('click', begin);
 /* the pause menu's keys while it is open; Enter, Space or Z where the game waits for one (results, continue, game over); else the flight's */
 const letGo = () => { if (B) for (const k of Object.values(KEYMAP)) B.keys[k] = false; };
 addEventListener('keydown', e => {
@@ -2150,6 +2157,7 @@ addEventListener('keydown', e => {
     e.preventDefault(); return;
   }
   if (!B || loadEl.style.display !== 'none') return;
+  if (waiting) { if (!/^(Escape|Tab|Shift|Control|Alt|Meta)/.test(e.code)) { e.preventDefault(); begin(); } return; } /* (Esc never starts a sound) */
   if (/^Arrow|^Space$/.test(e.code)) e.preventDefault();
   if (KEYMAP[e.code]) B.keys[KEYMAP[e.code]] = true;
   if (e.repeat) return;
@@ -2171,7 +2179,7 @@ renderer.domElement.addEventListener('pointermove', e => {
 const endDrag = e => { if (drag && drag.id === e.pointerId) drag = null; };
 renderer.domElement.addEventListener('pointerup', endDrag); renderer.domElement.addEventListener('pointercancel', endDrag);
 renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
-document.addEventListener('visibilitychange', () => { if (document.hidden && !SHOWROOM && B && info && !opt.paused) menu.open(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && !SHOWROOM && B && info && !opt.paused && !waiting) menu.open(); });
 let padWas = {};
 function padInput() {
   if (!B || !navigator.getGamepads) return;
@@ -2179,7 +2187,8 @@ function padInput() {
     const b = i => p.buttons[i] && p.buttons[i].pressed;
     B.keys.arrowleft = p.axes[0] < -0.3 || b(14); B.keys.arrowright = p.axes[0] > 0.3 || b(15); B.keys.arrowup = p.axes[1] < -0.3 || b(12); B.keys.arrowdown = p.axes[1] > 0.3 || b(13);
     const now = { go: b(0), b: b(1), start: b(9), up: B.keys.arrowup, down: B.keys.arrowdown }, hit = k => now[k] && !padWas[k];
-    if (menu.page) { if (hit('up')) menu.move(-1); if (hit('down')) menu.move(1); if (hit('go')) menu.press(); else if (hit('b') || hit('start')) menu.back(); letGo(); }
+    if (waiting) { if (hit('go') || hit('b') || hit('start')) begin(); letGo(); }
+    else if (menu.page) { if (hit('up')) menu.move(-1); if (hit('down')) menu.move(1); if (hit('go')) menu.press(); else if (hit('b') || hit('start')) menu.back(); letGo(); }
     else if (hit('start')) menu.open(); else if ((hit('go') || hit('b')) && !B.confirm()) B.bomb();
     padWas = now; return;
   }
@@ -2492,14 +2501,14 @@ function loop(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   fpsN++; fpsT += dt; if (fpsT > 0.5) { const c = renderer.domElement; fpsEl.textContent = (lagRec.on ? 'REC · ' : '') + Math.round(fpsN / fpsT) + ' FPS · ' + renderer.info.render.calls + ' DRAWS · ' + c.width + 'x' + c.height + ' ' + QUALITY[quality].name + ' · CPU ' + (cpuT / fpsN).toFixed(1) + ' MS'; fpsN = 0; fpsT = 0; cpuT = 0; }
   if (!B || !info || loadEl.style.display !== 'none') { lagRec.skip(); return; }
-  if (opt.paused) lagRec.skip(); else lagRec.begin(now);
+  const held = opt.paused || waiting; if (held) lagRec.skip(); else lagRec.begin(now);
   const t0 = performance.now(); padInput();
-  if (!opt.paused) { const n = stepsFor(dt) * (opt.fast ? 4 : 1); for (let k = 0; k < n; k++) step(); lagRec.steps(n); }
+  if (!held) { const n = stepsFor(dt) * (opt.fast ? 4 : 1); for (let k = 0; k < n; k++) step(); lagRec.steps(n); }
   lagRec.mark('game');
   /* paused: the world stands still, so after a moment (the ground still being built) the picture is left alone until a key, a tap or a resize (as in the game) */
-  if (!opt.paused || uiDirty) still = 0; else if (++still > 20) return;
-  if (!opt.paused) autoQuality(dt);
-  if (opt.paused) keepChunks(2); else groundWork(); lagRec.mark('ground'); draw();
+  if (!held || uiDirty) still = 0; else if (++still > 20) return;
+  if (!held) autoQuality(dt);
+  if (held) keepChunks(2); else groundWork(); lagRec.mark('ground'); draw();
   if (uiSteps > 0 || uiDirty) { uiDirty = false; drawUI(); } /* (once per step of the game, whatever the screen's rate) */
   lagRec.mark('ui'); lagRec.end();
   cpuT += performance.now() - t0;

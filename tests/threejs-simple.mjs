@@ -12,7 +12,7 @@ const open = async q => { const c = await browser.newContext({ viewport: { width
 const flying = page => page.waitForFunction(() => { const f = window.__fv3; return f && f.info && f.info.state === 'play' && document.getElementById('loading').style.display === 'none'; }, null, { timeout: 100000 });
 
 async function flight() {
-  const page = await open('level=1&land=valley&at=1960&god=1'); await flying(page);
+  const page = await open('level=1&land=valley&at=2472&god=1'); await flying(page);
   const kits = await page.evaluate(() => {
     const f = window.__fv3, out = {}; f.opt.paused = true; out.start = f.opt.models;
     const L = [[f.tankKitFor, ['tank', 'htank', 'drillG', 'drillS', 'buechseD', 'buechseN', 'ally', 'allyD']], [f.boatKitFor, ['pt', 'destroyer', 'sub']], [f.defKitFor, ['flak', 'flak2', 'flak4', 'flakZ', 'bunker', 'aatower', 'fortgun', 'sam', 'search', 'radar', 'arty', 'popup']], [f.rvKitFor, ['truck', 'ftruck', 'acar', 'staff', 'moto']]];

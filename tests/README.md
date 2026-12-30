@@ -590,7 +590,7 @@ node --test tests/night.test.mjs       # its land alone, no browser: five seeds
 node tests/threejs-city.mjs            # 8 checks, about 40 seconds: level 6's new city (?level=6&land=valley) flown from start to end: scenes and boss acts in order, four to six minutes, the free lanes are free, at most 200 draws; city.test.mjs checks its plan alone
 node tests/threejs-leviathan.mjs       # 24 checks: the fight with the Iron Leviathan: three runs at falling heights, the turns between the low passes, the ship steady under a player who moves, what a Nova does, when the core opens, the quiet between, what fires when and in which direction, the tower and the funnel in the way of planes and shots, the wrecks that stay
 node tests/threejs-side.mjs            # 9 checks: the Iron Leviathan's own broadside: its turn, the guns in its side, shells that strike sea and land where a ring showed it
-node tests/threejs-landing.mjs         # 8 checks: level 1's Landing (?land=valley): marked lanes, boats, the cliff, tanks, the Shadow Wing
+node tests/threejs-landing.mjs         # 11 checks: level 1's Landing (?land=valley): the crossing before it, what the boats show of their load, marked lanes, boats, the cliff, tanks, the Shadow Wing
 node tests/threejs-convoy.mjs          # 8 checks: convoys keep apart, react to the ship each in its own way, only the RPG can hit; tracks
 node tests/threejs-place.mjs           # 9 checks: the desert as one place (?land=valley): tanks, bridges, depots and what they pay, the ground past the plan's end, a Daily Sortie
 node --test tests/net.test.mjs         # the ground's net and the light shadows of every new land, no browser: no gaps, nothing off by more than it may be
@@ -726,7 +726,7 @@ node tests/threejs-hunt.mjs            # STARFALL_URL for another server or port
 node tests/threejs-attacks.mjs         # STARFALL_URL for another server or port
 ```
 
-`threejs-ui.mjs` (43 checks, about two minutes; one is the lag recorder, seven are the sound's start and the ship's rebirth) checks that demo's in-game UI on a PC and on a phone: the HUD and its numbers, the medal chain, STAGE and its number, WARNING before a boss, STAGE CLEAR and no other words over the action, the boss bar, the pause menu by keyboard and touch, GET READY, the continue countdown, the results and the way to the next level, the second loop after the first, the end after level 6, game over, the Nova button and Freeze for screenshot. `--shots=<folder>` saves a picture of each screen.
+`threejs-ui.mjs` (46 checks, about two minutes; one is the lag recorder, ten are TAP TO START, the sound's start and the ship's rebirth) checks that demo's in-game UI on a PC and on a phone: the HUD and its numbers, the medal chain, STAGE and its number, WARNING before a boss, STAGE CLEAR and no other words over the action, the boss bar, the pause menu by keyboard and touch, GET READY, the continue countdown, the results and the way to the next level, the second loop after the first, the end after level 6, game over, the Nova button and Freeze for screenshot. `--shots=<folder>` saves a picture of each screen.
 
 ```
 node tests/threejs-ui.mjs              # STARFALL_URL for another server or port

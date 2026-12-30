@@ -20,6 +20,14 @@ body.showroom #stage::before, body.showroom #stage::after { display: none; }
 @media not all and (pointer: coarse) { #novaBtn, #novaPips { display: none; } } /* PC: X, Space or the right mouse button */
 #stage.busy #novaBtn, #stage.busy #novaPips, #stage.frozen #novaBtn, #stage.frozen .ibtn, body.showroom .ibtn, body.showroom #novaBtn, body.showroom #novaPips, body.showroom #hud, body.showroom #menu { display: none; }
 
+/* before the first level: the tap that starts the sound (main.js, askStart) */
+#startTap { position: absolute; inset: 0; z-index: 4; width: 100%; padding: 0; border: 0; border-radius: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; background: rgba(12, 10, 16, .82); color: #f2ecd8; font: 600 20px 'StarFall Text', ui-monospace, monospace; letter-spacing: .1em; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#startTap[hidden] { display: none; }
+#startTap b { font-weight: 600; font-size: 24px; letter-spacing: .14em; color: #ffa030; }
+#startTap i { font-style: normal; animation: startBlink 1.1s steps(1) infinite; }
+@keyframes startBlink { 60% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { #startTap i { animation: none; } }
+
 #menu { position: absolute; inset: 0; z-index: 4; display: none; place-items: center; background: rgba(18, 14, 26, .5); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
 #menu.open { display: grid; }
 #menu .panel { box-sizing: border-box; width: min(90%, 330px); max-height: 94%; overflow-y: auto; padding: 10px 12px; color: #f2ecd8; font: 15px/1.25 'StarFall Text', ui-monospace, monospace; letter-spacing: 0; text-transform: none; border: 9px solid transparent; border-image: var(--pxframe) 3 / 9px stretch; background: repeating-linear-gradient(-45deg, #171526 0 6px, #1e1a32 6px 12px) padding-box; filter: drop-shadow(0 6px 0 #120e1a); animation: menuIn .14s ease-out; }
