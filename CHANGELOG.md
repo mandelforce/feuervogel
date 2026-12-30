@@ -1,6 +1,9 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, **the gun bunkers of level 1's Landing made anew** (build 1.2.6.122; owner: "These bunkers looks crude and unfinished - like a raw model without texture. Too clean."; `demos/threejs/casemate3d.js`); looks only.
+  - Cast concrete with the marks of its boards, joints, rain and rust stains, shell scars, soot and worn camouflage paint; bevelled edges, a stepped port, buttresses, a corner shot away. On the roof an observer's armoured dome, vents, a net on poles and sandbags; the hill's turf lies over the back. The gun has a mantlet, recoil cylinders, a stepped barrel and a slotted brake.
+  - The cracked chalk beside each is rock in beds with turf on it, no longer white lumps. No dead trees grow out of the concrete, and the beach's stones are less white.
 - Feuervogel 3D, **level 1's mainland as rich as level 2's desert** (build 1.2.6.121; owner: "Look at the visual fidelity of level 2 and check what would further improve level 1 in the same way while keeping the level 1 biome"); looks only, the 2D game is unchanged. It is still the chalk coast and the farmland behind it, in the light of a late summer afternoon:
   - **Light:** a lower, warmer sun with longer shadows, as over the desert (`COAST_LOOK` in `coast3d.js`).
   - **The ground has sharp edges and small things in it:** every crop has its own pattern (wheat in drills, stubble, hay in windrows, beet plant by plant, the plough's ridges), with a grass verge between two fields; tufts, poppies, stones, clods and puddles; the mud ends in a clear line; the road is pale dust with two ruts; the beach has a tide line. The river has gravel banks, green shallows and a current.

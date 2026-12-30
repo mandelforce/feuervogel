@@ -2,6 +2,7 @@
    height and shows exactly what kills), the shell, the columns of water, the cliff coming down for good, the ring under the Shadow Wing. */
 import * as THREE from 'three';
 import { Soft, slabBox, craft } from './coast3d.js';
+import { casemateGeo, gunGeo, chalkGeo, splitGeo, surfaceMat } from './casemate3d.js';
 import { h2 } from './landform.js';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a), ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, lin = h => new THREE.Color(h).toArray(), mul = (k, f) => k.map(v => v * f);
@@ -44,13 +45,11 @@ export function createLanding(c) {
   }
   const BIG = 1.4; /* a gun in the chalk: a concrete front let into the cliff, the dark embrasure, a long barrel with its brake; above, the block of chalk that is cracked through */
   function gunBuild(g) {
-    const T = new Soft(), CON = lin(0x9a958a), C2 = lin(0x76726a), INK = lin(0x100e0c), b = (...q) => slabBox(T, ...q), root = new THREE.Group(); b(-19, -2, -9, 19, 3.4, 3.5, C2, CON); b(-17, 3.4, -9, -9.5, 13.6, 2.6, CON); b(9.5, 3.4, -9, 17, 13.6, 2.6, CON); b(-17, 11.4, -9, 17, 16.6, 4.4, mul(CON, 1.04), mul(CON, 1.18)); b(-14.6, 16.6, -9, 14.6, 18, 1.8, CON, mul(CON, 1.16)); b(-9.6, 3.4, -9, 9.6, 11.4, -4, INK, INK); for (const x of [-13.2, 13.2]) b(x - 1.6, 6.4, 2.5, x + 1.6, 8.4, 2.75, INK, INK); for (let i = 0; i < 7; i++) T.lump(-16 + i * 5.3, 3.2, 4.2, 2.2, 1.6, lin(0x6d6248), lin(0x94866a), i, -16 + i * 5.3, 2, 3, 0);
-    const base = new THREE.Mesh(T.geo(), K.mat); base.castShadow = base.receiveShadow = true; root.add(base);
-    const B = new Soft(), ST = lin(0x3f4346), S2 = lin(0x5a6064); B.lump(0, 0, -1, 7, 4.6, mul(ST, 0.7), S2, 1, 0, 0, 0); B.rod([0, 1, 2], [0, 1, 12], 3, 2.6, S2, 10); B.rod([0, 1, 12], [0, 1, 30], 2, 1.7, ST, 10); B.rod([0, 1, 29], [0, 1, 34], 2.7, 2.7, S2, 10); B.rod([0, 1, 34], [0, 1, 34.05], 1.6, 0.1, INK, 8);
-    const gun = new THREE.Mesh(B.geo(), K.mat.clone()); gun.castShadow = true; gun.position.set(0, 7, 0); root.add(gun);
-    /* the chalk: three slabs leaning out over the gallery, dark splits between them that widen */
-    const slabs = [[-12, 13, 0.02], [1, 14, -0.03], [14, 12, 0.05]].map(([x, w, a], i) => { const S = new Soft(), k = lin(0xb4b0a2), R = q => h2(i * 9 + q, 4, 3); for (let j = 0; j < 4; j++) S.lump((j - 1.5) * w * 0.26 + R(j) - 0.5, 2.5 * R(j + 4), (R(j + 8) - 0.5) * 6, w * 0.34, 6.5 + 2 * R(j + 2), mul(k, 0.55), k, i * 3 + j, 0, 0, 0, 1); S.lump(0, 4.6, 0, w * 0.44, 2.6, lin(0x5d6236), lin(0x7d8046), i + 7, 0, 0, 0); const m = new THREE.Mesh(S.geo(), K.mat.clone()); m.castShadow = m.receiveShadow = true; m.position.set(x, 17, -12); m.rotation.z = a; m.userData = { x: (g.cx - g.x) / BIG + x * 1.15, a, i }; m.position.x = m.userData.x; root.add(m); return m; });
-    const F = new Soft(); for (const [x, s] of [[-5.5, 1], [7.5, 2]]) { let p = [x, 13.4, -4]; for (let i = 0; i < 6; i++) { const q = [x + 2.6 * Math.sin(i * 2 + s), 14 + i * 1.9, -4.5 - i * 2.4]; F.rod(p, q, 0.75, 0.6, INK, 4); p = q; } } const split = new THREE.Mesh(F.geo(), K.mat); root.add(split);
+    const root = new THREE.Group(), base = new THREE.Mesh(casemateGeo(g.s || 1), surfaceMat()); base.castShadow = base.receiveShadow = true; root.add(base);
+    const gun = new THREE.Mesh(gunGeo(), surfaceMat()); gun.castShadow = gun.receiveShadow = true; gun.position.set(0, 7, 0); root.add(gun);
+    /* the chalk: three blocks leaning out over the gallery, dark splits between them that widen */
+    const slabs = [[-12, 13, 0.02], [1, 14, -0.03], [14, 12, 0.05]].map(([x, w, a], i) => { const m = new THREE.Mesh(chalkGeo(w, i + (g.s > 0 ? 3 : 0)), surfaceMat()); m.castShadow = m.receiveShadow = true; m.position.set((g.cx - g.x) / BIG + x * 1.15, 17, -12); m.rotation.z = a; m.userData = { x: m.position.x, a, i }; root.add(m); return m; });
+    const split = new THREE.Mesh(splitGeo([[-6.4, 1], [8.7, 2]]), K.mat); root.add(split);
     split.position.x = (g.cx - g.x) / BIG; root.scale.setScalar(BIG); return { root, gun, slabs, split, base, kick: 0, fall: -1 };
   }
   function reset() { for (const m of boats.values()) m.removeFromParent(); boats.clear(); for (const g of guns) g.root.removeFromParent(); guns = []; if (anew) anew.clear(); if (K) for (const m of [...lanes, ...shells, ring]) m.visible = false; }
