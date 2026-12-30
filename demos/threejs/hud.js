@@ -233,7 +233,7 @@ export function createHud(stage, touch) {
     blink(u.gf, touch ? 'TAP TO CONTINUE' : 'CLICK OR PRESS ENTER', Y(222));
   }
   function gameOver(u, TY) {
-    alpha(u.overT / 30, () => { dim(0.45); textO('GAME OVER', SW / 2, 118 + TY, '#f48a60', 3, 'center', '#a82a26'); text('SCORE ' + pad(u.score, 8), SW / 2, 150 + TY, '#ffffff', 1, 'center'); });
+    alpha(u.overT / 30, () => { dim(0.45); u.won ? textO('THE END', SW / 2, 118 + TY, '#fff0a0', 3, 'center', '#f8a83a') : textO('GAME OVER', SW / 2, 118 + TY, '#f48a60', 3, 'center', '#a82a26'); text('SCORE ' + pad(u.score, 8), SW / 2, 150 + TY, '#ffffff', 1, 'center'); });
     if (u.overT > 60 && !u.leaving) blink(u.gf, go, 178 + TY);
   }
 

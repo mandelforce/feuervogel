@@ -726,7 +726,7 @@ node tests/threejs-hunt.mjs            # STARFALL_URL for another server or port
 node tests/threejs-attacks.mjs         # STARFALL_URL for another server or port
 ```
 
-`threejs-ui.mjs` (40 checks, about two minutes; one is the lag recorder, seven are the sound's start and the ship's rebirth) checks that demo's in-game UI on a PC and on a phone: the HUD and its numbers, the medal chain, STAGE and its number, WARNING before a boss, STAGE CLEAR and no other words over the action, the boss bar, the pause menu by keyboard and touch, GET READY, the continue countdown, the results and the way to the next level, game over, the Nova button and Freeze for screenshot. `--shots=<folder>` saves a picture of each screen.
+`threejs-ui.mjs` (42 checks, about two minutes; one is the lag recorder, seven are the sound's start and the ship's rebirth) checks that demo's in-game UI on a PC and on a phone: the HUD and its numbers, the medal chain, STAGE and its number, WARNING before a boss, STAGE CLEAR and no other words over the action, the boss bar, the pause menu by keyboard and touch, GET READY, the continue countdown, the results and the way to the next level, the end after level 6, game over, the Nova button and Freeze for screenshot. `--shots=<folder>` saves a picture of each screen.
 
 ```
 node tests/threejs-ui.mjs              # STARFALL_URL for another server or port

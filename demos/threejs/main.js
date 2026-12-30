@@ -2186,14 +2186,14 @@ function padInput() {
 }
 
 /* ================= one step: the game's, then what this page keeps of it */
-let ending = false, over = false; /* (over: the run ended in GAME OVER, so the same level starts again; else the last level is done) */
+let ending = false, over = false; /* (over: the run ended in GAME OVER, so the same level starts again; else the last level is done, THE END has been shown, and a new game starts at level 1) */
 function step() {
   B.god = opt.god;
   const st = B.step(); uiSteps++;
   info = B.info();
   if (info.state === 'title') { if (!ending) { ending = true; const n = over ? opt.level : 1; over = false; startLevel(n); } return; }
   if (st !== 'play' && st !== 'over') return;
-  over = info.state === 'over'; ending = false;
+  over = info.state === 'over' && !B.ui().won; ending = false;
   if (info.level !== curLevel || info.scroll < lastScroll - 50) onLevel();
   const dz = -(info.scroll - lastScroll); lastScroll = info.scroll;
   readEvents(); villageAnew();

@@ -167,10 +167,18 @@ await Promise.all([pc(), phone(), lag(), sound()].map(q => q.catch(e => { fail++
 /* Feuervogel 3D's own page (feuervogel3D/): the same game, with the redesigned levels on without a ?land= */
 {
   const page = await browser.newPage(); page.on('pageerror', e => errors.push('own page: ' + e.message));
-  await page.goto(BASE + 'feuervogel3D/?god=1&sound=0&quality=low&bloom=0&shadows=0');
+  await page.goto(BASE + 'feuervogel3D/?level=6&god=1&sound=0&quality=low&bloom=0&shadows=0');
   await page.waitForFunction(() => window.__fv3 && window.__fv3.info && window.__fv3.info.state === 'play' && document.getElementById('loading').style.display === 'none', null, { timeout: 180000 });
   const o = await page.evaluate(() => ({ land: window.__fv3.opt.land, land3: document.querySelector('iframe').contentWindow.FV3B.land3 }));
   check('feuervogel3D/ plays the redesigned levels', o.land === 'valley' && o.land3 === true, o);
+  /* the end of the game: level 6's score card, the summary, THE END, and only then, when the player goes on, a new game */
+  const e = await page.evaluate(() => { const f = __fv3, sf = s => document.querySelector('iframe').contentWindow.__sf(s), seen = [], see = () => { const u = f.B.ui(), k = u.results ? 'results' : u.congrats ? 'summary' : u.state; if (seen[seen.length - 1] !== k) seen.push(k); return u; };
+    f.opt.paused = true; f.step(60); sf("run.score = 5000; world.enemies.length = 0; app.msg = null; openResults()"); for (let i = 0; i < 1500 && see().state !== 'over'; i++) { if (i % 60 === 59) f.B.confirm(); f.step(1); } f.step(300); f.drawUI(); const u = see(); return { seen, won: u.won, score: u.score }; });
+  check('after level 6: its score card, the summary, then THE END, which waits', e.seen.join() === 'results,summary,play,over' && e.won === true && e.score > 0, e);
+  await page.evaluate(() => { for (let i = 0; i < 90 && __fv3.info.state === 'over'; i++) { __fv3.B.confirm(); __fv3.step(1); } });
+  await page.waitForFunction(() => window.__fv3.info.level === 1 && window.__fv3.info.state === 'play' && document.getElementById('loading').style.display === 'none', null, { timeout: 60000 }).catch(() => {});
+  const e2 = await page.evaluate(() => ({ level: __fv3.info.level, score: __fv3.info.score, won: __fv3.B.ui().won }));
+  check('and a new game starts at level 1', e2.level === 1 && e2.score === 0 && !e2.won, e2);
   await page.keyboard.press('Escape'); await page.click('#menu [data-id=flat]'); await page.waitForFunction(() => typeof window.__sf === 'function', null, { timeout: 30000 }).catch(() => {});
   check('its menu quits to the 2D game', page.url() === BASE, page.url()); await page.close();
 }

@@ -59,7 +59,7 @@ B.keys = keys;
 B.artReady = () => ENIG_ART.on;
 /* the weapons' sprites, which the game makes one a frame in its own loop (stopped here): all behind the loading screen */
 B.warmArt = () => { while (warmJob < warmJobs.length) warmJobs[warmJob++](); void SPR.drillG; void SPR.drillS; const s = SPR.pfeil; if (s) { s.rot64 = s.rot64 || rotSet(s, 64); s.lrot = s.lrot || leaderSet(s); } }; /* (and those it turns to every heading when they are first seen) */
-B.start = (level, loops) => { clearedAt = -1; /* (loops: 1 for the Campaign's second loop, with The Moth) */
+B.start = (level, loops) => { clearedAt = -1; won = false; /* (loops: 1 for the Campaign's second loop, with The Moth) */
   if (app.booting) finishBoot();
   warOff(); chaseOff(); settings.diff = 1; VF.level = level; vfSetup(); startEnigma(level, false, loops || 0);
   acc = -1e15; app.paused = false; B.events.length = 0;
@@ -151,6 +151,12 @@ try {
 } catch (err) { B.warn.push('boss name: ' + err.message); }
 const ids = new WeakMap(); let idN = 0;
 const idOf = o => { if (!ids.has(o)) ids.set(o, ++idN); return ids.get(o); };
+/* the end of the game: after level 6, its score card and the summary, the game would go to its title, which this page does not have (it flew on into a new run at once). So the run ends here,
+   on a screen of its own (won: hud.js) that waits for the player as GAME OVER does. (A Daily Sortie is one level: as before) */
+let won = false;
+{ const real = endEnigmaLevel; endEnigmaLevel = function () {
+  if (!run.sortie || run.sortie.daily || run.survival || ENIGMA_NEXT[run.sortie.level - 1]) return real.apply(this, arguments);
+  stopMusic(); cutSfx(); app.flyby = null; app.results = null; won = true; app.state = 'over'; app.overT = 0; }; }
 let clearedAt = -1; { const real = clearBanner; clearBanner = function () { clearedAt = gf; return real.apply(this, arguments); }; }
 B.ui = () => {
   const p = player, w = p && (WPN[p.wpn] || WPN.S), sum = (e, k) => e.parts ? e.parts.reduce((n, q) => n + (e.cl && q.k === 'wing' ? 0 : Math.max(0, q[k] || 0)), 0) : Math.max(0, e[k] || 0);
@@ -169,7 +175,7 @@ B.ui = () => {
     chain: app.chainBan ? { id: idOf(app.chainBan), n: app.chainBan.n, rec: app.chainBan.rec } : null,
     labels: world.parts.filter(q => q.kind === 'label' && /\d/.test(q.text)).map(q => ({ x: q.x, y: q.y, s: String(q.text).replace(/[^\d]*?(\+?\d[\d,.]*).*/, '$1'), life: q.life })),
     resumeT: app.resumeT || 0, cont: app.cont, contsLeft: maxCont() - run.conts, contsUsed: run.camp ? Math.max(0, app.credits - run.camp.credits0) : 0,
-    results: app.results, congrats: app.congrats, camp: run.camp, overT: app.overT, leaving: !!(app.flyby && app.flyby.rt >= 0),
+    results: app.results, congrats: app.congrats, camp: run.camp, overT: app.overT, won: won && app.state === 'over', leaving: !!(app.flyby && app.flyby.rt >= 0),
     fade: app.fade ? clamp(app.fade.phase === 'out' ? app.fade.t / 24 : 1 - app.fade.t / 32, 0, 1) : 0,
   };
 };
