@@ -103,10 +103,15 @@ B.rebirth = () => {
 /* the game's sound: started from a key or tap on the 3D page, which the game's own page never sees */
 /* The game drops a song asked for before there is any sound (its own page has had a tap by then, this one has not when a level starts): so it is remembered, and played when the sound comes on.
    B.sound(true) may be called on every tap and key: the game's audio() also wakes a sound that was refused or that the device has stopped */
-let songWanted = null;
-{ const play = playSong; playSong = function (name) { songWanted = name; return play.apply(this, arguments); }; const stop = stopMusic; stopMusic = function () { songWanted = null; return stop.apply(this, arguments); }; }
+let songWanted = null, songHeld = false;
+{ const play = playSong; playSong = function (name) { songWanted = name; if (songHeld) return; return play.apply(this, arguments); }; const stop = stopMusic; stopMusic = function () { songWanted = null; return stop.apply(this, arguments); }; }
+/* the title screen has its own music (title-music.js): the level's song waits meanwhile, and B.playHeld starts it. B.tune: level 1's theme; B.audio: where that music goes, and how loud the game's music is set */
+B.holdSong = on => { songHeld = on; if (on) Music.song = null; };
+B.playHeld = () => { if (actx && songWanted) playSong(songWanted, true); };
+B.tune = () => SONGS.stage;
+B.audio = () => actx ? { ctx: actx, out: master, volume: musicBase() } : null;
 B.sounds = () => !!actx && actx.state === 'running';
-B.sound = on => { const first = !actx; muted = !on; if (on) audio(); if (first && actx && songWanted) playSong(songWanted, true); if (master) master.gain.value = on ? 1 : 0; };
+B.sound = on => { const first = !actx; muted = !on; if (on) audio(); if (first && actx && songWanted && !songHeld) playSong(songWanted, true); if (master) master.gain.value = on ? 1 : 0; };
 /* Music and Sound, the pause menu's two switches (settings.musicOn / sfxOn), as the game's toggleAudio sets them */
 B.audioOn = k => settings[k] !== false;
 B.setAudio = (k, on) => { settings[k] = on; saveSettings(); applyVolumes(); };

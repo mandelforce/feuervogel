@@ -77,6 +77,7 @@ import { createCity } from './city3d.js';
 import { createGoliath } from './goliath3d.js';
 import { createRebirth } from './rebirth3d.js';
 import { createTitle } from './title3d.js';
+import { createTitleMusic } from './title-music.js';
 import { createHud } from './hud.js';
 import { createMenu, gameStyle } from './menu.js';
 import { createRecorder } from './record.js';
@@ -2054,7 +2055,7 @@ function makeWater(night) {
   water.receiveShadow = true; water.renderOrder = 2; scene.add(water);
 }
 function startLevel(n) {
-  if (waiting) titleOff(); opt.level = n; opt.paused = false; menu.close(true); hud.reset();
+  if (waiting) titleOff(); if (titleNext) B.holdSong(true); opt.level = n; opt.paused = false; menu.close(true); hud.reset();
   loadEl.style.display = 'flex'; loadText.textContent = 'BUILDING LEVEL ' + n;
   /* a frame for the message first: building a level's ground holds the page for a moment */
   setTimeout(() => requestAnimationFrame(() => setTimeout(() => { B.god = opt.god; if (canyon) B.reshape = (S, P, K) => opt.land === 'valley' ? S.level === 1 ? shapeCoast(S, P, K) : S.level === 3 ? shapeNight(S, P, K) : S.forest3 ? shapeForest(S, P, K) : S.level === 5 ? shapeWinter(S, P, K) : shapePlace(S, P, K) : reshape(S, P, K, opt.land === 'journey'); B.land3 = opt.land === 'valley'; B.mainland = coastSegs; B.woodland = forestSegs; B.winterland = winterSegs; B.gorgeShape = gorgeShape; B.night = { segs: nightSegs, params: nightParams }; if (opt.daily) { n = B.daily(opt.daily, opt.kit); opt.level = n; opt.daily = null; } else B.start(n, opt.loop); if (opt.at) { B.jump(opt.at); opt.at = 0; } onLevel(); keepChunks(99);
@@ -2146,9 +2147,9 @@ for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) a
    START is also the real tap an iPhone wants before a page may make a sound: a finger that steers does not count as one, so without it a player who only steered had no sound until the first Nova.
    Not with ?sound=0 (the tests go straight into the level), unless ?title=1 */
 const TITLED = !SHOWROOM && (qs.get('title') === '1' || (opt.sound && qs.get('title') !== '0'));
-let waiting = false, titleNext = TITLED, title3 = null;
+let waiting = false, titleNext = TITLED, title3 = null, tune3 = null;
 const titleEl = Object.assign(document.createElement('div'), { id: 'title', hidden: true });
-titleEl.innerHTML = '<h1>FEUERVOGEL 3D</h1><button type="button" id="startBtn">Start</button><button type="button" id="levelBtn"></button><p id="credit"></p>'; stage.append(titleEl);
+titleEl.innerHTML = '<h1>FEUERVOGEL 3D</h1><p id="tapHint">' + (matchMedia('(pointer: coarse)').matches ? 'Tap for music' : 'Click for music') + '</p><button type="button" id="startBtn">Start</button><button type="button" id="levelBtn"></button><p id="credit"></p>'; stage.append(titleEl);
 const startBtn = titleEl.querySelector('#startBtn'), levelBtn = titleEl.querySelector('#levelBtn');
 const titleSize = () => { if (title3) { const r = stage.getBoundingClientRect(); title3.resize(Math.max(1, r.width), Math.max(1, r.height), hud.top); } };
 function askStart() {
@@ -2158,8 +2159,10 @@ function askStart() {
   levelBtn.textContent = 'Level ' + opt.level; levelBtn.setAttribute('aria-label', 'Level ' + opt.level + ': choose another'); titleEl.querySelector('#credit').textContent = '© 1989 MANDELFORCE · ' + B.logo().version;
   titleEl.hidden = false; stage.classList.add('titled'); startBtn.focus({ preventScroll: true });
 }
-function titleOff() { waiting = false; titleEl.hidden = true; stage.classList.remove('titled'); worldPass.scene = scene; worldPass.camera = camera; if (titleEl.contains(document.activeElement)) document.activeElement.blur(); }
-function begin() { if (!waiting) return; titleOff(); wakeSound(); last = performance.now(); uiDirty = true; }
+/* its music plays as soon as the browser allows a sound: after GAME OVER at once, on a page just opened from the first tap anywhere (until then a line says so) */
+function titleSound() { const a = B.sounds() && B.audio(), v = a ? a.volume : 0; titleEl.querySelector('#tapHint').classList.toggle('on', !a && !!opt.sound && B.audioOn('musicOn')); if (!a) return; if (!tune3) tune3 = createTitleMusic(a.ctx, B.tune()); if (!tune3.on) tune3.start(a.out, v); else tune3.volume(v); }
+function titleOff() { if (tune3) tune3.stop(); B.holdSong(false); waiting = false; titleEl.hidden = true; stage.classList.remove('titled'); worldPass.scene = scene; worldPass.camera = camera; if (titleEl.contains(document.activeElement)) document.activeElement.blur(); }
+function begin() { if (!waiting) return; titleOff(); wakeSound(); B.playHeld(); last = performance.now(); uiDirty = true; }
 /* (a level chosen here starts at once: that was the tap) */
 const titleMove = () => (document.activeElement === startBtn ? levelBtn : startBtn).focus(), titlePress = () => (document.activeElement === levelBtn ? levelBtn : startBtn).click();
 startBtn.addEventListener('click', begin); levelBtn.addEventListener('click', () => menu.open('level', true));
@@ -2516,7 +2519,7 @@ function loop(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   fpsN++; fpsT += dt; if (fpsT > 0.5) { const c = renderer.domElement; fpsEl.textContent = (lagRec.on ? 'REC · ' : '') + Math.round(fpsN / fpsT) + ' FPS · ' + renderer.info.render.calls + ' DRAWS · ' + c.width + 'x' + c.height + ' ' + QUALITY[quality].name + ' · CPU ' + (cpuT / fpsN).toFixed(1) + ' MS'; fpsN = 0; fpsT = 0; cpuT = 0; }
   if (!B || !info || loadEl.style.display !== 'none') { lagRec.skip(); return; }
-  if (waiting) { const t0 = performance.now(); lagRec.skip(); padInput(); if (waiting) { keepChunks(2); title3.frame(dt); composer.render(); } cpuT += performance.now() - t0; return; }
+  if (waiting) { const t0 = performance.now(); lagRec.skip(); padInput(); if (waiting) { keepChunks(2); titleSound(); title3.frame(dt); composer.render(); } cpuT += performance.now() - t0; return; }
   const held = opt.paused; if (held) lagRec.skip(); else lagRec.begin(now);
   const t0 = performance.now(); padInput();
   if (!held) { const n = stepsFor(dt) * (opt.fast ? 4 : 1); for (let k = 0; k < n; k++) step(); lagRec.steps(n); }
@@ -2540,4 +2543,4 @@ else requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { get reborn() { return reborn; }, city, goliath, gorge3, snow3, tower, woods, fortress, lights: () => [hemi.intensity, sun.intensity, night3.flash], covers, landing, broadside, lev3, get tilt() { return tilt; }, tracks, convoy3, remains, night3, groundDamage, chargeU, chargeDim, halo, seenAt, targetY, heart, camera, tanks, defs, boats, trains, rvs, groundWork, land, canyon, chase, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smalls, talons, talonItems, get troop3() { return troop3; }, get shots3() { return shots3; }, ov, BLOOM, get ally3() { return ally3; }, get tracer3() { return tracer3; }, troopMen, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, setModels, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
+window.__fv3 = { get tune() { return tune3; }, get reborn() { return reborn; }, city, goliath, gorge3, snow3, tower, woods, fortress, lights: () => [hemi.intensity, sun.intensity, night3.flash], covers, landing, broadside, lev3, get tilt() { return tilt; }, tracks, convoy3, remains, night3, groundDamage, chargeU, chargeDim, halo, seenAt, targetY, heart, camera, tanks, defs, boats, trains, rvs, groundWork, land, canyon, chase, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smalls, talons, talonItems, get troop3() { return troop3; }, get shots3() { return shots3; }, ov, BLOOM, get ally3() { return ally3; }, get tracer3() { return tracer3; }, troopMen, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, setModels, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };

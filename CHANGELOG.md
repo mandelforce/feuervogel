@@ -1,6 +1,9 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, **the title screen's own music** (build 1.2.6.120; owner: "Write title music based on the level 1 theme but in a modern version"); the 2D game is unchanged.
+  - Level 1's melody and chords, read from the game, in a modern arrangement at 120 beats a minute (`demos/threejs/title-music.js`, synthesised as it plays): bells and pads with the first phrase at half speed, the whole theme on a soft lead as the beat comes in, then all of it an octave up in harmony over a rolling bass, a quiet break on the second phrase, and round again. 96 s, then a loop of 80 s.
+  - It follows the Music switch and fades out under START, where the level's own song takes over; the level's song no longer plays behind the title. A browser allows no sound before the first tap, so on a page just opened a line says TAP FOR MUSIC; after GAME OVER and from the menu it plays at once.
 - Feuervogel 3D, **a title screen** (build 1.2.6.119; owner: "Can you create a title screen for the 3D version"); the 2D game is unchanged.
   - The ship over the open sea at dusk, the camera going slowly round it, and the 2D title's logo as solid 3D letters with a glint now and then (`demos/threejs/title3d.js`; the letters come from the game). It stands still for who asked their device for less motion.
   - **START** flies the level that is ready behind it, and is the tap an iPhone needs for the sound, in place of TAP TO START. **LEVEL n** chooses another one. Arrows and Enter, or a pad, work too.
