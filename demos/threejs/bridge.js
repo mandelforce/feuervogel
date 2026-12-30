@@ -161,7 +161,8 @@ B.ui = () => {
     medals: run.stats ? run.stats.medals : 0, artifact: !!(run.stats && run.stats.artifact), medalT: run.medalT, medalWin: MEDAL_WIN, medalMul: run.medalMul, medalPop: app.medalPop || 0, roll: app.roll && app.roll.t < 30 ? app.roll : null,
     wpn: w ? { name: w.name, hud: w.hud, lvl: p.lvl, sup: p.sup || 0, supT: p.supT === undefined ? SUP_TIME : p.supT, supMax: SUP_MAX, supTime: SUP_TIME } : null,
     boss: big ? { ref: idOf(big), boss: big.type === 'boss', name: bossName(big), hp: sum(big, 'hp'), mx: sum(big, 'maxhp'), ar: sum(big, 'armor'), am: sum(big, 'armorMax') } : null,
-    /* (no words over the action, the owner's wish: the game's messages (the level's name, WARNING, STAGE CLEAR) are not handed out; of what is won only the number) */
+    /* (no words over the action, the owner's wish: the game's messages (the level's name, STAGE CLEAR) are not handed out; of what is won only the number. But WARNING before a boss is, by the owner's wish too: the steps it still has) */
+    warn: app.msg && app.msg.a === 'WARNING' ? app.msg.t : 0,
     chain: app.chainBan ? { id: idOf(app.chainBan), n: app.chainBan.n, rec: app.chainBan.rec } : null,
     labels: world.parts.filter(q => q.kind === 'label' && /\d/.test(q.text)).map(q => ({ x: q.x, y: q.y, s: String(q.text).replace(/[^\d]*?(\+?\d[\d,.]*).*/, '$1'), life: q.life })),
     resumeT: app.resumeT || 0, cont: app.cont, contsLeft: maxCont() - run.conts, contsUsed: run.camp ? Math.max(0, app.credits - run.camp.credits0) : 0,

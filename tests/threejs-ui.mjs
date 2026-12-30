@@ -43,15 +43,19 @@ async function pc() {
   check('points won are shown where they were won', m.labels >= 1, m);
   await shot('chain');
 
-  const w = await ev(() => { sf("app.chainBan = null; showMsg('WARNING', '', 150)"); go(1); go(20); return { band: ink(0.02, 0.38, 0.98, 0.55) }; });
-  await shot('warning');
-  check('no WARNING before the boss, nor any other message of the game', w.band === 0, w);
-  const b = await ev(() => { sf('app.msg = null; world.enemies.length = 0; spawnBoss()'); let n = 0; while (!__fv3.B.ui().boss && n < 900) { __fv3.step(5); n += 5; } for (let i = 0; i < 50; i++) { __fv3.step(1); __fv3.drawUI(); }
+  const b = await ev(() => { sf('app.msg = null; world.later.length = 0; world.enemies.length = 0; spawnBoss()'); let n = 0; while (!__fv3.B.ui().boss && n < 900) { __fv3.step(5); n += 5; } for (let i = 0; i < 50; i++) { __fv3.step(1); __fv3.drawUI(); }
     const full = ink(0.03, 0.045, 0.97, 0.09), under = ink(0.03, 0.095, 0.5, 0.12), px = () => { const c = __fv3.hud.cv, S = c.width / 224; return [...c.getContext('2d').getImageData(Math.round(200 * S), Math.round(28 * S), 1, 1).data]; }, at0 = px();
     sf("(() => { const e = world.enemies.find(e => e.type === 'boss'); for (const q of e.parts) q.hp *= 0.5; })()"); for (let i = 0; i < 90; i++) { __fv3.step(1); __fv3.drawUI(); } return { boss: __fv3.B.ui().boss, full, under, at0, at1: px() }; });
   await shot('boss');
   check('the boss has its bar, and no name under it', b.boss && b.full > 0.2 && b.under === 0, b);
   check('it drains with the damage', b.at0[0] > 150 && b.at1[0] < 100, b);
+
+  const w = await ev(() => { const band = () => ink(0.02, 0.38, 0.98, 0.55); sf("app.chainBan = null; showMsg('LEVEL 1', 'THE CAMPAIGN', 150)"); go(1); go(20); const words = band(); sf("app.msg = null; bossWarn()"); go(1); go(12); let on = 0, most = 0; for (let i = 0; i < 16; i++) { go(1); const k = band(); most = Math.max(most, k); on += k > 0.02; } while (__fv3.info.gf % 16 !== 4) go(1); return { words, on, most, left: __fv3.B.ui().warn }; });
+  await shot('warning');
+  const w2 = await ev(() => { let n = 0; while (__fv3.B.ui().warn && n++ < 300) go(1); go(1); return { n, band: ink(0.02, 0.38, 0.98, 0.55) }; });
+  await ev(() => sf('world.later.length = 0'));
+  check('WARNING comes before a boss, and goes again', w.on === 16 && w.most > 0.02 && w.left > 150 && w2.n > 150 && w2.band === 0, { w, w2 });
+  check('no other message of the game over the action', w.words === 0, w);
 
   /* the pause menu, by keyboard */
   await page.keyboard.press('Escape');

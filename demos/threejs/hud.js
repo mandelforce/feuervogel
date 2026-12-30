@@ -79,7 +79,7 @@ export function createHud(stage, touch) {
   const rows = { lives: { n: null, fx: [] }, bombs: { n: null, fx: [] } };
   const wpn = { key: '', t: 99 };
   const chain = { id: 0, t: 0 };
-  function reset() { bar.e = null; rows.lives.n = rows.bombs.n = null; rows.lives.fx.length = rows.bombs.fx.length = 0; wpn.key = ''; wpn.t = 99; }
+  function reset() { warnT = 0; bar.e = null; rows.lives.n = rows.bombs.n = null; rows.lives.fx.length = rows.bombs.fx.length = 0; wpn.key = ''; wpn.t = 99; }
 
   /* a row of icons (the spare ships, the Novas): one gained drops in, one lost flares and fades */
   function iconRow(row, name, n, at, k, steps) {
@@ -160,6 +160,19 @@ export function createHud(stage, touch) {
       text(w.name, 4, y, hot ? '#ffffff' : w.hud[0], 1, 'left', hot ? w.hud[0] : w.hud[1]); levelBlocks(4, y + 8, w, u.gf);
     }
     if (u.boss) bossBar(u.boss, safeT + (touch ? 29 : 24), u.gf, steps); else bar.e = null;
+  }
+
+  /* WARNING, before a boss: the game's red band (its renderMain), SOS in Morse code running along both edges, the word blinking. It opens and closes softly */
+  const SOS = [], UNIT = 3; let sosW = 0; for (const c of '... --- ...') { if (c === ' ') { sosW += 2; continue; } const n = c === '.' ? 1 : 3; SOS.push([sosW * UNIT, n * UNIT]); sosW += n + 1; } sosW = (sosW + 6) * UNIT;
+  let warnT = 0;
+  function warning(u, TY, steps) {
+    if (!u.warn) { warnT = 0; return; } warnT += steps;
+    const k = Math.min(ease(warnT / 10), ease(u.warn / 12)), h = 40 * k, mid = 126 + TY, y = mid - h / 2;
+    alpha(k, () => {
+      rect(0, y, SW, h, 'rgba(168,42,38,.55)');
+      for (const [row, dir] of [[y - 3, 1], [y + h, -1]]) { const off = ((u.gf * dir) % sosW + sosW) % sosW; for (let x = off - sosW; x < SW; x += sosW) for (const [at, w] of SOS) rect(x + at, row, w, 3, '#d84a34'); }
+      if (u.gf % 16 < 12) textO('WARNING', SW / 2, mid - 9, '#ffffff', 3, 'center', '#ffd0c8');
+    });
   }
 
   function line(y) { const l = g.createLinearGradient(px(12), 0, px(SW - 12), 0); l.addColorStop(0, 'rgba(242,236,216,.15)'); l.addColorStop(0.5, '#f2ecd8'); l.addColorStop(1, 'rgba(242,236,216,.15)'); rect(12, y, SW - 24, 1, l); }
@@ -243,6 +256,7 @@ export function createHud(stage, touch) {
     else if (u.state === 'play') {
       const c = u.chain; if (c) { if (c.id !== chain.id) { chain.id = c.id; chain.t = 0; } else chain.t += steps;
         if (chain.t < 150) alpha(Math.min(ease(chain.t / 10), (150 - chain.t) / 20), () => textO('x' + c.n, SW / 2, safeT + (u.boss ? 56 : 42), u.gf % 16 < 8 ? '#fff0a0' : '#ffffff', 2, 'center', '#f8a83a')); }
+      warning(u, TY, steps);
       if (u.resumeT > 0) ready(u);
     }
     if (o.dive && u.state === 'play' && !u.cont) dive(o.dive);
