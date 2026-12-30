@@ -172,13 +172,19 @@ await Promise.all([pc(), phone(), lag(), sound()].map(q => q.catch(e => { fail++
   const o = await page.evaluate(() => ({ land: window.__fv3.opt.land, land3: document.querySelector('iframe').contentWindow.FV3B.land3 }));
   check('feuervogel3D/ plays the redesigned levels', o.land === 'valley' && o.land3 === true, o);
   /* the end of the game: level 6's score card, the summary, THE END, and only then, when the player goes on, a new game */
-  const e = await page.evaluate(() => { const f = __fv3, sf = s => document.querySelector('iframe').contentWindow.__sf(s), seen = [], see = () => { const u = f.B.ui(), k = u.results ? 'results' : u.congrats ? 'summary' : u.state; if (seen[seen.length - 1] !== k) seen.push(k); return u; };
-    f.opt.paused = true; f.step(60); sf("run.score = 5000; world.enemies.length = 0; app.msg = null; openResults()"); for (let i = 0; i < 1500 && see().state !== 'over'; i++) { if (i % 60 === 59) f.B.confirm(); f.step(1); } f.step(300); f.drawUI(); const u = see(); return { seen, won: u.won, score: u.score }; });
-  check('after level 6: its score card, the summary, then THE END, which waits', e.seen.join() === 'results,summary,play,over' && e.won === true && e.score > 0, e);
+  const fin = () => page.evaluate(() => { const f = __fv3, sf = s => document.querySelector('iframe').contentWindow.__sf(s), seen = [], see = () => { const u = f.B.ui(), k = u.results ? 'results' : u.congrats ? 'summary' : u.state; if (seen[seen.length - 1] !== k) seen.push(k); return u; };
+    f.opt.paused = true; f.step(60); sf("run.score = 5000; run.lives = 1; player.wpn = 'L'; player.lvl = 3; world.enemies.length = 0; app.msg = null; openResults()"); let next = ''; for (let i = 0; i < 1500 && see().state !== 'over' && f.info.level === 6; i++) { next = f.B.ui().next; if (i % 60 === 59) f.B.confirm(); f.step(1); } const begin = f.B.ui().begin; f.step(300); f.draw(); f.drawUI(); const u = see();
+    return { seen, next, begin, won: u.won, score: u.score, lives: u.lives, stage: u.stage, wpn: sf('player.wpn + player.lvl'), level: f.info.level, loops: f.info.loops, loop: f.opt.loop }; });
+  const e1 = await fin();
+  check('after level 6 of the first loop: its score card, the summary, then level 1 of the second loop, with score, lives and weapon', e1.seen.join() === 'results,summary,play' && e1.next === '1+' && e1.begin > 0 && e1.level === 1 && e1.loops === 1 && e1.loop === 1 && e1.stage === '1+' && e1.score > 5000 && e1.lives >= 1 && e1.wpn === 'L3', e1);
+  await page.evaluate(() => { __fv3.menu.open('level'); document.querySelector('#menu [data-id=l6]').click(); });
+  await page.waitForFunction(() => window.__fv3.info.level === 6 && window.__fv3.info.state === 'play' && document.getElementById('loading').style.display === 'none', null, { timeout: 60000 });
+  const e = await fin();
+  check('after level 6 of the second: its score card, the summary, then THE END, which waits', e.next === 'END' && e.seen.join() === 'results,summary,play,over' && e.won === true && e.score > 0, e);
   await page.evaluate(() => { for (let i = 0; i < 90 && __fv3.info.state === 'over'; i++) { __fv3.B.confirm(); __fv3.step(1); } });
   await page.waitForFunction(() => window.__fv3.info.level === 1 && window.__fv3.info.state === 'play' && document.getElementById('loading').style.display === 'none', null, { timeout: 60000 }).catch(() => {});
-  const e2 = await page.evaluate(() => ({ level: __fv3.info.level, score: __fv3.info.score, won: __fv3.B.ui().won }));
-  check('and a new game starts at level 1', e2.level === 1 && e2.score === 0 && !e2.won, e2);
+  const e2 = await page.evaluate(() => ({ level: __fv3.info.level, score: __fv3.info.score, won: __fv3.B.ui().won, loops: __fv3.info.loops }));
+  check('and a new game starts at level 1 of the first loop', e2.level === 1 && e2.loops === 0 && e2.score === 0 && !e2.won, e2);
   await page.keyboard.press('Escape'); await page.click('#menu [data-id=flat]'); await page.waitForFunction(() => typeof window.__sf === 'function', null, { timeout: 30000 }).catch(() => {});
   check('its menu quits to the 2D game', page.url() === BASE, page.url()); await page.close();
 }

@@ -219,7 +219,10 @@ export function createHud(stage, touch) {
       if (c.t < 34 + i * 12) return; const x = i % 2 ? SW / 2 + 6 : 16, y = Y(102 + (i >> 1) * 30);
       text(r[0], x, y, '#e8dcff', 1, 'left', '#bba4ff'); textO(r[1], x, y + 9, '#ffffff', 2, 'left', '#c4c9ce');
     });
-    if (c.t > 150) blink(u.gf, go, Y(292));
+    if (c.t > 150) {
+      if (u.next) { const last = u.next === 'END'; text(last ? 'LAST STAGE CLEARED' : 'NEXT: STAGE ' + u.next, SW / 2, Y(246), '#ffd0e8', 1, 'center', '#ff8ac0'); if (!last) text('THE ENEMY GROWS STRONGER', SW / 2, Y(258), '#ffd0e8', 1, 'center', '#ff8ac0'); }
+      blink(u.gf, go, Y(292));
+    }
   }
 
   function ready(u) {
