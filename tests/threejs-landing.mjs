@@ -8,15 +8,20 @@ const BASE = (process.env.STARFALL_URL || 'http://localhost:8000/').replace(/\/?
 let pass = 0, fail = 0;
 const check = (name, ok, info) => { if (ok) { pass++; if (VERBOSE) console.log('ok   ' + name + '  ' + JSON.stringify(info)); } else { fail++; console.log('FAIL ' + name + '  ' + JSON.stringify(info)); } };
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), errors = [];
+/* in the page: how many pairs of craft lie in each other now, as turned boxes of their drawn size (SIZE: half the width, bow with its ramp down, stern), and of craft and the beach's wrecks */
+const SIZE = { small: [7.4, 24, 17.4], big: [22.9, 47.2, 40.2] };
+const overlaps = `window.overlaps = l => { const S = ${JSON.stringify(SIZE)}, box = (x, y, h, [w, f, r]) => { const c = Math.cos(h), s = Math.sin(h); return [[-w, -f], [w, -f], [w, r], [-w, r]].map(([a, b]) => [x + a * c + b * s, y - a * s + b * c]); };
+  const hit = (A, B) => { for (const P of [A, B]) for (let i = 0; i < 2; i++) { const nx = P[i + 1][1] - P[i][1], ny = P[i][0] - P[i + 1][0], a = A.map(p => p[0] * nx + p[1] * ny), b = B.map(p => p[0] * nx + p[1] * ny); if (Math.max(...a) <= Math.min(...b) || Math.max(...b) <= Math.min(...a)) return false; } return true; };
+  const PL = __fv3.B.plan(), L = l.boats.filter(b => b.k !== 'sunk' || b.t < 150).map(b => box(b.x, b.wy, b.h, b.big ? S.big : S.small)), W = PL.plan.land3.wrecks.map(q => box(q.x, PL.planY0 - q.y, q.a, [5, 17.8, 12.9])); let n = 0; L.forEach((a, i) => { for (const b of [...L.slice(i + 1), ...W]) if (hit(a, b)) n++; }); return n; }; 0`;
 async function fly(mode, frames) {
   const page = await browser.newPage({ viewport: { width: 200, height: 360 } }); page.on('pageerror', e => errors.push(e.stack.slice(0, 300)));
   await page.goto(BASE + 'demos/threejs/?level=1&land=valley&at=2344&god=1&sound=0&quality=low&clouds=0');
   await page.waitForFunction(() => { const f = window.__fv3; return f && f.info && f.info.state === 'play' && document.getElementById('loading').style.display === 'none'; }, null, { timeout: 90000 });
-  const r = await page.evaluate(([mode, frames]) => {
-    const f = window.__fv3, B = f.B, sf = document.querySelector('iframe').contentWindow.__sf, o = { st: [], fired: 0, short: 0, boats: 0, tanksMax: 0, marks: 0, wing: 0, wingBefore: 0, hitIn: 0, hitOut: 0, minScroll: 9 }; f.opt.paused = true;
+  await page.evaluate(overlaps); const r = await page.evaluate(([mode, frames]) => {
+    const f = window.__fv3, B = f.B, sf = document.querySelector('iframe').contentWindow.__sf, o = { st: [], fired: 0, short: 0, boats: 0, tanksMax: 0, marks: 0, wing: 0, wingBefore: 0, hitIn: 0, hitOut: 0, minScroll: 9, over: 0, pairs: 0, back: 0, bigs: 0 }; f.opt.paused = true;
     let was = [null, null], lockT = [0, 0], lost0 = 0;
     for (let n = 0; n < frames; n++) {
-      const l = B.landing(); if (l) {
+      const l = B.landing(); if (l) { o.over += overlaps(l); o.pairs += l.boats.length * (l.boats.length - 1) / 2; if (l.boats.some(b => b.k === 'back')) o.back++; if (l.boats.some(b => b.big)) o.bigs++;
         if (o.st.at(-1) !== l.st) o.st.push(l.st); o.boats = Math.max(o.boats, l.boats.length); o.tanksMax = Math.max(o.tanksMax, l.tanks.length); if (l.mark && l.mark.t === 1) o.marks++;
         l.guns.forEach((g, i) => { if (g.k === 'lock') lockT[i]++; if (g.k === 'fire' && was[i] !== 'fire') { o.fired++; if (lockT[i] < 50) o.short++; } if (g.k !== 'lock' && g.k !== 'fire') lockT[i] = 0; was[i] = g.k; if (g.out && !o['out' + i]) o['out' + i] = g.out; });
         const g = l.guns.find(q => !q.out); if (g && g.gun >= 0 && (mode === 'gun' || mode === 'chalk')) sf('player.x += Math.max(-3, Math.min(3, ' + (mode === 'gun' ? g.x : g.cx) + ' - player.x)); 0');
@@ -47,22 +52,23 @@ async function crossing() {
   const page = await browser.newPage({ viewport: { width: 200, height: 400 } }); page.on('pageerror', e => errors.push(e.stack.slice(0, 300)));
   await page.goto(BASE + 'demos/threejs/?level=1&land=valley&at=2080&god=1&sound=0&quality=low&clouds=0&shadows=0');
   await page.waitForFunction(() => { const f = window.__fv3; return f && f.info && f.info.state === 'play' && document.getElementById('loading').style.display === 'none'; }, null, { timeout: 90000 });
-  const r = await page.evaluate(() => {
-    const f = window.__fv3, B = f.B, sf = document.querySelector('iframe').contentWindow.__sf, H = f.info.H, o = { land: 0, sailed: 0, both: 0, touch: 0, near: 0, ranks: true, decks: true, bigs: 0, drove: 0 }; f.opt.paused = true; sf('world.carrier = null; world.scrollTarget = world.scrollV = 0.4; 0');
+  await page.evaluate(overlaps); const r = await page.evaluate(SIZE => {
+    const f = window.__fv3, B = f.B, sf = document.querySelector('iframe').contentWindow.__sf, H = f.info.H, o = { land: 0, sailed: 0, both: 0, touch: 0, near: 0, ranks: true, decks: true, bigs: 0, drove: 0, over: 0, fits: true }; f.opt.paused = true; sf('world.carrier = null; world.scrollTarget = world.scrollV = 0.4; 0');
     const wet = y => [60, 140, 224, 300, 390].every(x => B.water(x, y - f.info.scroll)); let out = false; const was = new Map();
     for (let n = 0; n < 2700; n++) {
-      f.step(1); const l = B.landing(), sc = f.info.scroll; if (!l) continue;
+      f.step(1); const l = B.landing(), sc = f.info.scroll; if (!l) continue; o.over += overlaps(l);
       const on = l.boats.filter(b => b.k === 'go' && b.wy + sc < H - 10); if (l.guns[0].wy + sc < -40 && on.length) { o.sailed++; o.both = Math.max(o.both, on.length); if (l.st === 'sea' && n % 10 === 0 && ![40, 120, 200, 280, 360, H - 8].every(wet)) o.land++; }
       if (n % 5 === 0) { const E = sf("world.enemies.filter(e => !e.dead && (e.type === 'pt' || e.type === 'destroyer')).map(e => [e.wx, e.wy, e.hd === undefined ? Math.PI / 2 : e.hd, e.type === 'pt' ? 14 : 36])"); for (const b of on) { o.near++; if (E.some(([x, wy, h, L]) => [-1, -0.5, 0, 0.5, 1].some(q => Math.abs(x + Math.cos(h) * L * q - b.x) < (b.big ? 22 : 6) && Math.abs(wy + Math.sin(h) * L * q - b.wy) < (b.big ? 34 : 15)))) o.touch++; } }
       if (l.st === 'run' && !out && l.guns[0].gun >= 0 && l.guns[0].wy + sc > 40) { out = true; sf("for (const e of world.enemies) if (e.war && e.maxhp === 46) e.hp = 0; 0"); }
-      if (n % 6 === 0) { f.draw(); for (const b of l.boats) { const m = f.landing.boats.get(b.id); if (!m) continue; if (b.big) { o.bigs = Math.max(o.bigs, b.full); if (m.userData.tanks.filter(q => q.visible).length !== b.load) o.decks = false; if (b.load < b.full) o.drove = Math.max(o.drove, b.full - b.load); } else { const v = m.geometry.attributes.position.count; if (was.get(b.id) && was.get(b.id)[0] !== b.load && v >= was.get(b.id)[1]) o.ranks = false; was.set(b.id, [b.load, v]); } } }
+      if (n % 6 === 0) { f.draw(); for (const b of l.boats) { const m = f.landing.boats.get(b.id); if (!m) continue; { const g = m.geometry, k = m.scale.x, S = b.big ? SIZE.big : SIZE.small; if (!g.boundingBox) g.computeBoundingBox(); const q = g.boundingBox; if (Math.max(-q.min.x, q.max.x) * k > S[0] || -q.min.z * k > S[1] || q.max.z * k > S[2]) o.fits = [b.big, q.min.toArray(), q.max.toArray()]; } if (b.big) { o.bigs = Math.max(o.bigs, b.full); if (m.userData.tanks.filter(q => q.visible).length !== b.load) o.decks = false; if (b.load < b.full) o.drove = Math.max(o.drove, b.full - b.load); } else { const v = m.geometry.attributes.position.count; if (was.get(b.id) && was.get(b.id)[0] !== b.load && v >= was.get(b.id)[1]) o.ranks = false; was.set(b.id, [b.load, v]); } } }
     }
-    o.tanks = B.landing().tanks.length + B.landing().saved; o.emptied = [...was.values()].filter(q => q[0] === 0).length; return o; });
+    o.tanks = B.landing().tanks.length + B.landing().saved; o.emptied = [...was.values()].filter(q => q[0] === 0).length; return o; }, SIZE);
   await page.close(); return r;
 }
 const [a, b, c, d, x] = await Promise.all([fly('gun', 2400), fly('chalk', 1700), fly('idle', 3600), lane(), crossing()]);
 check('before the coast is seen six boats sail along with the ship over open sea, the island gone', x.both === 6 && x.sailed > 250 && x.land === 0, x);
 check('they keep clear of the enemy\'s hulls', x.near > 300 && x.touch / x.near < 0.02, x);
+check('no craft ever lies in another, nor in a wreck on the beach: at sea, landing, backing out, beside the big ones, with or without the guns', [a, b, c, x].every(q => q.over === 0) && x.fits === true && a.pairs > 3000 && c.back > 100 && a.bigs > 100, [a, b, c, x]);
 check('a boat shows what it carries: rank by rank the men go ashore, and the tanks on a big craft\'s deck are those that drive off', x.ranks && x.emptied >= 3 && x.decks && x.bigs >= 3 && x.drove >= 3 && x.tanks >= 5, x);
 check('boats come in waves and land; the guns sink some', a.landed >= 5 && c.lost >= 6 && c.landed >= 3 && a.boats >= 6, [a, c]);
 check('no shell without its lane marked for 50 frames first', c.fired >= 10 && c.short === 0 && a.short === 0, [a, c]);

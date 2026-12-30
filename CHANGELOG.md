@@ -1,6 +1,11 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, **level 1's landing beach and its craft made anew** (build 1.2.6.124; owner: yes to "the plain grey landing craft and the simple dragon's teeth"; `demos/threejs/beach3d.js`).
+  - **No two landing craft ever overlap** (owner: "The craft boats can never overlap"; `LANE` in `bridge.js`). Each has a lane of its own from the sea to the beach, the big ones the two in the middle; an empty small craft backs out to sea, and its lane is free for the next. No boat takes a step that would bring it into another. The burnt wrecks lie at the beach's sides, clear of the lanes. `tests/threejs-landing.mjs` checks every pair in every frame.
+  - The small landing craft has a curved hull of painted, rust-streaked plates with weed at the waterline, a planked well with benches, rope fenders, a coxswain, an engine cover, a gun and a planked ramp. The big one has ribbed sides, a deckhouse with an open bridge, funnel, mast, gun tubs, rafts and ropes. The men still leave rank by rank, the tanks still drive off.
+  - The wrecks on the beach are burnt out, holed and half full of sand. The dragon's teeth are cast pyramids, chipped, a few broken off to the iron; the hedgehogs are angle iron; some stakes carry a mine; the trench has a parapet of laid sandbags, with crates behind it.
+  - The gun bunkers' paint no longer chips in a grid of dots.
 - Feuervogel 3D, **level 1's islands on the same land as its mainland** (build 1.2.6.123; owner: "Start with fixing level 1 islands"); looks only, the game's own map is unchanged. Until now they were the 2D game's painted ground (`isles` and `shores` in `coast.js`).
   - The mainland's fields, roads, hedges, trees and houses, gentle hills, low chalk cliffs with boulders where the shore is rock, a real wood, cattle at pasture, plank jetties with a fishing boat.
   - The airfield is cast in concrete slabs with weeds in the joints, oil and repairs; worn paint on the runway, a windsock, sandbag pens. Its hangars and control tower are models, and fall when they are shot down.

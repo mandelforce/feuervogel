@@ -60,7 +60,7 @@ export function shapeCoast(S, P, K) {
   for (const [a, b, d] of [[6, mx0 - 16, 25], [mx0 + 16, W - 6, 25]]) { let run = []; for (let x = a; x <= b; x += 4) run.push([x, sY[Math.round(x)] + d + 3 * Math.sin(x / 19)]); D.wire.push(run); }
   for (const [a, b] of [[14, mx0 - 20], [mx0 + 20, W - 14]]) { const run = []; for (let x = a; x <= b; x += 11) run.push([x, sY[Math.round(x)] + 38 + (((x - a) / 11 | 0) % 2 ? 5 : 0)]); D.trench.push(run); }
   for (const s of [-1, 1]) for (let i = 0; i < 7; i++) for (let r = 0; r < 2; r++) D.teeth.push({ x: mx0 + s * (13 + i * 5.2 + r * 2.6), y: base + BEACH + 12 + r * 6 });
-  for (let i = 0; i < 3; i++) { const x = [0.12, 0.44, 0.86][i] * W + 14 * (rnd(i, 7) - 0.5); D.wrecks.push({ x, y: sY[clamp(Math.round(x), 0, W - 1)] + 2 + 8 * rnd(i, 8), a: (rnd(i, 9) - 0.5) * 0.9 }); }
+  for (let i = 0; i < 3; i++) { const x = [0.07, 0.945, 0.86][i] * W + 12 * (rnd(i, 7) - 0.5); /* (at the sides: the middle is where the boats land) */ D.wrecks.push({ x, y: sY[clamp(Math.round(x), 0, W - 1)] + 2 + 8 * rnd(i, 8), a: (rnd(i, 9) - 0.5) * 0.9 }); }
   const man = (x, d, t, z) => D.tanks.push({ x: clamp(x, 12, W - 12), y: sY[clamp(Math.round(x), 0, W - 1)] + d, t, shore: true, z });
   man(mx0 - 70, 43, 'bunker'); man(mx0 + 70, 43, 'bunker'); man(mx0 - 196, 46, 'bunker'); man(mx0 + 190, 46, 'bunker'); man(mx0 - 30, BEACH + 34, 'bunker'); man(mx0 + 32, BEACH + 46, 'bunker'); man(mx0 - 86, BEACH + 62, 'flak'); man(mx0 + 90, BEACH + 66, 'flak'); man(mx0 - 172, BEACH + 40, 'flak'); man(mx0 + 176, BEACH + 38, 'flak');
   man(mx0 - 58, BEACH + 128, 'tank'); man(mx0 + 58, BEACH + 140, 'tank'); man(mx0 - 30, BEACH + 190, 'tank'); man(mx0 + 34, BEACH + 204, 'tank');

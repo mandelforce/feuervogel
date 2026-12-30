@@ -5,7 +5,7 @@ import { Soft } from './coast3d.js';
 import { h2 } from './landform.js';
 
 const TAU = Math.PI * 2, lin = h => new THREE.Color(h).toArray(), mul = (k, f) => k.map(v => v * f);
-export const KIND = { plain: 0, concrete: 1, chalk: 2, steel: 3, turf: 4, bag: 5, net: 6 };
+export const KIND = { plain: 0, concrete: 1, chalk: 2, steel: 3, turf: 4, bag: 5, net: 6, hull: 7, burnt: 8, cast: 9, timber: 10, iron: 11 };
 
 /* one of these for each thing that flashes by itself when it is hit */
 export function surfaceMat() {
@@ -36,11 +36,22 @@ vec3 surface(vec3 c){
     float y = p.y * .62 + (a - .5) * 1.3 + p.x * .03, f = fract(y); c *= .80 + .26 * r2(vec2(floor(y), 3.)); c *= .88 + .24 * a; c = mix(c, vec3(.13, .12, .105), (1. - smoothstep(.07, .14, abs(f - .5))) * step(.46, vn(vec2(q.x * 1.5, floor(y) * 7.))) * .8); c *= 1. - .3 * (1. - smoothstep(.03, .12, f));
     c = mix(c, vec3(.36, .275, .15), smoothstep(.54, .72, vn(vec2(q.x * .7 + 8., p.y * .10))) * .5); c *= .94 + .12 * g; c *= 1. - .55 * (1. - smoothstep(.008, .025, abs(vn(vec2(q.x * .55, p.y * .2)) - .5))); c *= .66 + .34 * smoothstep(-7., 0., p.y);
   } else if (k == 3) {
-    float w = vn(vec2(p.x * .3 + 2., p.z * .19)) + (vn(p.xz * .8) - .5) * .25; c = mix(c, vec3(.225, .20, .115), smoothstep(.52, .55, w) * .85); c = mix(c, vec3(.10, .12, .065), (1. - smoothstep(.34, .37, w)) * .85); c *= .82 + .36 * vn(p.xz * vec2(3., .7) + p.y); c = mix(c, vec3(.40, .385, .34), smoothstep(.80, .84, vn(p.zx * vec2(2.2, 5.) + p.y * 3.)) * .5); c = mix(c, vec3(.24, .11, .045), smoothstep(.70, .8, vn(p.xz * .9 + 20.)) * .4); c *= 1. - .6 * smoothstep(27., 33., p.z);
+    float w = vn(vec2(p.x * .3 + 2., p.z * .19)) + (vn(p.xz * .8) - .5) * .25; c = mix(c, vec3(.225, .20, .115), smoothstep(.52, .55, w) * .85); c = mix(c, vec3(.10, .12, .065), (1. - smoothstep(.34, .37, w)) * .85); c *= .82 + .36 * vn(p.xz * vec2(3., .7) + p.y); c = mix(c, vec3(.40, .385, .34), smoothstep(.70, .76, vn(p.zx * vec2(.9, 2.1) + p.y * 2. + 3. * vn(p.xz * .7 + 60.)) * .8 + .28 * vn(p.xz * .23 + 80.)) * .4); c = mix(c, vec3(.24, .11, .045), smoothstep(.70, .8, vn(p.xz * .9 + 20.)) * .4); c *= 1. - .6 * smoothstep(27., 33., p.z);
   } else if (k == 4) {
     vec2 u = p.xz; float w = vn(u * .8) * .6 + vn(u * 2.3) * .4; c *= .72 + .5 * step(.47, w) * .55 + .3 * vn(u * 5.); c = mix(c, vec3(.29, .225, .10), smoothstep(.60, .66, vn(u * .33 + 6.)) * .6); c *= mix(.55, 1., smoothstep(.35, .8, n.y));
   } else if (k == 5) { c *= .80 + .36 * vn(p.xz * .7 + p.y); c *= .90 + .2 * step(.5, fract((p.x + p.y) * 2.6)); c *= .92 + .16 * step(.5, fract((p.x - p.z) * 2.6)); c = mix(c, vec3(.18, .13, .075), smoothstep(.55, .75, vn(p.xz * .9 + 4.)) * .5); }
-  else { vec2 u = p.xz; float w = vn(u * .85); if (vn(u * 1.9 + 3.) < .33) discard; c = w > .58 ? vec3(.155, .18, .065) : w > .4 ? vec3(.24, .205, .105) : vec3(.10, .115, .045); c *= .7 + .6 * vn(u * 3.7); }
+  else if (k == 7 || k == 8) { /* a vessel's side: painted plates with seams and rivets; rust runs down from them, scrapes, salt; weed under the waterline. 8: burnt out, holed */
+    vec2 u = q / vec2(top ? 3.4 : 3.9, top ? 3.9 : 2.3), f = min(fract(u), 1. - fract(u)) * vec2(3.6, 2.6); c *= .84 + .22 * r2(floor(u) + 3.); c *= .80 + .36 * a; c *= .93 + .14 * g; float j = min(f.x, f.y); c *= 1. - .42 * (1. - smoothstep(.04, .11, j)); c *= 1. + .22 * step(.6, fract(q.x * 1.6 + q.y * 1.6)) * step(.12, j) * (1. - step(.26, j));
+    float run = top ? vn(q * .7 + 20.) : vn(vec2(q.x * 1.5, p.y * .22)); c = mix(c, vec3(.28, .125, .05) * (.7 + .6 * b), smoothstep(.62, .78, run) * (k == 8 ? .9 : top ? .26 : .62)); c = mix(c, vec3(.50, .50, .46), smoothstep(.72, .80, vn(q.yx * vec2(2.3, .7) + 3. * a) * .8 + .25 * vn(q * .21 + 80.)) * .4);
+    if (!top) { c = mix(c, vec3(.075, .10, .045) * (.7 + .6 * g), 1. - smoothstep(.2, .9, p.y + (a - .5) * .9)); c = mix(c, vec3(.55, .56, .52), (1. - smoothstep(.06, .2, abs(p.y - 1.15 + (a - .5) * .9))) * .35); }
+    if (k == 8) { float w = vn(q * .42 + 50.) * .7 + b * .3; if (vn(q * .75 + 70.) > .79) discard; c = mix(c, vec3(.035, .03, .027), smoothstep(.46, .60, w) * .85); }
+  } else if (k == 9) { /* cast concrete out in the weather */
+    c *= .74 + .40 * a; c *= .90 + .20 * g; if (!top) { c *= 1. - .25 * (1. - smoothstep(.05, .13, fract(p.y / .7))); c *= 1. - .40 * smoothstep(.56, .72, vn(vec2((q.x + q.y * .2) * 1.7, p.y * .25))); } c = mix(c, vec3(.33, .31, .13), smoothstep(.66, .74, vn(q * 1.3 + 14.)) * .55); vec2 h = scar(p.xz + p.y, 1.9, .3, 2.); c = mix(c, vec3(.50, .47, .40), h.y * .6); c *= 1. - .5 * h.x; c *= 1. - .5 * (1. - smoothstep(.008, .02, abs(vn(q * .7 + 40.) - .5)));
+  } else if (k == 10) { /* planks and poles: grain, joints, wet and grey */
+    vec2 u = vec2(q.x / .82, q.y); float i = floor(u.x), f = fract(u.x); c *= .74 + .42 * r2(vec2(i, 5.)); c *= .80 + .36 * vn(vec2(q.x * 7., q.y * .8)); c *= 1. - .5 * (1. - smoothstep(.04, .12, min(f, 1. - f))); c = mix(c, vec3(.33, .27, .175) * (.7 + .6 * g), smoothstep(.52, .70, a) * .4); c *= mix(.62, 1., smoothstep(.2, 1.5, p.y));
+  } else if (k == 11) { /* iron left to rust; weed where the tide reaches */
+    c *= .62 + .7 * a; c = mix(c, vec3(.30, .125, .04), smoothstep(.45, .62, b) * .6); c = mix(c, vec3(.07, .06, .055), smoothstep(.58, .70, vn(q * 2.4 + 8.)) * .6); c = mix(c, vec3(.08, .105, .04), 1. - smoothstep(.5, 1.5, p.y + (b - .5)));
+  } else { vec2 u = p.xz; float w = vn(u * .85); if (vn(u * 1.9 + 3.) < .33) discard; c = w > .58 ? vec3(.155, .18, .065) : w > .4 ? vec3(.24, .205, .105) : vec3(.10, .115, .045); c *= .7 + .6 * vn(u * 3.7); }
   return c; }
 ` + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = surface(diffuseColor.rgb);');
   };
@@ -48,7 +59,7 @@ vec3 surface(vec3 c){
 }
 
 /* Soft's lumps and rods, and bodies lofted from ring to ring; k: which kind what follows is */
-class Built {
+export class Built {
   constructor() { this.T = new Soft(); this.kinds = []; this.k = 0; }
   as(k) { this.close(); this.k = k; return this; }
   close() { const n = this.T.p.length / 3; while (this.kinds.length < n) this.kinds.push(this.k); }

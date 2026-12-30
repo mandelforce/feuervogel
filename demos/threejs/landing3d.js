@@ -1,8 +1,9 @@
 /* Feuervogel 3D: The Landing drawn (its rules: LAND in bridge.js, its ground: coast.js). The landing craft with the men in them, the two heavy guns in the chalk, the lane a shell is about to take (it lies at the flying
    height and shows exactly what kills), the shell, the columns of water, the cliff coming down for good, the ring under the Shadow Wing. */
 import * as THREE from 'three';
-import { Soft, slabBox, craft } from './coast3d.js';
-import { casemateGeo, gunGeo, chalkGeo, splitGeo, surfaceMat } from './casemate3d.js';
+import { slabBox } from './coast3d.js';
+import { craftParts, bigGeo } from './beach3d.js';
+import { KIND, casemateGeo, gunGeo, chalkGeo, splitGeo, surfaceMat } from './casemate3d.js';
 import { h2 } from './landform.js';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a), ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, lin = h => new THREE.Color(h).toArray(), mul = (k, f) => k.map(v => v * f);
@@ -16,27 +17,16 @@ export function createLanding(c) {
      A big craft: its deck lies open from bow to bridge, and the tanks on it are the very ones that will drive off (deckOf) */
   const SMALL = 1.35, rankZ = i => -8.6 + i * 2.75;
   function small(open, ranks) {
-    const T = new Soft(), HELM = lin(0xb9a878), RIM = lin(0xe6d9ae), COAT = lin(0x8f7a4c), PACK = lin(0x5d5a34), GUN = lin(0x1c1a18), WHITE = lin(0xe9e6da); craft(T, 0, 0, 0, 0, false, open); slabBox(T, -3.5, 0.9, -10.6, 3.5, 1, 5.9, lin(0x25241f), lin(0x2b2a24));
-    for (let i = 6 - ranks; i < 6; i++) for (const s of [-1, 1]) { const x = s * 1.75 + 0.3 * (h2(i, s + 2) - 0.5), z = rankZ(i) + 0.4 * (h2(i, s + 5) - 0.5); T.lump(x, 1.8, z, 1.25, 1.7, mul(COAT, 0.7), COAT, i + s, x, 0, z, 0); slabBox(T, x - 0.75, 2.2, z + 0.75, x + 0.75, 3.7, z + 1.5, mul(PACK, 0.8), PACK); T.rod([x, 4.05, z], [x, 4.2, z], 1.32, 1.28, RIM, 10); T.lump(x, 4.15, z, 1.02, 0.85, mul(HELM, 0.8), HELM, i + 3, x, 3.6, z, 0); T.rod([x + s * 0.95, 3.2, z + 1.1], [x + s * 1.15, 4.7, z - 1.7], 0.2, 0.16, GUN, 4); }
-    /* the Allies' star on the engine cover */
-    const Y = 3.24, P = Array.from({ length: 10 }, (_, k) => { const a = k * Math.PI / 5, r = k % 2 ? 0.75 : 1.8; return [2.4 + Math.sin(a) * r * 0.95, Y, 9.2 - Math.cos(a) * r]; }); for (let k = 0; k < 10; k++) for (const p of [[2.4, Y, 9.2], P[(k + 1) % 10], P[k]]) { T.p.push(...p); T.n.push(0, 1, 0); T.c.push(...WHITE); }
-    return T.geo();
-  }
-  function big(open) {
-    const T = new Soft(), H = lin(0x586066), D = mul(H, 0.5), L = mul(H, 1.35), DECK = lin(0x3d3a32), b = (...q) => slabBox(T, ...q), WHITE = lin(0xe9e6da);
-    b(-20, -1, -34, 20, 1, 25, D, DECK); for (let z = -32; z < 24; z += 3.4) b(-19.6, 1, z, 19.6, 1.18, z + 0.5, D, mul(DECK, 1.35)); /* (cleats across the deck) */
-    for (const s of [-1, 1]) { b(s > 0 ? 20 : -22, -1, -34, s > 0 ? 22 : -20, 4.4, 27, H, L); for (let z = -30; z < 24; z += 6) b(s * 22.1 - 0.25, 0, z, s * 22.1 + 0.25, 4, z + 0.8, mul(H, 0.8)); }
-    b(-22, -1, 24, 22, 4.8, 37, H, mul(H, 1.12)); b(-15, -1, 37, 15, 3.8, 40, H, mul(H, 1.05)); b(-6, 4.8, 26, 6, 8.4, 34, mul(H, 0.95), L); b(-4, 8.4, 27, 4, 10, 31, mul(H, 0.85), mul(H, 1.2)); T.rod([0, 4.8, 36], [0, 10.5, 36], 1.6, 1.4, mul(H, 0.7), 8); T.rod([0, 8, 28], [0, 16, 28], 0.25, 0.14, D, 4);
-    for (const s of [-1, 1]) { T.rod([s * 14, 5, 31], [s * 14, 6.6, 31], 2.2, 2, mul(H, 0.8), 10); T.rod([s * 14, 6.4, 30], [s * 14, 7.2, 25.4], 0.35, 0.3, D, 5); b(s * 19 - 1.6, 4.8, 33, s * 19 + 1.6, 5.7, 36, lin(0x8a7a4a), lin(0xa8965c)); }
-    for (const s of [-1, 1]) for (let k = 0; k < 10; k++) { const q = m => { const a = m * Math.PI / 5, r = m % 2 ? 1 : 2.4; return [s * 9.6 + Math.sin(a) * r, 4.88, 34 - Math.cos(a) * r]; }; for (const p of [[s * 9.6, 4.88, 34], q(k + 1), q(k)]) { T.p.push(...p); T.n.push(0, 1, 0); T.c.push(...WHITE); } }
-    if (open) { b(-18, -0.6, -47, 18, 0.2, -34, mul(H, 0.9), L); for (let i = 0; i < 6; i++) b(-17.6, 0.2, -46 + i * 2, 17.6, 0.45, -45.6 + i * 2, D); for (const s of [-1, 1]) b(s * 19.6 - 1, -0.5, -40, s * 19.6 + 1, 3.6, -34, H, L); } else b(-20, -0.6, -35.6, 20, 5.2, -34, H, L); return T.geo();
+    const B = craftParts(open, false), T = B.T, HELM = lin(0xb9a878), RIM = lin(0xe6d9ae), COAT = lin(0x8f7a4c), PACK = lin(0x5d5a34), GUN = lin(0x1c1a18); B.as(KIND.plain);
+    for (let i = 6 - ranks; i < 6; i++) for (const s of [-1, 1]) { const x = s * 1.75 + 0.3 * (h2(i, s + 2) - 0.5), z = rankZ(i) + 0.4 * (h2(i, s + 5) - 0.5), t = 0.85 + 0.3 * h2(i, s + 8), a = 0.5 * (h2(i, s + 9) - 0.5); T.lump(x, 1.8, z, 1.2, 1.7, mul(COAT, 0.6 * t), mul(COAT, t), i + s, x, 0, z, 0); slabBox(T, x - 0.7, 2.2, z + 0.75, x + 0.7, 3.6, z + 1.45, mul(PACK, 0.8), PACK); T.rod([x - 0.75, 3.7, z + 1.1], [x + 0.75, 3.7, z + 1.1], 0.32, 0.32, mul(COAT, 1.15), 5); T.rod([x, 4.05, z], [x, 4.2, z], 1.2, 1.16, mul(RIM, t), 10); T.lump(x, 4.15, z, 0.92, 0.8, mul(HELM, 0.75 * t), mul(HELM, t), i + 3, x, 3.6, z, 0); T.rod([x + s * 0.95, 3.2, z + 1.1], [x + s * (1.15 + a), 4.7, z - 1.7], 0.18, 0.13, GUN, 4); }
+    return B.geo();
   }
   /* the tanks still on a big craft's deck */
   function deckOf(m, b) { const spots = c.B().LAND.deck[b.full]; if (!m.userData.tanks) m.userData.tanks = spots.map(([x, z]) => { const g = new THREE.Group(), t = c.tankModel(); g.add(t.grp); g.position.set(x, 1 + t.under, z); g.rotation.y = Math.PI; m.add(g); return g; }); m.userData.tanks.forEach((g, i) => { g.visible = i >= b.full - b.load; }); }
   function kit() {
     if (K) return K;
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05, side: THREE.DoubleSide });
-    K = { mat, small: [small(false, 6), ...[0, 1, 2, 3, 4, 5, 6].map(n => small(true, n))], big: [big(false), big(true)] };
+    const mat = surfaceMat();
+    K = { mat, small: [small(false, 6), ...[0, 1, 2, 3, 4, 5, 6].map(n => small(true, n)), small(false, 0)], big: [bigGeo(false), bigGeo(true)] };
     const lane = canvas(256, 64, g => { g.fillStyle = 'rgba(255,50,15,0.20)'; g.fillRect(0, 0, 256, 64); g.fillStyle = 'rgba(50,8,4,0.75)'; g.fillRect(0, 0, 256, 7); g.fillRect(0, 57, 256, 7); g.fillStyle = '#ff5a26'; g.fillRect(0, 1.5, 256, 3.6); g.fillRect(0, 58.9, 256, 3.6); g.lineJoin = 'round'; for (const x of [38, 166]) for (const [w, s] of [[12, 'rgba(50,8,4,0.45)'], [6, '#ff9a4a']]) { g.lineWidth = w; g.strokeStyle = s; g.beginPath(); g.moveTo(x, 17); g.lineTo(x + 20, 32); g.lineTo(x, 47); g.stroke(); } });
     lanes = [0, 1].map(() => { const t = lane.clone(); t.wrapS = THREE.RepeatWrapping; t.needsUpdate = true; return flat(t, 7); });
     shells = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(2.5, 12, 4, 10).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.1, 0.5), toneMapped: false })); m.renderOrder = 7.5; m.visible = m.frustumCulled = false; return m; });
@@ -76,7 +66,7 @@ export function createLanding(c) {
     const w = c.B().landing && c.B().landing(), i = c.info(), gf = i.gf, fresh = gf !== last, sc = i.scroll; last = gf; if (!w) { if (K && (boats.size || guns.length)) reset(); return null; } kit(); const root = c.root(); if (ring.parent !== root) root.add(ring, ...lanes, ...shells);
     if (anew) anew.step();
     /* boats */
-    const here = new Set(); for (const b of w.boats) { here.add(b.id); const open = b.k === 'land' && b.t > 14, geo = b.big ? K.big[open ? 1 : 0] : K.small[open || b.load < 6 ? 1 + b.load : 0]; let m = boats.get(b.id); if (!m) { m = new THREE.Mesh(geo, K.mat); m.castShadow = m.receiveShadow = true; root.add(m); boats.set(b.id, m); } if (m.geometry !== geo) m.geometry = geo; if (b.big) deckOf(m, b); else m.scale.setScalar(SMALL);
+    const here = new Set(); for (const b of w.boats) { here.add(b.id); const open = b.k === 'land' && b.t > 14, geo = b.big ? K.big[open ? 1 : 0] : K.small[b.k === 'back' && b.t > 30 ? 8 : open || b.load < 6 ? 1 + b.load : 0]; let m = boats.get(b.id); if (!m) { m = new THREE.Mesh(geo, K.mat); m.castShadow = m.receiveShadow = true; root.add(m); boats.set(b.id, m); } if (m.geometry !== geo) m.geometry = geo; if (b.big) deckOf(m, b); else m.scale.setScalar(SMALL);
       const s = b.k === 'sunk' ? clamp(b.t / 200, 0, 1) : 0; m.position.set(X3(b.x), 0.6 + Math.sin(gf * 0.06 + b.tx) * 0.35 * (b.k === 'go' || b.k === 'sail' ? 1 : 0) - s * s * (b.big ? 14 : 9), b.wy); m.rotation.set((b.k === 'go' || b.k === 'sail' ? Math.sin(gf * 0.05 + b.tx) * 0.03 - 0.03 : 0) + s * 0.5, b.h, s * 0.45 * (b.tx % 2 ? 1 : -1));
       if (fresh && b.k === 'sunk' && b.t < 210 && gf % 3 === 0) { smoke.add({ x: X3(b.x) + rnd(-3, 3), y: 4, z: b.wy + rnd(-6, 6), vx: 0.12, vy: rnd(0.3, 0.6), vz: -0.05, life: rnd(60, 100), s0: 5, s1: 18, c: BLACK, drag: 0.985 }); if (b.t < 130) fire.add({ x: X3(b.x) + rnd(-3, 3), y: 3, z: b.wy + rnd(-7, 7), vx: 0, vy: 0.25, vz: 0, life: 14, s0: 6, s1: 1, c: FLAME, drag: 0.9 }); }
       if (fresh && (b.k === 'go' || b.k === 'sail') && gf % 4 === 0) for (const q of [-1, 1]) smoke.add({ x: X3(b.x) + q * (b.big ? 20 : 5.4), y: 0.6, z: b.wy - (b.big ? 32 : 14), vx: q * 0.28, vy: 0.12, vz: 0.05, life: 26, s0: 1.6, s1: 5, c: SPRAY, drag: 0.95 }); }
@@ -99,7 +89,7 @@ export function createLanding(c) {
     return w;
   }
   /* their wakes (sea3d.js) */
-  const wakes = put2 => { const w = c.B().landing && c.B().landing(); if (w) for (const b of w.boats) if (b.k !== 'sunk') put2(b.id, X3(b.x), b.wy, -Math.sin(b.h), -Math.cos(b.h), b.big ? 36 : 17, b.big ? 19 : 6, 1, c.info().gf); };
+  const wakes = put2 => { const w = c.B().landing && c.B().landing(); if (w) for (const b of w.boats) if (b.k !== 'sunk') put2(b.id, X3(b.x), b.wy, (b.k === 'back' ? 1 : -1) * Math.sin(b.h), (b.k === 'back' ? 1 : -1) * Math.cos(b.h), b.big ? 36 : 17, b.big ? 19 : 6, 1, c.info().gf); };
   /* all it can show, for main.js to draw once behind the loading screen */
   function warm() { kit(); const g = gunBuild({ x: 0, cx: 0 }), L = [...K.small, ...K.big].map(q => new THREE.Mesh(q, K.mat)); L.forEach(m => { m.castShadow = m.receiveShadow = true; }); g.root.traverse(o => { if (o.isMesh) L.push(o); }); return [...L, ...lanes, ...shells, ring]; }
   return { event, frame, reset, wakes, warm, get guns() { return guns; }, get boats() { return boats; }, get lanes() { return lanes; }, get ring() { return ring; } };
