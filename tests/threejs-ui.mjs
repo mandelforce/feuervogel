@@ -33,9 +33,11 @@ async function pc() {
   const { page, loaded, setup, shot, ev } = await open('pc', { viewport: { width: 560, height: 900 } });
   const a = await ev(() => { go(60); const c = __fv3.hud.cv, s = document.getElementById('stage').getBoundingClientRect(); return { u: __fv3.B.ui(), full: c.width === Math.round(s.width * devicePixelRatio), score: ink(0, 0, 0.5, 0.06), weapon: ink(0, 0.87, 0.25, 1), msg: ink(0.2, 0.36, 0.8, 0.5) }; });
   check("the HUD is drawn at the screen's full resolution: score and medals at the top, weapon, Novas and lives at the bottom", a.full && a.score > 0.05 && a.weapon > 0.05, a);
-  check('no words over the action as the level starts', a.msg === 0, a);
+  check('STAGE 1 shows as the level starts, the number alone', a.msg > 0.02 && a.u.begin > 0 && a.u.stage === '1', a);
   check('the HUD has the game\'s numbers', a.u.score === 0 && a.u.lives === 2 && a.u.bombs === 3 && a.u.wpn.name === 'SCATTER', a.u);
   await shot('start');
+  const a2 = await ev(() => { let n = 0; while (__fv3.B.ui().begin && n++ < 200) go(1); go(1); return { n, msg: ink(0.2, 0.36, 0.8, 0.5) }; });
+  check('and goes again', a2.n > 60 && a2.n < 200 && a2.msg === 0, a2);
 
   const m = await ev(() => { sf("app.msg = null; run.score = 48250; run.medalT = 170; run.medalMul = 4; run.stats.medals = 23; player.wpn = 'A'; player.lvl = 4; player.sup = 4; player.supT = 500; app.chainBan = { n: 7, rec: true, t: 150 }"); go(1);
     sf("label(player.x + 20, player.y - 60, '1200')"); go(25); const u = __fv3.B.ui(); return { mul: u.medalMul, sup: u.wpn.sup, labels: u.labels.length, chain: u.chain, ring: ink(0.36, 0, 0.45, 0.06), banner: ink(0.15, 0.1, 0.85, 0.17) }; });
@@ -43,15 +45,19 @@ async function pc() {
   check('points won are shown where they were won', m.labels >= 1, m);
   await shot('chain');
 
-  const w = await ev(() => { sf("app.chainBan = null; showMsg('WARNING', '', 150)"); go(1); go(20); return { band: ink(0.02, 0.38, 0.98, 0.55) }; });
-  await shot('warning');
-  check('no WARNING before the boss, nor any other message of the game', w.band === 0, w);
-  const b = await ev(() => { sf('app.msg = null; world.enemies.length = 0; spawnBoss()'); let n = 0; while (!__fv3.B.ui().boss && n < 900) { __fv3.step(5); n += 5; } for (let i = 0; i < 50; i++) { __fv3.step(1); __fv3.drawUI(); }
+  const b = await ev(() => { sf('app.msg = null; world.later.length = 0; world.enemies.length = 0; spawnBoss()'); let n = 0; while (!__fv3.B.ui().boss && n < 900) { __fv3.step(5); n += 5; } for (let i = 0; i < 50; i++) { __fv3.step(1); __fv3.drawUI(); }
     const full = ink(0.03, 0.045, 0.97, 0.09), under = ink(0.03, 0.095, 0.5, 0.12), px = () => { const c = __fv3.hud.cv, S = c.width / 224; return [...c.getContext('2d').getImageData(Math.round(200 * S), Math.round(28 * S), 1, 1).data]; }, at0 = px();
-    sf("(() => { const e = world.enemies.find(e => e.type === 'boss'); for (const q of e.parts) q.hp *= 0.5; })()"); for (let i = 0; i < 90; i++) { __fv3.step(1); __fv3.drawUI(); } return { boss: __fv3.B.ui().boss, full, under, at0, at1: px() }; });
+    sf("(() => { const e = world.enemies.find(e => e.type === 'boss'); for (const q of e.parts) q.hp *= 0.5; })()"); for (let i = 0; i < 90; i++) { sf('player.cd = 99; world.shots.length = 0'); /* (fire held: the pale part of the bar stays as long as the boss is hit) */ __fv3.step(1); __fv3.drawUI(); } return { boss: __fv3.B.ui().boss, full, under, at0, at1: px() }; });
   await shot('boss');
   check('the boss has its bar, and no name under it', b.boss && b.full > 0.2 && b.under === 0, b);
   check('it drains with the damage', b.at0[0] > 150 && b.at1[0] < 100, b);
+
+  const w = await ev(() => { const band = () => ink(0.02, 0.38, 0.98, 0.55); sf("app.chainBan = null; showMsg('SOMETHING HUGE', 'IS ABOVE THE CLOUDS', 150)"); go(1); go(20); const words = band(); sf("app.msg = null; bossWarn()"); go(1); go(12); let on = 0, most = 0; for (let i = 0; i < 16; i++) { go(1); const k = band(); most = Math.max(most, k); on += k > 0.02; } while (__fv3.info.gf % 16 !== 4) go(1); return { words, on, most, left: __fv3.B.ui().warn }; });
+  await shot('warning');
+  const w2 = await ev(() => { let n = 0; while (__fv3.B.ui().warn && n++ < 300) go(1); go(1); return { n, band: ink(0.02, 0.38, 0.98, 0.55) }; });
+  await ev(() => sf('world.later.length = 0'));
+  check('WARNING comes before a boss, and goes again', w.on === 16 && w.most > 0.02 && w.left > 150 && w2.n > 150 && w2.band === 0, { w, w2 });
+  check('no other message of the game over the action', w.words === 0, w);
 
   /* the pause menu, by keyboard */
   await page.keyboard.press('Escape');
@@ -81,11 +87,14 @@ async function pc() {
   check('CONTINUE? counts down and waits; Enter continues', c0.cont > 0 && c0.cont < 420 && c1.cont === 0 && c1.lives === 2 && c1.left === c0.left - 1, { c0, c1 });
 
   /* the results: they stay until the player goes on, then the next level is flown */
-  await ev(() => { __fv3.step(130); sf('world.enemies.length = 0; openResults()'); for (let i = 0; i < 26; i++) go(20); }); await shot('results');
+  const cl = await ev(() => { __fv3.step(130); sf('app.msg = null; world.enemies.length = 0; clearBanner()'); const words = () => ink(0.15, 0.36, 0.85, 0.46); go(20); const on = words(), t = __fv3.B.ui().clear; go(200); return { on, t, late: words() }; }); await shot('clear');
+  const cl2 = await ev(() => { let n = 0; while (!__fv3.B.ui().results && n++ < 200) go(1); go(30); return { n, clear: __fv3.B.ui().clear, title: ink(0.15, 0.12, 0.85, 0.24) }; });
+  check('STAGE 1 CLEAR shows once the boss is beaten, until it is the title of the score screen', cl.on > 0.02 && cl.t > 0 && cl.late > 0.02 && cl2.n < 100 && cl2.clear === 0 && cl2.title > 0.02, { cl, cl2 });
+  await ev(() => { for (let i = 0; i < 26; i++) go(20); }); await shot('results');
   const r = await ev(() => { const u = __fv3.B.ui(); return { done: !!(u.results && u.results.done), ink: ink(0.05, 0.1, 0.95, 0.9), score: u.score }; });
   check('the results count up and stay', r.done && r.ink > 0.05, r);
-  await page.keyboard.press('Enter'); const n = await ev(() => { __fv3.step(3); const lv = [__fv3.B.ui().fade]; __fv3.step(40); return { fade: lv[0], level: __fv3.info.level, score: __fv3.info.score }; });
-  check('Enter fades to the next level, the score kept', n.fade > 0 && n.level === 2 && n.score >= r.score, n);
+  await page.keyboard.press('Enter'); const n = await ev(() => { __fv3.step(3); const lv = [__fv3.B.ui().fade]; __fv3.step(40); const u = __fv3.B.ui(); return { fade: lv[0], level: __fv3.info.level, score: __fv3.info.score, begin: u.begin, stage: u.stage }; });
+  check('Enter fades to the next level, the score kept', n.fade > 0 && n.level === 2 && n.score >= r.score && n.begin > 0 && n.stage === '2', n);
   await ev(() => { sf('app.congrats = { t: 0 }'); for (let i = 0; i < 10; i++) go(20); }); await shot('congrats'); await ev(() => { sf('app.congrats = null'); go(1); });
 
   /* game over, then the same level again */
@@ -131,14 +140,51 @@ async function lag() {
   check('R starts the lag recorder and stops it, its report in the menu', on.on && on.fps && !r.on && r.page === 'lag' && r.paused && /LAG REPORT/.test(r.text) && /quality LOW/.test(r.text) && r.in && r.copy, { on, r });
 }
 
-await Promise.all([pc(), phone(), lag()].map(q => q.catch(e => { fail++; console.log('FAIL ' + e.message); })));
+/* the sound comes on with the first tap, with the level's song, and again when the device has stopped it; and the ship, shot down, bursts and is put together again */
+async function sound() {
+  const { page, shot, ev } = await open('sound', { viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true });
+  const snd = () => ev(() => sf("({ ctx: actx ? actx.state : '', song: !!Music.song, timer: !!Music.timer, next: Music.next, now: actx ? actx.currentTime : 0 })"));
+  await ev(() => { __fv3.opt.sound = true; }); const s0 = await snd(); await page.touchscreen.tap(190, 400); await page.waitForFunction(() => sf("!!actx && actx.state === 'running' && Music.next > actx.currentTime + 0.01"), null, { timeout: 10000 }).catch(() => {}); const s1 = await snd();
+  check("the first tap starts the sound, with the level's song", s0.ctx === '' && s1.ctx === 'running' && s1.song && s1.timer, { s0, s1 });
+  /* (an iPhone does not let a finger going down start it, only one that lifts) */
+  await ev(() => { sf('window.woke = []; actx.suspend(); { const r = actx.resume.bind(actx); actx.resume = () => { window.woke.push(1); return window.lifted ? r() : Promise.reject(new Error("no tap")); }; }'); const w = document.querySelector('iframe').contentWindow; addEventListener('pointerup', () => { w.lifted = true; }, { capture: true, once: true }); document.querySelector('#stage canvas').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 9 })); });
+  await page.waitForTimeout(200); const s2 = await snd(); await page.touchscreen.tap(190, 400); await page.waitForFunction(() => sf("actx.state === 'running'"), null, { timeout: 5000 }).catch(() => {}); const s3 = await snd();
+  check('stopped by the device, or refused as the finger goes down, it starts again when the finger lifts', s2.ctx === 'suspended' && s3.ctx === 'running' && s3.song, { s2, s3 });
+
+  const r = await ev(() => { __fv3.opt.god = false; let n = 0; while (__fv3.info.p.alt < 1 && n++ < 90) __fv3.step(10); __fv3.step(120); sf("world.enemies.length = 0; world.ebul.length = 0; player.x = 160; player.y = 250; player.inv = 0; die('test')"); window.rbs = []; return __fv3.reborn.pieces; });
+  const go = async (n, name) => { const o = await ev(n => { for (let i = 0; i < n; i++) { __fv3.step(1); __fv3.draw(); } const q = __fv3.reborn.root; return { rb: __fv3.info.rb, dead: __fv3.info.p.dead, parts: q.visible, whole: q.parent.children[0].visible, x: q.parent.parent.position.x }; }, n); await shot('rebirth-' + name); return o; };
+  const b = [await go(12, 'burst'), await go(40, 'out'), await go(35, 'back'), await go(22, 'near'), await go(20, 'whole')];
+  check('shot down, the ship bursts into pieces where it was hit', r > 60 && b[0].parts && !b[0].whole && b[0].rb.x === 160 && b[0].rb.out > 0.3, { r, ...b[0] });
+  check('they glide to the middle and run together again', b[1].rb.out === 1 && b[2].rb.x === 224 && b[2].rb.out < 1 && b[3].rb.out < b[2].rb.out && b[3].parts && Math.abs(b[3].x) < 1, b.slice(1, 4));
+  check('and are the ship again', !b[4].dead && !b[4].rb && !b[4].parts && b[4].whole, b[4]);
+  const g = await ev(() => { sf("player.inv = 0; run.lives = 0; run.conts = 0; die('test')"); __fv3.step(60); __fv3.draw(); const a = __fv3.info.rb; __fv3.step(48); __fv3.draw(); return { a, z: __fv3.info.rb, parts: __fv3.reborn.root.visible }; });
+  check('with no lives left the pieces dwindle away', g.a && g.a.size < 1 && g.a.out === 1 && !g.z && !g.parts, g);
+  const c = await ev(() => { __fv3.step(20); const cont = __fv3.B.ui().cont; __fv3.B.confirm(); __fv3.step(5); __fv3.draw(); return { cont, rb: __fv3.info.rb, parts: __fv3.reborn.root.visible }; });
+  check('and come back when the player continues', c.cont > 0 && c.rb && c.rb.x === 224 && c.rb.size === 1 && c.parts, c);
+}
+
+await Promise.all([pc(), phone(), lag(), sound()].map(q => q.catch(e => { fail++; console.log('FAIL ' + e.message); })));
 /* Feuervogel 3D's own page (feuervogel3D/): the same game, with the redesigned levels on without a ?land= */
 {
   const page = await browser.newPage(); page.on('pageerror', e => errors.push('own page: ' + e.message));
-  await page.goto(BASE + 'feuervogel3D/?god=1&sound=0&quality=low&bloom=0&shadows=0');
+  await page.goto(BASE + 'feuervogel3D/?level=6&god=1&sound=0&quality=low&bloom=0&shadows=0');
   await page.waitForFunction(() => window.__fv3 && window.__fv3.info && window.__fv3.info.state === 'play' && document.getElementById('loading').style.display === 'none', null, { timeout: 180000 });
   const o = await page.evaluate(() => ({ land: window.__fv3.opt.land, land3: document.querySelector('iframe').contentWindow.FV3B.land3 }));
   check('feuervogel3D/ plays the redesigned levels', o.land === 'valley' && o.land3 === true, o);
+  /* the end of the game: level 6's score card, the summary, THE END, and only then, when the player goes on, a new game */
+  const fin = () => page.evaluate(() => { const f = __fv3, sf = s => document.querySelector('iframe').contentWindow.__sf(s), seen = [], see = () => { const u = f.B.ui(), k = u.results ? 'results' : u.congrats ? 'summary' : u.state; if (seen[seen.length - 1] !== k) seen.push(k); return u; };
+    f.opt.paused = true; f.step(60); sf("run.score = 5000; run.lives = 1; player.wpn = 'L'; player.lvl = 3; world.enemies.length = 0; app.msg = null; openResults()"); let next = ''; for (let i = 0; i < 1500 && see().state !== 'over' && f.info.level === 6; i++) { next = f.B.ui().next; if (i % 60 === 59) f.B.confirm(); f.step(1); } const begin = f.B.ui().begin; f.step(300); f.draw(); f.drawUI(); const u = see();
+    return { seen, next, begin, won: u.won, score: u.score, lives: u.lives, stage: u.stage, wpn: sf('player.wpn + player.lvl'), level: f.info.level, loops: f.info.loops, loop: f.opt.loop }; });
+  const e1 = await fin();
+  check('after level 6 of the first loop: its score card, the summary, then level 1 of the second loop, with score, lives and weapon', e1.seen.join() === 'results,summary,play' && e1.next === '1+' && e1.begin > 0 && e1.level === 1 && e1.loops === 1 && e1.loop === 1 && e1.stage === '1+' && e1.score > 5000 && e1.lives >= 1 && e1.wpn === 'L3', e1);
+  await page.evaluate(() => { __fv3.menu.open('level'); document.querySelector('#menu [data-id=l6]').click(); });
+  await page.waitForFunction(() => window.__fv3.info.level === 6 && window.__fv3.info.state === 'play' && document.getElementById('loading').style.display === 'none', null, { timeout: 60000 });
+  const e = await fin();
+  check('after level 6 of the second: its score card, the summary, then THE END, which waits', e.next === 'END' && e.seen.join() === 'results,summary,play,over' && e.won === true && e.score > 0, e);
+  await page.evaluate(() => { for (let i = 0; i < 90 && __fv3.info.state === 'over'; i++) { __fv3.B.confirm(); __fv3.step(1); } });
+  await page.waitForFunction(() => window.__fv3.info.level === 1 && window.__fv3.info.state === 'play' && document.getElementById('loading').style.display === 'none', null, { timeout: 60000 }).catch(() => {});
+  const e2 = await page.evaluate(() => ({ level: __fv3.info.level, score: __fv3.info.score, won: __fv3.B.ui().won, loops: __fv3.info.loops }));
+  check('and a new game starts at level 1 of the first loop', e2.level === 1 && e2.loops === 0 && e2.score === 0 && !e2.won, e2);
   await page.keyboard.press('Escape'); await page.click('#menu [data-id=flat]'); await page.waitForFunction(() => typeof window.__sf === 'function', null, { timeout: 30000 }).catch(() => {});
   check('its menu quits to the 2D game', page.url() === BASE, page.url()); await page.close();
 }

@@ -79,7 +79,7 @@ export function createHud(stage, touch) {
   const rows = { lives: { n: null, fx: [] }, bombs: { n: null, fx: [] } };
   const wpn = { key: '', t: 99 };
   const chain = { id: 0, t: 0 };
-  function reset() { bar.e = null; rows.lives.n = rows.bombs.n = null; rows.lives.fx.length = rows.bombs.fx.length = 0; wpn.key = ''; wpn.t = 99; }
+  function reset() { warnT = 0; bar.e = null; rows.lives.n = rows.bombs.n = null; rows.lives.fx.length = rows.bombs.fx.length = 0; wpn.key = ''; wpn.t = 99; }
 
   /* a row of icons (the spare ships, the Novas): one gained drops in, one lost flares and fades */
   function iconRow(row, name, n, at, k, steps) {
@@ -162,13 +162,32 @@ export function createHud(stage, touch) {
     if (u.boss) bossBar(u.boss, safeT + (touch ? 29 : 24), u.gf, steps); else bar.e = null;
   }
 
+  /* WARNING, before a boss: the game's red band (its renderMain), SOS in Morse code running along both edges, the word blinking. It opens and closes softly */
+  const SOS = [], UNIT = 3; let sosW = 0; for (const c of '... --- ...') { if (c === ' ') { sosW += 2; continue; } const n = c === '.' ? 1 : 3; SOS.push([sosW * UNIT, n * UNIT]); sosW += n + 1; } sosW = (sosW + 6) * UNIT;
+  let warnT = 0;
+  function warning(u, TY, steps) {
+    if (!u.warn) { warnT = 0; return; } warnT += steps;
+    const k = Math.min(ease(warnT / 10), ease(u.warn / 12)), h = 40 * k, mid = 126 + TY, y = mid - h / 2;
+    alpha(k, () => {
+      rect(0, y, SW, h, 'rgba(168,42,38,.55)');
+      for (const [row, dir] of [[y - 3, 1], [y + h, -1]]) { const off = ((u.gf * dir) % sosW + sosW) % sosW; for (let x = off - sosW; x < SW; x += sosW) for (const [at, w] of SOS) rect(x + at, row, w, 3, '#d84a34'); }
+      if (u.gf % 16 < 12) textO('WARNING', SW / 2, mid - 9, '#ffffff', 3, 'center', '#ffd0c8');
+    });
+  }
+
+  /* STAGE 1 as a level begins; STAGE 1 CLEAR when its boss is beaten: that one stays until the score screen comes and glides up to be its title (results) */
+  function stageWords(u, TY) {
+    if (u.begin) alpha(Math.min(ease((170 - u.begin) / 12), u.begin / 20), () => textO('STAGE ' + u.stage, SW / 2, 118 + TY, '#fff0a0', 3, 'center', '#f8a83a'));
+    else if (u.clear) alpha(ease(u.clear / 12), () => textO('STAGE ' + u.stage + ' CLEAR', SW / 2, 120 + TY, '#fff0a0', 2, 'center', '#f8a83a'));
+  }
+
   function line(y) { const l = g.createLinearGradient(px(12), 0, px(SW - 12), 0); l.addColorStop(0, 'rgba(242,236,216,.15)'); l.addColorStop(0.5, '#f2ecd8'); l.addColorStop(1, 'rgba(242,236,216,.15)'); rect(12, y, SW - 24, 1, l); }
   const blink = (gf, s, y) => { if ((gf >> 4) & 1) text(s, SW / 2, y, '#ffffff', 1, 'center', '#c4c9ce'); };
   const go = touch ? 'TAP TO CONTINUE' : 'CLICK OR PRESS ENTER';
 
   function results(u, TY) {
     const r = u.results, Y = y => y + TY; dim(0.72 * ease(r.t / 14)); line(Y(58)); line(Y(218));
-    textO('STAGE ' + u.stage + ' CLEAR', SW / 2, Y(34), '#fff0a0', 2, 'center', '#f8a83a');
+    textO('STAGE ' + u.stage + ' CLEAR', SW / 2, Y(120 - 86 * ease(r.t / 18)), '#fff0a0', 2, 'center', '#f8a83a');
     r.lines.forEach((l, i) => {
       if (i >= r.shown) return;
       const y = Y(72 + i * 38), ix = l[4] ? 30 : 16;
@@ -200,7 +219,10 @@ export function createHud(stage, touch) {
       if (c.t < 34 + i * 12) return; const x = i % 2 ? SW / 2 + 6 : 16, y = Y(102 + (i >> 1) * 30);
       text(r[0], x, y, '#e8dcff', 1, 'left', '#bba4ff'); textO(r[1], x, y + 9, '#ffffff', 2, 'left', '#c4c9ce');
     });
-    if (c.t > 150) blink(u.gf, go, Y(292));
+    if (c.t > 150) {
+      if (u.next) { const last = u.next === 'END'; text(last ? 'LAST STAGE CLEARED' : 'NEXT: STAGE ' + u.next, SW / 2, Y(246), '#ffd0e8', 1, 'center', '#ff8ac0'); if (!last) text('THE ENEMY GROWS STRONGER', SW / 2, Y(258), '#ffd0e8', 1, 'center', '#ff8ac0'); }
+      blink(u.gf, go, Y(292));
+    }
   }
 
   function ready(u) {
@@ -214,7 +236,7 @@ export function createHud(stage, touch) {
     blink(u.gf, touch ? 'TAP TO CONTINUE' : 'CLICK OR PRESS ENTER', Y(222));
   }
   function gameOver(u, TY) {
-    alpha(u.overT / 30, () => { dim(0.45); textO('GAME OVER', SW / 2, 118 + TY, '#f48a60', 3, 'center', '#a82a26'); text('SCORE ' + pad(u.score, 8), SW / 2, 150 + TY, '#ffffff', 1, 'center'); });
+    alpha(u.overT / 30, () => { dim(0.45); u.won ? textO('THE END', SW / 2, 118 + TY, '#fff0a0', 3, 'center', '#f8a83a') : textO('GAME OVER', SW / 2, 118 + TY, '#f48a60', 3, 'center', '#a82a26'); text('SCORE ' + pad(u.score, 8), SW / 2, 150 + TY, '#ffffff', 1, 'center'); });
     if (u.overT > 60 && !u.leaving) blink(u.gf, go, 178 + TY);
   }
 
@@ -243,6 +265,7 @@ export function createHud(stage, touch) {
     else if (u.state === 'play') {
       const c = u.chain; if (c) { if (c.id !== chain.id) { chain.id = c.id; chain.t = 0; } else chain.t += steps;
         if (chain.t < 150) alpha(Math.min(ease(chain.t / 10), (150 - chain.t) / 20), () => textO('x' + c.n, SW / 2, safeT + (u.boss ? 56 : 42), u.gf % 16 < 8 ? '#fff0a0' : '#ffffff', 2, 'center', '#f8a83a')); }
+      warning(u, TY, steps); stageWords(u, TY);
       if (u.resumeT > 0) ready(u);
     }
     if (o.dive && u.state === 'play' && !u.cont) dive(o.dive);

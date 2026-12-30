@@ -59,7 +59,7 @@ B.keys = keys;
 B.artReady = () => ENIG_ART.on;
 /* the weapons' sprites, which the game makes one a frame in its own loop (stopped here): all behind the loading screen */
 B.warmArt = () => { while (warmJob < warmJobs.length) warmJobs[warmJob++](); void SPR.drillG; void SPR.drillS; const s = SPR.pfeil; if (s) { s.rot64 = s.rot64 || rotSet(s, 64); s.lrot = s.lrot || leaderSet(s); } }; /* (and those it turns to every heading when they are first seen) */
-B.start = (level, loops) => { /* (loops: 1 for the Campaign's second loop, with The Moth) */
+B.start = (level, loops) => { clearedAt = -1; won = false; /* (loops: 1 for the Campaign's second loop, with The Moth) */
   if (app.booting) finishBoot();
   warOff(); chaseOff(); settings.diff = 1; VF.level = level; vfSetup(); startEnigma(level, false, loops || 0);
   acc = -1e15; app.paused = false; B.events.length = 0;
@@ -89,8 +89,23 @@ B.resume = () => { if (app.state === 'play' && !app.results && !app.congrats && 
 B.bomb = () => { if (app.state === 'play' && !app.results) bomb(); };
 /* a drag on the 3D page moves the ship, as the game's own drag does */
 B.nudge = (dx, dy) => { if (!player || player.dead || app.resumeT > 0) return; player.x = clamp(player.x + dx, 8, W - 8); player.y = clamp(player.y + dy, 16, H - 16); };
+/* the ship shot down and put together again, in the numbers of the game's drawRebirth (which rebirth3d.js draws in 3D): where; out: how far its pieces are (0 .. 1), sag, heat, size (0: gone, no lives left);
+   glow: the radius of the light they fall into. Null: the ship is whole, or gone */
+B.rebirth = () => {
+  const p = player; if (!p || !(p.dead > 0) || p.dx === undefined) return null;
+  const sx = W / 2, sy = Math.round(H * 0.71), e = p.rbMode ? RB_BURST + RB_HOLD + (RB_BURST - p.dead) : RB_TOTAL - p.dead, back = e >= RB_BURST + RB_HOLD, lost = run.gameOverPending && !p.rbMode;
+  let k = e < RB_BURST ? e / RB_BURST : back ? 1 - (e - RB_BURST - RB_HOLD) / RB_BURST : 1, x = sx, y = sy, size = 1;
+  if (e < RB_BURST) { x = p.dx; y = p.dy; } else if (!back) { const m = (e - RB_BURST) / RB_HOLD, u = m * m * (3 - 2 * m); x = lerp(p.dx, sx, u); y = lerp(p.dy, sy, u); }
+  if (lost && e >= RB_BURST) { k = 1; x = p.dx; y = p.dy; size = 1 - clamp((e - RB_BURST) / 40, 0, 1); if (size <= 0) return null; }
+  const t = back && !lost ? k * 44 : 0;
+  return { x, y, out: 1 - Math.pow(1 - k, 2.2), sag: k * k * 6, heat: back && !lost ? k * 0.7 : clamp(1 - k * 1.3, 0, 1), size, glow: t < 28 ? t * 1.1 : 0 };
+};
 /* the game's sound: started from a key or tap on the 3D page, which the game's own page never sees */
-B.sound = on => { muted = !on; if (on) audio(); if (master) master.gain.value = on ? 1 : 0; };
+/* The game drops a song asked for before there is any sound (its own page has had a tap by then, this one has not when a level starts): so it is remembered, and played when the sound comes on.
+   B.sound(true) may be called on every tap and key: the game's audio() also wakes a sound that was refused or that the device has stopped */
+let songWanted = null;
+{ const play = playSong; playSong = function (name) { songWanted = name; return play.apply(this, arguments); }; const stop = stopMusic; stopMusic = function () { songWanted = null; return stop.apply(this, arguments); }; }
+B.sound = on => { const first = !actx; muted = !on; if (on) audio(); if (first && actx && songWanted) playSong(songWanted, true); if (master) master.gain.value = on ? 1 : 0; };
 /* Music and Sound, the pause menu's two switches (settings.musicOn / sfxOn), as the game's toggleAudio sets them */
 B.audioOn = k => settings[k] !== false;
 B.setAudio = (k, on) => { settings[k] = on; saveSettings(); applyVolumes(); };
@@ -136,6 +151,18 @@ try {
 } catch (err) { B.warn.push('boss name: ' + err.message); }
 const ids = new WeakMap(); let idN = 0;
 const idOf = o => { if (!ids.has(o)) ids.set(o, ++idN); return ids.get(o); };
+/* after level 6, its score card and the summary: the first loop leads into the second, as the Campaign does (its endEnigmaLevel; the wide world, a demo there, stops after level 6): level 1 again, one loop
+   harder, with score, lives and weapon. The second loop ends the game: it would go to its title, which this page does not have (it flew on into a new run at once). So the run ends here,
+   on a screen of its own (won: hud.js) that waits for the player as GAME OVER does. (A Daily Sortie is one level: as before) */
+let won = false;
+{ const real = endEnigmaLevel; endEnigmaLevel = function () {
+  if (!run.sortie || run.sortie.daily || run.survival || ENIGMA_NEXT[run.sortie.level - 1]) return real.apply(this, arguments);
+  if (!(run.loops > 0)) {
+    const keep = {}, p = player, pw = p && { wpn: p.wpn, lvl: p.lvl, sup: p.sup || 0, supT: p.supT || 0, drones: p.drones }; for (const k of ['score', 'lives', 'bombs', 'conts', 'nextExtend', 'extendsGot', 'medalLv', 'medalMul', 'frames', 'ranked', 'start']) keep[k] = run[k];
+    app.congrats = null; carrierFlyNext = true; VF.level = 1; vfSetup(); startEnigma(1, run.ranked, 1); world.rkOrb = 0; Object.assign(run, keep); if (player && pw) Object.assign(player, pw); run.camp = newCamp(); run.camp.credits0 = app.credits; return;
+  }
+  stopMusic(); cutSfx(); app.flyby = null; app.results = null; won = true; app.state = 'over'; app.overT = 0; }; }
+let clearedAt = -1; { const real = clearBanner; clearBanner = function () { clearedAt = gf; return real.apply(this, arguments); }; }
 B.ui = () => {
   const p = player, w = p && (WPN[p.wpn] || WPN.S), sum = (e, k) => e.parts ? e.parts.reduce((n, q) => n + (e.cl && q.k === 'wing' ? 0 : Math.max(0, q[k] || 0)), 0) : Math.max(0, e[k] || 0);
   const big = app.state === 'over' ? null : world.enemies.find(e => e.big && !e.dying && !e.barHide && (e.y > -20 || e.type === 'boss'));
@@ -146,11 +173,14 @@ B.ui = () => {
     medals: run.stats ? run.stats.medals : 0, artifact: !!(run.stats && run.stats.artifact), medalT: run.medalT, medalWin: MEDAL_WIN, medalMul: run.medalMul, medalPop: app.medalPop || 0, roll: app.roll && app.roll.t < 30 ? app.roll : null,
     wpn: w ? { name: w.name, hud: w.hud, lvl: p.lvl, sup: p.sup || 0, supT: p.supT === undefined ? SUP_TIME : p.supT, supMax: SUP_MAX, supTime: SUP_TIME } : null,
     boss: big ? { ref: idOf(big), boss: big.type === 'boss', name: bossName(big), hp: sum(big, 'hp'), mx: sum(big, 'maxhp'), ar: sum(big, 'armor'), am: sum(big, 'armorMax') } : null,
-    /* (no words over the action, the owner's wish: the game's messages (the level's name, WARNING, STAGE CLEAR) are not handed out; of what is won only the number) */
+    /* (no words over the action, the owner's wish: the game's messages are not handed out; of what is won only the number. But for three, by the owner's wish too: WARNING before a boss (warn: the steps it still has), STAGE and its number, without the
+       level's name, as a level begins (begin: the same), and STAGE CLEAR from the boss's end until the score screen, whose title it becomes (clear: the steps since)) */
+    warn: app.msg && app.msg.a === 'WARNING' ? app.msg.t : 0, begin: app.msg && /^(LEVEL|STAGE) \d/.test(app.msg.a) && !(app.resumeT > 0) ? app.msg.t : 0,
+    clear: clearedAt >= 0 && gf - clearedAt < 300 && !app.results && !app.congrats && !app.fade ? gf - clearedAt + 1 : 0,
     chain: app.chainBan ? { id: idOf(app.chainBan), n: app.chainBan.n, rec: app.chainBan.rec } : null,
     labels: world.parts.filter(q => q.kind === 'label' && /\d/.test(q.text)).map(q => ({ x: q.x, y: q.y, s: String(q.text).replace(/[^\d]*?(\+?\d[\d,.]*).*/, '$1'), life: q.life })),
     resumeT: app.resumeT || 0, cont: app.cont, contsLeft: maxCont() - run.conts, contsUsed: run.camp ? Math.max(0, app.credits - run.camp.credits0) : 0,
-    results: app.results, congrats: app.congrats, camp: run.camp, overT: app.overT, leaving: !!(app.flyby && app.flyby.rt >= 0),
+    results: app.results, congrats: app.congrats, next: !run.sortie || run.sortie.daily ? '' : run.loops > 0 ? 'END' : stageLabel(run.stage + 1), camp: run.camp, overT: app.overT, won: won && app.state === 'over', leaving: !!(app.flyby && app.flyby.rt >= 0),
     fade: app.fade ? clamp(app.fade.phase === 'out' ? app.fade.t / 24 : 1 - app.fade.t / 32, 0, 1) : 0,
   };
 };
@@ -238,6 +268,7 @@ B.info = () => {
     boss: world.enemies.some(e => e.type === 'boss' && !e.dying),
     nova: feel.bombFx > 0 ? { k: 64 - feel.bombFx, x: feel.bombX, y: feel.bombY, shake: 10 * 0.88 ** (64 - feel.bombFx) * shakeK() } : null, /* (the Nova: frames since, where on the screen; the shake as in Settings) */
     storm: world.stormK > 0 ? [world.stormK, world.stormStreaks[0] ? world.stormStreaks[0].d : 1] : null, /* (the Sand Colossus's sandstorm: how thick, which way) */
+    rb: B.rebirth(),
     p: p ? { x: p.x, y: p.y, dead: !!p.dead, inv: p.inv | 0, out: !!p.out, alt: p.alt === undefined ? 1 : p.alt, deck: !!p.deck, fires: gf - firedAt >= 0 && gf - firedAt < 20,
       /* its Talons (the escort drones), left one first; dcd: the frames to their next shot; bonus: a third one was just picked up */
       charge: !beam && overheatT === 0 && p.charge > 8 ? Math.min(1, p.charge / 100) : 0, laser: beam ? 'fire' : overheatT > 0 ? 'over' : '', /* (the laser: charge 1 = ready) */
