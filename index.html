@@ -7299,7 +7299,7 @@ function rsRun(o, k, fn) { const po = rsObj, pk = rsKey; rsObj = o; rsKey = k; t
 const onStream = (on, fn) => function (...a) { const was = simOn; simOn = on; try { return fn.apply(this, a); } finally { simOn = was; } };
 // fx(): run a visual-effect block on the free stream. Used where an effect only runs when lowFX is off (a speed setting that differs between devices).
 const fx = fn => onStream(false, fn)();
-const VERSION = '1.2.6.121'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
+const VERSION = '1.2.6.122'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
 const FRAME2 = document.documentElement.classList.contains('standalone') ? 0 : 12; // the 6px frame on both sides (none in the Home Screen app)
 /* W: the width of the world the game is flown in; SW: the screen's (the canvas, the HUD, the menus). They are the same 224, except in the Vogelfrei demo
    (VF, Settings > Vogelfrei demo), whose world is twice as wide: W is 448 while it runs, and the screen shows a 224 px window of it (vfCam). */
@@ -16013,13 +16013,13 @@ const SNAP_FMT = 1, SNAP_EVERY = 30; // a snapshot attempt every 30 drawn frames
 class SnapDirty extends Error {}
 const SNAP_WORLD_SKIP = new Set(['chunks', 'chunkInfo', 'chunkJobs', 'genP']);
 const snapSets = () => ({ bridgeDown, bridgeSpawned, burntTrees, damagedHouses, towerRows, towerCells, setPieceDone });
-const snapLists = () => ({ chutes, markers, linkFx, critters });
+const snapLists = () => ({ chutes, markers, linkFx, critters, props }); // (props: the raised blocks, chimneys and spires. towerRows says their rows are done, so without them they never came back after a resume, and guns were put in their place)
 // An Enigma Run level (run.sortie) is rebuilt from {level, seed}; only what play changes on it is saved.
 const SNAP_SORTIE = ['slotUsed', 'viaUsed', 'trainUsed', 'stnUsed', 'cowsDone', 'breakUsed', 'stnDown', 'snow', 'falls', 'sowerZ', 'trainCd', 'brRun'];
 const SNAP_APP = ['stageMark', 'credits', 'localBest', 'newBestDone', 'newBestT'];
 const snapFns = () => ({ spawnBoss, bossWarn, openResults, boostOutSfx, wingDead, bossDead, clearBanner });
 let snapSprites = null;
-function snapSpriteTable() { // every sprite the game draws from, by its place in SPR / RUINS, so a crater or wreck can name its picture
+function snapSpriteTable() { // every sprite the game draws from, by its place in SPR / RUINS / RUINS_N, so a crater or wreck can name its picture
   if (snapSprites) return snapSprites;
   const m = snapSprites = new Map(), isSprite = o => o instanceof HTMLCanvasElement || (o && o.c instanceof HTMLCanvasElement);
   const walk = (o, path, d) => {
@@ -16027,10 +16027,10 @@ function snapSpriteTable() { // every sprite the game draws from, by its place i
     if (isSprite(o)) { m.set(o, path); return; }
     for (const k of Object.keys(o)) walk(o[k], path.concat(Array.isArray(o) ? +k : k), d + 1);
   };
-  walk(SPR, ['SPR'], 0); walk(RUINS, ['RUINS'], 0);
+  walk(SPR, ['SPR'], 0); walk(RUINS, ['RUINS'], 0); walk(RUINS_N, ['RUINS_N'], 0);
   return m;
 }
-function snapSpriteAt(path) { let o = path[0] === 'SPR' ? SPR : RUINS; for (let i = 1; i < path.length; i++) { if (!o) return null; o = o[path[i]]; } return o || null; }
+function snapSpriteAt(path) { let o = path[0] === 'SPR' ? SPR : path[0] === 'RUINS_N' ? RUINS_N : RUINS; for (let i = 1; i < path.length; i++) { if (!o) return null; o = o[path[i]]; } return o || null; }
 function snapEncode(root) { // a graph of plain data (shared references and loops kept) as JSON text; throws SnapDirty for what can't be written
   const ids = new Map(), objs = [], nodes = [], fns = snapFns(), spr = snapSpriteTable();
   const enc = v => {
