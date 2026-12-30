@@ -1,6 +1,10 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, **level 1's islands on the same land as its mainland** (build 1.2.6.123; owner: "Start with fixing level 1 islands"); looks only, the game's own map is unchanged. Until now they were the 2D game's painted ground (`isles` and `shores` in `coast.js`).
+  - The mainland's fields, roads, hedges, trees and houses, gentle hills, low chalk cliffs with boulders where the shore is rock, a real wood, cattle at pasture, plank jetties with a fishing boat.
+  - The airfield is cast in concrete slabs with weeds in the joints, oil and repairs; worn paint on the runway, a windsock, sandbag pens. Its hangars and control tower are models, and fall when they are shot down.
+  - **Every shore of the level**, the Landing's too, is a smooth line, no longer stepped cell by cell. No telegraph pole stands in the sea at the end of the mainland any more.
 - Feuervogel 3D, **the gun bunkers of level 1's Landing made anew** (build 1.2.6.122; owner: "These bunkers looks crude and unfinished - like a raw model without texture. Too clean."; `demos/threejs/casemate3d.js`); looks only.
   - Cast concrete with the marks of its boards, joints, rain and rust stains, shell scars, soot and worn camouflage paint; bevelled edges, a stepped port, buttresses, a corner shot away. On the roof an observer's armoured dome, vents, a net on poles and sandbags; the hill's turf lies over the back. The gun has a mantlet, recoil cylinders, a stepped barrel and a slotted brake.
   - The cracked chalk beside each is rock in beds with turf on it, no longer white lumps. No dead trees grow out of the concrete, and the beach's stones are less white.
