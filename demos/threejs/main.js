@@ -75,6 +75,7 @@ import { createChase } from './chase3d.js';
 import { cityPlan } from './city.js';
 import { createCity } from './city3d.js';
 import { createGoliath } from './goliath3d.js';
+import { createRebirth } from './rebirth3d.js';
 import { createHud } from './hud.js';
 import { createMenu, gameStyle } from './menu.js';
 import { createRecorder } from './record.js';
@@ -1992,7 +1993,7 @@ function rvFrame(e) {
 function rvsSweep(seen) { for (const [id, o] of rvs) if (!seen.has(id)) { playRoot.remove(o.grp); rvs.delete(id); } }
 
 /* ================= the ship, effects */
-let ship = null, shipBank = 0, lastPX = null, lastPY = null, shipSpeed = 0, shipHeat = 0;
+let ship = null, reborn = null, shipBank = 0, lastPX = null, lastPY = null, shipSpeed = 0, shipHeat = 0;
 const clouds = [];
 function explodeAt(x, wy, alt, size, ground) {
   const X = X3(x), big = size >= 16, n = Math.round(clamp(size * 1.6, 6, 70)), k = clamp(size / 14, 0.5, 1.6);
@@ -2136,13 +2137,14 @@ function readEvents() {
 
 /* ================= input: into the game's own keys */
 const KEYMAP = { ArrowLeft: 'arrowleft', ArrowRight: 'arrowright', ArrowUp: 'arrowup', ArrowDown: 'arrowdown', KeyA: 'arrowleft', KeyD: 'arrowright', KeyW: 'arrowup', KeyS: 'arrowdown' };
-let soundOn = false;
-function wakeSound() { if (soundOn || !opt.sound || !B) return; soundOn = true; try { B.sound(true); } catch (e) { soundOn = false; } }
+/* the sound: a browser lets it start only from a tap or a key, and not from every kind (on an iPhone not as the finger goes down, only as it lifts; nowhere from Esc), and a phone may stop it later
+   (a call, another app). So every one of them asks for it, as in the 2D game; once it runs that costs nothing */
+function wakeSound() { if (SHOWROOM || !opt.sound || !B) return; try { B.sound(true); } catch (e) { console.warn('3D demo: no sound:', e); } }
+for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(ev, wakeSound, { capture: true, passive: true });
 /* the pause menu's keys while it is open; Enter, Space or Z where the game waits for one (results, continue, game over); else the flight's */
 const letGo = () => { if (B) for (const k of Object.values(KEYMAP)) B.keys[k] = false; };
 addEventListener('keydown', e => {
   if (SHOWROOM || e.ctrlKey || e.metaKey || e.altKey) return;
-  wakeSound();
   if (menu.page) {
     if (e.code === 'Escape' || e.code === 'KeyP') menu.back(); else if (e.code === 'ArrowDown' || e.code === 'KeyS') menu.move(1); else if (e.code === 'ArrowUp' || e.code === 'KeyW') menu.move(-1); else return;
     e.preventDefault(); return;
@@ -2160,7 +2162,7 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { if (KEYMAP[e.code] && B) B.keys[KEYMAP[e.code]] = false; });
 let drag = null;
-renderer.domElement.addEventListener('pointerdown', e => { wakeSound(); if (B && B.confirm()) return; if (e.button === 2) { if (B) B.bomb(); return; } drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { renderer.domElement.setPointerCapture(e.pointerId); } catch (err) { /* (not every browser) */ } });
+renderer.domElement.addEventListener('pointerdown', e => { if (B && B.confirm()) return; if (e.button === 2) { if (B) B.bomb(); return; } drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { renderer.domElement.setPointerCapture(e.pointerId); } catch (err) { /* (not every browser) */ } });
 renderer.domElement.addEventListener('pointermove', e => {
   if (!drag || drag.id !== e.pointerId || !B) return;
   const sc = renderer.domElement.getBoundingClientRect().width / 224;
@@ -2348,17 +2350,18 @@ function draw() {
   if (northOn()) seaFrame();
   /* the ship */
   const p = info.p;
-  if (!ship) { ship = playerModel(); playRoot.add(ship); }
+  if (!ship) { ship = playerModel(); reborn = createRebirth(ship); playRoot.add(ship); }
   if (p) {
-    const wy = p.y - sc, dx = lastPX === null ? 0 : p.x - lastPX; lastPX = p.x; shipBank = lerp(shipBank, clamp(dx / 2.2, -1, 1), 0.15);
-    shipSpeed = lerp(shipSpeed, clamp((lastPY === null ? 0 : lastPY - p.y) / 2.2, -1, 1), 0.12); lastPY = p.y; shipHeat = lerp(shipHeat, p.fires ? 1 : 0, 0.05);
+    const rb = info.rb, px = rb ? rb.x : p.x, py = rb ? rb.y : p.y, wy = py - sc, dx = lastPX === null || rb ? 0 : px - lastPX; lastPX = px; /* (rb: shot down, its pieces on their way: rebirth3d.js) */ shipBank = lerp(shipBank, clamp(dx / 2.2, -1, 1), 0.15);
+    shipSpeed = lerp(shipSpeed, clamp((lastPY === null || rb ? 0 : lastPY - py) / 2.2, -1, 1), 0.12); lastPY = py; shipHeat = lerp(shipHeat, p.fires ? 1 : 0, 0.05);
     if (ship.userData.pose) ship.userData.pose({ turn: shipBank, speed: shipSpeed, heat: shipHeat, t: info.gf });
     const lowY = CV ? CV_DT * CV.s + 2.5 : FLY; /* (on the carrier's deck, then climbing away as the game's altitude rises) */
-    ship.position.set(X3(p.x), lerp(lowY, FLY, p.alt) + Math.sin(info.gf * 0.05) * 0.5 * p.alt + (up3 ? up3.alt : 0), wy); ship.rotation.x = up3 ? up3.pitch : 0;
+    reborn.show(rb, warming);
+    ship.position.set(X3(px), lerp(lowY, FLY, p.alt) + Math.sin(info.gf * 0.05) * 0.5 * p.alt + (up3 ? up3.alt : 0), wy); ship.rotation.x = up3 ? up3.pitch : 0;
     ship.userData.body.rotation.set(0, -shipBank * 0.15, -shipBank * 0.6, 'YXZ');
-    ship.visible = !p.dead && !p.out && !(p.inv > 0 && (info.gf >> 2) % 2 && !(gorge3.state && ['quake', 'dive', 'turn', 'out', 'end'].includes(gorge3.state.ph)));
+    ship.visible = !!rb || !p.dead && !p.out && !(p.inv > 0 && (info.gf >> 2) % 2 && !(gorge3.state && ['quake', 'dive', 'turn', 'out', 'end'].includes(gorge3.state.ph)));
     for (const f of ship.userData.flames) f.scale.set(1, 1, 0.7 + Math.sin(info.gf * 0.9 + f.position.x) * 0.25 + rnd(0, 0.2));
-    engineLight.position.set(X3(p.x), FLY - 4 + (up3 ? up3.alt : 0), wy + 14); engineLight.intensity = lvNight && ship.visible ? nightLand() ? 420 : 900 : 0;
+    engineLight.position.set(X3(px), FLY - 4 + (up3 ? up3.alt : 0), wy + 14); engineLight.intensity = lvNight && ship.visible ? nightLand() ? 420 : 900 : 0;
   } else ship.visible = false;
   const show = !!p && !p.dead && !p.out && p.alt >= 1 && info.state === 'play' && !info.results, c = !p ? 0 : p.laser === 'fire' ? 1 : p.charge, over = !!p && p.laser === 'over';
   if (c < 1) chargedAt = -1; else if (chargedAt < 0) chargedAt = info.gf;
@@ -2405,7 +2408,7 @@ function freeze() {
 const flag = (id, label, k, then) => ({ id, label, value: opt[k] ? 'ON' : 'OFF', on: opt[k], act: () => { opt[k] = !opt[k]; if (then) then(); } });
 const setTex = () => { opt.tex = opt.tex === 'pixel' ? 'smooth' : 'pixel'; for (const c of chunks.values()) { c.tex.magFilter = opt.tex === 'pixel' ? THREE.NearestFilter : THREE.LinearFilter; c.tex.needsUpdate = true; } };
 /* Music and Sound; with the sound off altogether (?sound=0) either one turns it on first, as the game's menu does */
-const audioRow = (id, label, k) => { const on = opt.sound && B.audioOn(k); return { id, label, value: on ? 'ON' : 'OFF', on, act: () => { if (!opt.sound) { opt.sound = true; soundOn = false; B.setAudio(k, true); wakeSound(); } else B.setAudio(k, !on); } }; };
+const audioRow = (id, label, k) => { const on = opt.sound && B.audioOn(k); return { id, label, value: on ? 'ON' : 'OFF', on, act: () => { if (!opt.sound) { opt.sound = true; B.setAudio(k, true); wakeSound(); } else B.setAudio(k, !on); } }; };
 function copyReport() {
   const b = menu.root.querySelector('[data-id=copy]'), t = document.getElementById('lagText'), say = s => { const q = menu.root.querySelector('[data-id=copy]'); if (q) q.textContent = s; };
   const old = () => { t.focus(); t.select(); say(document.execCommand('copy') ? 'Copied' : 'Select the text and copy it'); };
@@ -2415,7 +2418,7 @@ const showFps = () => { fpsEl.hidden = !opt.fps && !lagRec.on; }; showFps();
 const menu = createMenu(stage, {
   onOpen() { opt.paused = true; letGo(); drag = null; },
   onClose() { opt.paused = false; if (B) B.resume(); },
-  onNova() { wakeSound(); if (B && !B.confirm()) B.bomb(); },
+  onNova() { if (B && !B.confirm()) B.bomb(); },
   pages: {
     main: { title: 'Menu', rows: () => [
       { id: 'resume', label: 'Resume', primary: true, act: () => menu.close() }, { id: 'freeze', label: 'Freeze for screenshot', act: freeze }, ...(B ? [audioRow('music', 'Music', 'musicOn'), audioRow('sound', 'Sound', 'sfxOn')] : []), null,
@@ -2510,4 +2513,4 @@ else requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { city, goliath, gorge3, snow3, tower, woods, fortress, lights: () => [hemi.intensity, sun.intensity, night3.flash], covers, landing, broadside, lev3, get tilt() { return tilt; }, tracks, convoy3, remains, night3, groundDamage, chargeU, chargeDim, halo, seenAt, targetY, heart, camera, tanks, defs, boats, trains, rvs, groundWork, land, canyon, chase, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smalls, talons, talonItems, get troop3() { return troop3; }, get shots3() { return shots3; }, ov, BLOOM, get ally3() { return ally3; }, get tracer3() { return tracer3; }, troopMen, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, setModels, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
+window.__fv3 = { get reborn() { return reborn; }, city, goliath, gorge3, snow3, tower, woods, fortress, lights: () => [hemi.intensity, sun.intensity, night3.flash], covers, landing, broadside, lev3, get tilt() { return tilt; }, tracks, convoy3, remains, night3, groundDamage, chargeU, chargeDim, halo, seenAt, targetY, heart, camera, tanks, defs, boats, trains, rvs, groundWork, land, canyon, chase, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smalls, talons, talonItems, get troop3() { return troop3; }, get shots3() { return shots3; }, ov, BLOOM, get ally3() { return ally3; }, get tracer3() { return tracer3; }, troopMen, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, setModels, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };

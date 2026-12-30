@@ -89,8 +89,23 @@ B.resume = () => { if (app.state === 'play' && !app.results && !app.congrats && 
 B.bomb = () => { if (app.state === 'play' && !app.results) bomb(); };
 /* a drag on the 3D page moves the ship, as the game's own drag does */
 B.nudge = (dx, dy) => { if (!player || player.dead || app.resumeT > 0) return; player.x = clamp(player.x + dx, 8, W - 8); player.y = clamp(player.y + dy, 16, H - 16); };
+/* the ship shot down and put together again, in the numbers of the game's drawRebirth (which rebirth3d.js draws in 3D): where; out: how far its pieces are (0 .. 1), sag, heat, size (0: gone, no lives left);
+   glow: the radius of the light they fall into. Null: the ship is whole, or gone */
+B.rebirth = () => {
+  const p = player; if (!p || !(p.dead > 0) || p.dx === undefined) return null;
+  const sx = W / 2, sy = Math.round(H * 0.71), e = p.rbMode ? RB_BURST + RB_HOLD + (RB_BURST - p.dead) : RB_TOTAL - p.dead, back = e >= RB_BURST + RB_HOLD, lost = run.gameOverPending && !p.rbMode;
+  let k = e < RB_BURST ? e / RB_BURST : back ? 1 - (e - RB_BURST - RB_HOLD) / RB_BURST : 1, x = sx, y = sy, size = 1;
+  if (e < RB_BURST) { x = p.dx; y = p.dy; } else if (!back) { const m = (e - RB_BURST) / RB_HOLD, u = m * m * (3 - 2 * m); x = lerp(p.dx, sx, u); y = lerp(p.dy, sy, u); }
+  if (lost && e >= RB_BURST) { k = 1; x = p.dx; y = p.dy; size = 1 - clamp((e - RB_BURST) / 40, 0, 1); if (size <= 0) return null; }
+  const t = back && !lost ? k * 44 : 0;
+  return { x, y, out: 1 - Math.pow(1 - k, 2.2), sag: k * k * 6, heat: back && !lost ? k * 0.7 : clamp(1 - k * 1.3, 0, 1), size, glow: t < 28 ? t * 1.1 : 0 };
+};
 /* the game's sound: started from a key or tap on the 3D page, which the game's own page never sees */
-B.sound = on => { muted = !on; if (on) audio(); if (master) master.gain.value = on ? 1 : 0; };
+/* The game drops a song asked for before there is any sound (its own page has had a tap by then, this one has not when a level starts): so it is remembered, and played when the sound comes on.
+   B.sound(true) may be called on every tap and key: the game's audio() also wakes a sound that was refused or that the device has stopped */
+let songWanted = null;
+{ const play = playSong; playSong = function (name) { songWanted = name; return play.apply(this, arguments); }; const stop = stopMusic; stopMusic = function () { songWanted = null; return stop.apply(this, arguments); }; }
+B.sound = on => { const first = !actx; muted = !on; if (on) audio(); if (first && actx && songWanted) playSong(songWanted, true); if (master) master.gain.value = on ? 1 : 0; };
 /* Music and Sound, the pause menu's two switches (settings.musicOn / sfxOn), as the game's toggleAudio sets them */
 B.audioOn = k => settings[k] !== false;
 B.setAudio = (k, on) => { settings[k] = on; saveSettings(); applyVolumes(); };
@@ -238,6 +253,7 @@ B.info = () => {
     boss: world.enemies.some(e => e.type === 'boss' && !e.dying),
     nova: feel.bombFx > 0 ? { k: 64 - feel.bombFx, x: feel.bombX, y: feel.bombY, shake: 10 * 0.88 ** (64 - feel.bombFx) * shakeK() } : null, /* (the Nova: frames since, where on the screen; the shake as in Settings) */
     storm: world.stormK > 0 ? [world.stormK, world.stormStreaks[0] ? world.stormStreaks[0].d : 1] : null, /* (the Sand Colossus's sandstorm: how thick, which way) */
+    rb: B.rebirth(),
     p: p ? { x: p.x, y: p.y, dead: !!p.dead, inv: p.inv | 0, out: !!p.out, alt: p.alt === undefined ? 1 : p.alt, deck: !!p.deck, fires: gf - firedAt >= 0 && gf - firedAt < 20,
       /* its Talons (the escort drones), left one first; dcd: the frames to their next shot; bonus: a third one was just picked up */
       charge: !beam && overheatT === 0 && p.charge > 8 ? Math.min(1, p.charge / 100) : 0, laser: beam ? 'fire' : overheatT > 0 ? 'over' : '', /* (the laser: charge 1 = ready) */
