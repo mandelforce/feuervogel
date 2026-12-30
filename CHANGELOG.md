@@ -1,6 +1,10 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- **Visual polish of the 2D game** (build 1.2.6.121; owner: "what doesn't cost a lot of performance?", "Soften the hit flash", "add the wingtip trails and foam along the shore", "Very light vignette"); looks only, every run plays as before, and the Retro Run keeps its own look:
+  - **Hit flash:** a big enemy that is hit shows a pale tint of its own picture instead of a solid white shape (`flashOf`, sprites from 44 px on); small ones still flash white.
+  - **Explosions:** aircraft break into tumbling pieces of their own picture (`wreckBits`, `bitsOf`), bigger blasts have half as many round puffs, and smoke drifts with the wind.
+  - **Wingtip trails** in hard turns (`drawWingTrails`), **foam** running in along beaches and shores (`drawShore`, `SHORE`; none at quays, piers and ice), and a **very light vignette** under the shots, the bullets and the HUD (`drawVignette`; level 5's winter light keeps its own).
 - Feuervogel 3D, **the title screen's own music** (build 1.2.6.120; owner: "Write title music based on the level 1 theme but in a modern version"); the 2D game is unchanged.
   - Level 1's melody and chords, read from the game, in a modern arrangement at 120 beats a minute (`demos/threejs/title-music.js`, synthesised as it plays): bells and pads with the first phrase at half speed, the whole theme on a soft lead as the beat comes in, then all of it an octave up in harmony over a rolling bass, a quiet break on the second phrase, and round again. 96 s, then a loop of 80 s.
   - It follows the Music switch and fades out under START, where the level's own song takes over; the level's song no longer plays behind the title. A browser allows no sound before the first tap, so on a page just opened a line says TAP FOR MUSIC; after GAME OVER and from the menu it plays at once.

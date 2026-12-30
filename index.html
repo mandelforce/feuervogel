@@ -7299,7 +7299,7 @@ function rsRun(o, k, fn) { const po = rsObj, pk = rsKey; rsObj = o; rsKey = k; t
 const onStream = (on, fn) => function (...a) { const was = simOn; simOn = on; try { return fn.apply(this, a); } finally { simOn = was; } };
 // fx(): run a visual-effect block on the free stream. Used where an effect only runs when lowFX is off (a speed setting that differs between devices).
 const fx = fn => onStream(false, fn)();
-const VERSION = '1.2.6.120'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
+const VERSION = '1.2.6.121'; // sent with scores; the title screen shows only the first three parts, so a 4th part is a hidden build for fixes. Also update VERSION in sw.js
 const FRAME2 = document.documentElement.classList.contains('standalone') ? 0 : 12; // the 6px frame on both sides (none in the Home Screen app)
 /* W: the width of the world the game is flown in; SW: the screen's (the canvas, the HUD, the menus). They are the same 224, except in the Vogelfrei demo
    (VF, Settings > Vogelfrei demo), whose world is twice as wide: W is 448 while it runs, and the screen shows a 224 px window of it (vfCam). */
@@ -10323,7 +10323,12 @@ SPR.deerV = [0, 1, 2].map(k => [0, 1, 2].map(f => deerSprite(k, f)));
   SPR.netPile = sprite(10, 26, x => { for (let j = 0; j < 26; j++) for (let i = 0; i < 10; i++) if ((i + j) % 2 === 0 && Math.abs(i - 5) < 4 + Math.sin(j * 0.5)) rect(x, NETC[(i * 3 + j) % 5], i, j, 1, 1); });
   SPR.straw = sprite(30, 24, x => { for (let i = 0; i < 26; i++) { const a2 = i * 2.6, r2 = 9 + (i % 4) * 2; rect(x, STRAW[2 + (i % 3)], Math.round(15 + Math.cos(a2) * r2), Math.round(12 + Math.sin(a2) * r2 * 0.75), 2, 1); } }, { outline: false });
 }
-function spr(s, x, y, flash) { ctx.drawImage(flash ? s.f : s.c, Math.round(x - s.w / 2), Math.round(y - s.h / 2)); }
+/* The hit flash: a small sprite turns white as ever; from FLASH_BIG px on, the sprite's own picture shows through a pale tint instead (a whole bomber
+   in solid white glared and hid its art). Made from the picture as it is at the first hit, kept per picture; the Retro Run keeps the hard white. */
+const FLASH_BIG = 44, FLASH_A = 0.42, flashCv = new WeakMap();
+function softFlash(c) { let f = flashCv.get(c); if (!f) { let x; [f, x] = mk(c.width, c.height); x.drawImage(c, 0, 0); x.globalCompositeOperation = 'source-atop'; x.globalAlpha = FLASH_A; x.fillStyle = '#fff6e0'; x.fillRect(0, 0, c.width, c.height); flashCv.set(c, f); } return f; }
+function flashOf(s) { return RETRO.on || Math.max(s.w, s.h) < FLASH_BIG ? s.f : softFlash(s.c); }
+function spr(s, x, y, flash) { ctx.drawImage(flash ? flashOf(s) : s.c, Math.round(x - s.w / 2), Math.round(y - s.h / 2)); }
 const AIRSH = { d: 1, a: 0.28, s: 0.6 }; /* planes' cast shadows (enemy, player, flyby): d scales how far the shadow falls at full altitude (1 = the old look; the deck/liftoff/flyover ramps still run from 0 to it), a is its opacity, s its size at full altitude (1 = as big as the plane; it grows back to 1 toward the deck) */
 function shadow(s, x, y, ox, oy, a = 0.32, k = 1) { if (!s || !s.k) return; if (RETRO.on && a >= 0.2) a = 0.78; /* Retro Run: solid black shadows */ if (run.sortie && run.sortie.winter) a *= 0.6; /* level 5's first loop: overcast, so every cast shadow is softer */ if (run.sortie && run.sortie.haze) a *= 0.8; /* level 6's first loop: haze, softer shadows */ if (run.sortie && run.sortie.moon) ox = -ox; /* the first loop's level 3: the moon is on the right, so every cast shadow falls to the left */ ctx.globalAlpha = a; if (k === 1) ctx.drawImage(s.k, Math.round(x - s.w / 2 + ox), Math.round(y - s.h / 2 + oy)); else ctx.drawImage(s.k, Math.round(x - s.w * k / 2 + ox), Math.round(y - s.h * k / 2 + oy), Math.round(s.w * k), Math.round(s.h * k)); ctx.globalAlpha = 1; }
 const CLOUDSH = { low: 0.6, high: 0.3 }; /* cloud shadows on the ground, as a share of the cloud's size: the nearest (low) clouds cast 60%, the higher layer proportionally less */
@@ -16249,6 +16254,27 @@ function boom(x, y, size, layer = 'a') { rsRun(null, 'rs', () => { // (an explos
   setPos(x, y); boomInner(x, y, size, layer); SPOS = null;
   if (layer === 'g' && size >= 14) worldDamage(x, y - Math.floor(world.scroll), size * 0.5);
 }); }
+/* Wreckage: an aircraft that comes apart throws tumbling pieces of its own picture (bitsOf: the sprite cut along the borders between a few random
+   centres, every third piece burnt; cut once per picture). Looks only: the free random stream, never the run's. Not in the Retro Run. */
+const bitCv = new WeakMap();
+function bitsOf(s) {
+  let B = bitCv.get(s.c); if (B) return B;
+  B = []; bitCv.set(s.c, B);
+  const w = s.w, h = s.h, n = Math.max(w, h) >= 60 ? 9 : 6, src = s.c.getContext('2d').getImageData(0, 0, w, h).data, bad = burnt(s).getContext('2d').getImageData(0, 0, w, h).data;
+  const solid = []; for (let i = 0; i < w * h; i++) if (src[i * 4 + 3]) solid.push(i); if (!solid.length) return B;
+  const C = []; for (let k = 0; k < n; k++) { const i = solid[Math.floor(hash(k * 17 + w, k * 5 + h) * solid.length)]; C.push({ x: i % w, y: (i / w) | 0, x0: w, y0: h, x1: -1, y1: -1, px: [] }); }
+  for (const i of solid) { const x = i % w, y = (i / w) | 0; let b = null, bd = 1e9; for (const c of C) { const d = (x - c.x) ** 2 + (y - c.y) ** 2 + hash(x, y) * 6; if (d < bd) { bd = d; b = c; } } b.px.push(i); b.x0 = Math.min(b.x0, x); b.x1 = Math.max(b.x1, x); b.y0 = Math.min(b.y0, y); b.y1 = Math.max(b.y1, y); }
+  C.forEach((c, k) => { if (c.px.length < 8) return; const bw = c.x1 - c.x0 + 1, bh = c.y1 - c.y0 + 1, [cv2, x] = mk(bw, bh), im = x.createImageData(bw, bh), a = k % 3 === 2 ? bad : src;
+    for (const i of c.px) { const o = ((((i / w) | 0) - c.y0) * bw + i % w - c.x0) * 4; for (let q = 0; q < 4; q++) im.data[o + q] = a[i * 4 + q]; } x.putImageData(im, 0, 0); B.push({ c: cv2, ox: c.x0 + bw / 2 - w / 2, oy: c.y0 + bh / 2 - h / 2 }); });
+  return B;
+}
+function airSprite(e) { return e.type === 'fighter' ? SPR.fighter[12] : e.type === 'wing' ? (e.v === undefined ? SPR.wing : SPR.wingV[e.v]) : e.type === 'bomber' ? SPR.bomber : e.type === 'sower' ? SPR.sower : e.type === 'heavy' ? SPR.heavy : e.type === 'pfeil' || e.type === 'kolibri' ? SPR.pfeil || SPR.heavy : null; }
+function wreckBits(e, layer, max, k = 1) { /* max: how many pieces at most; k: their size (a plane going down is drawn smaller) */
+  const s = airSprite(e); if (!s || !s.c || RETRO.on) return;
+  fx(() => { const n = bitsOf(s).length, m = Math.min(n, lowFX ? Math.ceil(max / 2) : max), i0 = Math.floor(Math.random() * n);
+    for (let j = 0; j < m; j++) { const i = (i0 + j) % n, b = bitsOf(s)[i], a = Math.atan2(b.oy, b.ox) + rnd(-0.5, 0.5), v = rnd(0.5, 1.5), life = Math.floor(rnd(34, 58));
+      world.parts.push({ kind: 'bit', layer, s, i, x: e.x + b.ox * k, y: e.y + b.oy * k, vx: Math.cos(a) * v, vy: Math.sin(a) * v + (layer === 'g' ? world.scrollV : 0.2), a: 0, spin: rnd(0.05, 0.17) * (Math.random() < 0.5 ? -1 : 1), k, life, max: life, smoke: j < 2 }); } });
+}
 function boomInner(x, y, size, layer) {
   const si = size < 13 ? 0 : size < 22 ? 1 : size < 36 ? 2 : 3, L = SPR.fx[si].length * 3 + 2;
   const fvy = layer === 'g' ? world.scrollV * 0.92 : -0.12;
@@ -16264,10 +16290,10 @@ function boomInner(x, y, size, layer) {
     const a = rnd(-PI * 0.95, -PI * 0.05), sp = rnd(1.2, 2.8);
     world.parts.push({ kind: 'debris', layer, x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: layer === 'g' ? 0.08 : 0.06, life: (rnd(30, 50)) | 0, max: 50 });
   }
-  const n = Math.max(2, (size / 5) | 0);
+  const n = Math.max(2, (size / 5) | 0), thin = size >= 16 && !RETRO.on; /* (thin: every second round puff of a bigger blast is left out, so its flames and wreckage show; its random numbers are still drawn, so runs stay the same) */
   for (let i = 0; i < n; i++) {
     const a = Math.random() * TAU, d = Math.random() * size * 0.45, life = (rnd(16, 30) + i) | 0;
-    world.parts.push({ kind: 'fire', layer, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, vx: Math.cos(a) * rnd(0.05, 0.4), vy: Math.sin(a) * rnd(0.05, 0.4) - 0.08, r: rnd(2, 3 + size * 0.16), life, max: life });
+    const q = { kind: 'fire', layer, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, vx: Math.cos(a) * rnd(0.05, 0.4), vy: Math.sin(a) * rnd(0.05, 0.4) - 0.08, r: rnd(2, 3 + size * 0.16), life, max: life }; if (!thin || !(i & 1)) world.parts.push(q);
   }
   for (let i = 0; i < size * 0.7; i++) {
     const a = Math.random() * TAU, s = rnd(0.6, 2.8), life = (rnd(10, 26)) | 0;
@@ -16275,7 +16301,7 @@ function boomInner(x, y, size, layer) {
   }
   for (let i = 0; i < n / 2; i++) {
     const life = (rnd(40, 70)) | 0;
-    world.parts.push({ kind: 'smoke', layer, x: x + rnd(-size / 3, size / 3), y: y + rnd(-size / 3, size / 3), vx: rnd(-0.15, 0.15), vy: layer === 'g' ? world.scrollV - 0.15 : -0.25, r: rnd(2, 3 + size * 0.12), life, max: life });
+    const q = { kind: 'smoke', layer, x: x + rnd(-size / 3, size / 3), y: y + rnd(-size / 3, size / 3), vx: rnd(-0.15, 0.15), vy: layer === 'g' ? world.scrollV - 0.15 : -0.25, r: rnd(2, 3 + size * 0.12), life, max: life }; if (!thin || !(i & 1)) world.parts.push(q);
   }
   if (size >= 18) world.parts.push({ kind: 'ring', layer, x, y, vx: 0, vy: 0, life: 12, max: 12, r: size * 1.1 });
   if (size >= 10) { if (layer === 'g') blastTroops(x, y, size * 0.8 + 6); scare(x, y, 30 + size); }
@@ -18542,7 +18568,7 @@ function dyingTick(e) {
   if (e.type === 'boss' && BOSS[e.kind].breakup && BOSS[e.kind].breakup(e)) return;
   if (e.dying % 6 === 0) { const area = e.type === 'boss' && BOSS[e.kind].blastArea, ww = area ? area[0] : e.hw, hh = area ? area[1] : e.hh; boom(e.x + rnd(-ww, ww), e.y + rnd(-hh, hh), e.type === 'boss' ? (Math.random() < 0.35 ? 30 : 20) : 16, lay); sfx('boom'); feel.shake = Math.max(feel.shake, 4); }
   if (e.dying <= 0) {
-    e.dead = true; boom(e.x, e.y, 50, lay);
+    e.dead = true; boom(e.x, e.y, 50, lay); if (e.type !== 'boss') wreckBits(e, lay, 9);
     if (e.type === 'boss') for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + Math.random() * 0.5; world.later.push({ at: gf + 4 + i * 5, fn: () => boom(e.x + Math.cos(a) * 40, e.y + Math.sin(a) * 34, 40, lay) }); } feel.hitStop = Math.max(feel.hitStop, 8); feel.shake = 16; feel.flashFx = 10; sfx('bigboom'); haptic(e.type === 'boss' ? 'boss' : 'big');
     { const wyb = e.y - Math.floor(world.scroll), D = (ox, oy, kind, r, sm) => { const wet = WATER.has(terrainType(Math.floor(e.x + ox), Math.floor(wyb + oy))); if (wet && kind === 'crater') { world.decals.unshift({ kind: 'oil', wx: e.x + ox, wy: wyb + oy, r: Math.min(30, r), smokeT: 0, v: (Math.random() * 3) | 0, grow: true, age: 0 }); splash(e.x + ox, e.y + oy, Math.min(24, r)); } else world.decals.unshift({ kind, wx: e.x + ox, wy: wyb + oy, r, smokeT: sm }); };
       { const B = BOSS[e.kind]; if (e.type === 'boss' && B.remains) B.remains(e, D, wyb); else D(0, 0, 'crater', 30, 300); } }
@@ -19166,7 +19192,7 @@ function drawProtoPlane(e, rot, sc, flames) {
     for (let j = 0; j < fl; j++) { const w = 3 + Math.round(fa * 4 * j / fl); ctx.fillStyle = '#ff7a3a'; ctx.fillRect(x0 - (w >> 1), y0 - 1 - j, w, 1); }
     const cl = Math.round(fl * (0.5 + fa * 0.2)); ctx.fillStyle = '#fff0a0'; ctx.fillRect(x0, y0 - cl, 1 + (fa > 0.5 ? 1 : 0), cl - 2);
   }
-  ctx.drawImage(e.hit > 0 && (gf & 1) ? (P.f || (P.f = sil(P.c, '#ffffff'))) : P.c, -w / 2, -h / 2, w, h);
+  ctx.drawImage(e.hit > 0 && (gf & 1) ? softFlash(P.c) : P.c, -w / 2, -h / 2, w, h);
   for (let k = 0; k < lvl * 3; k++) { ctx.fillStyle = k % 2 ? 'rgba(20,16,14,0.8)' : 'rgba(40,30,24,0.7)'; ctx.fillRect(Math.round((hash(k, 5) - 0.5) * w * 0.7), Math.round((hash(k, 9) - 0.5) * h * 0.5), 4 + (k % 3), 3); }
   ctx.restore();
 }
@@ -19956,7 +19982,7 @@ const ENT = {
       if (e.ct > 85) {
         e.dead = true; haptic('gkill');
         if (WATER.has(terrainType(Math.floor(e.x), Math.floor(e.y - Math.floor(world.scroll))))) { splash(e.x, e.y, 12); world.decals.push({ kind: 'oil', wx: e.x, wy: e.y - Math.floor(world.scroll), r: 9, smokeT: 0, v: (Math.random() * 3) | 0, grow: true, age: 0 }); }
-        else { boom(e.x, e.y, 16, 'g'); sfx('gboom'); world.decals.push({ kind: 'crater', wx: e.x, wy: e.y - Math.floor(world.scroll), r: 6, smokeT: 160 }); }
+        else { boom(e.x, e.y, 16, 'g'); wreckBits(e, 'g', 4, 0.6); sfx('gboom'); world.decals.push({ kind: 'crater', wx: e.x, wy: e.y - Math.floor(world.scroll), r: 6, smokeT: 160 }); }
       }
       return;
     }
@@ -21368,6 +21394,7 @@ function startCrash(e) {
   addScore(e.score); run.stats.air++; checkExtend(); label(e.x, e.y - 8, String(e.score));
   sfx('hit'); haptic('kill');
   world.parts.push({ kind: 'fx', layer: 'a', x: e.x, y: e.y, vx: 0, vy: 0, si: 0, life: 18, max: 18 });
+  wreckBits(e, 'a', 2);
 }
 function damage(e, d) {
   if (e.dying || e.dead) return;
@@ -21649,7 +21676,7 @@ function killE(e) {
     }
     (T.wreck || wreckDefault)(e);
   } else {
-    boom(e.x, e.y, T.blast || 11); sfx('boom'); haptic('kill');
+    boom(e.x, e.y, T.blast || 11); sfx('boom'); haptic('kill'); wreckBits(e, 'a', 6);
     for (let i = 0; i < 3; i++) world.parts.push({ kind: 'debris', layer: 'a', x: e.x, y: e.y, vx: rnd(-1.2, 1.2), vy: rnd(-1.4, 0.2), g: 0.07, life: (rnd(26, 40)) | 0, max: 40 });
     if (T.wreck) T.wreck(e);
   }
@@ -22192,7 +22219,7 @@ function update() {
 const PART_CAP = 300, PART_SOFT = new Set(['trail', 'smoke', 'spark', 'wake']);
 function updParts() {
   ageArcs();
-  const cap = lowFX ? 220 : PART_CAP;
+  const cap = lowFX ? 220 : PART_CAP, drift = 0.22 + (world.windX || 0) * 0.6 + (world.gustX || 0) * 0.6;
   if (world.parts.length > cap) { let over = world.parts.length - cap; world.parts = world.parts.filter(q => { if (over > 0 && PART_SOFT.has(q.kind)) { over--; return false; } return true; }); }
   for (const q of world.parts) {
     if (q.kind === 'thrown') {
@@ -22206,7 +22233,8 @@ function updParts() {
     if (q.kind === 'turfly') { q.z += q.vz; q.vz -= 0.16; q.a += q.spin; if (q.z <= 0 && q.vz < 0) { q.z = 0; q.vz = 0; q.vx *= 0.5; q.vy = world.scrollV; if (!q.landed) { q.landed = true; boom(q.x, q.y, 8, 'g'); } } else q.vy = world.scrollV * 0.5 - q.vz * 0.15; }
     if (q.kind === 'cstar') { const tx = 30 - q.x, ty = 8 - q.y, d = Math.hypot(tx, ty) || 1, k = Math.min(0.45, (140 - q.life) * 0.012); q.vx = q.vx * 0.9 + tx / d * k * 4; q.vy = q.vy * 0.9 + ty / d * k * 4; if (d < 6) q.life = 0; }
     if (q.kind === 'spark') { q.vx *= 0.92; q.vy *= 0.92; }
-    if (q.kind === 'smoke') q.r += 0.04;
+    if (q.kind === 'smoke') { q.r += 0.04; if (!RETRO.on) q.x += drift * (1 - q.life / q.max); } /* smoke leans into the wind as it ages */
+    if (q.kind === 'bit') { q.a += q.spin; q.vx *= 0.985; q.vy += ((q.layer === 'g' ? world.scrollV : 0.7) - q.vy) * 0.03; if (q.smoke && q.life % 5 === 0 && !lowFX) world.parts.push({ kind: 'smoke', layer: q.layer, x: q.x, y: q.y, vx: 0, vy: q.layer === 'g' ? world.scrollV - 0.1 : -0.1, r: 1.5, life: 22, max: 22 }); }
     q.life--;
   }
   world.parts = world.parts.filter(q => q.life > 0);
@@ -22646,6 +22674,57 @@ function drawRoofs() {
     ctx.globalAlpha = 0.4; blit(r.x0, r.x1, r.y0, r.y1); ctx.globalAlpha = 1;
     blit(r.x0, r.x0, r.y0, r.y1); blit(r.x1, r.x1, r.y0, r.y1); for (let y = r.y0; y <= r.y1; y++) if ((y - r.y0) % 4 === 0 || y === r.y1) blit(r.x0, r.x1, y, y); }
 }
+/* Foam along the shore: wave lines that run in from the sea and die on the beach. Each ground chunk's shoreline is looked up once (the ground types on a
+   2 px grid, SHORE.rows rows of it a frame, then kept with the chunk): every water cell beside open land, with the direction out to sea. Quays, piers
+   and ice get none. Looks only; off in lite mode and in the Retro Run. */
+const SHORE = { rows: 4, T: 230, run: 9, land: new Set(['sand', 'grass', 'field', 'mud', 'rock', 'forest']), of: new WeakMap() };
+function shoreScan(c, k) { /* the next rows of chunk row k's grid; true once its points are ready */
+  const gw = W >> 1, gh = CH / 2 + 4; let o = SHORE.of.get(c); if (!o) SHORE.of.set(c, o = { r: 0, m: new Uint8Array(gw * gh), pts: null }); if (o.pts) return true;
+  for (let n = 0; n < SHORE.rows && o.r < gh; n++, o.r++) for (let i = 0; i < gw; i++) { const t = terrainType(i * 2, k * CH + (o.r - 2) * 2); o.m[o.r * gw + i] = t === 'sea' || t === 'surf' ? 2 : SHORE.land.has(t) ? 1 : 0; }
+  if (o.r < gh) return false;
+  const m = o.m; o.pts = []; o.m = null;
+  for (let j = 2; j < gh - 2; j++) for (let i = 2; i < gw - 2; i++) { const q = j * gw + i; if (m[q] !== 2 || (m[q - 1] !== 1 && m[q + 1] !== 1 && m[q - gw] !== 1 && m[q + gw] !== 1)) continue;
+    let nx = 0, ny = 0; for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) if (m[q + b * gw + a] === 2) { nx += a; ny += b; } const d = Math.hypot(nx, ny); if (d < 2) continue;
+    const x = i * 2, y = (j - 2) * 2, wy = k * CH + y; o.pts.push({ x, y, nx: nx / d, ny: ny / d, ph: vnoise(x * 0.035 + 5, wy * 0.035) * 1.6, h: hash(x, wy) }); }
+  return true;
+}
+function drawShore(sc, kTop, kBot) {
+  if (lowFX || RETRO.on) return;
+  let scan = true; const dim = run.sortie && run.sortie.timeOfDay === 'night' ? 0.45 : 1 - 0.55 * world.nightF;
+  ctx.fillStyle = '#eef8fc';
+  for (let k = kBot; k >= kTop - 1; k--) { const c = world.chunks.get(-k); if (!c) continue; const o = SHORE.of.get(c);
+    if (!o || !o.pts) { if (scan) { shoreScan(c, k); scan = false; } continue; }
+    const y0 = k * CH + sc; if (y0 > H || y0 + CH < 0) continue;
+    for (const p of o.pts) for (let w = 0; w < 2; w++) { if (p.h < 0.22 + w * 0.2) continue;
+      const u = (gf / SHORE.T + p.ph + w * 0.5) % 1, a = (u < 0.75 ? u / 0.75 : (1 - u) * 4) * (w ? 0.4 : 0.62) * dim; if (a < 0.06) continue;
+      const d = SHORE.run * (1 - Math.min(1, u / 0.85)), flat = Math.abs(p.ny) > Math.abs(p.nx);
+      ctx.globalAlpha = a; ctx.fillRect(Math.round(p.x + p.nx * d), Math.round(y0 + p.y + p.ny * d), flat ? 2 : 1, flat ? 1 : 2); } }
+  ctx.globalAlpha = 1;
+}
+/* A very light vignette: the corners a little darker, under the shots, the bullets and the HUD, so those keep their full strength. One ready-made picture,
+   16 px larger all round for a shaking screen. Level 5's winter light has its own. */
+const VIGNETTE = 0.2; let vigCv = null;
+function drawVignette() {
+  if (RETRO.on || (run.sortie && run.sortie.winter)) return;
+  if (!vigCv || vigCv.height !== H + 32) { let x; [vigCv, x] = mk(SW + 32, H + 32); const n = 128, [g, gx] = mk(n, n), im = gx.createImageData(n, n);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const d = Math.hypot((i + 0.5) / n * 2 - 1, (j + 0.5) / n * 2 - 1), t = clamp((d - 0.72) / 0.62, 0, 1), o = (j * n + i) * 4; im.data[o] = 10; im.data[o + 1] = 8; im.data[o + 2] = 26; im.data[o + 3] = Math.floor(255 * VIGNETTE * t * t * (3 - 2 * t) + hash(i, j)); }
+    gx.putImageData(im, 0, 0); x.imageSmoothingEnabled = true; x.drawImage(g, 0, 0, SW + 32, H + 32); }
+  ctx.drawImage(vigCv, vfX0() - 16, -16);
+}
+/* Wingtip trails: in a hard turn a thin vapour thread streams back from each wing tip. Kept here, by drawn frame, outside the simulation. */
+const TIPS = { life: 22, v: 2.2, from: 0.6, of: new WeakMap(), tr: [[], []] };
+function tipsOf(sp) { let t = TIPS.of.get(sp.c); if (t) return t; const w = sp.w, h = sp.h, a = sp.c.getContext('2d').getImageData(0, 0, w, h).data, col = x => { let n = 0, s = 0; for (let y = 0; y < h; y++) if (a[(y * w + x) * 4 + 3]) { n++; s += y; } return n ? s / n : -1; };
+  let l = 0, r = w - 1; while (l < r && col(l) < 0) l++; while (r > l && col(r) < 0) r--; t = [[l + 1 - w / 2, col(l) - h / 2], [r - 1 - w / 2, col(r) - h / 2]]; TIPS.of.set(sp.c, t); return t; }
+function drawWingTrails(p, who, sp) { /* sp: the ship's sprite, or null while none may start (what is left still fades) */
+  const T = TIPS.tr[who]; if (T.length && (T[T.length - 1].g > gf || gf - T[0].g > 200)) T.length = 0;
+  while (T.length && gf - T[0].g >= TIPS.life) T.shift();
+  const s = sp ? clamp((Math.abs(p.bank || 0) - TIPS.from) / 0.7, 0, 1) : 0;
+  if (s > 0 && (!T.length || T[T.length - 1].g !== gf)) T.push({ g: gf, s, x: p.x, y: p.y, t: tipsOf(sp) });
+  if (!T.length) return; ctx.fillStyle = '#eaf6ff';
+  for (let i = 0; i < T.length; i++) { const a = T[i], b = T[i + 1], age = gf - a.g, dy = age * TIPS.v; ctx.globalAlpha = 0.8 * a.s * (1 - age / TIPS.life);
+    for (let k = 0; k < 2; k++) { const x = a.x + a.t[k][0], x2 = b && b.g - a.g < 3 ? b.x + b.t[k][0] : x, x0 = Math.round(Math.min(x, x2)); ctx.fillRect(x0, Math.round(a.y + a.t[k][1] + dy), Math.max(1, Math.round(Math.max(x, x2)) - x0), 2); } }
+  ctx.globalAlpha = 1;
+}
 function drawGround() {
   const sc = Math.floor(world.scroll);
   const kTop = Math.floor(-sc / CH), kBot = Math.floor((H - 1 - sc) / CH);
@@ -22659,6 +22738,7 @@ function drawGround() {
     ctx.fillStyle = g.life > 25 && g.life < 50 ? '#a8d4ee' : '#5a9ac8';
     ctx.fillRect(Math.round(g.x), Math.round(g.y), g.life > 25 && g.life < 50 ? 4 : 2, 1);
   }
+  drawShore(sc, kTop, kBot);
   ASH.drawParts();
 }
 // Enigma Run level 6: the settlement plan's moving parts over its painted chunks, as in the city lab: streaks and glints running down the
@@ -22914,6 +22994,7 @@ function drawPart(q) {
   if (q.delay > 0) return;
   const f = q.life / q.max;
   switch (q.kind) {
+    case 'bit': { const b = q.s && bitsOf(q.s)[q.i]; if (!b) break; const k = (q.k || 1) * (0.55 + 0.45 * f); ctx.save(); ctx.translate(Math.round(q.x), Math.round(q.y)); ctx.rotate(Math.round(q.a / 0.3927) * 0.3927); ctx.scale(k, k); ctx.globalAlpha = Math.min(1, f * 4); ctx.drawImage(b.c, -b.c.width / 2, -b.c.height / 2); ctx.restore(); ctx.globalAlpha = 1; break; } // wreckage (wreckBits), turning in steps of 22.5 degrees like the sprites
     case 'fx': {
       const fr = SPR.fx[q.si], i = Math.min(fr.length - 1, Math.floor((1 - f) * fr.length)), c = fr[i];
       if (q.flip) { ctx.save(); ctx.translate(Math.round(q.x), 0); ctx.scale(-1, 1); ctx.drawImage(c, -Math.round(c.width / 2), Math.round(q.y - c.height / 2)); ctx.restore(); }
@@ -22980,7 +23061,7 @@ function drawProto(e) {
   ctx.save(); ctx.translate(Math.round(e.x), Math.round(e.y)); ctx.rotate(PI);
   ctx.globalAlpha = 0.3; ctx.drawImage(P.k || (P.k = sil(P.c, '#0a0812')), -Math.round(P.w / 2) - (isMoth(e) ? 2 : 4), -Math.round(P.h / 2) - (isMoth(e) ? 4 : 6)); ctx.globalAlpha = 1;
   if (e.escape > 50) for (const [ex, ey] of protoEngines(P, 1)) { const fl = Math.round((14 + ((gf >> 1) & 1) * 3 + Math.min(10, (e.escape - 50) / 12)) * (isMoth(e) ? 0.65 : 1)); ctx.fillStyle = '#ff7a3a'; ctx.fillRect(Math.round(ex) - 1, Math.round(ey) - fl, 3, fl); ctx.fillStyle = '#fff0a0'; ctx.fillRect(Math.round(ex), Math.round(ey) - fl + 2, 1, fl - 2); }
-  ctx.drawImage(e.hit > 0 && (gf & 1) ? (P.f || (P.f = sil(P.c, '#ffffff'))) : P.c, -Math.round(P.w / 2), -Math.round(P.h / 2));
+  ctx.drawImage(e.hit > 0 && (gf & 1) ? softFlash(P.c) : P.c, -Math.round(P.w / 2), -Math.round(P.h / 2));
   // scorch marks, more with every damage level
   for (let k = 0; k < lvl * 3; k++) { ctx.fillStyle = k % 2 ? 'rgba(20,16,14,0.8)' : 'rgba(40,30,24,0.7)'; ctx.fillRect(Math.round((hash(k, 5) - 0.5) * P.w * 0.7), Math.round((hash(k, 9) - 0.5) * P.h * 0.5), 4 + (k % 3), 3); }
   ctx.restore();
@@ -23178,12 +23259,12 @@ const LOOKS = {
     }
   },
   search(e, fl) { spr(SPR.searchBase, e.x, e.y, fl); },
-  loco(e, fl) { const s2 = e.type === 'boxcar' ? SPR.boxcar : e.type === 'ammocar' ? SPR.ammocar : e.diesel ? SPR.locoD : SPR.loco; if (e.up || e.ang) { ctx.save(); ctx.translate(Math.round(e.x), Math.round(e.y)); ctx.rotate((e.up ? PI : 0) + (e.ang || 0)); ctx.drawImage(fl ? s2.f : s2.c, -Math.round(s2.w / 2), -Math.round(s2.h / 2)); ctx.restore(); } else spr(s2, e.x, e.y, fl); },
+  loco(e, fl) { const s2 = e.type === 'boxcar' ? SPR.boxcar : e.type === 'ammocar' ? SPR.ammocar : e.diesel ? SPR.locoD : SPR.loco; if (e.up || e.ang) { ctx.save(); ctx.translate(Math.round(e.x), Math.round(e.y)); ctx.rotate((e.up ? PI : 0) + (e.ang || 0)); ctx.drawImage(fl ? flashOf(s2) : s2.c, -Math.round(s2.w / 2), -Math.round(s2.h / 2)); ctx.restore(); } else spr(s2, e.x, e.y, fl); },
   boxcar(e, fl) { LOOKS.loco(e, fl); },
   ammocar(e, fl) { LOOKS.loco(e, fl); },
-  flatcar(e, fl) { if (e.ang) { ctx.save(); ctx.translate(Math.round(e.x), Math.round(e.y)); ctx.rotate(e.ang); ctx.drawImage(fl ? SPR.flatcar.f : SPR.flatcar.c, -Math.round(SPR.flatcar.w / 2), -Math.round(SPR.flatcar.h / 2)); ctx.restore(); } else spr(SPR.flatcar, e.x, e.y, fl); if (!e.turDead) spr(SPR.flakGun[dirIdx(e.ga)], e.x, e.y, fl); else turStub(e.x, e.y, 3); },
+  flatcar(e, fl) { if (e.ang) { ctx.save(); ctx.translate(Math.round(e.x), Math.round(e.y)); ctx.rotate(e.ang); ctx.drawImage(fl ? flashOf(SPR.flatcar) : SPR.flatcar.c, -Math.round(SPR.flatcar.w / 2), -Math.round(SPR.flatcar.h / 2)); ctx.restore(); } else spr(SPR.flatcar, e.x, e.y, fl); if (!e.turDead) spr(SPR.flakGun[dirIdx(e.ga)], e.x, e.y, fl); else turStub(e.x, e.y, 3); },
   tankcar(e, fl) { const F = SPR.flatcar, hd = (e.up ? -PI / 2 : PI / 2) + (e.ang || 0);
-    if (e.ang) { ctx.save(); ctx.translate(Math.round(e.x), Math.round(e.y)); ctx.rotate(e.ang); ctx.drawImage(fl ? F.f : F.c, -Math.round(F.w / 2), -Math.round(F.h / 2)); ctx.restore(); } else spr(F, e.x, e.y, fl);
+    if (e.ang) { ctx.save(); ctx.translate(Math.round(e.x), Math.round(e.y)); ctx.rotate(e.ang); ctx.drawImage(fl ? flashOf(F) : F.c, -Math.round(F.w / 2), -Math.round(F.h / 2)); ctx.restore(); } else spr(F, e.x, e.y, fl);
     spr(SPR.tank[0][dirIdx(hd)], e.x, e.y, fl); if (!e.turDead) spr(SPR.tankTur[dirIdx(e.ta === undefined ? hd : e.ta)], e.x, e.y, fl); else turStub(e.x, e.y, 4); },
   parked(e, fl) {
     if (e.taxi > 0) prop(e.x, e.y, e.hd, 4);
@@ -23192,7 +23273,7 @@ const LOOKS = {
   fighter(e, fl) {
     const s = (e.leader ? SPR.fighterL : SPR.fighter)[dirIdx(e.h)];
     if (e.leader && !e.crash) { const bx = e.x - Math.cos(e.h) * 11, by = e.y - Math.sin(e.h) * 11; for (let k = 0; k < 7; k++) { ctx.fillStyle = k % 2 ? '#d84a34' : '#f6f4ee'; ctx.fillRect(Math.round(bx - Math.cos(e.h) * k + Math.sin(k * 0.8 + gf * 0.3)), Math.round(by - Math.sin(e.h) * k), 1, 1); } }
-    if (e.crash) { const sc = 1 - Math.min(1, e.ct / 85) * 0.45, w = Math.round(s.w * sc), h = Math.round(s.h * sc); ctx.drawImage(fl ? s.f : s.c, Math.round(e.x - w / 2), Math.round(e.y - h / 2), w, h); }
+    if (e.crash) { const sc = 1 - Math.min(1, e.ct / 85) * 0.45, w = Math.round(s.w * sc), h = Math.round(s.h * sc); ctx.drawImage(fl ? flashOf(s) : s.c, Math.round(e.x - w / 2), Math.round(e.y - h / 2), w, h); }
     else { spr(s, e.x, e.y, fl); prop(e.x, e.y, e.h); }
   },
   missile(e, fl) {
@@ -23214,7 +23295,7 @@ const LOOKS = {
     ctx.globalAlpha = 0.4; ctx.fillStyle = '#ffd23a'; ctx.beginPath(); ctx.arc(-13, 0, 3.5 + fk * 0.5, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
     ctx.restore();
   },
-  sower(e, fl) { const b = e.bank || 0, s2 = SPR.sower, w = Math.round(s2.w * (1 - Math.abs(b) * 0.1)); ctx.drawImage(fl ? s2.f : s2.c, Math.round(e.x - w / 2 + b * 2), Math.round(e.y - s2.h / 2), w, s2.h);
+  sower(e, fl) { const b = e.bank || 0, s2 = SPR.sower, w = Math.round(s2.w * (1 - Math.abs(b) * 0.1)); ctx.drawImage(fl ? flashOf(s2) : s2.c, Math.round(e.x - w / 2 + b * 2), Math.round(e.y - s2.h / 2), w, s2.h);
     const ph = (gf >> 1) & 1, py = Math.round(e.y - s2.h / 2) + 8; ctx.fillStyle = '#c8ccd0'; for (const nx of [-23, 23]) { const px = Math.round(e.x + nx * (1 - Math.abs(b) * 0.1) + b * 2); ctx.globalAlpha = 0.22; ctx.fillRect(px - 7, py, 15, 2); ctx.globalAlpha = 0.8; if (ph) ctx.fillRect(px - 7, py, 15, 1); else ctx.fillRect(px, py - 1, 1, 4); } ctx.globalAlpha = 1; }, // propeller discs and a blade
   heavy(e, fl) { spr(SPR.heavy, e.x, e.y, fl); for (const nx of [-7, 7]) { const ph = (gf >> 1) & 1; ctx.fillStyle = '#c8ccd0'; ctx.fillRect(Math.round(e.x + nx) - (ph ? 3 : 0), Math.round(e.y) + (ENIG_ART.on ? 10 : 6), ph ? 7 : 1, 1); } if (e.pause > 12) { ctx.globalAlpha = 0.5; dk(e.x, e.y + 11, 2 + (e.pause & 1), '#ff8a3a'); ctx.globalAlpha = 1; } },
   pfeil(e, fl) { // (Enigma Run) the nose-south art, turned to e.face (64 headings, built on first use; the leader of a formation in its yellow skin); a small flare at the nose warns of a burst
@@ -23229,7 +23310,7 @@ const LOOKS = {
     if (e.st === 'aim' && e.sT < KOLIBRI.tele && (gf >> 1) & 1) { ctx.globalAlpha = 0.85; dk(Math.round(e.x + Math.cos(a) * 15), Math.round(e.y + Math.sin(a) * 15), 3, '#ffe08a'); ctx.globalAlpha = 1; }
   },
   bomber(e, fl) {
-    { const b = e.bank || 0, s2 = SPR.bomber, w = Math.round(s2.w * (1 - Math.abs(b) * 0.12)); ctx.drawImage(fl ? s2.f : s2.c, Math.round(e.x - w / 2 + b * 2), Math.round(e.y - s2.h / 2), w, s2.h); }
+    { const b = e.bank || 0, s2 = SPR.bomber, w = Math.round(s2.w * (1 - Math.abs(b) * 0.12)); ctx.drawImage(fl ? flashOf(s2) : s2.c, Math.round(e.x - w / 2 + b * 2), Math.round(e.y - s2.h / 2), w, s2.h); }
     (run.sortie ? BOMBER_E : [-14, -7, 7, 14]).forEach((ox, i) => { if (e.engs && !e.engs[i]) { if ((gf >> 1) & 1) { ctx.fillStyle = '#ff7a3a'; ctx.fillRect(Math.round(e.x + ox) - 1, Math.round(e.y) + 4, 3, 2); ctx.fillStyle = '#fff0a0'; ctx.fillRect(Math.round(e.x + ox), Math.round(e.y) + 4, 1, 1); } return; } ctx.fillStyle = (gf & 1) ? 'rgba(220,220,210,0.7)' : 'rgba(150,150,140,0.5)'; ctx.fillRect(Math.round(e.x + ox - 3), Math.round(e.y + 5), 7, 1); });
   },
   pod(e, fl) {
@@ -24344,6 +24425,7 @@ function glowFrontOne(p, g, sp) {
 function drawPlayer() {
   const p = player;
   if (!p) return;
+  if (!RETRO.on && !lowFX) { const bk = q => q.bank < -0.35 ? 0 : q.bank > 0.35 ? 2 : 1, ok = q => !q.dead && !q.deck && !(q.fly > 0) && !(q.exitT > 0); drawWingTrails(p, 0, ok(p) ? (p2 ? SPR.playerSet : skinSet())[bk(p)] : null); if (p2) drawWingTrails(p2, 1, ok(p2) ? goldSet()[bk(p2)] : null); }
   if (p.dead) { if (p.dx !== undefined) drawRebirth(p); return; }
   const fk = p.fly > 0 ? (p.flyK || 1) : 1;
   if (fk !== 1) { ctx.save(); ctx.translate(p.x, p.y); ctx.scale(fk, fk); ctx.translate(-p.x, -p.y); ctx.globalAlpha = 0.25; dk(p.x + 30 * (fk - 1), p.y + 40 * (fk - 1), 6, '#0a0812'); ctx.globalAlpha = 1; }
@@ -24642,6 +24724,7 @@ function renderMain() {
   for (const e of world.enemies) if (e.type === 'boss' && e.air && e.phase !== 'parked' && e.phase !== 'spool') drawBoss(e);
   for (const e of world.enemies) if (!e.ground && !e.surface && e.under) drawEnemy(e); // (what flies under another ship: the weakened old prototype under The Moth)
   for (const e of world.enemies) if (!e.ground && !e.surface && !e.under) drawEnemy(e);
+  drawVignette();
   for (const it of world.items) if (it.kind === 'M' || it.kind === 'A') drawMedal(it); // medals under every shot, the player's and the enemies' (other pickups are drawn over the bullets)
 
   drawVeil();
