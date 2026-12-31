@@ -15,6 +15,8 @@
      laser    the Seekers' bolt from the laser: a pink bar with a white spine
      seeker   the Seekers' missile
      bolt     the Talons' neutral bolt
+     sheath   the clear hull of the super Lance's and the Seekers' strongest bolts, round their slim core
+     streak   a splinter of light, pointed at both ends: thrown off where a shot hits, and out of the nose as the guns fire
    To pick up (they lie a little lower than the shots, so none hides a bullet)
      medal    a gold coin with a raised star, turning
      gem      the ace's violet gem
@@ -23,7 +25,7 @@
      inS ...  the weapon in small: the Scatter's fan of crystals, the Lance's blade, a pair of Seekers, the Arc's bolt
      abcS ... or its letter (menu, Picture, Pickup letters)
      nova     the Nova: a violet ball with a bright heart
-   Four more shine and are added to the picture (`light`): tail (a trail, thinning out behind), jet (a small flame), halo (a soft round light, lying flat) and glass (a weapon ball's dome: a faint edge and a glint).
+   Four more shine and are added to the picture (`light`): tail (a trail, thinning out behind), jet (a small flame), halo (a soft round light, lying flat), ring (a thin one, a burst's) and glass (a weapon ball's dome: a faint edge and a glint).
    Each: { geo, w, l (the model's width and length, which main.js scales to the shot's), light }.
    They carry a dark outline and no halo: a pale ring round a bullet glares by night (owner: "bullets look weird with shiny outline") */
 import * as THREE from 'three';
@@ -62,7 +64,7 @@ const mortar = () => [...rim(tube([[-2.6, 0.7, 0.7], [-1.6, 1.9, 1.9], [0.8, 2.3
 
 /* the player's: [darkest .. lightest] of each weapon's own colours, as the game has them */
 const CRYS = [0x0c3236, 0x14605c, 0x21988a, 0x4ccfae, 0xa8f6dc].map(lin), LIME = [0x1e3a0a, 0x3e6a10, 0x6aa818, 0xa8e040, 0xeaffb0].map(lin), PINK = [0x4a0a2a, 0xa01a5a, 0xe0408a, 0xff8ac0, 0xfff0f8].map(lin);
-const dart = () => rim(tube([[-3.4, 0.4, 0.4], [-1.2, 1.4, 1.2], [1, 1.1, 1], [3.6, 0.1, 0.1]], 0, 0, (i, k) => k % 6 < 3 ? (k % 3 === 1 ? CRYS[4] : CRYS[3]) : CRYS[2], 6, 0.3), 0.45);
+const dart = () => rim(tube([[-3.4, 0.4, 0.4], [-1.2, 1.4, 1.2], [1, 1.1, 1], [3.6, 0.1, 0.1]], 0, 0, (i, k) => k % 6 < 3 ? (k % 3 === 1 ? WHITE : CRYS[4]) : CRYS[3], 6, 0.3), 0.45);
 /* a flat blade with its point forward; its steps lie on each other, lighter and narrower */
 const blade = (w, l, y, h, c, back = -l * 0.42) => tube([[back, w * 0.36, h * 0.5], [back + l * 0.12, w * 0.5, h], [l * 0.3, w * 0.42, h], [l * 0.58, 0.12, 0.2]], 0, y, c, 8, 0.4);
 const lance = () => [...rim(blade(8, 16, 0, 0.8, LIME[2]), 0.45), blade(5.6, 14.5, 0.6, 0.8, LIME[3]), blade(2.9, 13, 1.2, 0.8, LIME[4]), blade(1.2, 11, 1.7, 0.6, WHITE)];
@@ -102,18 +104,20 @@ const nova = () => [...rim([new THREE.SphereGeometry(7.4, 24, 14).scale(1, 0.62,
 /* the shining ones: a cone from z = 0 back to -1, half a pixel wide, fading along its length */
 function fade(n = 8) { const g = new THREE.ConeGeometry(0.5, 1, n, 5, true).rotateX(-PI / 2).translate(0, 0, -0.5), p = g.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) c.fill((1 + p.getZ(i)) ** 1.5, i * 3, i * 3 + 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; }
 function disc() { const g = new THREE.RingGeometry(0.001, 0.5, 28, 6).rotateX(-PI / 2), p = g.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) c.fill(Math.max(0, 1 - 2 * Math.hypot(p.getX(i), p.getZ(i))) ** 2, i * 3, i * 3 + 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; }
+/* a thin flat ring of light, one pixel across, sharp outside and soft inside */
+function band() { const g = new THREE.RingGeometry(0.36, 0.5, 36, 3).rotateX(-PI / 2), p = g.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const f = (Math.hypot(p.getX(i), p.getZ(i)) - 0.36) / 0.14; c.fill(f > 0.9 ? 0.25 : f * f * 1.4, i * 3, i * 3 + 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; }
 /* the dome: light along its edge, and a glint at its upper left (as the sun stands) */
 function glass() { const g = new THREE.SphereGeometry(6.4, 28, 12, 0, 2 * PI, 0, PI / 2).scale(1, 0.8, 1), p = g.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), r = Math.hypot(x, z) / 6.4, d = Math.hypot(x + 2.9, z + 2.9); c.fill(0.22 * r ** 6 + 0.55 * Math.max(0, 1 - d / 2) ** 1.5, i * 3, i * 3 + 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; }
 
 export function shotKits() {
   const K = (parts, w, l) => ({ geo: merge(parts), w, l, light: false }), L = geo => ({ geo, w: 1, l: 1, light: true });
   return { orb: K(orb(2.5), 5, 5), big: K(orb(3.5, true), 7, 7), shell: K(shell(), 3, 7), flak: K(flak(), 5, 5), rocket: K(rocket(), 3, 8), salvo: K(salvo(), 4, 8), mega: K(mega(), 12, 12), mine: K(mine(), 7, 7), bomb: K(bomb(), 5, 9), mortar: K(mortar(), 5, 6), lamp: K([ball(1, 0, 0, 0, [1, 1, 1], 8)], 2, 2),
-    dart: K(dart(), 3, 7), lance: K(lance(), 9, 16), laser: K(laser(), 5, 14), seeker: K(seeker(), 5, 9), bolt: K(bolt(), 2, 14),
+    dart: K(dart(), 3, 7), lance: K(lance(), 9, 16), laser: K(laser(), 5, 14), seeker: K(seeker(), 5, 9), bolt: K(bolt(), 2, 14), sheath: K([blade(1, 1, 0, 0.12, [1, 1, 1])], 1, 1), streak: K([tube([[-0.5, 0.05, 0.05], [0.12, 0.5, 0.5], [0.5, 0.05, 0.05]], 0, 0, [1, 1, 1], 5)], 1, 1),
     medal: K(medal(), 9.2, 9.2), gem: K(gem(), 11, 11), spark: K(spark(), 5, 5), S: K(weapon(CRYS), 16, 16), L: K(weapon(LIME), 16, 16), H: K(weapon(PINK), 16, 16), A: K(weapon(ARC), 16, 16),
     inS: K(fan(), 12, 12), inL: K(sword(), 12, 12), inH: K(pair(), 12, 12), inA: K(zigzag(), 12, 12), ...Object.fromEntries([...'SLHA'].map(k => ['abc' + k, K(letter(k), 12, 12)])), nova: K(nova(), 16, 16),
     /* flare: a column's narrow root, from a point to one pixel wide */
     flare: K([rod(0.06, 0.5, 1, 0, 0, 0, [1, 1, 1], 20)], 1, 1),
-    /* the Arc's lightning and the great laser are put together of rods: along z from 0 to 1, one pixel wide */
+    /* the bosses' beams are put together of rods (the player's lightning and laser: bolts3d.js): along z from 0 to 1, one pixel wide */
     strand: K([rod(0.5, 0.5, 1, 0, 0, 0, [1, 1, 1], 6)], 1, 1), column: K([rod(0.5, 0.5, 1, 0, 0, 0, [1, 1, 1], 20)], 1, 1), hoop: K([turned(torus(0.5, 0.06, [1, 1, 1], 24), g => g)], 1, 1),
-    glow: L(merge([rod(0.5, 0.5, 1, 0, 0, 0, [1, 1, 1], 12)])), tail: L(fade()), jet: L(fade(10)), halo: L(disc()), glass: { ...L(glass()), w: 16, l: 16 } };
+    glow: L(merge([rod(0.5, 0.5, 1, 0, 0, 0, [1, 1, 1], 12)])), tail: L(fade()), jet: L(fade(10)), halo: L(disc()), ring: L(band()), glass: { ...L(glass()), w: 16, l: 16 } };
 }
