@@ -8,7 +8,7 @@
    plating for everything else, over the parts' own colours; a second picture is what glows. The game keeps yellow and orange off this deck, so that its
    deep orange shots can be read: the lines that carry the reactor's power glow a dim blood red. */
 import * as THREE from 'three';
-import { lin, merge, INK, DARK, GUN, STEEL, box, cyl, rod, rim, skin, facet, shell, paint, both, N, hash, block, windows, stout } from './models.js';
+import { lin, merge, dressed, INK, DARK, GUN, STEEL, box, cyl, rod, rim, skin, facet, shell, paint, both, N, hash, block, windows, stout } from './models.js';
 
 const { PI, sin, cos, max, min, abs, floor, hypot } = Math, clamp = (v, a, b) => max(a, min(b, v)), mix = (a, b, t) => a + (b - a) * t;
 const W1 = [1, 1, 1], BONE = lin(0xa9aca4), HULL = lin(0x3a434c), DARKER = lin(0x2a3138), RED = lin(0xa83028);
@@ -93,7 +93,7 @@ function dress(parts) {
         else if (f) put(...FIELD[f]);
         else { const [q, r] = up ? [X - m.x, Z - m.z] : nx > nz ? [Z - m.z, Y - m.y] : [X - m.x, Y - m.y], [e, h] = !up && nx > nz ? [r, q] : [q, r]; put(FIELD.wear[0] + clamp(e + jx, -29, 29) * S, FIELD.wear[1] - clamp(h + jz, -87, 91) * S); } } }
     return [g, c]; });
-  const geo = merge(parts); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); return geo;
+  const geo = dressed(parts, uv); return geo;
 }
 const field = (L, f) => { L[0] = [L[0][0], L[0][1], f]; return L; }, white = g => { g.deleteAttribute('color'); return [g, W1]; };
 const move = (L, x, y, z, ry = 0) => L.map(([g, c, f]) => [g.rotateY(ry).translate(x, y, z), c, f]);

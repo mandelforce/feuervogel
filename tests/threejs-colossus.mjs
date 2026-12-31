@@ -4,7 +4,7 @@
    its sandstorm is seen; in its last stand its aim lines are; beaten, a burnt wreck stays and leaves with the ground.
    Serve the folder (python3 -m http.server), then: node tests/threejs-colossus.mjs [--verbose]; FRONT=beast, grille or plain checks its other faces */
 import { chromium } from 'playwright';
-import { clipOf } from './threejs-clip.mjs';
+import { clipOf, heightOf } from './threejs-clip.mjs';
 
 const BASE = (process.env.STARFALL_URL || 'http://localhost:8000/').replace(/\/?$/, '/'), VERBOSE = process.argv.includes('--verbose');
 let pass = 0, fail = 0;
@@ -35,6 +35,8 @@ const pose = await page.evaluate(() => {
 });
 check('it turns with the game, and its guns stand and point where the game has them', pose.guns === 6 && pose.turn < 0.01 && pose.err < 0.01 && pose.off < 2.5, pose);
 check('it is as wide and long as its art (96 x 112)', Math.abs(pose.box[1] - pose.box[0] - 96) < 3 && Math.abs(pose.box[3] - pose.box[2] - 112) < 3, pose.box);
+const high = await page.evaluate(heightOf, ['fort3', 0]);
+check('it stands over half as high as it is wide, and the ship is still seen whole over its great turret', high.tall > 50 && high.on === 1 && high.sorts < 32 && !high.raw && !high.still && high.hides > 40, high);
 check("the tracks' upper side can be seen", pose.up > 0 && pose.down === 0, pose);
 const clip = await page.evaluate(clipOf, 'fort3');
 check('its guns can turn all the way round and touch neither each other nor the hull', clip.bad.length === 0, clip);
@@ -60,10 +62,11 @@ check('its sandstorm comes, and sand is seen driving across the screen', hurt.st
 check('in its last stand the aim lines are drawn', hurt.last && hurt.wind > 0 && hurt.lines > hurt.none + 100, hurt);
 
 const end = await page.evaluate(() => {
-  const f = window.__fv3, o = f.fort3, b = window.boss(); b.dying = 40; for (let i = 0; i < 70; i++) { f.step(1); if (i % 5 === 0) f.draw(); } f.draw(); const out = { gone: !window.boss(), wreck: f.fort3 === o && !!o.dead, small: o.guns.filter(g => g.m.grp.visible).length };
+  const f = window.__fv3, o = f.fort3, b = window.boss(); if (b.co) { /* (the new land: it burns, then the film shot; threejs-colossus-fight.mjs looks at both) */ window.sf("(e => { const c = e.parts.find(p => p.k === 'core'); e.last = true; c.hp = 1; c.armored = false; damagePart(e, c, 99999); })(world.enemies.find(e => e.type === 'boss')); 0"); for (let i = 0; i < 2400 && !window.sf('app.results'); i++) { f.step(1); if (i % 10 === 0) f.draw(); } }
+  else { b.dying = 40; for (let i = 0; i < 70; i++) { f.step(1); if (i % 5 === 0) f.draw(); } } f.draw(); if (b.co) return { film: true, results: !!window.sf('app.results'), wreck: f.fort3 === o, blown: !o.guns[o.e.bp.findIndex(p => p.k === 'core')].m.grp.visible }; const out = { gone: !window.boss(), wreck: f.fort3 === o && !!o.dead, small: o.guns.filter(g => g.m.grp.visible).length };
   let n = 0; while (f.fort3 && n < 1500 && f.info.level === 2) { f.step(20); f.draw(); n += 20; } return Object.assign(out, { after: n, left: !f.fort3, level: f.info.level });
 });
-check('beaten, it stays as a burnt wreck, its turret askew, the small guns gone', end.gone && end.wreck && end.small === 1, end);
+check('beaten, it stays as a burnt wreck, its turret askew (after the film shot: blown off), the small guns gone', end.film ? end.results && end.wreck && end.blown : end.gone && end.wreck && end.small === 1, end);
 const warn = await page.evaluate(() => window.__fv3.B.warn.slice());
 check('neither page nor bridge reports errors', errors.length === 0 && warn.length === 0, { errors, warn });
 console.log(`${pass} passed, ${fail} failed`); await browser.close(); process.exit(fail ? 1 : 0);

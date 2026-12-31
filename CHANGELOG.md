@@ -1,6 +1,20 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, **the ground bosses have a proper height** (owner: "The 3D model of the tank lacks hight, probably the same issue for all bosses"). They had been kept flat so that nothing of them reached the height the ship flies at.
+  - **The Sand Colossus** (level 2) is 55 high, before 32: taller tracks with big road wheels, a new armoured storey on its deck, a taller great turret with thicker barrels, its main guns on high stands.
+  - **The Night Hammer** (level 3) is 54 high, before 37: a higher carriage, and its great barrel stands well clear of the deck.
+  - **The Winter Wolf** (level 5) is 38 high, before 26: the trains are now higher than they are wide, on larger wheels, and the wolf's head has a face from the front too.
+  - The ship, the shots and the bullets are still drawn over them (`lowDepth` in `main.js`). Widths, lengths, guns' places and hit areas are as before.
+  - Battleship and castle were in proportion and stay as they are, and so do the flying bosses.
+- Fixed: on some of the bosses' and planes' models the paint sat in the wrong place (glowing red plates on the Colossus' front, grey lamps and windows), because the outlines had been moved to the end of a model without their places in the picture (`dressed` in `models.js`).
+- Feuervogel 3D, **the Sand Colossus, level 2's boss, has a new fight and two film shots** (owner: "revaluate the fight and think of a nice cinematic when the tank occurs, maybe doing the jump - slow motion, and when it ends a cool cinematic such as in level 1, maybe with the main turret flying off in a big explosion"; `COL` in `bridge.js`, `colossus-film3d.js`).
+  - **It comes in a film shot:** the ground shakes, WARNING, then the Colossus breaks over the crest of a dune and hangs in the air in slow motion while the Feuervogel rolls through under it, and comes down right before the camera. The fight begins there at once. Before, it jumped, drove off, and about 25 seconds of empty desert followed before it crept in from the top.
+  - **It jumps in the fight too:** when its first main gun is gone (after 20 seconds at the latest) and again at two thirds of its core, it drives off at one side and leaps back across a marked lane. Who stays there is hit, who leaves is paid. It lands in a crater, skids to a stop above the ship and lies there steaming for about three seconds: nothing fires, and it takes twice the damage. After the first jump its great turret also locks on and fires three salvos. Before, it hung in the same place with the same fire for the whole fight.
+  - **Shooting off a gun hits harder:** a short stop, a fireball, pieces that fly and land in the sand.
+  - **It no longer goes pale and turns black when beaten:** it burns where it stands, and once the medals are in, a film shot shows its great turret blown into the sky on a ball of fire, turning in slow motion, and coming down muzzles first in the sand before the wreck, under a blue sky with clouds, as STAGE CLEAR appears. The wreck stays to the score screen.
+  - A tap or a key cuts either shot short; nothing can hurt the player meanwhile.
+  - Fixed: a crater dug where a boss fight's ground begins anew could stop the page, and further on none was dug.
 - Feuervogel 3D, **the end of level 1 as a film shot** (owner: "create an interesting cinematic shot showing feuervogel from the front flying through the fire and smoke", "The sky should be blue with clouds"; `FIN` in `bridge.js`, `finale3d.js`). Once the medals are in, the Feuervogel is seen from the front as it comes out of the smoke over the burning Leviathan, flies through four curtains of flame, rolls and passes close over the camera. Only then does the wreck go under (owner: "The ship can only sink once the cinematic played"), below a blue sky with clouds, as STAGE CLEAR appears. About four seconds; a tap or a key skips it.
 - Feuervogel 3D, **the Iron Leviathan, second round** (owner: "The turns are indeed a bit fast, the ship is also too fast and boosting away in the beginning").
   - **Slower:** the plane's curves turn about a third slower, and the ship's run for the sea is slower and steadier.

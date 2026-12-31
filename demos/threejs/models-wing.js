@@ -4,7 +4,7 @@
      wingKit(V, i): { body, wings [right, left] (hinged at the hull: turn about z, at [side * HINGE, 0]), eyes, turret (on the back, turns about y at TURRET), guns [{ at: the game's muzzle 'x,y', side (0: the body,
        1, -1: that wing), x, y, z, geo }] (each with its muzzle at its own origin, so it can kick back), flames [[x, y, z, size]], fires [[x, y, z]], lamps [[x, y, z, colour]], mats { skin, hit } } */
 import * as THREE from 'three';
-import { lin, merge, INK, DARK, GLASS, GUN, box, cyl, rod, rim, skin, tube, fin, both, hash } from './models.js';
+import { lin, merge, dressed, INK, DARK, GLASS, GUN, box, cyl, rod, rim, skin, tube, fin, both, hash } from './models.js';
 import { brushes, tex } from './models-leviathan.js';
 import { blade, bar, mat } from './models-raven.js';
 
@@ -57,13 +57,13 @@ function art(i, V) {
 /* parts [geometry, colour, field] as one geometry with its places in the picture */
 function dress(parts) {
   const uv = [], on = ([u, v, s = 1], a, b) => uv.push((u + a * s) / AW, 1 - (v - b * s) / AH);
-  const geo = merge(parts.map(([g, c, f], n) => { g = g.index ? g.toNonIndexed() : g; const p = g.attributes.position.array; g.computeBoundingBox(); const m = g.boundingBox.getCenter(new THREE.Vector3()), jx = (hash(n, 1) - 0.5) * 14, jz = (hash(n, 2) - 0.5) * 10;
+  const list = parts.map(([g, c, f], n) => { g = g.index ? g.toNonIndexed() : g; const p = g.attributes.position.array; g.computeBoundingBox(); const m = g.boundingBox.getCenter(new THREE.Vector3()), jx = (hash(n, 1) - 0.5) * 14, jz = (hash(n, 2) - 0.5) * 10;
     for (let i = 0; i < p.length; i += 9) { const a = [p[i + 3] - p[i], p[i + 4] - p[i + 1], p[i + 5] - p[i + 2]], b = [p[i + 6] - p[i], p[i + 7] - p[i + 1], p[i + 8] - p[i + 2]], nx = abs(a[1] * b[2] - a[2] * b[1]), ny = abs(a[2] * b[0] - a[0] * b[2]), nz = abs(a[0] * b[1] - a[1] * b[0]), up = ny >= max(nx, nz) * 0.8;
       for (let v = i; v < i + 9; v += 3) { const X = p[v], H = p[v + 1], Z = p[v + 2];
         if (f === 'hull') on(F.hull, clamp(X, -51, 51), clamp(Z, -20.6, 20)); else if (f) on(F[f], 0, 0);
         else { const [q, r] = up ? [X - m.x, Z - m.z] : nx > nz ? [Z - m.z, H - m.y] : [X - m.x, H - m.y]; on(F.wear, clamp(q + jx, -16, 16), clamp(r + jz, -11.4, 11.4)); } } }
-    return [g, c]; }));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); return geo;
+    return [g, c]; });
+  const geo = dressed(list, uv); return geo;
 }
 const field = (L, f) => { L[0][0].deleteAttribute('color'); L[0] = [L[0][0], W1, f]; return L; };
 /* a gun, its muzzle at the origin, `l` long */

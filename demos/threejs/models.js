@@ -26,6 +26,18 @@ export function merge(list) {
   for (let [g, c] of list) { g = g.index ? g.toNonIndexed() : g; if (!g.attributes.normal) g.computeVertexNormals(); const n = g.attributes.position.count; if (!g.userData.shell) own += n; pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); if (g.attributes.color) col.push(...g.attributes.color.array); else for (let i = 0; i < n; i++) col.push(...c); g.dispose(); }
   const g = raw(pos, col, nor); if (shell.length && own) g.userData.shadow = { start: 0, count: own }; return g;
 }
+/* the same parts, higher: f(y) says how high a height comes. A plate, a box, a standing cylinder is stretched between its new foot and top; what is round and lies (a barrel, an axle, a ball) keeps its shape and only
+   moves up; an outline goes with the part before it */
+export function taller(list, f) {
+  let was = null; return list.map(q => { const g = q[0]; if (!g.userData.shell) { g.computeBoundingBox(); const a = g.boundingBox.min.y, b = g.boundingBox.max.y, h = g.parameters && g.parameters.height, round = /Cylinder|Cone|Sphere|Torus/.test(g.type) && !(h && abs(b - a - h) < 0.01), m = (a + b) / 2;
+    was = round || b - a < 0.01 ? [1, f(m) - m] : [(f(b) - f(a)) / (b - a), f(a) - a * (f(b) - f(a)) / (b - a)]; }
+    if (was) { g.scale(1, was[0], 1).translate(0, was[1], 0); if (was[0] !== 1 && !g.index && !/Cylinder|Cone|Sphere/.test(g.type) && !g.userData.shell && g.attributes.normal) g.normalizeNormals(); } return q; });
+}
+/* parts with places in a picture: uv holds two numbers for each point, in the order of the parts; merge puts the outlines' shells last, so their places go there with them */
+export function dressed(parts, uv) {
+  let at = 0; const own = [], shell = []; for (const [g] of parts) { const n = 2 * (g.index ? g.index.count : g.attributes.position.count), to = g.userData.shell ? shell : own; for (let i = 0; i < n; i++) to.push(uv[at + i]); at += n; }
+  const geo = merge(parts); geo.setAttribute('uv', new THREE.Float32BufferAttribute(own.concat(shell), 2)); return geo;
+}
 function raw(pos, col, nor) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); if (col) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   if (nor) g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); else g.computeVertexNormals(); return g;

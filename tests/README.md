@@ -572,7 +572,7 @@ node tests/dials-probe.mjs --seeds 20 --draws 100 --verbose  # more sorties, and
 node tests/threejs-demo.mjs            # STARFALL_URL for another server or port
 ```
 
-`threejs-colossus.mjs` (12 checks, about a minute) plays that demo's level 2 to its boss, the Sand Colossus, and checks its 3D model: place, turn, size and aim as in the game, guns that touch nothing however they turn (`threejs-clip.mjs`, shared with the Iron Leviathan's check), tracks that run with the ground, crushed boulders, cracks that glow with the damage, the sandstorm, the last stand's aim lines and the wreck.
+`threejs-colossus.mjs` (13 checks, about a minute) plays that demo's level 2 to its boss, the Sand Colossus, and checks its 3D model: place, turn, size and aim as in the game, guns that touch nothing however they turn (`threejs-clip.mjs`, which also checks its height and that the ship is still seen over it, shared with the Iron Leviathan's check), tracks that run with the ground, crushed boulders, cracks that glow with the damage, the sandstorm, the last stand's aim lines and the wreck.
 
 ```bash
 node tests/threejs-colossus.mjs        # STARFALL_URL for another server or port
@@ -605,7 +605,7 @@ LAND=valley node tests/threejs-colossus.mjs   # level 2's boss on that land
 node tests/threejs-gorge.mjs           # STARFALL_URL for another server or port
 ```
 
-`threejs-hammer.mjs` (13 checks, about a minute and a half) plays level 3 to its boss, the Night Hammer, and checks its 3D model: place, size and aim as in the game, guns that touch nothing however they turn (the great barrel at each angle it swings to), wheels that turn with its way, the searchlights' and star shells' pools where the game catches the ship, the rings that light up as it winds up a shot, the recoil, the stubs and the wreck.
+`threejs-hammer.mjs` (14 checks, about a minute and a half) plays level 3 to its boss, the Night Hammer, and checks its 3D model: place, size and aim as in the game, guns that touch nothing however they turn (the great barrel at each angle it swings to), wheels that turn with its way, the searchlights' and star shells' pools where the game catches the ship, the rings that light up as it winds up a shot, the recoil, the stubs and the wreck.
 
 ```bash
 node tests/threejs-hammer.mjs          # STARFALL_URL for another server or port
@@ -619,7 +619,7 @@ Raven's Wheel with its crows, the burnt keep, the prototype that climbs away.
 node tests/threejs-castle.mjs          # STARFALL_URL for another server or port
 ```
 
-`threejs-wolf.mjs` (22 checks, about a minute and a half) plays level 5 to its boss, the Winter Wolf, and checks the 3D models of its two trains: cars and guns where the game has them, guns that
+`threejs-wolf.mjs` (23 checks, about a minute and a half) plays level 5 to its boss, the Winter Wolf, and checks the 3D models of its two trains: cars and guns where the game has them, guns that
 touch nothing however they turn and however far the head is thrown back, wheels that turn with its way, the howl and the rockets that leave the rack one by one, the fire it spits, the wrecks;
 and that snow does not glow.
 
@@ -638,7 +638,9 @@ node tests/threejs-troop.mjs              # STARFALL_URL for another server or p
 
 `threejs-works.mjs` (about two minutes) shoots down one building of each kind on the new land with the ship's own shots (port, sea platform, oil field, station, airfield, fort): it shows the damage, falls and pays, the shots fly on, fuel sets off its neighbour, a train has room under the station's roof, and the fort's gate shot down lets the tanks through; the ship alone, with its first gun, brings down platforms and derricks in passing, and destroyed vehicles leave wrecks in craters until they are off the screen. `sites.test.mjs` checks the layout (`bases.js`) over three seeds: nothing overlaps or stands on a road, track or gun, trains fit under every hall, bridge and crane, standing or fallen, and tanks fit through the fort.
 
-`threejs-chase.mjs` (15 checks, about two minutes) flies level 2's hunt on the new land (`?land=valley`, `CHASE` in `bridge.js`) sitting still, dodging, luring the shells onto the fort and shooting its guns: every shell is announced in time, kills inside its mark only, digs a crater, opens the fort; the Colossus crosses firing three salvos, and before the boss leaps at the ship out of an announced lane; nothing of it elsewhere.
+`threejs-chase.mjs` (14 checks, about two minutes) flies level 2's hunt on the new land (`?land=valley`, `CHASE` in `bridge.js`) sitting still, dodging, luring the shells onto the fort and shooting its guns: every shell is announced in time, kills inside its mark only, digs a crater, opens the fort; the Colossus crosses firing three salvos; nothing of it elsewhere.
+
+`threejs-colossus-fight.mjs` (15 checks, about half a minute) plays the fight with the Sand Colossus on the new land (`?land=valley`, `COL` in `bridge.js`) twice at once, from the last stretch of the level to the score screen: one ship watches both film shots and sits in the lane, the other cuts them short with a key and flies out of it. Nothing can hurt the ship during a shot and nobody else is in it; the fight begins at once; a gun shot off stops the clock for a moment; the two jumps, who is hit and who is paid, the crater, how it lies open; the locked salvos; the turret in the air and in the sand; the wreck that stays until the next level.
 
 `threejs-war.mjs` (8 checks, under a minute) flies the demo's level 2 to the pinned patrol, the scene on the ground beside the fight (`WAR` in `bridge.js`), once saving it and once not, and level 4, where it never comes.
 
