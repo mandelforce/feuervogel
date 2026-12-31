@@ -1562,8 +1562,8 @@ function knollTick(D) {
   const S = run.sortie, h = D.hill, sc = world.scroll; if (!h) { if (S.wingU === Infinity) S.wingU = 0.48; return; } const wy = S.planY0 - h.y, y = wy + sc, wing = () => world.enemies.find(e => e.type === 'wing' && !e.dead);
   let q = wd.knoll; if (!q) { const late = y > 40; q = wd.knoll = { st: 'far', t: 0, wy, x: h.x, fell: -1, guns: h.guns.map((g, i) => ({ g, wy: S.planY0 - g.y, e: world.enemies.find(e => e.knoll === i + 1) || null, met: late })) }; /* (a flight taken up again: the guns that still stand are found by their number) */
     if (late && !q.guns.some(o => o.e)) { q.st = wing() || !world.midDone ? 'wing' : 'done'; q.fell = gf - 999; if (!world.midDone) S.wingU = 1e-4; } }
-  /* the last gun shot, whenever that is, the keep falls */
-  if (q.fell < 0 && y < H + 60 && q.guns.every(o => o.met && (!o.e || o.e.dead))) { q.fell = gf; sfx('bigboom'); haptic('big'); boom(h.x - 5, y - 14, 24, 'g'); if (q.st === 'up') { q.st = 'fall'; q.t = 0; } }
+  /* the last gun shot (its turret off is enough), whenever that is, the keep falls */
+  if (q.fell < 0 && y < H + 60 && q.guns.every(o => o.met && (!o.e || o.e.dead || o.e.turDead))) { q.fell = gf; sfx('bigboom'); haptic('big'); boom(h.x - 5, y - 14, 24, 'g'); if (q.st === 'up') { q.st = 'fall'; q.t = 0; } }
   if (q.fell >= 0 && gf - q.fell < KNOLL.fall) { const t = gf - q.fell; feel.shake = Math.max(feel.shake, t < KNOLL.fall * 0.55 ? 2 : 6); if (t === Math.round(KNOLL.fall * 0.6)) { sfx('gboom'); boom(h.x - 5, y + 20, 22, 'g'); boom(h.x + 8, y + 46, 16, 'g'); addScore(KNOLL.pay); checkExtend(); label(h.x, y, String(KNOLL.pay)); world.items.push(mkItem('W', h.x, clamp(y, 40, H - 60))); } }
   if (q.st === 'done') return; q.t++;
   if (q.st === 'far' || q.st === 'up') {
