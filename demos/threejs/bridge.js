@@ -396,7 +396,7 @@ B.shots = () => {
   for (const s of world.shots) {
     if (s.k === 's') {
       if (s.hl && !s.drone) { const g = SEEK_LASER[s.hl]; mine.push(['laser', s.x, s.y, up, g.w, g.len, { lv: s.hl, t: s.t || 0, tail: s.hl > 2 ? g.w : 0 }]); }
-      else if (s.sl && !s.drone) { const k = scatClass(s.sl, s.rk); mine.push(['dart', s.x, s.y, s.a, k.body === WPN.S.ramp[2] || s.sl < 2 ? 2.6 : 3 + (s.sl > 4 ? 1.4 : 0), k.len + 1, { lv: s.sl, wing: s.rk > 0.6, tail: k.tl }]); }
+      else if (s.sl && !s.drone) { const k = scatClass(s.sl, s.rk); mine.push(['dart', s.x, s.y, s.a, k.body === WPN.S.ramp[2] || s.sl < 2 ? 2.6 : 3 + (s.sl > 4 ? 1.4 : 0), k.len + 1, { lv: s.sl, wing: s.rk > 0.6, t: s.t || 0, tail: k.tl + 2 }]); }
       else mine.push(['bolt', s.x, s.y, s.a, 2, 9, { lv: 1, teal: true }]);
     } else if (s.k === 'l') {
       if (s.drone) mine.push(['bolt', s.x, s.y, up, Math.max(2, s.w), 14, { lv: 1 }]);

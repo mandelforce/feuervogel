@@ -64,7 +64,7 @@ const mortar = () => [...rim(tube([[-2.6, 0.7, 0.7], [-1.6, 1.9, 1.9], [0.8, 2.3
 
 /* the player's: [darkest .. lightest] of each weapon's own colours, as the game has them */
 const CRYS = [0x0c3236, 0x14605c, 0x21988a, 0x4ccfae, 0xa8f6dc].map(lin), LIME = [0x1e3a0a, 0x3e6a10, 0x6aa818, 0xa8e040, 0xeaffb0].map(lin), PINK = [0x4a0a2a, 0xa01a5a, 0xe0408a, 0xff8ac0, 0xfff0f8].map(lin);
-const dart = () => rim(tube([[-3.4, 0.4, 0.4], [-1.2, 1.4, 1.2], [1, 1.1, 1], [3.6, 0.1, 0.1]], 0, 0, (i, k) => k % 6 < 3 ? (k % 3 === 1 ? CRYS[4] : CRYS[3]) : CRYS[2], 6, 0.3), 0.45);
+const dart = () => rim(tube([[-3.4, 0.4, 0.4], [-1.2, 1.4, 1.2], [1, 1.1, 1], [3.6, 0.1, 0.1]], 0, 0, (i, k) => k % 6 < 3 ? (k % 3 === 1 ? WHITE : CRYS[4]) : CRYS[3], 6, 0.3), 0.45);
 /* a flat blade with its point forward; its steps lie on each other, lighter and narrower */
 const blade = (w, l, y, h, c, back = -l * 0.42) => tube([[back, w * 0.36, h * 0.5], [back + l * 0.12, w * 0.5, h], [l * 0.3, w * 0.42, h], [l * 0.58, 0.12, 0.2]], 0, y, c, 8, 0.4);
 const lance = () => [...rim(blade(8, 16, 0, 0.8, LIME[2]), 0.45), blade(5.6, 14.5, 0.6, 0.8, LIME[3]), blade(2.9, 13, 1.2, 0.8, LIME[4]), blade(1.2, 11, 1.7, 0.6, WHITE)];

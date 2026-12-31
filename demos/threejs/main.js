@@ -1773,7 +1773,7 @@ function shotPut(S, k, x, y, z, a, w, l, c = WHITE3, pitch = 0, roll = 0, h = 0)
   shM.compose(shP.set(x, y, z), shQ.setFromEuler(shE.set(pitch, Math.PI / 2 - a, roll)), shS.set(s, h || s, l / K.l)); m.setMatrixAt(m.count, shM); m.setColorAt(m.count++, shC.setRGB(...c));
 }
 const shotClear = S => { for (const m of Object.values(S.parts)) m.count = 0; }, shotSend = S => { for (const m of Object.values(S.parts)) { m.visible = m.count > 0; if (m.visible) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } } };
-const TAILS = { dart: [0.1, 0.5, 0.4], lance: [0.22, 0.45, 0.06], laser: [0.6, 0.16, 0.36], seeker: [0.9, 0.3, 0.55] }, TEAL3 = [0.45, 1, 0.85], WING3 = [0.6, 0.72, 0.72], FLAME3 = [1.7, 0.75, 0.2];
+const TAILS = { dart: [0.14, 0.72, 0.56], lance: [0.22, 0.45, 0.06], laser: [0.6, 0.16, 0.36], seeker: [0.9, 0.3, 0.55] }, TEAL3 = [0.45, 1, 0.85], WING3 = [0.6, 0.72, 0.72], FLAME3 = [1.7, 0.75, 0.2];
 /* the soft light round the player's shots, by kind; and of each weapon's hits and muzzle: the light, the splinters */
 const GLOW3 = { dart: [0.05, 0.42, 0.34], lance: [0.17, 0.42, 0.04], laser: [0.5, 0.09, 0.28], seeker: [0.5, 0.12, 0.3], bolt: [0.08, 0.2, 0.18] };
 const HIT3 = { S: [[0.12, 0.85, 0.66], [0.3, 1, 0.8]], L: [[0.4, 0.9, 0.1], [0.62, 1, 0.16]], H: [[1, 0.2, 0.55], [1, 0.3, 0.6]], A: [[0.16, 0.42, 1.2], [0.42, 0.7, 1]], T: [[0.2, 0.4, 0.36], [0.6, 1, 0.9]], B: [[0.2, 0.9, 0.66], [0.6, 1, 0.88]], Z: [[0.4, 0.26, 0.9], [0.68, 0.5, 1]] };
@@ -1801,10 +1801,11 @@ function shotsPose(S, L, px, pz, Y) {
   for (const [k, x, y, a, wide, l, o] of L.mine) {
     const sup = SHEATH3[k] && o.lv > 4, w = sup ? wide * 0.5 : wide; /* (at super level a slim core in a sheath as wide as the bolt) */
     const X = px(x), Z = pz(y), c = Math.cos(a), s = Math.sin(a), back = l * 0.42;
-    shotPut(S, k, X, Y, Z, a, w, l, o.wing ? WING3 : o.teal ? TEAL3 : WHITE3, 0, k === 'dart' && o.lv > 1 ? 0.5 : 0, k === 'lance' || k === 'laser' ? 1 : 0);
+    shotPut(S, k, X, Y, Z, a, w, l, o.wing ? WING3 : o.teal ? TEAL3 : WHITE3, 0, k === 'dart' ? (o.t || 0) * 0.22 + a * 5 : 0, k === 'lance' || k === 'laser' ? 1 : 0);
     { const q = GLOW3[k], v = (o.wing ? 0.6 : 1) * thin; shotPut(S, 'halo', X, Y - 1.2, Z, a, wide * 1.7 + 6, l * 1.35 + 6, [q[0] * v, q[1] * v, q[2] * v]); }
     if (o.tail) shotPut(S, 'tail', X - c * back, Y - 0.6, Z - s * back, a, w * (k === 'seeker' ? 0.7 : 0.8), o.tail + 3, TAILS[k]);
     if (k === 'seeker') shotPut(S, 'jet', X - c * back, Y, Z - s * back, a, w * 0.45, 3 + o.lv + rnd(0, 1.5), FLAME3);
+    if (k === 'dart') { const g = Math.max(0, Math.sin((o.t || 0) * 0.3 + a * 9)) ** 6; if (g > 0.05) { shotPut(S, 'halo', X, Y + 1.6, Z, a, 9 * g, 9 * g, [0.8 * g, 1.1 * g, g]); for (const q of [0.8, 0.8 + Math.PI / 2]) shotPut(S, 'streak', X, Y + 1.8, Z, q, 1.1 * g, 9 * g, WHITE3); } } /* (the crystals turn as they fly and flash as a facet catches the light) */
     if (sup) { shotPut(S, 'sheath', X, Y - 0.8, Z, a, wide, l * 1.08, SHEATH3[k]); for (let i = 0; i < 2; i++) { const q = ((o.t * 0.07 + i * 0.5) % 1) - 0.45, sd = i ? 1 : -1; shotPut(S, 'streak', X + c * q * l * 0.9 - s * sd * wide * 0.32, Y + 0.8, Z + s * q * l * 0.9 + c * sd * wide * 0.32, a, 1.1, l * 0.3, [1, 1, 1]); } } /* (light runs up inside it) */
   }
   for (const [k, x, y, a, w, l, o] of L.foe) {
@@ -1849,8 +1850,17 @@ function shotsPose(S, L, px, pz, Y) {
   }
   shotSend(S);
 }
+/* by night the player's fire lights the ground: in the weapon's colour, ahead of the ship, drawn toward what is being hit. It has no lamp of its own (one more would cost every surface in the picture): it borrows one of the
+   explosions' four while that is dark, and goes without while all burn */
+const gunLit = { now: null, k: 0, x: 0, z: 0, w: 'S', lv: 1, on: false };
+function gunLight(p, sc) {
+  const G = gunLit, m = lvNight && p && p.fires && p.laser !== 'fire' && !p.dead ? G.now : null; if (m) { G.w = m.w; G.lv = m.lv; G.seen = info.gf; } const live = lvNight && p && !p.dead && p.fires && G.seen !== undefined && info.gf - G.seen < 9 && info.gf >= G.seen;
+  G.k = lerp(G.k, live ? 1 : 0, 0.18); G.on = false; if (G.k < 0.02 || !p) return;
+  const h = hits3.length && hits3[hits3.length - 1], wy = p.y - sc, tx = h ? lerp(p.x, h.x, 0.7) : p.x, tz = h ? lerp(wy, h.wy, 0.7) : wy - 60; if (G.k < 0.1) { G.x = tx; G.z = tz; } G.x = lerp(G.x, tx, 0.2); G.z = lerp(G.z, tz, 0.2);
+  const f = flashes.find(q => q.t >= q.life); if (!f) return; const c = HIT3[G.w][1]; f.l.position.set(X3(G.x), FLY - 4, G.z); f.l.color.setRGB(c[0] * c[0], c[1] * c[1], c[2] * c[2]); f.l.intensity = G.k * (800 + 200 * G.lv) * (G.w === 'L' || G.w === 'A' ? 1.5 : 1) * (0.9 + 0.1 * Math.sin(info.gf * 0.9)); G.on = true;
+}
 const shotGain = () => { const [c, k] = lvNight ? GAIN.night : GAIN.day; shotMat.color.setScalar(c); shotMat.emissiveIntensity = k; const [d, e] = GAIN.mine[+lvNight]; mineMat.color.setScalar(d); mineMat.emissiveIntensity = e; };
-function shotsFrame(sc) { const S = shots3 || (shots3 = shotBuild()); if (S.grp.parent !== scene) scene.add(S.grp); shotGain(); const L = B.shots(); L.hits = []; for (let i = hits3.length - 1; i >= 0; i--) { const h = hits3[i], t = info.gf - h.gf; if (t < 0 || t >= HIT_LIFE) hits3.splice(i, 1); else L.hits.push({ ...h, y: h.wy + sc, t }); } shotsPose(S, L, X3, y => y - sc, FLY + 1); }
+function shotsFrame(sc) { const S = shots3 || (shots3 = shotBuild()); if (S.grp.parent !== scene) scene.add(S.grp); shotGain(); const L = B.shots(); L.hits = []; for (let i = hits3.length - 1; i >= 0; i--) { const h = hits3[i], t = info.gf - h.gf; if (t < 0 || t >= HIT_LIFE) hits3.splice(i, 1); else L.hits.push({ ...h, y: h.wy + sc, t }); } gunLit.now = L.muz; shotsPose(S, L, X3, y => y - sc, FLY + 1); }
 
 /* ================= the boats: the PT boat and the destroyer (models.js) and the submarine (sea3d.js), in 3D
    The guns turn as the game aims them (e.ta, the destroyer's after gun e.tb). On the water: a wake at bow and stern while moving, the
@@ -2438,6 +2448,7 @@ function draw() {
   if (show) { heart.position.set(X3(p.x), FLY + 1, p.y - sc); heart.material.opacity = over ? 0.7 : 0.94 + 0.06 * Math.sin(info.gf * 0.25); halo.position.copy(heart.position); halo.scale.setScalar(10 + 8 * c + 1.2 * breath + 5 * flare); halo.material.opacity = 0.5 * c + 0.08 * breath + 0.25 * flare; }
   talonsFrame(up3 ? null : p, sc);
   for (const f of flashes) { const k = f.t >= f.life ? 0 : 1 - f.t / f.life; f.l.intensity = f.i0 * k * k * (lvNight ? 1.6 : 1); }
+  gunLight(up3 ? null : p, sc);
   fire.write(); smoke.write();
   fire.mat.uniforms.scale.value = smoke.mat.uniforms.scale.value = dustP.mat.uniforms.scale.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
   /* the clouds over the strip beyond the game's top edge, where its enemies appear */
@@ -2581,4 +2592,4 @@ else requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { ovMesh, hits3, get tune() { return tune3; }, get score() { return score; }, get reborn() { return reborn; }, city, goliath, gorge3, snow3, tower, woods, fortress, lights: () => [hemi.intensity, sun.intensity, night3.flash], covers, landing, broadside, lev3, get tilt() { return tilt; }, tracks, convoy3, remains, night3, groundDamage, chargeU, chargeDim, halo, seenAt, targetY, heart, camera, tanks, defs, boats, trains, rvs, groundWork, land, canyon, chase, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smalls, talons, talonItems, get troop3() { return troop3; }, get shots3() { return shots3; }, ov, BLOOM, get ally3() { return ally3; }, get tracer3() { return tracer3; }, troopMen, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, setModels, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
+window.__fv3 = { ovMesh, hits3, gunLit, flashes, get tune() { return tune3; }, get score() { return score; }, get reborn() { return reborn; }, city, goliath, gorge3, snow3, tower, woods, fortress, lights: () => [hemi.intensity, sun.intensity, night3.flash], covers, landing, broadside, lev3, get tilt() { return tilt; }, tracks, convoy3, remains, night3, groundDamage, chargeU, chargeDim, halo, seenAt, targetY, heart, camera, tanks, defs, boats, trains, rvs, groundWork, land, canyon, chase, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smalls, talons, talonItems, get troop3() { return troop3; }, get shots3() { return shots3; }, ov, BLOOM, get ally3() { return ally3; }, get tracer3() { return tracer3; }, troopMen, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, setModels, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };

@@ -660,7 +660,7 @@ they fire and change speed, the gold flash of a third one, and that they go when
 node tests/threejs-talon.mjs              # STARFALL_URL for another server or port
 ```
 
-`threejs-shots.mjs` (20 checks, under a minute) fires every kind of enemy bullet and every weapon of the player's on level 3, lays out every pickup (the weapons with and without their letters), and checks their 3D models (place, heading, nothing left painted, a pickup under a bullet), and that sixty bullets, a dozen pickups, a hit, a big blast and the player's own fire do not whiten the picture; that every weapon's hits throw splinters at the target and its volleys flash at the nose, and that a bullet the great laser wipes out bursts.
+`threejs-shots.mjs` (21 checks, under a minute) fires every kind of enemy bullet and every weapon of the player's on level 3, lays out every pickup (the weapons with and without their letters), and checks their 3D models (place, heading, nothing left painted, a pickup under a bullet), and that sixty bullets, a dozen pickups, a hit, a big blast and the player's own fire do not whiten the picture; that every weapon's hits throw splinters at the target and its volleys flash at the nose, and that a bullet the great laser wipes out bursts.
 
 ```
 node tests/threejs-shots.mjs              # STARFALL_URL for another server or port

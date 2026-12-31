@@ -43,6 +43,7 @@ const r = await page.evaluate(() => {
   /* the player's hits and muzzle: each weapon fired at a tank that cannot die, at its first and its super level; the splinters lie at the target, not at the ship; the light of it all; and the laser wiping out a bullet */
   const aimAt = (w, lv) => { clean(); sf(`(() => { world.later.length = 0; player.wpn = '${w}'; player.lvl = ${Math.min(4, lv)}; player.sup = ${lv > 4 ? 'SUP_MAX' : 0}; player.supT = ${lv > 4 ? 600 : 0}; player.cd = player.mcd = 0; const e = G('htank', vfCam() + 112, 120 - Math.floor(world.scroll), tankStats({ hd: 1, ta: 1, v: 0 })); e.turHp = e.hp = 1e6; world.enemies.push(e); })()`); };
   out.hits = {}; for (const w of 'SLHA') for (const lv of [1, 5]) { aimAt(w, lv); let near = 0, nose = 0, white = 0; for (let k = 0; k < 44; k++) { f.step(1); if (k % 2) continue; f.draw(); const c = sf('[vfCam(), player.y]'); let a = 0, b = 0; for (let j = 0; j < n('streak'); j++) { const p = at('streak', j); if (p.y < 190) a++; else if (Math.abs(p.y - c[1]) < 45) b++; } near = Math.max(near, a); nose = Math.max(nose, b); if (k > 30) white = Math.max(white, light()[1]); } out.hits[w + lv] = [near, nose, white]; }
+  aimAt('L', 3); for (let k = 0; k < 40; k++) { f.step(1); f.draw(); if (f.gunLit.on) out.lamp = f.flashes.filter(q => q.t >= q.life && q.l.intensity > 300).length; } for (const q of f.flashes) q.t = 0, q.life = 99, q.i0 = 0; f.draw(); out.lampOff = f.gunLit.on; for (const q of f.flashes) q.t = q.life = 1;
   clean(); f.step(12); clean(); sf("player.wpn = 'S'; player.lvl = 1; player.sup = 0; overheatT = 0; world.ebul.push({ x: player.x, y: 120, vx: 0, vy: 0, a: 1.5, r: 2, kind: 's', life: 99, max: 99 }); fireBeam(1); 0"); f.step(2); f.draw(); out.wiped = [sf('world.ebul.filter(b => !b.dead && b.x === player.x && b.y === 120).length'), f.hits3.filter(h => h.w === 'Z').length];
   sf('player.wpn = "S"; world.shots.length = 0; player.cd = 9999; 0'); clean(); f.step(12); clean(); f.draw(); out.left = all(); out.warn = f.B.warn.slice(); return out;
 });
@@ -63,6 +64,7 @@ check('a hit is no white lamp', r.hit[1] - r.dark[1] < 0.3, [r.dark, r.hit]);
 check('a big blast lights the picture without whitening it', r.blast[1][0] > r.dark[0] + 0.5 && r.blast.every(q => q[0] - r.dark[0] < 18 && q[1] - r.dark[1] < 1.5), [r.dark, ...r.blast]);
 check("a hit throws splinters at the target, a volley a flash at the nose, for every weapon", Object.values(r.hits).every(q => q[0] > 2 && q[1] > 0), r.hits);
 check("the player's own fire glows without whitening the picture", Object.values(r.hits).every(q => q[2] - r.dark[1] < 4), [r.dark, r.hits]);
+check('by night the fire lights the ground with a lamp the explosions leave free, and goes without when they need all', r.lamp === 1 && r.lampOff === false, [r.lamp, r.lampOff]);
 check('a bullet the great laser wipes out bursts', r.wiped[0] === 0 && r.wiped[1] >= 1, r.wiped);
 check('all are taken away again', Object.keys(r.left).length === 0 && !r.warn.length, [r.left, r.warn]);
 check('no page errors', errors.length === 0, errors.slice(0, 5));
