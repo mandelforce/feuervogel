@@ -346,8 +346,8 @@ vec3 ground(vec3 painted){
   /* the light at a place along the level: k 0 .. 1 */
   const look = () => D && D.night ? NIGHT_LOOK : D && D.winter ? WINTER_LOOK : D && D.forest ? FOREST_LOOK : D && D.coast ? COAST_LOOK : LOOK;
   function light(wy, sun, hemi, base) {
-    if (D && D.night) haloFrame(uT.value, planY0); const k = D && D.coast ? 1 : F ? inLand({ y0: D.y0 - 160, y1: D.y1 + 160, fade: 220 }, planY0 - wy) : 0; if (last !== null && Math.abs(k - last) < 0.002) return k; last = k; const S = look().sun, H = look().sky;
-    sun.color.set(base.sun).lerp(new THREE.Color(S[0]), k); sun.intensity = base.power + (S[1] - base.power) * k; hemi.color.set(base.sky).lerp(new THREE.Color(H[0]), k); hemi.groundColor.set(base.ground).lerp(new THREE.Color(H[1]), k); hemi.intensity = base.amb + (H[2] - base.amb) * k; return k;
+    if (D && D.night) haloFrame(uT.value, planY0); const k = D && D.coast ? 1 : F ? inLand({ y0: D.y0 - 160, y1: D.y1 + 160, fade: 220 }, planY0 - wy) : 0; const dusk = D && D.winter && D.mill ? clamp((planY0 - wy - D.mill.y + 60) / 420, 0, 1) : 0; if (last !== null && Math.abs(k + dusk * 4 - last) < 0.002) return k; last = k + dusk * 4; const S = look().sun, H = look().sky;
+    sun.color.set(base.sun).lerp(new THREE.Color(S[0]), k); sun.intensity = base.power + (S[1] - base.power) * k; hemi.color.set(base.sky).lerp(new THREE.Color(H[0]), k); hemi.groundColor.set(base.ground).lerp(new THREE.Color(H[1]), k); hemi.intensity = base.amb + (H[2] - base.amb) * k; if (dusk) { sun.color.lerp(new THREE.Color(0xff8a4c), dusk * 0.8); hemi.color.lerp(new THREE.Color(0x8f8fd8), dusk * 0.7); } /* (level 5: the evening comes on towards the gorge) */ return k;
   }
   const sunAt = k => { const S = look().sun; return [-260 + (S[2] + 260) * k, 420 + (S[3] - 420) * k, -220 + (S[4] + 220) * k]; };
   /* (gentle country throws no shadow worth its triangles: on the coast only the cliffs do) */

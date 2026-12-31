@@ -22,3 +22,8 @@ test('the gorge: rails on the ledges, bridges between them, room for the ship, r
   assert.ok(G.BRIDGES.every(b => b + G.CROSS < G.ICE_A - 700)); assert.ok(Math.abs(G.gorgeY(0, G.ICE_B + 100)) < 12, 'level land on the far side');
   for (const q of G.CORNICES) assert.ok(G.BRIDGES.every(b => q.u < b - 60 || q.u > b + G.CROSS + 60));
 });
+for (const seed of [12345, 7, 2024]) test('level 5\'s places on the way, seed ' + seed, () => {
+  const { P, D } = make(seed), F = D.F, q = (x, y) => ((y - D.y0) >> 1) * F.w + (x >> 1), h = (x, y) => F.H[q(x, y)]; let ice = 0, all = 0; for (let x = 4; x < 446; x += 6) for (let y = D.lake.y - 60; y < D.lake.y + 60; y += 6) { all++; if (F.icy[q(x, y)]) ice++; } assert.ok(ice / all > 0.97, 'the lake reaches from side to side: ' + ice / all);
+  assert.ok(P.items.every(o => o.t === 'gone' || !F.icy[q(Math.min(446, Math.max(0, o.x0 + o.w / 2)), o.y0 + o.h / 2)] || o.y0 < D.shore.y + 60 || o.y0 > D.dam.y - 60), 'no house on the lake'); assert.ok(D.floes.length >= 4); for (const f of D.floes) { assert.ok(F.icy[q(f.x, f.y)], 'a thin place on the ice'); assert.equal(f.men.length, 3); }
+  const C = D.cable; assert.ok(C && C.y > D.lake.y + D.lake.r * 0.9 && C.xb - C.xa > 280); for (let u = 0; u <= 1; u += 0.02) assert.ok(C.top - 20 * u * (1 - u) - 11 > h(C.xa + (C.xb - C.xa) * u, C.y) || u < 0.08 || u > 0.92, 'the cabins clear the ground at ' + u); assert.ok(D.chalets.length >= 6, D.chalets.length + ' chalets'); for (const c of D.chalets) assert.ok(c.z + 17 < 34, 'a roof under the ship');
+  assert.ok(D.mill.y > C.y + 60 && D.mill.y + 70 < D.storm[0] + 40); let hi = 0; for (const v of F.H) hi = Math.max(hi, v); assert.ok(hi < 34); });
