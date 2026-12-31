@@ -1,6 +1,12 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- **Light ground fade** (build 1.2.6.124; owner: "Do the light ground fade"): a thin cool veil over the ground and what stands on it, under the planes, so aircraft stand out from towns and fields (`drawGroundFade`, `GROUND_FADE`). Looks only; not in the Retro Run or Ash mode.
+- **Resuming a saved run puts everything back** (build 1.2.6.124): the old land's raised city blocks, chimneys and church spires were missing after a resume, and ground guns could then appear in their place, so the run went on differently (`props` is now saved); the Campaign's ruins of bunkers, casemates and flak towers are kept too (`RUINS_N`). `tests/resume-exact.mjs` passes again.
+- **Visual polish of the 2D game** (build 1.2.6.124; owner: "what doesn't cost a lot of performance?", "Soften the hit flash", "add the wingtip trails and foam along the shore", "Very light vignette"); looks only, every run plays as before, and the Retro Run keeps its own look:
+  - **Hit flash:** a big enemy that is hit shows a pale tint of its own picture instead of a solid white shape (`flashOf`, sprites from 44 px on); small ones still flash white.
+  - **Explosions:** aircraft break into tumbling pieces of their own picture (`wreckBits`, `bitsOf`), bigger blasts have half as many round puffs, and smoke drifts with the wind.
+  - **Wingtip trails** in hard turns (`drawWingTrails`), **foam** running in along beaches and shores (`drawShore`, `SHORE`; none at quays, piers and ice), and a **very light vignette** under the shots, the bullets and the HUD (`drawVignette`; level 5's winter light keeps its own).
 - Feuervogel 3D, **level 1's mainland as rich as level 2's desert** (build 1.2.6.121; owner: "Look at the visual fidelity of level 2 and check what would further improve level 1 in the same way while keeping the level 1 biome"); looks only, the 2D game is unchanged. It is still the chalk coast and the farmland behind it, in the light of a late summer afternoon:
   - **Light:** a lower, warmer sun with longer shadows, as over the desert (`COAST_LOOK` in `coast3d.js`).
   - **The ground has sharp edges and small things in it:** every crop has its own pattern (wheat in drills, stubble, hay in windrows, beet plant by plant, the plough's ridges), with a grass verge between two fields; tufts, poppies, stones, clods and puddles; the mud ends in a clear line; the road is pale dust with two ruts; the beach has a tide line. The river has gravel banks, green shallows and a current.
