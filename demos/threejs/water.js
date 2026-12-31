@@ -69,7 +69,7 @@ float hn(vec2 q, float d, float t){
   h *= .35 + .65*smoothstep(0., 38., d);
   return h + pow(.5 + .5*sin(d*.33 + t*1.35 + vn(q*.03)*4.), 2.)*exp(-d/17.)*(.7 + .5*uWind); }
 void main(){
-  vec2 p = vP, q = uZoom.yz + (p - uZoom.yz)/uZoom.x; q = vec2(uRot.x*q.x - uRot.y*q.y, uRot.y*q.x + uRot.x*q.y) + uRot.zw; vec2 ex = 1.3*uRot.xy, ez = 1.3*vec2(-uRot.y, uRot.x); float t = uT, d0 = shore(p); if (d0 < .02) { gl_FragColor = vec4(0.); return; } /* (a pond, or under the land: the painted ground shows) */
+  vec2 p = vP, q = uZoom.yz + (p - uZoom.yz)/uZoom.x; q = vec2(uRot.x*q.x - uRot.y*q.y, uRot.y*q.x + uRot.x*q.y) + uRot.zw; vec2 ex = 1.3*uRot.xy, ez = 1.3*vec2(-uRot.y, uRot.x); float t = uT, d0 = shore(p); if (d0 < .85) { gl_FragColor = vec4(0.); return; } /* (a pond, or under the land: the painted ground shows) */
   float dk = mix(1., .3, uNight); vec2 rp = rip(p), wk = wake(p);
   if (field(p).y > .5) { /* a stream: no surf; clear at its banks, blue-green in the middle, fine ripples running down it */
     float k = smoothstep(.5, 5.5, d0), a = vn(vec2(p.x*.11 - t*.9, p.y*.42)), b = vn(vec2(p.x*.32 - t*1.7, p.y*.8 + 9.));

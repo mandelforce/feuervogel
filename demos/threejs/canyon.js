@@ -11,6 +11,8 @@ import * as THREE from 'three';
 import { placeField, LOOP } from './place.js';
 import { placeTextures, placeMat } from './place3d.js';
 import { coastField } from './coast.js';
+import { surfaceMat } from './casemate3d.js';
+import { beachGeo, wreckGeo } from './beach3d.js';
 import { COAST_LOOK, coastTextures, coastMat, coastTrees, coastShore, warmTrees, coastBuilding, Soft } from './coast3d.js';
 import { nightField, NLOOP } from './night.js';
 import { NIGHT_LOOK, nightTextures, nightMat, nightLit, nightBuilding, nightProps, nightTrees, nightHalos, haloFrame, haloMat } from './night3d.js';
@@ -155,7 +157,7 @@ vec3 ground(vec3 painted){
     for (let j = 0; j <= 32; j++) { const wy = wy0 + j * 2, kr = inLand(D, planY0 - wy); for (let i = 0; i < GW; i++) { const x = Math.min(W - 1, i * 2), k = kr * dry(x, wy), f = at(F.f, x, wy), deck = f < 0 && (Math.abs(at(F.road, x, wy)) < 6.5 || Math.abs(at(F.rail, x, wy)) < 11); out[j * GW + i] = (deck ? DECK : D.place ? f : heightOf(f)) * k + h[j * GW + i] * (1 - k); } }
     return out;
   }
-  const dry = (x, wy) => D.forest ? 1 : D.place ? ss(4, 14, at(F.dS, x, wy)) : 1; /* (by the sea the game's own shore) */
+  const dry = (x, wy) => D.forest || D.smooth ? 1 : D.place ? ss(4, 14, at(F.dS, x, wy)) : 1; /* (by the sea the game's own shore) */
   /* the net's columns: S px apart over the world, 16 beyond its edges (mirrored land, seen at most in a corner of the picture) */
   const columns = S => { const L = []; for (let x = -XPAD; x < 0; x += 16) L.push(x); for (let x = 0; x <= W; x += S) L.push(x); for (let x = W + 16; x <= W + XPAD; x += 16) L.push(x); return L; };
   /* the stretches that need a finer net (a chunk's first row given): one, or several (level 1) */
@@ -228,7 +230,7 @@ vec3 ground(vec3 painted){
   const house = (T, o, wy, y) => villageHouse(T, { x: X3(o.x), z: wy, w: o.w, d: o.d, y, h: o.h * 0.85, seed: Math.floor(h2(o.x, o.y, 9) * 1e6), wash: h2(o.x, o.y, 10) < 0.6 ? 0 : 1, age: 0.25, dome: o.dome, court: false });
   /* the plan's buildings, a chunk's together (sites.js): { x0, wy0, w, h, ht, y, it, fell, gun } */
   /* one of them: its numbers are kept, and made anew only when it has changed (a hit, new ground under it) */
-  const piece = b => { const key = [b.fell, b.hurt && b.it.dmg < 1, b.it.dmg, b.y, b.ht].join(), old = b.plates; if (old && old.key === key) return old; const T = new Plates(), f = plan && plan.fort; (D && D.night ? nightBuilding : D && D.coast ? coastBuilding : siteBuilding)(T, { x: X3(b.x0 + b.w / 2), z: b.wy0 + b.h / 2, w: b.w, d: b.h, y: b.y, H: b.ht, it: b.hurt && b.it.dmg < 1 ? { ...b.it, dmg: 1 } : b.it, fell: b.fell, gun: b.gun, rich: !!(D && D.coast && !D.night && !D.forest && !D.winter), cx: f ? X3(f.x) : 0, cz: f ? planY0 - f.y : 0 }); const g = D && D.winter ? snowOn(T.geo()) : T.geo(), A = g.attributes, n = T.n / 3, I = new Uint32Array(n); for (let i = 0; i < n; i++) I[i] = i;
+  const piece = b => { const key = [b.fell, b.hurt && b.it.dmg < 1, b.it.dmg, b.y, b.ht].join(), old = b.plates; if (old && old.key === key) return old; const T = new Plates(), f = plan && plan.fort; (D && D.night ? nightBuilding : D && D.coast && !(D.isles && /^(Hangar|Control tower)$/.test(b.it.label || '')) ? coastBuilding : siteBuilding)(T, { x: X3(b.x0 + b.w / 2), z: b.wy0 + b.h / 2, w: b.w, d: b.h, y: b.y, H: b.ht, it: b.hurt && b.it.dmg < 1 ? { ...b.it, dmg: 1 } : b.it, fell: b.fell, gun: b.gun, rich: !!(D && D.coast && !D.night && !D.forest && !D.winter), cx: f ? X3(f.x) : 0, cz: f ? planY0 - f.y : 0 }); const g = D && D.winter ? snowOn(T.geo()) : T.geo(), A = g.attributes, n = T.n / 3, I = new Uint32Array(n); for (let i = 0; i < n; i++) I[i] = i;
     return b.plates = { key, n, p: A.position.array, m: A.normal.array, c: A.color.array, dark: D && n ? sunward(A.position.array, I, look().sun.slice(2), D.winter ? 0.5 : undefined) : [] }; };
   const buildings = list => { let n = 0, s = 0; const L = list.map(piece); for (const q of L) { n += q.n; s += q.dark.length; } const P = new Float32Array(n * 3), M = new Float32Array(n * 3), C = new Float32Array(n * 3), I = new Uint32Array(n + s), g = new THREE.BufferGeometry(); let o = 0, d = n; for (let i = 0; i < n; i++) I[i] = i;
     for (const q of L) { P.set(q.p, o * 3); M.set(q.m, o * 3); C.set(q.c, o * 3); for (const i of q.dark) I[d++] = o + i; o += q.n; } for (const [k, a] of [['position', P], ['normal', M], ['color', C]]) g.setAttribute(k, new THREE.BufferAttribute(a, 3)); if (D && n) { g.setIndex(new THREE.BufferAttribute(I, 1)); g.setDrawRange(0, n); g.userData.shadow = { start: n, count: s }; } return g; };
@@ -263,7 +265,9 @@ vec3 ground(vec3 painted){
   function* coastProps(p, rec) {
     const wy0 = -p * CH, row0 = planY0 - wy0, o = { here: y => planY0 - y >= wy0 && planY0 - y < wy0 + CH && inLand(D, y) > 0.6, wyOf: y => planY0 - y, X: X3, hAt: heightAt, field: F, at: (M, x, y) => at(M, x, planY0 - y), row0, sun: look().sun.slice(2) }, { T, list } = D.winter ? winterTrees(plan, D, o) : yield* (D.forest ? forestTrees : coastTrees)(plan, D, o), S = new Soft(); yield; if (!D.forest) (D.winter ? winterThings : coastShore)(S, plan, D, o); yield;
     if (T.size) { const m = new THREE.Mesh(T.geo(list), c.leaf); m.castShadow = m.receiveShadow = true; rec.grp.add(m); rec.plants = { m, list }; yield; } if (S.size) { const m = new THREE.Mesh(still(S.geo()), c.leaf); m.castShadow = m.receiveShadow = true; rec.grp.add(m); }
+    if (D.smooth) { const put = (g, x = 0, z = 0, a = 0) => { const m = new THREE.Mesh(g, beachMat || (beachMat = surfaceMat())); m.castShadow = m.receiveShadow = true; m.position.set(x, 0, z); if (a) { m.position.y = 0.2; m.rotation.set(-0.03, a, a * 0.16); } rec.grp.add(m); }; yield; const g = beachGeo(D, o); if (g) put(g); for (const w of D.wrecks) if (o.here(w.y)) { yield; put(wreckGeo(), X3(w.x), planY0 - w.y, w.a); } } /* (level 1's beach: beach3d.js) */
   }
+  let beachMat = null;
   /* level 3's night (night3d.js): the railway, bridges, pylons and lamps, what grows, the lamps' halos; each of the page's materials here has a twin that takes the lamplight */
   const lit = new Map(), matFor = m => { if (!D || !D.night) return m; let q = lit.get(m); if (!q) lit.set(m, q = nightLit(m, uT, uP)); return q; };
   function* nightAll(p, rec) {
