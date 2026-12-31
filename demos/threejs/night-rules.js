@@ -46,12 +46,26 @@ function powerTick(top) {
   if (ng.power.every(b => b.dead)) { const b = ng.power[0]; ng.dark = { a: y - NIGHT.power.from, b: y - 40, t: 0, go: true }; addScore(NIGHT.power.pay); checkExtend(); label(b.x, b.wy + world.scroll, '+' + NIGHT.power.pay); sfx('power'); sfx('gboom'); feel.shake = Math.max(feel.shake, 8); nightTone(320, 1.8, 'sawtooth', 0.03, 40); }
 }
 
+/* ================= the refinery beside the line: some of its tanks burn already; one shot takes the next with it, and what stands near them */
+const REF = B.REFINERY = { hp: 9, reach: 74, blast: 44, spread: 17, pay: 800, all: 6000 };
+ENT.ngtank = { stats: { hp: REF.hp, hw: 14, hh: 14, score: 300 }, update(e) { e.x = e.wx; e.y = e.wy + Math.floor(world.scroll); if (e.y > H + 40) e.dead = true; }, onKill(e) { e.dead = true; refGone(e.rt); return true; } }; if (typeof DEATHS === 'object') DEATHS.ngtank = { onKill: ENT.ngtank.onKill };
+function refGone(t) { if (t.lit) return; t.lit = true; t.at = gf; const y = nightWy(t.y) + world.scroll; addScore(REF.pay); label(t.x, y - 12, String(REF.pay)); sfx('bigboom'); haptic('big'); feel.shake = Math.max(feel.shake, 8); boom(t.x, y, 28, 'g'); B.events.push({ k: 'dmg', x: t.x, wy: nightWy(t.y), r: REF.blast, bare: true }, { k: 'Nburst', x: t.x, wy: nightWy(t.y) }); wreckAll((x, wy) => Math.hypot(x - t.x, wy - nightWy(t.y)) < REF.blast);
+  for (const e of world.enemies.slice()) if (e.ground && !e.dead && !e.dying && e.type !== 'ngtank' && !e.shells && Math.hypot(e.wx - t.x, e.wy - nightWy(t.y)) < REF.blast) damage(e, 40);
+  for (const o of ng.ref) if (!o.lit && Math.hypot(o.x - t.x, o.y - t.y) < REF.reach) world.later.push({ at: gf + REF.spread, fn: () => { if (o.e && !o.e.dead && !o.lit) { o.e.hp = 0; kill(o.e); } } });
+  if (ng.ref.every(o => o.lit)) { addScore(REF.all); checkExtend(); label(t.x, y - 26, '+' + REF.all); sfx('power'); world.items.push(mkItem('W', clamp(t.x, 30, W - 30), clamp(y, 40, H - 60))); } }
+function refTick() { const R = run.sortie.plan.land3 && run.sortie.plan.land3.refinery; if (!R) return; if (!ng.ref) ng.ref = R.tanks.map(t => ({ ...t })); for (const t of ng.ref) { const y = nightWy(t.y) + world.scroll; if (t.e || t.lit || y < -40 || y > H) continue; t.e = G('ngtank', t.x, nightWy(t.y), { rt: t, hp: REF.hp * hpm(), hw: t.r * 0.8, hh: t.r * 0.8, noGuard: true }); world.enemies.push(t.e); } }
+
+/* ================= the patrol boats on the great river: each with a searchlight of the belt's kind */
+const RBOATS = [[70, -26, 1], [372, 24, -1], [214, -2, 1]];
+{ const real = ENT.pt.update; ENT.pt.update = function (e) { if (!e.nrv) return real.apply(this, arguments); const L = run.sortie.plan.land3; e.wx += e.nrv * 0.34; if (e.wx > W - 26 || e.wx < 26) e.nrv *= -1; const at = x => nightWy(L.riverRow(x) + e.off); e.wy += (at(e.wx) - e.wy) * 0.1; const hd = Math.atan2(at(e.wx + e.nrv * 12) - at(e.wx), e.nrv * 12); e.hd += clamp(angDiff(e.hd, hd), -0.05, 0.05); e.x = e.wx; e.y = e.wy + Math.floor(world.scroll); if (gf % 5 === 0) foam(e.x - Math.cos(e.hd) * 15, e.y - Math.sin(e.hd) * 15); if (hasT()) e.ta += clamp(angDiff(e.ta, aim(e.x, e.y)), -0.06, 0.06); if (--e.cd <= 0 && canFire(e, 90)) { e.cd = Math.round(100 * fireSlow()); eshot(e.x, e.y, e.ta, bspeed()); sfx('gun'); } if (e.y > H + 40) e.dead = true; }; }
+function boatOf(l) { const L = run.sortie.plan.land3, wy = nightWy(L.riverRow(l.x0) + l.boat[1]), y = wy + world.scroll; if (!l.e && !l.out && y > -40 && y < H) { l.e = G('pt', l.x0, wy, { nrv: l.boat[2], off: l.boat[1], hd: l.boat[2] > 0 ? 0 : PI, ta: PI / 2, cd: 70 + l.i * 20, keep: true, noGuard: true, dx: 0 }); l.e.hp *= 1.6; l.e.ground = false; l.e.surface = true; world.enemies.push(l.e); l.x = l.x0; l.y = Math.max(60, y + 60); } if (l.e) { l.x0 = l.e.wx; l.y0 = run.sortie.planY0 - l.e.wy; } }
+
 /* ================= the searchlight belt: a beam that holds the ship long enough brings the flak down on it */
 function beltTick(top) {
-  const L = NIGHT.belt; if (!ng.lamps) { if (top < L.from - 30) return; ng.lamps = L.lamps.map(([x, y], i) => ({ i, x0: x, y0: y, e: null, x, y: 0, a: i * 2.4, on: 0, held: 0 })); }
+  const L = NIGHT.belt; if (!ng.lamps) { const R = run.sortie.plan.land3, r = R && R.river && R.riverRow ? R.river.y : 1e9; if (top < Math.min(L.from, r - R.river.w - 30) - 30) return; ng.lamps = [...(r < 1e9 ? RBOATS.map((b, i) => ({ i, x0: b[0], y0: r, boat: b, e: null, x: b[0], y: 0, a: i * 2.1, on: 0, held: 0 })) : []), ...L.lamps.map(([x, y], i) => ({ i, x0: x, y0: y, e: null, x, y: 0, a: i * 2.4, on: 0, held: 0 }))]; }
   const p = player, live = p && !p.dead; ng.belt = false; let held = false;
-  for (const l of ng.lamps) { const wy = nightWy(l.y0), y = wy + world.scroll;
-    if (!l.e && !l.out && y > -40 && y < H) { l.e = G('search', l.x0, wy, { hp: L.hp * hpm(), score: L.pay, war: true, off: 99, ph: 0, ba: PI / 2, keep: true }); l.e.gen = { dead: true }; world.enemies.push(l.e); l.x = l.x0; l.y = Math.max(60, y + 60); }
+  for (const l of ng.lamps) { if (l.boat) boatOf(l); const wy = nightWy(l.y0), y = wy + world.scroll;
+    if (!l.boat && !l.e && !l.out && y > -40 && y < H) { l.e = G('search', l.x0, wy, { hp: L.hp * hpm(), score: L.pay, war: true, off: 99, ph: 0, ba: PI / 2, keep: true }); l.e.gen = { dead: true }; world.enemies.push(l.e); l.x = l.x0; l.y = Math.max(60, y + 60); }
     if (!l.e) continue; if (l.e.dead || y > H + 60 || nightDark(wy)) { if (l.e.dead && !l.out) ng.shot = (ng.shot || 0) + 1; l.out = true; l.on = 0; if (l.e.dead || y > H + 60) l.e = null; continue; }
     ng.belt = true; l.on = Math.min(1, l.on + 0.02); l.a += 0.017; const seesIt = live && Math.hypot(p.x - l.x, p.y - l.y) < L.r + 2; l.held = seesIt ? 30 : Math.max(0, l.held - 1); if (seesIt) held = true;
     const tx = l.held && live ? p.x : l.x0 + (W / 2 - l.x0) * 0.55 + Math.sin(l.a) * 105, ty = l.held && live ? p.y : 235 + Math.sin(l.a * 0.63 + l.i) * 130, d = Math.hypot(tx - l.x, ty - l.y) || 1, v = Math.min(d * 0.08, l.held ? L.v : 1.6); l.x += (tx - l.x) / d * v; l.y += (ty - l.y) / d * v; }
@@ -77,6 +91,8 @@ function trainTick() {
 }
 
 { const real = blockedMove; blockedMove = function (e) { return e && e.shells ? false : real.apply(this, arguments); }; } /* (nothing stops this one) */
+/* (and every train keeps to the line where it swings out, and turns with it) */
+{ const real = trainMove; trainMove = function (e) { const L = nightRun() && run.sortie.plan && run.sortie.plan.land3, at = L && L.swingAt; if (!at) return real.apply(this, arguments); const row = () => run.sortie.planY0 - e.wy, y = row(), in_ = !!at(y) || !!at(y + 34) || !!at(y - 34), was = e.scripted, x = e.wx; if (in_) e.scripted = true; const r = real.apply(this, arguments); e.scripted = was; if (in_) { e.wx = x + at(row()) - at(y) + clamp(e.wx - x - at(row()) + at(y), -1, 1); e.x = e.wx; e.ang = Math.atan(at(row() + 1) - at(row())); } else if (e.ang) e.ang = 0; return r; }; }
 /* (no other train on the line while the shells are on their way) */
 { const real = planTrain; planTrain = function () { if (ng && nightRun() && !run.sortie.arenaRails && ((ng.train && ng.train.on) || !ng.trainDone && nightRow() > NIGHT.train.at - 350)) return; return real.apply(this, arguments); }; }
 
@@ -160,8 +176,8 @@ function nightTick() {
   if (!boss || boss.dying) { if (ng.high) { ng.high = null; ng.safe = false; } ng.stand = false; }
   const busy = world.enemies.some(e => e.type === 'wing') || ng.belt || (ng.train && ng.train.on) || player.dead || app.resumeT > 0;
   while (ng.shells.length && top > ng.shells[0] + 170) ng.shells.shift(); /* (too late for this one) */ if (!boss && !world.bossSpawned && ng.shells.length && top > ng.shells[0] && !busy && !ng.shell) { ng.shells.shift(); if (!(ng.burnt >= 3 && ng.shells.length % 2)) farShell(false); }
-  farTick(); if (boss) return; powerTick(top); beltTick(top);
+  farTick(); if (boss) return; powerTick(top); refTick(); beltTick(top);
   if (!ng.trainDone && top > NIGHT.train.at && !world.enemies.some(e => e.type === 'wing') && !ng.shell) { if (top < NIGHT.train.last) trainStart(); else ng.trainDone = true; } trainTick();
 }
 B.night3 = () => { if (!ng || !nightRun()) return null; const h = ng.high, b = world.enemies.find(e => e.type === 'boss' && e.kind === 'railgun'), n = b && b.nh;
-  return { t: ng.t, shell: ng.shell, dark: ng.dark, caught: ng.caught, hold: NIGHT.belt.hold, lamps: ng.lamps ? ng.lamps.filter(l => l.e && l.on > 0).map(l => ({ gx: l.x0, wy: nightWy(l.y0), x: l.x, y: l.y, on: l.on, red: l.held > 0 })) : [], train: ng.train, burnt: ng.burnt, dodged: ng.dodged, holes: ng.holes, crashed: ng.crashed || 0, popped: ng.popped || 0, high: h, boss: n ? { st: n.st, t: n.t, stage: n.stage, raise: n.raise, heat: n.heat, dives: n.dives, best: n.best, tries: n.tries } : null }; };
+  return { t: ng.t, shell: ng.shell, shells: ng.shells, dark: ng.dark, caught: ng.caught, hold: NIGHT.belt.hold, lamps: ng.lamps ? ng.lamps.filter(l => l.e && l.on > 0).map(l => ({ gx: l.x0, wy: nightWy(l.y0), x: l.x, y: l.y, on: l.on, red: l.held > 0 })) : [], refinery: ng.ref ? ng.ref.map(t => ({ x: t.x, y: t.y, r: t.r, i: t.i, lit: t.lit })) : null, train: ng.train, burnt: ng.burnt, dodged: ng.dodged, holes: ng.holes, crashed: ng.crashed || 0, popped: ng.popped || 0, high: h, boss: n ? { st: n.st, t: n.t, stage: n.stage, raise: n.raise, heat: n.heat, dives: n.dives, best: n.best, tries: n.tries } : null }; };

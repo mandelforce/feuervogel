@@ -104,16 +104,32 @@ B.rebirth = () => {
 /* The game drops a song asked for before there is any sound (its own page has had a tap by then, this one has not when a level starts): so it is remembered, and played when the sound comes on.
    B.sound(true) may be called on every tap and key: the game's audio() also wakes a sound that was refused or that the device has stopped */
 let songWanted = null, songHeld = false, songNo = 0, songEnd = false, bossGoing = false;
-/* level 1's songs (its theme and its boss's) are played by the page's own score (stage-music.js), which follows the level: B.cue says what is happening, as one of its parts, and songNo that the level began anew */
-const scored = name => !!(run && run.sortie && run.sortie.level === 1) && (name === 'stage' || name === 'boss');
-{ const play = playSong; playSong = function (name) { songWanted = name; songEnd = false; if (name !== 'boss') { songNo++; bossGoing = false; } if (songHeld) return; if (scored(name)) { stop.call(this); return; } return play.apply(this, arguments); };
+/* the levels' songs are played by the page's own scores (stage-music.js, level-scores.js), which follow the flight: B.cue says which score, what is happening, as one of its parts, and songNo that the level began anew.
+   Level 1's parts are its own (LAND, BROAD); the others: fly, hot, hush, back, wing, boss, last, fall, end, and run in level 5 */
+let songOf = 'stage'; const scored = name => STAGE_SONGS.includes(name) || name === 'boss' || name === 'final';
+{ const play = playSong; playSong = function (name) { songWanted = name; songEnd = false; if (name !== 'boss' && name !== 'final') { songNo++; bossGoing = false; if (scored(name)) songOf = name; } if (songHeld) return; if (scored(name)) { stop.call(this); return; } return play.apply(this, arguments); };
   const stop = stopMusic; stopMusic = function () { songEnd = !!songWanted && scored(songWanted) && bossGoing && app.state === 'play'; songWanted = null; return stop.apply(this, arguments); }; }
+/* what the other levels' own rules tell: their fights, what comes before them, what is won */
+let darkAt = -1; const levelPart = () => {
+  const C = B.city && B.city(); if (C && C.scene) { if (C.scene === 'avenue') return 'hot'; if (C.scene === 'river') return 'back'; if (C.scene === 'ruins' || C.scene === 'square' && C.tower && C.tower.st !== 'on') return 'hush'; return 'fly'; }
+  if (lp || ch) return 'hot'; const N = B.night3 && B.night3(); if (N) { if (!N.dark) darkAt = -1; else { if (darkAt < 0 || darkAt > N.t) darkAt = N.t; if (N.t - darkAt < 900) return 'hush'; } /* (the lamps go out: a quarter of a minute of almost nothing, then the pulse again) */ if (N.shell || N.train && N.train.on || N.lamps.some(l => l.red)) return 'hot'; }
+  if (wd) { const d = wd.dam && wd.dam.st, k = wd.knoll && wd.knoll.st; if (d === 'flood') return 'back'; if (wd.burning || k === 'up' || k === 'fall' || d === 'hold' || d === 'crack') return 'hot'; if (d === 'near') return 'hush'; }
+  return world.enc ? 'hot' : 'fly';
+};
+const bossPart = e => {
+  const g = B.gwState && B.gwState(); if (g && g.e === e && !g.over) return { mouth: 'hush', alpha: 'boss', omega: 'last', quake: 'fall', dive: 'run', run: 'run' }[g.ph] || 'end';
+  const C = B.city && B.city(), G = C && C.gol; if (G) return { over: 'hush', hatch: 'last', in: 'last', out: 'fall' }[G.st] || 'boss';
+  const N = B.night3 && B.night3(); if (N && N.high && N.high.st === 'climb') return 'hush'; if (e.pr && e.pr.st !== 'pad') return 'last';
+  let hp = 0, mx = 0; for (const p of e.parts) { hp += Math.max(0, p.hp || 0); mx += p.maxhp || 0; } return hp < mx * 0.34 ? 'last' : 'boss';
+};
 B.cue = () => {
-  if (songEnd) return { part: 'end', no: songNo }; if (!songWanted || !scored(songWanted)) return null;
-  let part = 'sea', wing = false; for (const e of world.enemies) { if (e.type === 'wing' && !e.dead && !e.dying) wing = true;
-    if (e.type === 'boss' && e.parts && !e.dead) { if (e.dying) { bossGoing = true; return { part: 'fall', no: songNo }; } let hp = 0, mx = 0; for (const p of e.parts) { hp += Math.max(0, p.hp || 0); mx += p.maxhp || 0; } bossGoing = true; return { part: hp < mx * 0.34 ? 'last' : 'boss', no: songNo }; } }
-  const st = la && la.run === run ? la.st : null; if (bossGoing) part = 'fall'; else if (wing || st === 'hunt' || st === 'shade') part = 'shadow'; else if (st === 'run') part = 'guns'; else if (st === 'won') part = 'push'; else if (st === 'meet') part = 'hush'; else if (st === 'duel') part = 'duel'; else if (st === 'joy') part = 'won'; else if (st === 'after' || br && br.st !== 'wait') part = 'broad';
-  return { part, no: songNo };
+  const say = part => ({ score: songOf, part, no: songNo }); if (won && app.state === 'over') return { score: 'victory', part: 'theme', no: songNo };
+  { const g = B.gwState && B.gwState(); if (g && g.e && !g.over && g.run === run && app.state === 'play' && songOf !== 'stage') { bossGoing = true; return say(bossPart(g.e)); } } /* (the fight in the gorge stops the game's song when the mountain falls, and it is far from over) */
+  if (songEnd) return say('end'); if (!songWanted || !scored(songWanted)) return null;
+  let wing = false; for (const e of world.enemies) { if (e.type === 'wing' && !e.dead && !e.dying) wing = true; if (e.type === 'boss' && e.parts && !e.dead) { bossGoing = true; return say(e.dying ? 'fall' : bossPart(e)); } }
+  if (songOf !== 'stage') return say(bossGoing ? 'fall' : wing ? 'wing' : levelPart());
+  let part = 'sea'; const st = la && la.run === run ? la.st : null; if (bossGoing) part = 'fall'; else if (wing || st === 'hunt' || st === 'shade') part = 'shadow'; else if (st === 'run') part = 'guns'; else if (st === 'won') part = 'push'; else if (st === 'meet') part = 'hush'; else if (st === 'duel') part = 'duel'; else if (st === 'joy') part = 'won'; else if (st === 'after' || br && br.st !== 'wait') part = 'broad';
+  return say(part);
 };
 /* the title screen has its own music (title-music.js): the level's song waits meanwhile, and B.playHeld starts it. B.tune: level 1's theme; B.audio: where that music goes, and how loud the game's music is set */
 B.holdSong = on => { songHeld = on; if (on) Music.song = null; };
@@ -128,7 +144,7 @@ B.setAudio = (k, on) => { settings[k] = on; saveSettings(); applyVolumes(); };
 B.K = () => CityGen.K;
 /* the 3D page may change a level's plan before the game reads it (landform.js): B.reshape(S, plan, K), set before a level starts. The 2D game never comes here */
 /* level 1's new land (coast.js): after the airbase island the level goes on over a mainland of the generator's own (its main_* stretches), longer than the old painted one. Not for a composed sortie */
-{ const real = buildSortie; buildSortie = function (level, seed, C) { const S = real.apply(this, arguments); if (level === 4 && !C && !S.autumn && B.land3 && B.woodland) { const M = B.woodland(); S.segs = M.segs; S.len = M.len; S.forest3 = true; S.arcLen = M.len - 3; S.bossAt = M.len - 1; S.ud = sortieUD(S.segs, S.len); S.wingU = 0.48; return S; } /* (level 4's new land: forest.js) */ if (level !== 1 || C || !B.land3 || !B.mainland) return S; const M = B.mainland(S.segs); if (!M) return S; S.segs = M.segs; S.len = M.len; S.coast = true; S.arcLen = M.segs[M.segs.length - 1].start + 1; S.bossAt = S.arcLen - 2; /* (the beach is still in sight: SIDE.shore) */ const at = t => S.segs.find(g => g.t === t).start;
+{ const real = buildSortie; buildSortie = function (level, seed, C) { const S = real.apply(this, arguments); if (level === 4 && !C && !S.autumn && B.land3 && B.woodland) { const M = B.woodland(); S.segs = M.segs; S.len = M.len; S.forest3 = true; S.arcLen = M.len - 3; S.bossAt = M.len - 1; S.ud = sortieUD(S.segs, S.len); S.wingU = Infinity; /* (after the ruin's hill: knollTick) */ return S; } /* (level 4's new land: forest.js) */ if (level !== 1 || C || !B.land3 || !B.mainland) return S; const M = B.mainland(S.segs); if (!M) return S; S.segs = M.segs; S.len = M.len; S.coast = true; S.arcLen = M.segs[M.segs.length - 1].start + 1; S.bossAt = S.arcLen - 2; /* (the beach is still in sight: SIDE.shore) */ const at = t => S.segs.find(g => g.t === t).start;
     S.encPlan = [{ id: 'firstcontact', c: 4, until: 10, live: true }, { id: 'formations', c: at('main_wood') - 1, until: at('main_wood') + 6, live: true }]; S.wingU = Infinity; /* (the Shadow Wing comes when the landing has been won: LAND) */ return S; };
   const isl = sortiePlanIslands; sortiePlanIslands = function (S) { if (!S.coast) return isl.apply(this, arguments);
     const n = S.len, L = n * CH, seg = t => S.segs.find(g => g.t === t), ch = seg('island_chain'), ab = seg('island_airbase'), params = { L, W, chain: [ch.start / n, (ch.start + ch.n) / n], big: [ab.start / n, (ab.start * CH + 620) / L], segs: S.segs.map(g => ({ ...g })) }; if (S.timeOfDay === 'sunset') params.burn = true;
@@ -943,7 +959,7 @@ B.chase = () => ch && ({ t: ch.t, open: ch.open, how: ch.how, n: ch.n, hurt: ch.
    The states: sea, run, won (the storm), meet (the enemy's tanks come), duel, joy, shade, hunt, after; over: flown past */
 /* fleet: how far below the screen's top edge, less its height, the guns may be when the first six boats set out (by then the island has left the screen), go: where the guns are when they break for the beach;
    deck: where a big craft's tanks stand (across, along; the bow is -), by how many it carries: what is seen on it is what drives off (landing3d.js) */
-const LAND = { fleet: 795, go: -40, deck: { 1: [[0, -8]], 2: [[-10, -3], [10, -3]], 3: [[-10, -17], [10, -17], [0, 10]], 4: [[-10, -17], [10, -17], [-10, 10], [10, 10]] }, boat: 0.95, hw: 11, turn: 70, lock: 58, rest: 84, fly: 12, gun: 46, chalk: 74, slow: 0.2, limit: 2300, waves: 6, pay: { boat: 300, gun: 2500, cliff: 6000, tank: 500, man: 50, save: 3000 }, save: 3, mark: 54, bomb: 17, flinch: 24 };
+const LAND = { fleet: 795, go: -40, deck: { 1: [[0, -8]], 2: [[-10, -3], [10, -3]], 3: [[-10, -17], [10, -17], [0, 10]], 4: [[-10, -17], [10, -17], [-10, 10], [10, 10]] }, boat: 0.95, hw: 11, turn: 70, lock: 58, rest: 84, fly: 12, gun: 46, chalk: 74, slow: 0.2, limit: 2300, waves: 6, pay: { boat: 300, gun: 2500, cliff: 6000, tank: 500, man: 50, save: 3000 }, save: 3, mark: 54, bomb: 17, flinch: 36, aim: 17 };
 let la = null, laN = 0;
 const lyOf = y => run.sortie.planY0 - y, laEase = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 const laOut = g => !!g.out, laLive = () => la && la.guns.some(g => !g.out);
@@ -1038,6 +1054,9 @@ function laApart(t, list) { for (const o of list) { if (o === t) continue; const
 const laPath = q => q.via.map(([x, y]) => [x, lyOf(y)]), laAlive = () => la.tanks.filter(t => t.k === 'go'), laFoeT = () => world.enemies.filter(e => e.lf && !e.dead && !e.dying);
 /* the enemy's tanks are the game's own (so the ship's weapons, their bursting and their points are too); only where they drive and at whom they fire is decided here */
 { const real = ENT.tank.update; ENT.tank.update = function (e) { if (!e.lf) return real.apply(this, arguments); if (!la || la.run !== run) { e.lf = null; e.v = 0; return; } const t = e.lf; t.k = 'go'; laDrive(t, 0.86, [...laFoeT().map(o => o.lf)]); e.wx = t.x; e.wy = t.wy; e.hd = t.h; e.moving = !t.still; groundPos(e); if (t.aim) e.ta += clamp(angDiff(e.ta, t.aim === 'ship' ? hasT() ? aim(e.x, e.y) : e.ta : Math.atan2(t.aim.wy - e.wy, t.aim.x - e.wx)), -0.05, 0.05); else e.ta += clamp(angDiff(e.ta, e.hd), -0.04, 0.04); }; }
+/* a second wave: while fewer than ten hold the near bank or are on their way there within reach, two more come up the road from below; the places of those who were left behind are free again */
+function laSecond() { const w = la, F = w.D.duel, sc = world.scroll, near = w.men.filter(m => m.toBank && m.k !== 'dead' && m.wy + sc < H + 60); if (near.length >= 10) return; const taken = near.map(m => m.way3.length ? m.way3[m.way3.length - 1] : [m.x, m.wy]), free = F.near.men.filter(q => !taken.some(t => Math.hypot(t[0] - q[0], t[1] - lyOf(q[1])) < 6)), f = F.near.tanks[0].via[0];
+  for (let i = 0; i < Math.min(2, free.length); i++) { const q = free[i], x = clamp(f[0] + (i ? 9 : -9) + rnd(-3, 3), 8, W - 8); w.men.push({ id: 9000 + (++laN), x, wy: H + 16 + i * 5 - sc, h: -PI / 2, way: rnd(0, 6), k: 'run', mg: i === 1 && w.men.length % 4 === 0, t: 0, v: rnd(1, 1.15), toBank: true, sent: true, way3: [[f[0] + rnd(-12, 12), Math.min(lyOf(f[1]) + rnd(-6, 6), H - sc)], [q[0], lyOf(q[1])]] }); } }
 function laMeet() { const w = la, F = w.D.duel, n = clamp(laAlive().length, 5, Math.min(7, F.far.tanks.length)); w.st = 'meet'; w.t = 0; w.foeN = n; const top = -80 - world.scroll;
   for (let i = 0; i < n; i++) { const q = F.far.tanks[n - 1 - i], y = Math.min(top, lyOf(F.far.from[1]) - 60) - i * 34, path = laPath(q), x0 = w.P.mx[clamp(Math.round(run.sortie.planY0 - y), 0, w.P.L - 1)], e = G('tank', x0, y, tankStats({ v: 0, hd: PI / 2, ta: PI / 2, keep: true, score: 800, lf: { i, x: x0, wy: y, h: PI / 2, v: 0.6, path, still: false } })); e.hp = e.maxhp = BATTLE.hp * hpm(); e.lf.load = 40 + i * 21; world.enemies.push(e); }
   F.far.men.slice(0, 13).forEach((q, i) => { const y = top - 20 - i * 9; w.foes.push({ id: ++laN, x: w.P.mx[clamp(Math.round(run.sortie.planY0 - y), 0, w.P.L - 1)] + (i % 2 ? 13 : -13), wy: y, h: PI / 2, k: 'come', at: 'bank', n: 20 + i, to: [q[0], lyOf(q[1])] }); }); }
@@ -1102,8 +1121,10 @@ function laHunt() {
   w.met = true; if (e.y < 40) return; const prey = live.filter(t => !t.safe), cap = Math.min(LAND.save, w.quota - 1), safe = w.nsafe, more = prey.length > 0 && w.ht < 2400; if (more || w.mark) { e.mt = 0; e.y = Math.min(e.y, 62); }
   if (!w.mark && more && ++w.gapT > 16) { const on = prey.filter(t => t.wy + sc > 96 && t.wy + sc < H - 20 && !(w.D.duel && Math.abs((lyOf(w.D.duel.y0) + lyOf(w.D.duel.y1)) / 2 - t.wy) < 34)); /* (none on the bridge itself: it carries the others) */ if (on.length) { const t = on[Math.floor(Math.random() * on.length)]; w.mark = { t: 0, tank: t, x: t.x, wy: t.wy, hp: e.hp }; w.gapT = 0; } }
   const m = w.mark; if (m) { m.t++; if (m.t < LAND.mark * 0.55 && !m.off) { m.x = m.tank.x; m.wy = m.tank.wy - 8; } const [sx, sy] = seenG(m.x, m.wy); m.sx = sx; m.sy = sy; e.x += clamp((sx - e.x) * 0.05, -2.2, 2.2);
-    if (!m.off && safe < cap && m.hp - e.hp >= LAND.flinch) { m.off = true; m.tank.safe = true; w.nsafe++; const s = [-1, 1].sort((a, b) => live.filter(t => Math.hypot(t.x - m.x - a * 40, t.wy - m.wy) < 26).length - live.filter(t => Math.hypot(t.x - m.x - b * 40, t.wy - m.wy) < 26).length || (m.x < W / 2 ? b - a : a - b))[0]; m.x += s * 40; w.best = 0; e.hit = 6; if (m.t > LAND.mark * 0.5) m.t = Math.floor(LAND.mark * 0.5); label(e.x, e.y + 16, '+500'); addScore(500); }
-    if (m.t >= LAND.mark) { w.dmg.push(Math.round(m.hp - e.hp)); B.events.push({ k: 'shell', x: m.x, wy: m.wy, r: 12, wet: B.water(m.x, m.wy) }); B.events.push({ k: 'Lbolt', x: e.x, y: e.y, tx: m.x, wy: m.wy }); boom(m.x, m.wy + sc, 22, 'g'); sfx('bigboom'); feel.shake = Math.max(feel.shake, 9); w.hits++; for (const t of w.tanks) if (t.k === 'go' && !t.safe && Math.hypot(t.x - m.x, t.wy - m.wy) < LAND.bomb + 3) { t.k = 'dead'; t.t = 0; w.died++; } if (p && !p.dead && Math.hypot(p.x - sx, p.y - sy) < LAND.bomb) hitShip('wing'); w.mark = null; } }
+    /* saved by aim, not by the gun's strength: the ship stays under the Wing's middle and hits it while the ring is on a tank (LAND.flinch steps of LAND.mark, within LAND.aim px) */
+    if (e.hp < (m.last ?? e.hp)) m.felt = 14; m.last = e.hp; if (m.felt > 0) { m.felt--; if (p && !p.dead && Math.abs(p.x - e.x) < LAND.aim) m.aim = (m.aim | 0) + 1; }
+    if (!m.off && safe < cap && m.aim >= LAND.flinch) { m.off = true; m.tank.safe = true; w.nsafe++; const s = [-1, 1].sort((a, b) => live.filter(t => Math.hypot(t.x - m.x - a * 40, t.wy - m.wy) < 26).length - live.filter(t => Math.hypot(t.x - m.x - b * 40, t.wy - m.wy) < 26).length || (m.x < W / 2 ? b - a : a - b))[0]; m.x += s * 40; w.best = 0; e.hit = 6; if (m.t > LAND.mark * 0.5) m.t = Math.floor(LAND.mark * 0.5); label(e.x, e.y + 16, '+500'); addScore(500); }
+    if (m.t >= LAND.mark) { w.dmg.push(m.aim | 0); B.events.push({ k: 'shell', x: m.x, wy: m.wy, r: 12, wet: B.water(m.x, m.wy) }); B.events.push({ k: 'Lbolt', x: e.x, y: e.y, tx: m.x, wy: m.wy }); boom(m.x, m.wy + sc, 22, 'g'); sfx('bigboom'); feel.shake = Math.max(feel.shake, 9); w.hits++; for (const t of w.tanks) if (t.k === 'go' && !t.safe && Math.hypot(t.x - m.x, t.wy - m.wy) < LAND.bomb + 3) { t.k = 'dead'; t.t = 0; w.died++; } if (p && !p.dead && Math.hypot(p.x - sx, p.y - sy) < LAND.bomb) hitShip('wing'); w.mark = null; } }
   else if (!more || w.gapT > 300) { if (Math.abs(e.x - W / 2) > 2) { e.mt = 0; e.y = Math.min(e.y, 62); e.x += clamp((W / 2 - e.x) * 0.06, -2, 2); } else laEnd(live); }
 }
 function laEnd(live) { const w = la; w.st = 'after'; w.away = true; w.mark = null; for (const t of live) if (t.safe) { addScore(LAND.pay.save); label(t.x, t.wy + world.scroll - 16, '+' + LAND.pay.save); } if (live.some(t => t.safe)) { checkExtend(); sfx('horn'); } }
@@ -1304,7 +1325,7 @@ function landTick() {
     if (all && !w.free && A.length < 4 && w.more < 3) { w.more++; const x = LANE.big.map(d => D.shore.mx + d).find(x => !w.boats.some(b => b.big && laAfloat(b) && Math.abs(b.tx - x) < 30)); if (x) laBoat(x, 3); } else if (all && !w.free || w.t > 1700 && !w.free) { w.free = w.t; world.scrollTarget = SCROLL; } /* (too few tanks came through: another craft brings more) */
     if (!F || w.free && A.length < 2 && w.t > 1700) { if (w.free && w.t > w.free + 520) { w.st = 'hunt'; w.ht = 0; w.quota = Math.max(1, A.length); S.wingU = 1e-4; } } /* (no field, or no tanks: straight to the Wing) */
     else if (w.free && sc > laStage() - 80) laMeet(); }
-  else if (w.st === 'meet' || w.st === 'duel') { world.scrollTarget = clamp((laStage() - sc) * 0.012, 0, SCROLL); laBattle(); const A = laAlive(), E2 = laFoeT();
+  else if (w.st === 'meet' || w.st === 'duel') { world.scrollTarget = clamp((laStage() - sc) * 0.012, 0, SCROLL); if (w.t % 24 === 12 && w.t < BATTLE.late) laSecond(); laBattle(); const A = laAlive(), E2 = laFoeT();
     if (w.st === 'meet' && (w.t > 760 || w.t > 260 && E2.filter(e => e.lf.path.length < 2).length >= Math.min(3, E2.length) && A.filter(t => t.path && t.path.length < 2).length >= 2)) { w.st = 'duel'; w.t = 0; }
     if (!E2.length) laJoy(); }
   else if (w.st === 'joy') { world.waveCd = Math.max(world.waveCd, 60); if (w.t % 22 === 20) { const t = laAlive().filter(t => !t.paid)[0]; if (t) { t.paid = true; addScore(LAND.pay.tank); label(t.x, t.wy + sc - 16, '+' + LAND.pay.tank); } } if (w.t === 90) laColumn(); world.scrollTarget = w.t > 170 ? SCROLL * 0.6 : 0; if (w.t >= BATTLE.joy) laShade(); laBattle(); }
@@ -1315,7 +1336,7 @@ function landTick() {
 /* where the ground stands during the battle: the river across the middle of the upper half */
 const laStage = () => H * BATTLE.line - lyOf(la.D.duel.y1);
 B.LAND = LAND;
-B.landing = () => la && (la.st !== 'sea' || la.boats.length) && la.st !== 'over' ? { st: la.st, t: la.t, landed: la.landed, lost: la.lost, saved: la.saved, died: la.died, hits: la.hits, dmg: la.dmg, fallen: la.fallen, quota: la.quota | 0, foes: la.foes, enemy: laFoeT().length, shadow: la.shadow, boats: la.boats, men: la.men, tanks: la.tanks, mark: la.mark && { t: la.mark.t, x: la.mark.sx, y: la.mark.sy }, guns: la.guns.map(g => ({ i: g.i, x: g.x, wy: g.wy, cx: g.cx, cwy: g.cwy, k: g.k, t: g.t, a: g.a, L: g.L, s: g.s, mx: g.mx, my: g.my, out: g.out, crack: g.crack, gun: g.eg ? g.eg.hp : -1, chalk: g.ec ? g.ec.hp : -1, hit: g.eg ? g.eg.hit | 0 : 0, chit: g.ec ? g.ec.hit | 0 : 0 })), shots: la.shots.map(s => ({ x: s.x + s.dx * s.d * s.t / s.n, wy: s.wy + s.dy * s.d * s.t / s.n, a: s.a, end: s.t === s.n - 1 })) } : null;
+B.landing = () => la && (la.st !== 'sea' || la.boats.length) && la.st !== 'over' ? { st: la.st, t: la.t, landed: la.landed, lost: la.lost, saved: la.saved, died: la.died, hits: la.hits, dmg: la.dmg, fallen: la.fallen, quota: la.quota | 0, foes: la.foes, enemy: laFoeT().length, shadow: la.shadow, boats: la.boats, men: la.men, tanks: la.tanks, mark: la.mark && { t: la.mark.t, good: la.nsafe < Math.min(LAND.save, la.quota - 1) || la.mark.off ? la.mark.off ? 1 : Math.min(1, (la.mark.aim | 0) / LAND.flinch) : 0, x: la.mark.sx, y: la.mark.sy }, guns: la.guns.map(g => ({ i: g.i, x: g.x, wy: g.wy, cx: g.cx, cwy: g.cwy, k: g.k, t: g.t, a: g.a, L: g.L, s: g.s, mx: g.mx, my: g.my, out: g.out, crack: g.crack, gun: g.eg ? g.eg.hp : -1, chalk: g.ec ? g.ec.hp : -1, hit: g.eg ? g.eg.hit | 0 : 0, chit: g.ec ? g.ec.hit | 0 : 0 })), shots: la.shots.map(s => ({ x: s.x + s.dx * s.d * s.t / s.n, wy: s.wy + s.dy * s.d * s.t / s.n, a: s.a, end: s.t === s.n - 1 })) } : null;
 /* the traffic (this page only): no vehicle runs through another. On the ground each brakes before it would touch the one ahead, and waits for a train that is
    coming; ships give way in good time, the smaller to the bigger (giveWay), and stop short; a submarine stays down while a hull is over it; planes whose
    ways cross pass one over the other (lift: a height of this page's, in steps of LIFT; the game's own rules do not see it, but a plane lifted clear cannot ram the
@@ -1536,7 +1557,7 @@ function fireTick(D) {
 }
 function damTick(D) {
   const S = run.sortie, d = D.dam, sc = world.scroll, wy = S.planY0 - d.y, y = wy + sc, q = wd.dam || (wd.dam = { st: 'far', t: 0, wy, x: d.rx, front: null, drowned: 0 }), p = player, live = p && !p.dead; if (q.st === 'done') return; q.t++;
-  if (q.st === 'far') { if (y < -160) return; for (const e of world.enemies) if (e.type === 'wing' && !e.dying && !e.leaving && e.mt) e.stay = Math.min(e.stay || 1e9, e.mt); /* (the Shadow Wing turns away before the dam) */ if (y < -40) return; q.st = 'near'; q.gates = [-44, 0, 44].map((dx, i) => { const e = G('cgate', d.rx + dx, wy + 9, { hp: DAM.hp * hpm(), quiet: true, dam: true, out: true, keep: true, noGuard: true, score: DAM.pay.gate, inner: true, cd: 1e9 }); e.hw = 17; e.hh = 11; e.damI = i; world.enemies.push(e); return e; }); return; }
+  if (q.st === 'far') { if (y < -70) return; for (const e of world.enemies) if (e.type === 'wing' && !e.dying && !e.leaving && e.mt) e.stay = Math.min(e.stay || 1e9, e.mt); /* (the Shadow Wing turns away before the dam) */ if (y < -40) return; q.st = 'near'; q.gates = [-44, 0, 44].map((dx, i) => { const e = G('cgate', d.rx + dx, wy + 9, { hp: DAM.hp * hpm(), quiet: true, dam: true, out: true, keep: true, noGuard: true, score: DAM.pay.gate, inner: true, cd: 1e9 }); e.hw = 17; e.hh = 11; e.damI = i; world.enemies.push(e); return e; }); return; }
   if (q.st === 'near') { if (y < DAM.row) return; q.st = 'hold'; q.t = 0; world.scrollTarget = 0; sfx('horn'); haptic('warn'); showMsg('THE DAM', 'SHOOT IN ITS GATES', 150); return; }
   world.waveCd = Math.max(world.waveCd, 60); if (q.st === 'hold') { world.scrollTarget = 0; const up = q.gates.filter(e => !e.dead && world.enemies.includes(e)); q.gates.forEach((e, i) => { if (!up.includes(e) && !q['g' + i]) { q['g' + i] = gf; feel.shake = Math.max(feel.shake, 8); } });
     if (!up.length) { q.st = 'crack'; q.t = 0; sfx('bigboom'); haptic('boss'); showMsg('IT GIVES WAY', '', 100); return; }
@@ -1550,13 +1571,33 @@ function damTick(D) {
     if (q.front + sc > H + 60 || q.t > 260) { q.st = 'ebb'; q.t = 0; addScore(DAM.pay.all); checkExtend(); showMsg('THE VALLEY IS FLOODED', '+' + DAM.pay.all, 140); world.scrollTarget = SCROLL; world.items.push(mkItem('W', d.rx - 60, 60)); } return; }
   if (q.st === 'ebb' && q.t > 900) q.st = 'done';
 }
+/* The Ruin's Hill, the last stronghold before the dam (forest.js, D.hill): five guns on its ledges, which join in one after the other: the flak at its foot, a turret on either shoulder, the flak on the flank, and last the one in the court, which takes most.
+   All shot, the keep comes down the rock steps, and that pays. Then, or once the hill is past, the Shadow Wing comes over the valley, and the flight goes slowly as long as it is there, so that the dam waits for it. A gun left standing can still be shot then, and the keep still falls */
+const KNOLL = { from: [96, 60, 60, 20, 84], tough: 3, slow: 0.7, fall: 84, pay: 5000, wait: 700 };
+function knollTick(D) {
+  const S = run.sortie, h = D.hill, sc = world.scroll; if (!h) { if (S.wingU === Infinity) S.wingU = 0.48; return; } const wy = S.planY0 - h.y, y = wy + sc, wing = () => world.enemies.find(e => e.type === 'wing' && !e.dead);
+  let q = wd.knoll; if (!q) { const late = y > 40; q = wd.knoll = { st: 'far', t: 0, wy, x: h.x, fell: -1, guns: h.guns.map((g, i) => ({ g, wy: S.planY0 - g.y, e: world.enemies.find(e => e.knoll === i + 1) || null, met: late })) }; /* (a flight taken up again: the guns that still stand are found by their number) */
+    if (late && !q.guns.some(o => o.e)) { q.st = wing() || !world.midDone ? 'wing' : 'done'; q.fell = gf - 999; if (!world.midDone) S.wingU = 1e-4; } }
+  /* the last gun shot (its turret off is enough), whenever that is, the keep falls */
+  if (q.fell < 0 && y < H + 60 && q.guns.every(o => o.met && (!o.e || o.e.dead || o.e.turDead))) { q.fell = gf; sfx('bigboom'); haptic('big'); boom(h.x - 5, y - 14, 24, 'g'); if (q.st === 'up') { q.st = 'fall'; q.t = 0; } }
+  if (q.fell >= 0 && gf - q.fell < KNOLL.fall) { const t = gf - q.fell; feel.shake = Math.max(feel.shake, t < KNOLL.fall * 0.55 ? 2 : 6); if (t === Math.round(KNOLL.fall * 0.6)) { sfx('gboom'); boom(h.x - 5, y + 20, 22, 'g'); boom(h.x + 8, y + 46, 16, 'g'); addScore(KNOLL.pay); checkExtend(); label(h.x, y, String(KNOLL.pay)); world.items.push(mkItem('W', h.x, clamp(y, 40, H - 60))); } }
+  if (q.st === 'done') return; q.t++;
+  if (q.st === 'far' || q.st === 'up') {
+    q.guns.forEach((o, i) => { const gy = o.wy + sc; if (!o.met && gy >= -34) { o.met = true; o.e = o.g.t === 'flak' ? makeFlak(o.g.x, o.wy) : G('bunker', o.g.x, o.wy, { ga: PI / 2, cd: 60 }); if (o.g.t !== 'flak') world.enemies.push(o.e); o.e.knoll = i + 1; if (!i) { o.e.hp *= KNOLL.tough; if (o.e.maxhp) o.e.maxhp *= KNOLL.tough; } q.st = 'up'; }
+      if (o.e && !o.e.dead && gy < KNOLL.from[i]) o.e.cd = Math.max(o.e.cd, 24); });
+    if (q.st === 'up' && y > 0) world.scrollTarget = SCROLL * KNOLL.slow;
+    if (y > Math.min(300, H * 0.66)) { q.st = 'wing'; q.t = 0; } }
+  else if (q.st === 'fall' && q.t >= KNOLL.fall) { q.st = 'wing'; q.t = 0; }
+  if (q.st === 'wing') { const e = wing(), left = S.planY0 - D.dam.y + sc + 80; if (!q.seen && !world.midDone) S.wingU = 1e-4; if (e) q.seen = true; for (const o of q.guns) if (o.e && !o.e.dead) o.e.cd = Math.max(o.e.cd, 60); /* (guns left standing hold their fire while it is there) */
+    if (e && !e.dying && !e.leaving || !q.seen && !world.midDone && q.t < KNOLL.wait) world.scrollTarget = clamp(-left / Math.max(60, (e ? WING_STAY - (e.mt || 0) : WING_STAY) + 200), 0.012, 0.09); else if (!e || e.leaving) { q.st = 'done'; world.scrollTarget = SCROLL; } }
+}
 function woodsTick() {
   if (!woodsOn() || world.bossSpawned) { if (!run || !run.sortie || !run.sortie.forest3 || world.bossSpawned) wd = null; return; } if (app.state !== 'play' || app.results || app.congrats || app.cont > 0 || app.resumeT > 0) return;
-  const S = run.sortie; if (!wd || wd.run !== run || wd.base !== world.stageBaseP) wd = { run, base: world.stageBaseP }; if (!S.planY0) return; fireTick(S.plan.land3); damTick(S.plan.land3);
+  const S = run.sortie; if (!wd || wd.run !== run || wd.base !== world.stageBaseP) wd = { run, base: world.stageBaseP }; if (!S.planY0) return; fireTick(S.plan.land3); knollTick(S.plan.land3); damTick(S.plan.land3);
 }
 const damBusy = () => !!(wd && wd.dam && ['hold', 'crack', 'flood'].includes(wd.dam.st));
 { const real = encHeld; encHeld = function (k) { return real.apply(this, arguments) || !!(wd && (wd.burning || (wd.dam && wd.dam.st === 'near'))) || damBusy(); }; }
-B.FIRE = FIRE; B.DAM = DAM; B.fireAt = fireAtX; B.fireGap = inGap; B.woods = () => wd && woodsOn() ? { fires: wd.fires || [], dam: wd.dam || null } : null;
+B.FIRE = FIRE; B.DAM = DAM; B.fireAt = fireAtX; B.fireGap = inGap; B.woods = () => wd && woodsOn() ? { fires: wd.fires || [], dam: wd.dam || null, knoll: wd.knoll || null } : null; B.KNOLL = KNOLL;
 
 /* ================= the Tower of Ravenhold: level 4's boss on the new land (this page's; the 2D game's keep stays as it is everywhere else)
    Behind the castle's inner ward stands a tower three thousand px high. The player's plane pulls up before it (tip): the whole world swings through a right angle, castle and valley sink away behind the plane, and the tower's

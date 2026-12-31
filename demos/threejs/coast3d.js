@@ -15,6 +15,21 @@ export function coastTextures(F) {
   const e = F.edge && new Uint8Array(N * 4); if (e) for (let q = 0; q < N; q++) { e[q * 4] = B(F.edge[q] / 24); e[q * 4 + 1] = F.crop[q]; e[q * 4 + 2] = F.lie[q]; e[q * 4 + 3] = F.pave[q] * 255; }
   return [[a, THREE.HalfFloatType], [b, THREE.UnsignedByteType], [c, THREE.UnsignedByteType], ...(e ? [[e, THREE.UnsignedByteType]] : [])].map(([d, t]) => { const x = new THREE.DataTexture(d, F.w, F.h, THREE.RGBAFormat, t); x.magFilter = x.minFilter = THREE.LinearFilter; x.needsUpdate = true; return x; });
 }
+/* what the grounds of levels 1, 3, 4 and 5 share: small things strewn about, and the pattern each crop has */
+export const GROUND_GLSL = `
+float r21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+/* small things strewn about, one to a cell s px wide, in that share (much) of the cells: x 1 inside one, y 1 on its sunny side, z 1 in its shadow */
+vec3 strewn(vec2 p, float s, float much, float seed){ vec2 c = floor(p / s); float k = r21(c + seed); if (k > much) return vec3(0.); vec2 o = (c + .3 + .4 * vec2(r21(c + seed + 3.1), r21(c + seed + 7.7))) * s, d = p - o; float r = s * (.13 + .13 * r21(c + seed + 5.3)), w = r * (1. + .3 * sin(atan(d.y, d.x) * 3. + k * 90.));
+  return vec3(1. - smoothstep(w - .12, w + .12, length(d)), step(d.x * .8 - d.y * .45, -r * .1), 1. - smoothstep(r - .1, r + .25, length(d - vec2(.75, -.3) * r))); }
+vec3 cropped(vec3 col, int crop, float s, float l, vec3 n1, vec3 n2, vec3 n3, vec3 n4, inout float lush){
+  /* each crop in its own pattern: wheat in drills, beaten down by the wind here and there; stubble in the binder's lanes; hay in windrows; beet plant by plant; the plough's ridges */
+  if (crop == 1 || crop == 8) { lush = 0.; float laid = smoothstep(.60, .64, n2.g * .7 + n1.b * .3); col *= mix(.90 + .18 * step(.42, fract(s / 2.7)), .82 + .1 * n4.g, laid); }
+  else if (crop == 2) { lush = 0.; col *= .93 + .13 * step(.5, fract(s / 18.)); col *= .88 + .2 * step(.5, fract(s / 2.2)); }
+  else if (crop == 3) { lush = 0.; float w = abs(fract(s / 7.4) - .5) * 7.4 + (n3.r - .5) * 1.3; col = mix(col, vec3(.375, .31, .13) * (.88 + .24 * n4.g), 1. - smoothstep(1.15, 1.4, w)); col *= 1. - .34 * (smoothstep(1.2, 1.4, w) - smoothstep(1.9, 2.4, w)) * step(.5, fract(s / 7.4)); }
+  else if (crop == 6) { lush = 0.; vec2 c = vec2(s / 3.3, l / 2.5); c.x += step(1., mod(c.y, 2.)) * .12; vec2 d = fract(c) - .5; col = vec3(.205, .145, .085) * (.86 + .28 * n4.g); float leaf = length(d * vec2(3.3, 2.5)) - 1.02 - .3 * r21(floor(c)); col = mix(col, col * .72, 1. - smoothstep(.1, .5, leaf - .25)); col = mix(col, mix(vec3(.105, .135, .045), vec3(.165, .205, .068), step(d.x + d.y, -.03)), 1. - smoothstep(-.08, .1, leaf)); }
+  else if (crop == 7) { lush = 0.; float w = fract(s / 2.9); col *= w < .34 ? .78 : w < .62 ? 1.16 : 1.; col *= .88 + .24 * step(.5, n3.b); }
+  return col; }
+`;
 export function coastMat(noise, uT, uP) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.96, metalness: 0, envMapIntensity: 0.28 });
   m.onBeforeCompile = s => {
@@ -22,11 +37,7 @@ export function coastMat(noise, uT, uP) {
     s.vertexShader = 'attribute vec4 aR; varying vec4 vR; varying vec2 vXZ;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vR = aR; vXZ = position.xz;');
     s.fragmentShader = `varying vec4 vR; varying vec2 vXZ; uniform sampler2D uN, uA, uB, uC, uL; uniform float uT; uniform vec4 uMap;
 vec3 gN; float gRough;
-float r21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-/* small things strewn about, one to a cell s px wide, in that share (much) of the cells: x 1 inside one, y 1 on its sunny side, z 1 in its shadow */
-vec3 strewn(vec2 p, float s, float much, float seed){ vec2 c = floor(p / s); float k = r21(c + seed); if (k > much) return vec3(0.); vec2 o = (c + .3 + .4 * vec2(r21(c + seed + 3.1), r21(c + seed + 7.7))) * s, d = p - o; float r = s * (.13 + .13 * r21(c + seed + 5.3)), w = r * (1. + .3 * sin(atan(d.y, d.x) * 3. + k * 90.));
-  return vec3(1. - smoothstep(w - .12, w + .12, length(d)), step(d.x * .8 - d.y * .45, -r * .1), 1. - smoothstep(r - .1, r + .25, length(d - vec2(.75, -.3) * r))); }
-vec3 land(){
+${GROUND_GLSL}vec3 land(){
   float x = vXZ.x + 224.; x = x < 0. ? -x : x > 448. ? 896. - x : x; float row = uMap.x - vXZ.y; vec2 uv = vec2((x * .5 + .5) / uMap.z, ((row - uMap.y) * .5 + .5) / uMap.w);
   vec3 n1 = texture2D(uN, vXZ / 230.).rgb, n2 = texture2D(uN, vXZ / 61.).rgb, n3 = texture2D(uN, vXZ / 23.).rgb, n4 = texture2D(uN, vXZ / 9.3 + .37).rgb;
   vec4 A = texture2D(uA, uv), B = texture2D(uB, uv + (n3.rg - .5) * vec2(1.6 / uMap.z, 1.6 / uMap.w)), C = texture2D(uC, uv);
@@ -34,12 +45,7 @@ vec3 land(){
   /* what grows: the field's own colour, uneven as real fields are */
   vec3 col = B.rgb * B.rgb; col = mix(vec3(dot(col, vec3(.3, .59, .11))), col, 1.16) * 1.1; col *= .82 + .24 * n1.g + .14 * n2.b; col = mix(col, col * vec3(1.18, 1.02, .70), smoothstep(.5, .8, n1.r) * .55); /* (burnt by the sun in patches) */
   vec4 E = texelFetch(uL, ivec2(clamp(uv * uMap.zw, vec2(0.), uMap.zw - 1.)), 0); int crop = int(E.g * 255. + .5); float side = texture2D(uL, uv + (n3.rg - .5) * vec2(.8 / uMap.z, .8 / uMap.w)).r * 24. + (n4.r - .5) * .5, s = (E.b > 0. ? vXZ.x : vXZ.y) + n2.r * 2.4, l = E.b > 0. ? vXZ.y : vXZ.x; float lush = 1.;
-  /* each crop in its own pattern: wheat in drills, beaten down by the wind here and there; stubble in the binder's lanes; hay in windrows; beet plant by plant; the plough's ridges */
-  if (crop == 1 || crop == 8) { lush = 0.; float laid = smoothstep(.60, .64, n2.g * .7 + n1.b * .3); col *= mix(.90 + .18 * step(.42, fract(s / 2.7)), .82 + .1 * n4.g, laid); }
-  else if (crop == 2) { lush = 0.; col *= .93 + .13 * step(.5, fract(s / 18.)); col *= .88 + .2 * step(.5, fract(s / 2.2)); }
-  else if (crop == 3) { lush = 0.; float w = abs(fract(s / 7.4) - .5) * 7.4 + (n3.r - .5) * 1.3; col = mix(col, vec3(.375, .31, .13) * (.88 + .24 * n4.g), 1. - smoothstep(1.15, 1.4, w)); col *= 1. - .34 * (smoothstep(1.2, 1.4, w) - smoothstep(1.9, 2.4, w)) * step(.5, fract(s / 7.4)); }
-  else if (crop == 6) { lush = 0.; vec2 c = vec2(s / 3.3, l / 2.5); c.x += step(1., mod(c.y, 2.)) * .12; vec2 d = fract(c) - .5; col = vec3(.205, .145, .085) * (.86 + .28 * n4.g); float leaf = length(d * vec2(3.3, 2.5)) - 1.02 - .3 * r21(floor(c)); col = mix(col, col * .72, 1. - smoothstep(.1, .5, leaf - .25)); col = mix(col, mix(vec3(.105, .135, .045), vec3(.165, .205, .068), step(d.x + d.y, -.03)), 1. - smoothstep(-.08, .1, leaf)); }
-  else if (crop == 7) { lush = 0.; float w = fract(s / 2.9); col *= w < .34 ? .78 : w < .62 ? 1.16 : 1.; col *= .88 + .24 * step(.5, n3.b); }
+  col = cropped(col, crop, s, l, n1, n2, n3, n4, lush);
   if (crop != 0 && crop != 4 && crop != 5) { float turn = 1. - smoothstep(.5, .85, abs(side - 6.2)); col = mix(col, col * .74, turn * .6); } /* (where the team turned) */
   /* the verge between two fields: rank grass, dark on its shaded side */
   if (crop != 0) { float v = 1. - smoothstep(1.5, 1.9, side); col *= 1. - .34 * (1. - smoothstep(2.0, 2.9, side)); col = mix(col, mix(vec3(.125, .15, .05), vec3(.22, .235, .085), step(.5, n3.r)), v); lush = max(lush, v); }
