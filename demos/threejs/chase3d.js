@@ -56,12 +56,12 @@ export function createChase(c) {
   }
   function colossusFrame(q, gf) {
     if (!q || q.k === 'warn') { if (col) { col.grp.removeFromParent(); col = null; } carved = null; return; }
-    const B = c.B(), e = Object.assign(B.fortress(), { id: 'hunter', x: q.x, wy: q.wy, hd: q.hd, up: q.up || 0, pitch: q.k === 'air' ? -0.42 * (1 - 2 * Math.min(1, q.t / 66)) : 0, moving: q.k !== 'air', dying: false }); for (const p of e.bp) p.a = p.k === 'core' ? q.ang : e.hd + Math.PI / 2;
-    if (!q.leap) { const front = clamp(q.x + q.dir * 96, 0, W), from = q.dir > 0 ? 0 : W; if (carved === null) carved = from;
+    const B = c.B(), e = Object.assign(B.fortress(), { id: 'hunter', x: q.x, wy: q.wy, hd: q.hd, moving: true, dying: false }); for (const p of e.bp) p.a = p.k === 'core' ? q.ang : e.hd + Math.PI / 2;
+    { const front = clamp(q.x + q.dir * 96, 0, W), from = q.dir > 0 ? 0 : W; if (carved === null) carved = from;
     if (c.canyon && c.canyon.land && Math.abs(front - carved) > 40 || (front !== carved && (front === 0 || front === W))) { carve(q, Math.min(carved, front), Math.max(carved, front)); /* (the ridge flies apart) */
       for (let k = 0; k < 26; k++) { const x = front - q.dir * rnd(40), wy = q.wy + rnd(-52, 52); smoke.add({ x: X3(x), y: hAt(clamp(x, 0, W), wy) + rnd(2, 10), z: wy, vx: q.dir * rnd(0.4, 2.4), vy: rnd(0.4, 1.5), vz: rnd(-0.9, 0.9), life: rnd(40, 75), s0: rnd(4, 8), s1: rnd(12, 24), c: k % 3 ? DUST : EARTH, drag: 0.95, rise: -0.02 }); } carved = front; } }
     if (!col) { col = c.colossus(e); } c.colossusGuns(col, e); c.fortDrive(col, e);
-    if (gf !== runT && q.k !== 'air') { runT = gf; for (let k = 0; k < 4; k++) { const s = k % 2 ? 1 : -1; smoke.add({ x: X3(q.x - q.dir * rnd(48, 60)), y: 4, z: q.wy + s * rnd(28, 48), vx: -q.dir * rnd(0.1, 0.5), vy: rnd(0.1, 0.4), vz: s * rnd(0.05, 0.4), life: rnd(50, 90), s0: 8, s1: rnd(22, 34), c: DUST, drag: 0.98 }); } }
+    if (gf !== runT) { runT = gf; for (let k = 0; k < 4; k++) { const s = k % 2 ? 1 : -1; smoke.add({ x: X3(q.x - q.dir * rnd(48, 60)), y: 4, z: q.wy + s * rnd(28, 48), vx: -q.dir * rnd(0.1, 0.5), vy: rnd(0.1, 0.4), vz: s * rnd(0.05, 0.4), life: rnd(50, 90), s0: 8, s1: rnd(22, 34), c: DUST, drag: 0.98 }); } }
   }
 
   function frame(seen) {
@@ -78,7 +78,8 @@ export function createChase(c) {
     if (lane.visible) { const m = lane.material, set = q.t > 64 || q.k === 'air', far = q.tx + q.dir * 62, a0 = q.dir > 0 ? 0 : far, a1 = q.dir > 0 ? far : W; m.opacity = (q.k === 'air' ? 1 - 0.6 * q.t / 66 : 0.35 + 0.65 * clamp(q.t / 60, 0, 1)) * (set && (gf >> 2) & 1 ? 0.65 : 1); m.map.repeat.set(5 * q.dir * (a1 - a0) / W, 1); m.map.offset.x = -gf * 0.03 * q.dir * q.dir; lane.position.set(X3((a0 + a1) / 2), FLY, q.y - i.scroll); lane.scale.set(a1 - a0, 1, 96); }
     if (q && q.k === 'warn') {
       if (fresh && gf % 2 === 0) { const e = B.camX() - q.dir * 118, wy = q.wy + rnd(-44, 44); smoke.add({ x: X3(e), y: 30, z: wy, vx: q.dir * rnd(0.2, 1.1), vy: rnd(0.1, 0.5), vz: rnd(-0.2, 0.2), life: rnd(36, 60), s0: 9, s1: rnd(20, 32), c: DUST, drag: 0.97 }); } }
-    colossusFrame(q, gf);
+    colossusFrame(q && q.boss ? null : q, gf); /* (its jump in the boss fight: main.js draws the boss itself) */
+    { const r = B.rumble && B.rumble(); if (r && fresh) for (let k = 0; k < 2; k++) { const x = B.camX() + rnd(-124, 124), wy = -i.scroll + rnd(-40, 30 + r * 0.6); smoke.add({ x: X3(x), y: hAt(clamp(x, 0, W), wy) + 2, z: wy, vx: rnd(-0.2, 0.2), vy: rnd(0.1, 0.4), vz: rnd(0, 0.4), life: rnd(40, 70), s0: 5, s1: rnd(16, 30), c: DUST, drag: 0.98, air: true }); } } /* (before it comes: the sand starts to dance, from the top of the picture down) */
     if (w) {
       for (const t of w.tanks) { if (t.k === 'away') continue; const dead = t.k === 'dead'; seen.add(t.id); c.tankFrame({ id: t.id, tank: dead ? 'allyD' : 'ally', x: t.x, wy: t.wy, hdT: t.h, ta: t.ta, turDead: false, hit: 0, moving: t.k === 'go' && !t.still });
         if (dead && fresh) { const X = X3(t.x), y = hAt(t.x, t.wy) + 9; if (gf % 4 === 0) smoke.add({ x: X + rnd(-2, 2), y, z: t.wy, vx: 0.12, vy: rnd(0.35, 0.6), vz: -0.05, life: rnd(60, 100), s0: 4, s1: 17, c: BLACK, drag: 0.985, air: true }); if (gf % 3 === 0) fire.add({ x: X + rnd(-3, 3), y: y - 1, z: t.wy + rnd(-3, 3), vx: 0, vy: rnd(0.15, 0.35), vz: 0, life: rnd(10, 18), s0: 6, s1: 1, c: FLAME, drag: 0.9, air: true }); }

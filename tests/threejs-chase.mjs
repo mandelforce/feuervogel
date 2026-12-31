@@ -40,20 +40,7 @@ async function fly(how, q = '&land=valley&god=1', level = 2) {
   }, how);
   await page.close(); return r;
 }
-/* the leap before the boss; how: stay or dodge (up the screen, out of the lane) */
-async function leap(how) {
-  const page = await browser.newPage({ viewport: { width: 240, height: 420 } }); page.on('pageerror', e => errors.push('leap ' + how + ': ' + e.message));
-  await page.goto(BASE + 'demos/threejs/?level=2&sound=0&quality=low&clouds=0&god=1&land=valley&at=4640');
-  await page.waitForFunction(() => { const f = window.__fv3; return f && f.info && f.info.state === 'play' && document.getElementById('loading').style.display === 'none'; }, null, { timeout: 90000 });
-  const r = await page.evaluate(how => { const f = window.__fv3, B = f.B, sf = document.querySelector('iframe').contentWindow.__sf, o = { warn: 0, up: 0, hurt: 0, big: 0, paid: 0 }; f.opt.paused = true; f.step(1); f.keepChunks(40); let seen = false, over = 0, at = null, y = 330;
-    for (let n = 0; n < 2600; n++) { const q = B.leap(); y = q && how === 'dodge' && (q.k === 'air' || q.k === 'warn' && q.t > 68) ? Math.max(q.y - 66, y - 5) : q ? y : 330; sf(`world.enemies = world.enemies.filter(e => e.type === 'boss'); world.ebul.length = 0; player.x = 224; player.y = ${y}; player.inv = 0; 0`); const s0 = sf('run.score');
-      if (q) { seen = true; if (q.k === 'warn') { o.warn = q.t; if (q.t === 90) { f.draw(); o.lane = f.chase.lane.visible; } } o.up = Math.max(o.up, q.up); if (q.k === 'down') { if (!at) { at = [q.x, q.wy, f.hAt(q.x, q.wy)]; } o.end = q.wy + f.info.scroll; } }
-      const lives = sf('run.lives'); f.step(1); if (q && q.k === 'air') { o.paid = Math.max(o.paid, sf('run.score') - s0); } if (q && q.k === 'down') { o.big += sf("world.ebul.filter(b => b.kind === 'B').length"); if (q.t < 60 && q.t % 6 === 0) f.draw(); if (q.t === 60) for (let k = 0; k < 80 && f.chase.busy; k++) f.draw(); if (q.t === 60) o.pit = Math.max(...[24, 30, 34].map(d => f.hAt(at[0] + d, at[1]))) - f.hAt(at[0], at[1]); } if (q && q.k === 'air' && sf('player.dead || player.hitN || player.inv > 0')) o.hurt++;
-      if (seen && !B.leap()) { over++; if (sf('world.bossSpawned')) { f.step(2); const b = sf("(() => { const e = world.enemies.find(e => e.type === 'boss'); return e ? [e.kind, e.parts[0].hp / e.parts[0].maxhp] : null; })()"); if (b) { o.boss = b[0]; o.core = b[1]; } o.gap = o.gap || over; if (b) break; } } }
-    return o; }, how);
-  await page.close(); return r;
-}
-const [stay, dodge, lure, [guns, mortal, old, four], [leapA, leapB]] = await Promise.all([fly('stay'), fly('dodge'), fly('lure'), (async () => [await fly('guns'), await fly('stay', '&land=valley'), await fly('stay', '&god=1'), await fly('stay', '&god=1&land=valley', 4)])(), (async () => [await leap('stay'), await leap('dodge')])()]);
+const [stay, dodge, lure, [guns, mortal, old, four]] = await Promise.all([fly('stay'), fly('dodge'), fly('lure'), (async () => [await fly('guns'), await fly('stay', '&land=valley'), await fly('stay', '&god=1'), await fly('stay', '&god=1&land=valley', 4)])()]);
 check('it comes by itself on level 2, out of sight above the screen, six Allied tanks, the first burning', [stay, dodge, lure].every(r => r.came && r.top < 0 && r.tanks === 'dead,wait,wait,wait,wait,wait'), [stay.top, stay.tanks]);
 check('a ring stands still on the ground a second before every shell', [stay, dodge, lure].every(r => r.rings.length >= 3 && r.rings.every(q => q[0] >= 60 && q[1] <= 6)), [stay.rings, dodge.rings, lure.rings]);
 check('the first shell falls beside the ship; who sits still is hit by the others; the Colossus on the ground runs nobody down who flies', stay.rings[0][2] > 40 && stay.hurtBy.includes('shell') && !stay.hurtBy.includes('charge'), [stay.rings, stay.hurtBy]);
@@ -64,7 +51,6 @@ check('a shell lured onto the fort breaks it; the tanks drive through and pay', 
 check('its two guns shot down: the way is free too', guns.open === 'guns' && guns.paid >= 2, [guns.open, guns.end, guns.paid]);
 check('the Colossus charges once, warned of in time, and flattens the ridges on its way', [stay, dodge].every(r => r.charges === 1 && r.warn >= 100 && r.high > 9 && r.flat < 6.5), [stay, dodge].map(r => [r.charges, r.warn, r.high, r.flat, r.across]));
 check('it crosses firing: three barrels, three salvos, after the lines have stood for half a second', [stay, dodge].every(r => r.gun >= 1 && r.big >= 9 && r.aims >= 30), [stay, dodge].map(r => [r.gun, r.big, r.aims]));
-check('before the boss it leaps at the ship: a lane shows it in time, who stays is hit, who leaves is paid; it lands in a crater, fires, backs off the screen, and the Sand Colossus comes, dented by what hit it', leapA.warn >= 100 && leapA.lane && leapA.up > 45 && leapA.hurt >= 1 && !leapB.hurt && leapB.paid >= 1000 && leapA.big >= 9 && leapA.pit > 4 && leapA.end < -60 && leapB.boss === 'fortress' && leapB.core < 0.99 && leapB.core >= 0.87 && leapB.gap > 120 && leapB.gap < 600, [leapA, leapB]);
 check('planes hold off while a ring or a lane is up, not all the time', stay.air > 200 && stay.air < 1300, stay.air);
 check('it leaves nothing behind and does not come again', [stay, dodge, lure].every(r => r.gone && !r.again && !r.warnings.length), [stay.gone, dodge.gone, lure.gone, stay.warnings]);
 check('nothing of it on the old land or on another level', !old.came && !four.came, [old, four]);

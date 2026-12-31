@@ -1,0 +1,104 @@
+/* Feuervogel 3D: the two film shots of the Sand Colossus, level 2's boss (their clocks and what happens in the game meanwhile: COL and filmTick in bridge.js). Seen from low over the sand, a desert and its sky all round, which the game never shows:
+     leap   the sand shakes, the Colossus breaks over the crest of a dune and hangs in the air, in slow motion, while the Feuervogel slips through under its belly; then it comes down right before the camera, and its guns turn on the player
+     end    it stands burning, the fire under its great turret glows brighter and brighter, the Feuervogel comes out of the smoke and passes over the camera; the turret is blown off, wheels through the sky in slow motion on a pillar of fire,
+            and comes down muzzles first in the sand before the wreck. STAGE CLEAR above it
+   Everything follows from the step t, so it is the same shot at every frame rate; only the sparks are thrown by chance. The sky is finale3d.js's, in the desert's colours. */
+import * as THREE from 'three';
+const { sin, cos, PI, exp, min, max } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, k) => a + (b - a) * k, rnd = (a, b) => a + Math.random() * (b - a), ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const SKY = { lo: 0xecd9b4, mid: 0x74b0e0, hi: 0x2768b4 }, DUNE = 262, TUR = { x: -16, z: 104, y: 25 };
+const SAND = f => [0.80, 0.64, 0.42, 0.62 * (1 - f) * min(1, f * 7)], HOT = f => f < 0.2 ? [2, 1.15, 0.4, 0.7] : [1.9 - f, 0.75 - f * 0.6, 0.14 - f * 0.1, 0.9 * (1 - f)], SOOT = f => [0.07 + f * 0.16, 0.06 + f * 0.14, 0.05 + f * 0.12, 0.66 * (1 - f) * min(1, f * 6)], mix3 = (a, b, k) => a.map((v, i) => lerp(v, b[i], k)), BALLS = [[1.25, 0.80, 0.20], [1.0, 0.42, 0.05], [0.72, 0.20, 0.03], [0.95, 0.30, 0.03]].map(q => f => f < 0.22 ? [...mix3([1.4, 1.0, 0.4], q, f / 0.22), 0.8] : f < 0.5 ? [...mix3(q, [0.17, 0.10, 0.07], (f - 0.22) / 0.28), 0.8] : [...mix3([0.17, 0.10, 0.07], [0.26, 0.23, 0.21], (f - 0.5) * 2), 1.6 * (1 - f)]), ball = () => BALLS[Math.floor(rnd(0, 4))], CLOUD = f => [0.66 + f * 0.1, 0.49 + f * 0.1, 0.30 + f * 0.1, 0.8 * (1 - f) * min(1, f * 6)], SPARK = f => [2, 1.1 - f * 0.5, 0.4 - f * 0.3, 1 - f], CLOD = f => [0.5, 0.36, 0.2, 0.95 * (1 - f * f)];
+/* slow motion: how far a movement of n steps has got at the share v of its time, slow in the middle (a: how much), quick at both ends; and how fast it runs then */
+const warp = (v, a) => v + a * sin(2 * PI * v) / (2 * PI), rate = (v, a) => 1 + a * cos(2 * PI * v);
+export function createColossusFilm(c) {
+  const { X3, smoke, fire } = c, eye = new THREE.Vector3(), look = new THREE.Vector3(); let glow = null, set = null, col = null, tur = null, hole = null, last = -1, id = null, was = null;
+  const state = () => { const B = c.B(); return B && B.film ? B.film() : null; }, ground = (x, z) => max(0.3, c.hAt(clamp(x, 0, c.W), z));
+  /* ---------- the country round about, for these shots only: sand to the horizon, dunes, table mountains; and the dune it comes over */
+  function build() {
+    set = new THREE.Group(); const sand = new THREE.MeshStandardMaterial({ color: 0xd9b57c, roughness: 1 }), rock = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true }), add = (g, m) => { const q = new THREE.Mesh(g, m); q.frustumCulled = false; q.receiveShadow = true; set.add(q); return q; };
+    add(new THREE.CircleGeometry(3200, 48).rotateX(-PI / 2), sand).position.y = -1.5;
+    const ridge = (w, d, h, sd) => { const g = new THREE.PlaneGeometry(w, d, 90, 26).rotateX(-PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i) / d + 0.5 + 0.05 * sin(x * 0.011 + sd), up = z < 0.62 ? ss(0, 0.62, z) : 1 - ss(0.62, 1, z), e = 1 - ss(0.32, 0.5, Math.abs(x) / w); p.setY(i, -2 + h * up * e * (0.84 + 0.16 * sin(x * 0.017 + sd * 2)) + 0.5 * sin(x * 0.09 + z * 30)); } g.computeVertexNormals(); return g; };
+    set.userData.dune = add(ridge(860, 170, 40, 1), sand); for (const [x, z, w, h, sd] of [[-420, -760, 1100, 46, 2], [380, -980, 1300, 64, 4], [-120, -1300, 1800, 80, 6]]) add(ridge(w, 260, h, sd), sand).position.set(x, 0, z);
+    const A = new THREE.Color(0xb07c4a), D = new THREE.Color(0x8f5a34), E = new THREE.Color(0xd2a873); for (const [x, z, r, h] of [[-560, -1250, 210, 190], [-300, -1420, 90, 230], [470, -1380, 260, 170], [760, -1180, 120, 250], [120, -1650, 170, 150]]) { const g = new THREE.CylinderGeometry(r * 0.82, r * 1.25, h, 15, 6).toNonIndexed(), p = g.attributes.position, C = []; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + 0.13 * sin(a * 3 + r) + 0.07 * sin(a * 7 + h); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } for (let i = 0; i < p.count; i += 3) { const y = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3 / h + 0.5, q = [A, D, E, D, A, E][clamp(Math.floor(y * 6), 0, 5)]; for (let k = 0; k < 3; k++) C.push(q.r, q.g, q.b); } g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals(); add(g, rock).position.set(x, h / 2 - 8, z); }
+    hole = new THREE.Mesh(new THREE.CircleGeometry(18.6, 28).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 0.62, 0.14), toneMapped: false, fog: false })); hole.frustumCulled = false;
+  }
+  function stage(scene, v) {
+    const s = c.finSky(); if (!v) { if (was) { set.removeFromParent(); hole.removeFromParent(); if (col) { col.grp.removeFromParent(); col = null; } if (tur) { tur.removeFromParent(); tur = null; } s.rotation.y = 0; scene.fog.near = was[0]; scene.fog.far = was[1]; const u = s.material.uniforms; u.uLo.value.copy(was[2]); u.uMid.value.copy(was[3]); u.uHi.value.copy(was[4]); was = null; } return; }
+    if (!set) build(); const u = s.material.uniforms; if (!was) { was = [scene.fog.near, scene.fog.far, u.uLo.value.clone(), u.uMid.value.clone(), u.uHi.value.clone()]; u.uLo.value.setHex(SKY.lo); u.uMid.value.setHex(SKY.mid); u.uHi.value.setHex(SKY.hi); }
+    s.rotation.y = PI; /* (its seam behind the eye) */ scene.fog.color.copy(u.uLo.value); scene.fog.near = 420; scene.fog.far = 2300; const f = v.f; if (!set.parent) c.root().add(set); set.position.set(X3(f.x), 0, f.wy); set.userData.dune.visible = f.k === 'leap'; set.userData.dune.position.z = -DUNE - 20;
+  }
+
+  /* ---------- the leap: u, the share of the jump done; where the Colossus is, where the ship */
+  const jump = (f, t) => { const n = f.down - f.crest, v = clamp((t - f.crest) / n, 0, 1); return { v, u: warp(v, 0.74) }; }, LAND = 244;
+  function flight(f, t) { const { u } = jump(f, t), y0 = 30, x = X3(f.x) + 16 * (1 - u) * sin(1.2), g = ground(f.x, f.wy); return { u, x, z: f.wy - LAND * (1 - u), y: g + lerp(y0, 0, u) + 4 * 84 * u * (1 - u), pitch: lerp(-0.42, 0.2, ss(0.05, 0.9, u)) * (1 - ss(0.93, 1, u)), roll: 0.09 * sin(u * PI) }; }
+  /* the ship: in over the camera, on towards the dune, down and through under the belly just as it hangs highest, rolling, and out behind it */
+  function plane(f, t) { const { u } = jump(f, t), g = ground(f.x, f.wy), a = t < f.crest ? lerp(210, 70, t / f.crest) : lerp(70, -300, u), under = exp(-(((u - 0.5) / 0.2) ** 2)); return { x: X3(f.x) + 20 * (1 - ss(0.1, 0.45, u)) * cos(t * 0.02) + 40 * ss(0.62, 1, u), y: g + 46 - 16 * under + 50 * ss(0.66, 1, u), z: f.wy + a, roll: 2 * PI * ss(0.2, 0.74, u) - 0.5 * ss(0.6, 0.8, u), pitch: 0.12 * (ss(0.6, 0.9, u) - ss(0.15, 0.4, u)), yaw: 0 }; }
+
+  /* ---------- the end: the turret's way. It goes up on the blast, wheeling; hangs; and falls, its muzzles down */
+  function thrown(f, t) {
+    const v = clamp((t - f.boom) / (f.thud - f.boom), 0, 1), q = v < 0.16 ? 0.30 * (v / 0.16) : v < 0.80 ? 0.30 + 0.38 * (v - 0.16) / 0.64 : 0.68 + 0.32 * (v - 0.80) / 0.20, s = clamp(q, 0, 1), C = cos(f.hd), S = sin(f.hd), x0 = X3(f.x) + 6 * S, z0 = f.wy - 6 * C, g = ground(f.x + TUR.x, f.wy + TUR.z), h0 = g + 21, down = ss(0.0, 1, s);
+    return { v, s, x: lerp(x0, X3(f.x) + TUR.x, down), z: lerp(z0, f.wy + TUR.z, down), y: lerp(h0, g + TUR.y, s) + 4 * 150 * s * (1 - s), g };
+  }
+  const slowOf = (f, t) => { if (f.k === 'leap') { if (t < f.crest || t > f.down) return 1; return clamp(rate(jump(f, t).v, 0.74), 0.26, 1); } if (t < f.boom + 10) return 1; if (t < f.thud) { const v = (t - f.boom) / (f.thud - f.boom); return lerp(1, 0.34, ss(0.06, 0.2, v) * (1 - ss(0.74, 0.86, v))); } return 1; };
+  const pace = () => { const f = state(); return f ? slowOf(f, f.t) : 1; };
+
+  /* what the picture needs: null while there is no such shot */
+  function view() {
+    const f = state(); if (!f) return null; const t = f.t, X = X3(f.x), g = ground(f.x, f.wy); let p, gone = false, jolt = 0, lens = 1;
+    if (f.k === 'leap') {
+      p = plane(f, t); gone = jump(f, t).u > 0.9; const q = flight(f, t), k = ss(f.crest - 26, f.crest + 30, t), back = ss(f.crest, f.down, t), near = ss(f.down + 30, f.n, t);
+      eye.set(X + lerp(-34, 26, back) + 6 * near, g + lerp(20, 12, back) + 3 * near, f.wy + lerp(196, 206, back) - 22 * near); look.set(lerp(X, q.x, k * 0.8), lerp(g + 40, q.y + 12, k * (t > f.down ? 1 : 0.92)), lerp(f.wy - 200, q.z, k)); jolt = t >= f.down ? 5 * exp(-(t - f.down) / 11) : t > f.crest - 2 ? 1.6 * exp(-(t - f.crest) / 12) : 0.25;
+    } else {
+      /* the ship comes out of the smoke over the wreck, and is past before the turret goes */
+      const a = clamp(t / (f.boom + 4), 0, 1.4); p = { x: X + 20 * sin(t * 0.035 + 2.2), y: g + lerp(112, 66, ss(0, 0.8, a)) + 34 * ss(0.82, 1.1, a), z: f.wy + lerp(-250, 236, a), roll: 0.35 * sin(t * 0.04) + 2 * PI * ss(0.66, 1.08, a), pitch: -0.08 + 0.16 * ss(0.8, 1, a), yaw: PI }; gone = a > 1.06;
+      const w = thrown(f, t), up = ss(f.boom + 4, f.boom + 34, t) * (1 - ss(f.thud - 34, f.thud + 6, t)), after = ss(f.thud, f.thud + 90, t), drift = min(t, 1200) * 0.012; lens = 1 - 0.3 * up;
+      eye.set(X + lerp(16, 30, ss(0, f.boom, t)) + 10 * after + drift, g + lerp(17, 13, ss(0, f.boom, t)) + 9 * after, f.wy + lerp(292, 268, ss(0, f.boom, t)) + 22 * after); look.set(lerp(X - 4, w.x, up * 0.85) - 2 * after, lerp(g + lerp(40, 34, after), w.y, up * 0.93), lerp(f.wy, w.z, up)); jolt = t >= f.thud ? 4.5 * exp(-(t - f.thud) / 9) : t >= f.boom ? 6 * exp(-(t - f.boom) / 16) : 1.3 * exp(-(((t - f.boom + 6) / 8) ** 2));
+    }
+    return { f, t, gone, plane: p, eye, look, jolt, lens, sun: [X, f.wy + 60] };
+  }
+  function aim(camera, v, shake) { const tall = camera.aspect < 0.8; camera.fov = (tall ? 62 : 36) * v.lens; camera.near = 1; camera.far = 4000; camera.updateProjectionMatrix(); const k = v.jolt + shake * 0.06; camera.position.copy(v.eye); camera.position.x += rnd(-1, 1) * k; camera.position.y = max(camera.position.y + rnd(-1, 1) * k, 4); camera.up.set(0, 1, 0); camera.lookAt(v.look); camera.updateMatrixWorld(); }
+
+  /* ---------- the Colossus in the air (from its landing on, the game has it: main.js), and the turret on its way */
+  function flyer(f, t) {
+    if (t >= f.down || t < f.crest - 16) { if (col) { col.grp.removeFromParent(); col = null; } return; } const B = c.B(), e = Object.assign(B.fortress(), { id: 'film', x: f.x, wy: f.wy, hd: 0, dying: false }), q = flight(f, max(t, f.crest)), rise = t < f.crest ? (f.crest - t) / 16 : 0; if (!col) { col = c.colossus(e); if (col.grp.parent !== c.root()) c.root().add(col.grp); }
+    const a = lerp(PI / 2 - 0.5, PI / 2, ss(0.2, 0.9, q.u)); for (const p of e.bp) p.a = p.k === 'core' ? a : PI / 2; c.colossusGuns(col, e); col.grp.position.set(q.x, q.y - 34 * rise, q.z - 46 * rise); col.grp.rotation.set(0, 0, 0); col.tilt.rotation.set(q.pitch, 0, q.roll); c.fortBelts(col, 0, slowOf(f, t) * 3.4, 0, 0);
+  }
+  function turret(f, t) {
+    const o = c.fort(); if (!o) return; const on = f.k === 'end' && t >= f.boom; if (!on) { if (tur) { tur.removeFromParent(); tur = null; } hole.removeFromParent(); return; }
+    if (!tur) { const i = o.e.bp.findIndex(p => p.k === 'core'), m = o.guns[i].m.yaw.children[0]; tur = new THREE.Group(); glow = glow || Object.assign(c.burnt().clone(), { emissive: new THREE.Color(0x503420) }); const q = new THREE.Mesh(m.geometry, glow); /* (lit by its own fires) */ q.castShadow = q.receiveShadow = true; q.frustumCulled = false; tur.add(q); c.root().add(tur); o.tilt.add(hole); hole.position.set(0, 21.9, -6); for (const [q2] of o.hull) q2.material = c.burnt(); }
+    const w = thrown(f, t), k = ss(0, 0.9, w.s); glow.emissiveIntensity = lerp(0.55, 0.08, ss(f.thud - 30, f.thud + 60, t)); tur.position.set(w.x, w.y, w.z); /* (its barrels lie along +x: turned to the camera, over, and down into the sand) */
+    tur.rotation.order = 'YZX'; tur.rotation.set(1.1 * sin(w.s * PI) * 1.4, lerp(-f.hd - PI / 2, -PI / 2 - 0.55, k), lerp(0, -2 * PI - PI / 2 + 0.34, w.s)); { const b = t >= f.thud ? 0.10 * exp(-(t - f.thud) / 7) * sin((t - f.thud) * 0.7) : 0; tur.rotation.z += b; }
+    hole.material.color.setRGB(1.8, 0.62, 0.14).multiplyScalar(0.75 + 0.25 * sin(t * 0.3) * sin(t * 0.17)); for (const [q2] of o.hull) q2.material = c.burnt();
+  }
+
+  /* ---------- one step of the sand, the fire, the smoke */
+  const dust = (x, y, z, n, s, o = {}) => { for (let i = 0; i < n; i++) { const a = rnd(0, 2 * PI), v = rnd(0.3, 1) * s; smoke.add({ x: x + cos(a) * rnd(0, o.r || 8), y: y + rnd(0, 6), z: z + sin(a) * rnd(0, o.r || 8), vx: cos(a) * v, vy: rnd(0.1, 1) * (o.up || 0.6), vz: sin(a) * v, life: rnd(o.l || 50, (o.l || 50) * 1.8), s0: rnd(5, 11) * (o.b || 1), s1: rnd(20, o.s || 38) * (o.b || 1), c: o.c || SAND, drag: 0.955, rise: -0.004 }); } };
+  const clods = (x, y, z, n, s, up) => { for (let i = 0; i < n; i++) { const a = rnd(0, 2 * PI), v = rnd(0.3, 1) * s; smoke.add({ x, y, z, vx: cos(a) * v, vy: rnd(0.4, 1) * up, vz: sin(a) * v, life: rnd(40, 80), s0: rnd(1.5, 4), s1: 1, c: CLOD, drag: 0.985, rise: -0.09 }); } };
+  function step(f, t) {
+    const X = X3(f.x), g = ground(f.x, f.wy), slow = slowOf(f, t), some = n => { const k = n * max(0.4, slow); return Math.floor(k) + (rnd(0, 1) < k % 1 ? 1 : 0); };
+    if (f.k === 'leap') {
+      const z = f.wy - LAND; if (t < f.crest) { const k = t / f.crest; dust(X + rnd(-50, 50), 40, z - 6, some(1 + 3 * k), 0.4 + 0.8 * k, { up: 1.4 + 2.2 * k, r: 22, c: CLOUD, b: 2.6, s: 46 }); }
+      if (t === f.crest) { dust(X, 36, z + 4, 70, 3.4, { r: 48, up: 3.6, s: 50, b: 2, c: CLOUD }); clods(X, 40, z + 16, 60, 3.4, 4.4); }
+      if (t > f.crest && t < f.down) { const q = flight(f, t); if (q.u < 0.92) for (let i = 0; i < some(4); i++) { const s = i % 2 ? 1 : -1; smoke.add({ x: q.x + s * rnd(30, 46), y: q.y + rnd(0, 5), z: q.z + rnd(-54, 40), vx: rnd(-0.1, 0.1), vy: rnd(-0.6, 0), vz: rnd(0, 0.6), life: rnd(26, 48), s0: rnd(2, 5), s1: rnd(6, 13), c: SAND, drag: 0.98, rise: -0.05 }); } /* (sand pours off its tracks) */ }
+      if (t === f.down) { dust(X, g + 2, f.wy + 30, 90, 5.4, { r: 40, up: 1.5, s: 60, l: 46 }); clods(X, g + 4, f.wy + 40, 80, 3.6, 5); } if (t > f.down && t < f.down + 26) dust(X + rnd(-60, 60), g + 2, f.wy + 50, 2, 1.4, { r: 20, s: 44 });
+      const p = plane(f, t); if (jump(f, t).u < 0.9 && t % 2 === 0) for (const s of [-1, 1]) smoke.add({ x: p.x + s * 13 * cos(p.roll), y: p.y - s * 13 * sin(p.roll), z: p.z + 10, vx: 0, vy: 0, vz: 0.3, life: 26, s0: 1.6, s1: 6, c: h => [1, 0.97, 0.9, 0.24 * (1 - h)], drag: 0.98 }); return;
+    }
+    const C = cos(f.hd), S = sin(f.hd), at = (a, b) => [X + a * C - b * S, f.wy + a * S + b * C], heat = ss(0, f.boom, t), ring = at(0, -6);
+    /* the fires on its deck, jets out of the ring under the turret, more and more */
+    if (t < f.boom + 500) for (let i = 0; i < some(3); i++) { const [x, z] = at(rnd(-34, 34), rnd(-50, 48)); fire.add({ x, y: g + 15, z, vx: rnd(-0.1, 0.1), vy: rnd(0.5, 1.5), vz: rnd(-0.1, 0.1), life: rnd(18, 36), s0: rnd(8, 15), s1: 3, c: HOT, drag: 0.97 }); }
+    if (t % 3 === 0) { const [x, z] = at(rnd(-28, 28), rnd(-50, 20)); smoke.add({ x, y: g + 28, z, vx: rnd(0, 0.25), vy: rnd(0.7, 1.4), vz: rnd(-0.3, -0.05), life: rnd(90, 150), s0: 10, s1: rnd(36, 60), c: SOOT, drag: 0.988 }); }
+    if (t < f.boom) { for (let i = 0; i < some(1 + 6 * heat * heat); i++) { const a = rnd(0, 2 * PI), v = rnd(0.5, 1.8) * (0.5 + heat); fire.add({ x: ring[0] + cos(a) * 21, y: g + 21, z: ring[1] + sin(a) * 21, vx: cos(a) * v, vy: rnd(0.2, 1.3), vz: sin(a) * v, life: rnd(12, 24), s0: rnd(4, 8) + 5 * heat, s1: 2, c: HOT, drag: 0.94 }); } if (t % 17 === 0) { const [x, z] = at(rnd(-34, 34), rnd(-40, 46)); burst(x, g + 18, z, 14, 1.2); } if (t > f.boom - 40 && t % 4 === 0) c.flash(f.x, f.wy, g + 40, 2600 + 4000 * heat, 6); }
+    if (t === f.boom) { burst(ring[0], g + 24, ring[1], 130, 3.4); for (let i = 0; i < 40; i++) { const a = rnd(0, 2 * PI), r = rnd(0, 12); fire.add({ x: ring[0] + cos(a) * r, y: g + 24 + rnd(0, 14), z: ring[1] + sin(a) * r, vx: cos(a) * rnd(0.2, 1), vy: rnd(1.5, 7), vz: sin(a) * rnd(0.2, 1), life: rnd(36, 74), s0: rnd(18, 30), s1: rnd(34, 60), c: HOT, drag: 0.95 }); } for (let i = 0; i < 150; i++) { const a = rnd(0, 2 * PI), k = Math.sqrt(rnd(0, 1)), up = rnd(0, 1); smoke.add({ x: ring[0] + cos(a) * 14 * k, y: g + 22 + rnd(0, 10), z: ring[1] + sin(a) * 14 * k, vx: cos(a) * k * (5.4 - 3 * up), vy: 0.6 + 7.4 * up, vz: sin(a) * k * (5.4 - 3 * up), life: rnd(40, 100), s0: rnd(8, 18), s1: rnd(24, 48), c: ball(), drag: 0.93, rise: 0.012 }); } /* (the ball of fire, turning to smoke) */
+      for (let i = 0; i < 26; i++) { const a = rnd(0, 2 * PI), v = rnd(1.5, 4); smoke.add({ x: ring[0], y: g + 26, z: ring[1], vx: cos(a) * v, vy: rnd(3, 6.5), vz: sin(a) * v, life: rnd(70, 120), s0: rnd(3, 6), s1: 2, c: h => [1.2, 0.6 - h * 0.4, 0.08, 1 - h], drag: 0.99, rise: -0.085 }); } /* (burning pieces) */
+      dust(X, g + 2, f.wy, 60, 5.5, { r: 50, up: 0.7, s: 50 }); c.flash(f.x, f.wy, g + 50, 26000, 60); }
+    if (t > f.boom && t < f.boom + 90) { for (let i = 0; i < some(5); i++) { const a = rnd(0, 2 * PI), r = rnd(0, 15), k = 1 - (t - f.boom) / 110; fire.add({ x: ring[0] + cos(a) * r, y: g + 22, z: ring[1] + sin(a) * r, vx: cos(a) * 0.3, vy: rnd(2, 6) * k, vz: sin(a) * 0.3, life: rnd(24, 46), s0: rnd(14, 24) * k + 4, s1: rnd(18, 36) * k + 3, c: HOT, drag: 0.965 }); smoke.add({ x: ring[0] + cos(a) * r, y: g + 24, z: ring[1] + sin(a) * r, vx: cos(a) * 0.35, vy: rnd(2, 5) * k, vz: sin(a) * 0.35, life: rnd(40, 70), s0: rnd(10, 16), s1: rnd(20, 34), c: ball(), drag: 0.965 }); } } /* (the pillar of fire) */
+    if (t > f.boom && t < f.thud) { const w = thrown(f, t); for (let i = 0; i < some(3); i++) fire.add({ x: w.x + rnd(-9, 9), y: w.y + rnd(-8, 8), z: w.z + rnd(-9, 9), vx: 0, vy: rnd(-0.2, 0.3), vz: 0, life: rnd(12, 26), s0: rnd(7, 13), s1: 2, c: HOT, drag: 0.95 }); if (t % 2 === 0) smoke.add({ x: w.x + rnd(-6, 6), y: w.y + rnd(-6, 6), z: w.z - 6, vx: 0, vy: 0.1, vz: 0, life: rnd(50, 80), s0: 9, s1: rnd(20, 32), c: SOOT, drag: 0.98 }); }
+    if (t === f.thud) { const x = X + TUR.x, z = f.wy + TUR.z; dust(x, g + 2, z, 70, 3.4, { r: 16, up: 2.4, s: 44 }); clods(x, g + 4, z, 80, 2.6, 5.2); burst(x, g + 14, z, 16, 1.4); }
+    if (t > f.thud && t % 2 === 0) { const x = X + TUR.x, z = f.wy + TUR.z; if (t < f.thud + 700) fire.add({ x: x + rnd(-14, 14), y: g + rnd(26, 44), z: z + rnd(-10, 10), vx: 0, vy: rnd(0.3, 0.9), vz: 0, life: rnd(14, 26), s0: rnd(4, 9), s1: 1.5, c: HOT, drag: 0.96 }); if (t % 4 === 0) smoke.add({ x: x + rnd(-10, 10), y: g + 46, z, vx: 0.15, vy: rnd(0.5, 0.9), vz: -0.1, life: rnd(60, 110), s0: 5, s1: rnd(18, 28), c: SOOT, drag: 0.985 }); }
+    if (t < f.boom && t % 2 === 0) { const p = view().plane; for (const s of [-1, 1]) smoke.add({ x: p.x + s * 13 * cos(p.roll), y: p.y + s * 13 * sin(p.roll), z: p.z - 10, vx: 0, vy: 0, vz: -0.4, life: 34, s0: 2, s1: 9, c: h => [0.9, 0.8, 0.7, 0.24 * (1 - h)], drag: 0.98 }); }
+  }
+  const burst = (x, y, z, n, s) => { for (let i = 0; i < n; i++) { const a = rnd(0, 2 * PI), v = rnd(0.2, 1) * s, k = i % 3; fire.add({ x, y, z, vx: cos(a) * v * (k ? 1 : 1.7), vy: rnd(0, 1) * s * (k ? 1 : 1.9), vz: sin(a) * v * (k ? 1 : 1.7), life: rnd(18, 46), s0: k ? rnd(6, 13) : 1.8, s1: k ? rnd(12, 24) : 0.5, c: k ? HOT : SPARK, drag: k ? 0.93 : 0.975, rise: k ? 0 : -0.05 }); } for (let i = 0; i < n / 3; i++) smoke.add({ x: x + rnd(-6, 6), y: y + rnd(0, 8), z: z + rnd(-6, 6), vx: rnd(-0.6, 0.6) * s, vy: rnd(0.2, 0.9) * s, vz: rnd(-0.6, 0.6) * s, life: rnd(60, 120), s0: 10, s1: rnd(28, 50), c: SOOT, drag: 0.96 }); };
+  function frame() {
+    const f = state(); if (!f) { last = -1; id = null; return; } if (id !== f.id) { id = f.id; last = max(-1, f.t - 1); fire.clear(); smoke.clear(); } if (f.k === 'leap') flyer(f, f.t); turret(f, f.t); for (let k = max(last + 1, f.t - 12); k <= f.t; k++) step(f, k); last = f.t;
+  }
+  return { view, aim, frame, stage, pace, get tur() { return tur; }, get col() { return col; }, warm() { if (!set) build(); return [...set.children, hole].map(o => new THREE.Mesh(o.geometry, o.material)); } };
+}
