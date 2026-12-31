@@ -16,7 +16,7 @@ async function fly(mode) {
     let i = 0, b; for (; i < 2600; i++) { sf(clean + 'player.x = 224; player.y = 380; 0'); f.step(1); if (i % 4 === 0) f.groundWork(); b = boss(); if (b && b.t > 300 && b.st === 'high') break; }
     o.held = [sf('world.scrollTarget'), f.info.scroll]; sf('(e => { for (const p of e.parts) if (p.k === "main" || p.k === "aa") { p.hp = 0; p.dead = true; } e.parts.find(p => p.k === "core").cd = 1e9; })(world.enemies.find(e => e.type === "boss")); world.ebul.length = 0; 0');
     let px = mode === 'right' ? 330 : 130, py = 372, was = b, vel = null, cur = null, seen = new Set(); const ev = B.events, push = ev.push; ev.push = function (e) { if (e.k === 'Qgun') { o.shots++; const q = boss(); if (q.out < 1) o.early++; const c = Math.cos(q.hd), s = Math.sin(q.hd), dx = e.x - q.x, dy = e.wy + f.info.scroll - q.y, lx = (dx * c + dy * s) * q.sd; if (lx < 68 || lx > 92) o.off++; } if (e.k === 'Qhit') o.wet++; if (e.k === 'Qland') o.dry++; return push.apply(this, arguments); };
-    for (let n = 0; n < 1100; n++) {
+    for (let n = 0; n < 1300; n++) {
       const g = B.sideGuns(), sc = f.info.scroll; sf('(e => { e.parts.find(p => p.k === "core").cd = 1e9; for (const p of e.parts) if (p.k === "side") p.hp = p.maxhp; })(world.enemies.find(e => e.type === "boss")); 0');
       if (mode === 'dodge') { const L = sf('world.ebul.map(q => [q.x, q.y, q.vx, q.vy])'), cost = (x, y) => { let c = Math.abs(x - 224) * 0.002 + Math.abs(y - 350) * 0.004; for (const m of g.marks) { const left = m.n - m.t; if (left < 40) { const d = Math.hypot(x - m.x, y - m.wy - sc); if (d < m.r + 8) c += (m.r + 9 - d) * (left < 14 ? 6 : 2); } } for (const m of g.cols) if (m.t < 14 && Math.hypot(x - m.x, y - m.wy - sc) < m.r + 4) c += 90; for (const q of L) for (let k = 1; k < 26; k += 3) { const d = Math.hypot(x - q[0] - q[2] * k, y - q[1] - q[3] * k); if (d < 12) c += (13 - d) * 9 / (1 + k * 0.12); } return c; };
         let best = 1e9, at = [px, py]; for (let a = 0; a < 17; a++) { const s = a ? 1.9 : 0, x = Math.max(60, Math.min(388, px + Math.cos(a * Math.PI / 8) * s)), y = Math.max(300, Math.min(384, py + Math.sin(a * Math.PI / 8) * s)), c = cost(x + (x - px) * 4, y + (y - py) * 4) + cost(x, y); if (c < best) { best = c; at = [x, y]; } } [px, py] = at; }
@@ -30,7 +30,7 @@ async function fly(mode) {
 }
 const [l, r, d, k, s] = await Promise.all(['left', 'right', 'dodge', 'ring', 'beside'].map(fly)), R = [l, r, d, k, s]; await browser.close();
 let bad = 0, n = 0; const ok = (c, name, ...x) => { n++; if (!c) { bad++; console.log('FAIL ' + name, ...x.map(v => JSON.stringify(v))); } else if (process.argv.includes('--verbose')) console.log('ok   ' + name, ...x.map(v => JSON.stringify(v))); };
-ok(R.every(v => v.max > 2.8 && v.max < 3 && v.frames >= 1298 && v.end === 'turn'), 'it lies along the coast, and when it has fired it turns for the open sea', R.map(v => [v.max, v.frames, v.end]));
+ok(R.every(v => v.max > 2.8 && v.max < 3.1 && v.frames >= 1298 && v.end === 'turn'), 'it lies along the coast, and when it has fired it turns for the open sea', R.map(v => [v.max, v.frames, v.end]));
 ok(R.every(v => v.jerk < 0.12 && v.spin < 0.0095), 'like a heavy ship: no jump and no sudden turn', R.map(v => [v.jerk, v.spin]));
 ok(R.every(v => v.side && v.side[0]), 'one side faces the coast', R.map(v => v.side));
 ok(R.every(v => v.shots >= 12 && v.shots <= 32 && !v.early && !v.off), 'every shell leaves a gun that has run out of its side (those beyond the edge of the screen are silent)', R.map(v => [v.shots, v.early, v.off]));

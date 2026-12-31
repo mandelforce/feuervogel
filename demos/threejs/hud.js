@@ -255,7 +255,8 @@ export function createHud(stage, touch) {
   function draw(u, steps, at, o = {}) {
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, cv.width, cv.height); if (!u || !art) return;
     const TY = (H - BASE_H) / 2;
-    if (u.state === 'play' || u.state === 'over') {
+    if (u.cine) { const h = H * 0.085 * ease(u.cine / 20); rect(0, 0, SW, h, '#05060a'); rect(0, H - h, SW, h, '#05060a'); }
+    else if (u.state === 'play' || u.state === 'over') {
       for (const l of u.labels) if (l.life > 16 || (l.life >> 2) & 1) { const p = at(l.x, l.y); text(l.s, p[0] * SW, p[1] * H, '#fff0a0', 1, 'center', '#f8a83a'); }
       playHud(u, steps);
     }

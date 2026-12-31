@@ -18,7 +18,7 @@ body.showroom #stage::before, body.showroom #stage::after { display: none; }
 #novaPips { position: absolute; right: 46px; bottom: calc(46px + env(safe-area-inset-bottom, 0px)); z-index: 2; width: 0; height: 0; pointer-events: none; }
 #novaPips img { position: absolute; width: 10px; height: 10px; image-rendering: pixelated; }
 @media not all and (pointer: coarse) { #novaBtn, #novaPips { display: none; } } /* PC: X, Space or the right mouse button */
-#stage.busy #novaBtn, #stage.busy #novaPips, #stage.frozen #novaBtn, #stage.frozen .ibtn, body.showroom .ibtn, body.showroom #novaBtn, body.showroom #novaPips, body.showroom #hud, body.showroom #menu { display: none; }
+#stage.busy #novaBtn, #stage.busy #novaPips, #stage.frozen #novaBtn, #stage.frozen .ibtn, #stage.cine .ibtn, body.showroom .ibtn, body.showroom #novaBtn, body.showroom #novaPips, body.showroom #hud, body.showroom #menu { display: none; }
 
 /* the title screen's buttons, over its 3D picture (main.js, askStart; title3d.js), after the 2D title's */
 #title { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 14px; padding: 0 0 calc(12px + env(safe-area-inset-bottom, 0px)); }
