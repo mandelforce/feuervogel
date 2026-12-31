@@ -12,7 +12,7 @@ const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.w
 const flat = (map, order) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false })); m.renderOrder = order; m.frustumCulled = false; m.visible = false; return m; };
 
 export function createLanding(c) {
-  const { X3, FLY, W, hAt, smoke, fire } = c, boats = new Map(), anew = c.canyon ? c.canyon.renewer({ chunks: c.chunks, GW: c.GW, settle: c.settle }) : null; let K = null, guns = [], last = 0, lanes, shells, ring, shade;
+  const { X3, FLY, W, hAt, smoke, fire } = c, boats = new Map(), anew = c.canyon ? c.canyon.renewer({ chunks: c.chunks, GW: c.GW, settle: c.settle }) : null; let K = null, guns = [], last = 0, lanes, shells, ring, good, shade;
   /* what a boat carries is what is seen in it. A landing craft: six ranks of two men, wide pale helmets, packs, rifles over the shoulder; every rank that has gone ashore is gone from it (ranks: how many are left, the foremost go first).
      A big craft: its deck lies open from bow to bridge, and the tanks on it are the very ones that will drive off (deckOf) */
   const SMALL = 1.35, rankZ = i => -8.6 + i * 2.75;
@@ -30,6 +30,8 @@ export function createLanding(c) {
     const lane = canvas(256, 64, g => { g.fillStyle = 'rgba(255,50,15,0.20)'; g.fillRect(0, 0, 256, 64); g.fillStyle = 'rgba(50,8,4,0.75)'; g.fillRect(0, 0, 256, 7); g.fillRect(0, 57, 256, 7); g.fillStyle = '#ff5a26'; g.fillRect(0, 1.5, 256, 3.6); g.fillRect(0, 58.9, 256, 3.6); g.lineJoin = 'round'; for (const x of [38, 166]) for (const [w, s] of [[12, 'rgba(50,8,4,0.45)'], [6, '#ff9a4a']]) { g.lineWidth = w; g.strokeStyle = s; g.beginPath(); g.moveTo(x, 17); g.lineTo(x + 20, 32); g.lineTo(x, 47); g.stroke(); } });
     lanes = [0, 1].map(() => { const t = lane.clone(); t.wrapS = THREE.RepeatWrapping; t.needsUpdate = true; return flat(t, 7); });
     shells = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(2.5, 12, 4, 10).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.1, 0.5), toneMapped: false })); m.renderOrder = 7.5; m.visible = m.frustumCulled = false; return m; });
+    /* how far the Wing's aim is spoilt: a green disc that grows in the ring, a whole green ring when the tank is saved */
+    good = flat(canvas(128, 128, g => { g.fillStyle = 'rgba(70,255,190,0.34)'; g.beginPath(); g.arc(64, 64, 56, 0, TAU); g.fill(); for (const [w, s] of [[13, 'rgba(6,50,38,0.8)'], [7, '#7dffd6']]) { g.lineWidth = w; g.strokeStyle = s; g.beginPath(); g.arc(64, 64, 55, 0, TAU); g.stroke(); } }), 7.3);
     ring = flat(canvas(128, 128, g => { g.fillStyle = 'rgba(255,50,15,0.25)'; g.beginPath(); g.arc(64, 64, 56, 0, TAU); g.fill(); for (const [w, s] of [[11, 'rgba(50,8,4,0.75)'], [6, '#ff5a26']]) { g.lineWidth = w; g.strokeStyle = s; g.beginPath(); g.arc(64, 64, 56, 0, TAU); g.stroke(); for (let k = 0; k < 4; k++) { const a = k * TAU / 4, C = Math.cos(a), S = Math.sin(a); g.beginPath(); g.moveTo(64 + C * 34, 64 + S * 34); g.lineTo(64 + C * 54, 64 + S * 54); g.stroke(); } } }), 7.2);
     /* the Shadow Wing's shadow, seen before it is: a broad swept wing, soft at the edges */
     shade = flat(canvas(256, 256, g => { g.filter = 'blur(3px)'; g.fillStyle = '#05070c'; g.beginPath(); g.moveTo(128, 44); g.lineTo(150, 84); g.lineTo(246, 158); g.lineTo(240, 182); g.lineTo(168, 152); g.lineTo(146, 192); g.lineTo(128, 172); g.lineTo(110, 192); g.lineTo(88, 152); g.lineTo(16, 182); g.lineTo(10, 158); g.lineTo(106, 84); g.closePath(); g.fill(); }), 6.2);
@@ -44,7 +46,7 @@ export function createLanding(c) {
     const split = new THREE.Mesh(splitGeo([[-6.4, 1], [8.7, 2]]), K.mat); root.add(split);
     split.position.x = (g.cx - g.x) / BIG; root.scale.setScalar(BIG); return { root, gun, slabs, split, base, kick: 0, fall: -1 };
   }
-  function reset() { for (const m of boats.values()) m.removeFromParent(); boats.clear(); for (const g of guns) g.root.removeFromParent(); guns = []; if (anew) anew.clear(); if (K) for (const m of [...lanes, ...shells, ring, shade]) m.visible = false; }
+  function reset() { for (const m of boats.values()) m.removeFromParent(); boats.clear(); for (const g of guns) g.root.removeFromParent(); guns = []; if (anew) anew.clear(); if (K) for (const m of [...lanes, ...shells, ring, good, shade]) m.visible = false; }
   const put = (P, n, f) => { for (let k = 0; k < n; k++) P.add(f(k)); };
 
   function event(e) {
@@ -66,7 +68,7 @@ export function createLanding(c) {
   }
 
   function frame(seen) {
-    const w = c.B().landing && c.B().landing(), i = c.info(), gf = i.gf, fresh = gf !== last, sc = i.scroll; last = gf; if (!w) { if (K && (boats.size || guns.length)) reset(); return null; } kit(); const root = c.root(); if (ring.parent !== root) root.add(ring, shade, ...lanes, ...shells);
+    const w = c.B().landing && c.B().landing(), i = c.info(), gf = i.gf, fresh = gf !== last, sc = i.scroll; last = gf; if (!w) { if (K && (boats.size || guns.length)) reset(); return null; } kit(); const root = c.root(); if (ring.parent !== root) root.add(ring, good, shade, ...lanes, ...shells);
     if (anew) anew.step();
     /* boats */
     const here = new Set(); for (const b of w.boats) { here.add(b.id); const open = b.k === 'land' && b.t > 14, geo = b.big ? K.big[open ? 1 : 0] : K.small[b.k === 'back' && b.t > 30 ? 8 : open || b.load < 6 ? 1 + b.load : 0]; let m = boats.get(b.id); if (!m) { m = new THREE.Mesh(geo, K.mat); m.castShadow = m.receiveShadow = true; root.add(m); boats.set(b.id, m); } if (m.geometry !== geo) m.geometry = geo; if (b.big) deckOf(m, b); else m.scale.setScalar(SMALL);
@@ -90,12 +92,12 @@ export function createLanding(c) {
       else if (t.hp < 3 && gf % (t.hp < 2 ? 5 : 11) === 0) smoke.add({ x: X + rnd(-2, 2), y: y + 9, z: t.wy + 5, vx: 0.1, vy: rnd(0.3, 0.5), vz: 0, life: rnd(40, 70), s0: 2.5, s1: 10, c: BLACK, drag: 0.98, air: true }); /* (hit, not lost) */
       else if (!t.still && gf % 5 === t.i % 5) smoke.add({ x: X + rnd(-7, 7), y: y + 1.5, z: t.wy + 12, vx: 0, vy: 0.12, vz: 0.1, life: 34, s0: 3, s1: 9, c: DUST, drag: 0.97, air: true }); }
     shade.visible = !!w.shadow; if (shade.visible) { shade.position.set(X3(w.shadow.x), 12, w.shadow.wy); shade.rotation.y = w.shadow.a; shade.scale.set(380, 1, 290); shade.material.opacity = 0.85; }
-    ring.visible = !!w.mark && w.mark.x !== undefined; if (ring.visible) { const u = clamp(w.mark.t / c.B().LAND.mark, 0, 1), R = c.B().LAND.bomb * 64 / 56 * (1.35 - 0.35 * ss(0, 0.5, u)); ring.position.set(X3(w.mark.x), FLY, w.mark.y - sc); ring.scale.set(2 * R, 1, 2 * R); ring.rotation.y = u > 0.55 ? Math.PI / 4 : gf * 0.06; ring.material.opacity = u > 0.7 && (gf >> 2) & 1 ? 0.65 : 0.5 + 0.5 * u; }
+    ring.visible = !!w.mark && w.mark.x !== undefined; if (ring.visible) { const u = clamp(w.mark.t / c.B().LAND.mark, 0, 1), R = c.B().LAND.bomb * 64 / 56 * (1.35 - 0.35 * ss(0, 0.5, u)); ring.position.set(X3(w.mark.x), FLY, w.mark.y - sc); ring.scale.set(2 * R, 1, 2 * R); ring.rotation.y = u > 0.55 ? Math.PI / 4 : gf * 0.06; ring.material.opacity = u > 0.7 && (gf >> 2) & 1 ? 0.65 : 0.5 + 0.5 * u; const q = w.mark.good; good.visible = q > 0.05; if (good.visible) { const G = 2 * R * (0.2 + 0.8 * q); good.position.copy(ring.position); good.position.y += 0.2; good.scale.set(G, 1, G); good.material.opacity = 0.9; if (q === 1) ring.material.opacity *= 0.35; } } else good.visible = false;
     return w;
   }
   /* their wakes (sea3d.js) */
   const wakes = put2 => { const w = c.B().landing && c.B().landing(); if (w) for (const b of w.boats) if (b.k !== 'sunk') put2(b.id, X3(b.x), b.wy, (b.k === 'back' ? 1 : -1) * Math.sin(b.h), (b.k === 'back' ? 1 : -1) * Math.cos(b.h), b.big ? 36 : 17, b.big ? 19 : 6, 1, c.info().gf); };
   /* all it can show, for main.js to draw once behind the loading screen */
-  function warm() { kit(); const g = gunBuild({ x: 0, cx: 0 }), L = [...K.small, ...K.big].map(q => new THREE.Mesh(q, K.mat)); L.forEach(m => { m.castShadow = m.receiveShadow = true; }); g.root.traverse(o => { if (o.isMesh) L.push(o); }); return [...L, ...lanes, ...shells, ring, shade]; }
+  function warm() { kit(); const g = gunBuild({ x: 0, cx: 0 }), L = [...K.small, ...K.big].map(q => new THREE.Mesh(q, K.mat)); L.forEach(m => { m.castShadow = m.receiveShadow = true; }); g.root.traverse(o => { if (o.isMesh) L.push(o); }); return [...L, ...lanes, ...shells, ring, good, shade]; }
   return { event, frame, reset, wakes, warm, get guns() { return guns; }, get boats() { return boats; }, get lanes() { return lanes; }, get ring() { return ring; } };
 }

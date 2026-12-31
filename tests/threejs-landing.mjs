@@ -78,10 +78,10 @@ check('inside the lane the shell kills the ship, beside it never', d.in.length >
 check('the gun can be shot down, and the chalk brings down the cliff', a.out0 === 'gun' && a.out1 === 'gun' && b.out0 === 'cliff' && b.out1 === 'cliff', [a, b]);
 const ORDER = 'run,won,meet,duel,joy,shade,hunt,after';
 check('then the men storm the trench, the tanks fight across the river, are cheered, and only then comes the shadow and the Shadow Wing', a.st.join() === ORDER && c.st.join() === ORDER && a.wing > 0 && a.wingBefore === 0 && c.wingBefore === 0, [a, c]);
-check('men and tanks on both sides', a.foesMax >= 16 && a.enemyMax >= 5 && c.enemyMax >= 5 && a.tanksMax >= 6 && c.tanksMax >= 4 && a.menBank >= 6, [a, c]);
+check('men and tanks on both sides', a.foesMax >= 16 && a.enemyMax >= 5 && c.enemyMax >= 5 && a.tanksMax >= 6 && c.tanksMax >= 4 && a.menBank >= 6 && c.menBank >= 6, [a, c]);
 check('the battle is won without help too, but slower and at a higher price', c.stT.duel > a.stT.duel && c.stT.duel < 2600 && a.stT.duel > 200 && a.alive >= 5 && c.alive >= 2, [a, c]);
 check('no tank in the river, none in another or in a wreck', a.wet + c.wet === 0 && a.inside + c.inside === 0, [a, c]);
-check('the Wing marks and strikes the tanks; one it is hit hard over is saved, three at most, never all', a.marks >= 3 && a.hits >= 3 && a.died >= 1 && a.saved >= 1 && a.saved <= 3 && a.died + a.saved === a.quota && c.saved <= 3 && c.died >= 1, [a, c]);
+check('the Wing marks and strikes the tanks; one it is hit hard over is saved, three at most, never all', a.marks >= 3 && a.hits >= 3 && a.died >= 1 && a.saved >= 1 && a.saved <= 3 && a.died + a.saved === a.quota && c.saved <= 1 && c.died >= 1, [a, c]);
 check('no warnings, no page errors', !a.warn.length && !b.warn.length && !c.warn.length && !errors.length, [a.warn, errors.slice(0, 4)]);
 await browser.close();
 console.log(fail ? `${fail} FAILED, ${pass} passed` : `all ${pass} passed`);
