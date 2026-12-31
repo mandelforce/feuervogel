@@ -1,10 +1,10 @@
-/* Feuervogel 3D: level 4's wooded mountains drawn (forest.js gives their shape): the ground's material (needles, bleached grass, grey granite, water that shows its current), the wood (spruce, golden larch, bare
-   birch), boulders, and the great dam with its gates. Late autumn, a low sun from the side: long shadows, the colour is in the larches. */
+/* Feuervogel 3D: level 4's wooded mountains drawn (forest.js gives their shape): the ground's material (needles, bleached grass, grey granite, water that shows its current), the wood (spruce, broadleaf trees in autumn colours, bare
+   birch), boulders, and the great dam with its gates. Late autumn, a low sun from the side: long shadows, the colour is in the broadleaf trees. */
 import * as THREE from 'three';
-import { h2 } from './landform.js';
+import { h2, vn } from './landform.js';
 import { Soft, slabBox, GROUND_GLSL } from './coast3d.js';
 
-const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, lin = h => new THREE.Color(h).toArray(), mul = (k, f) => [k[0] * f, k[1] * f, k[2] * f], mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, lin = h => new THREE.Color(h).toArray(), mul = (k, f) => [k[0] * f, k[1] * f, k[2] * f], mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 export const FOREST_LOOK = { sun: [0xffd9a8, 3.1, -330, 250, 40], sky: [0xb4c6dc, 0x6a5a48, 0.95] };
 
 /* ================= the ground. The textures are coast3d.js's: A height, slope, track; B colour, sea; C mud, hollows, water, char */
@@ -22,7 +22,7 @@ vec3 land(){
   float h = A.x, slope = length(A.yz), ao = (C.g - .5) * 16., wat = C.b * 48. - 16.; vec2 g = A.yz; gRough = .96; gGlow = vec3(0.);
   /* grass and needles; rust-red heather and bracken in drifts */
   vec3 col = B.rgb * B.rgb; col *= .78 + .30 * n1.g + .20 * n2.b; col = mix(col, vec3(.20, .078, .040), smoothstep(.56, .74, n1.b * .55 + n2.r * .45) * .55); col *= .86 + .28 * n4.g;
-  float mud = C.r + (n3.r - .5) * .4 + (n4.r - .5) * .2; { /* tufts of bleached grass, fern gone brown, fallen leaves of the larches, stones with moss */
+  float mud = C.r + (n3.r - .5) * .4 + (n4.r - .5) * .2; { /* tufts of bleached grass, fern gone brown, fallen leaves, stones with moss */
     float open = step(1.4, h) * (1. - smoothstep(.45, .8, slope)); vec3 t = strewn(vXZ, 6.1, .30 + .5 * step(.5, n1.b * .5 + n2.g * .5), 1.); col = mix(col, col * .55, t.z * open); col = mix(col, mix(col * .5, col * vec3(1.55, 1.48, 1.15), t.y), t.x * open * .85); t = strewn(vXZ + 23., 9.7, .34 * step(.50, n1.r * .5 + n2.b * .5), 2.); col = mix(col, col * .5, t.z * open); col = mix(col, mix(vec3(.13, .055, .022), vec3(.36, .16, .055), t.y), t.x * open);
     t = strewn(vXZ + 51., 2.7, .42, 3.); col = mix(col, vec3(.52, .33, .07), t.x * open * smoothstep(.46, .54, n2.r * .6 + n1.g * .4) * .8); t = strewn(vXZ + 77., 13., .13, 4.); col = mix(col, col * .45, t.z * open); col = mix(col, mix(vec3(.10, .115, .06), vec3(.40, .39, .37), t.y), t.x * open); }
   float mk = smoothstep(.38, .46, mud); col = mix(col, vec3(.150, .105, .066) * (.8 + .4 * n4.g), smoothstep(.22, .36, mud) * .6); col = mix(col, mix(vec3(.205, .145, .088), vec3(.120, .082, .050), smoothstep(.42, .58, n2.g * .7 + n3.b * .3)) * (.82 + .36 * n4.g), mk);
@@ -58,29 +58,54 @@ vec3 land(){
   m.customProgramCacheKey = () => 'forest'; return m;
 }
 
-/* ================= the trees, each about 1 high: spruce (tiers of drooping boughs), larch (golden, slimmer), birch (bare, white), stump */
+/* what the wood is drawn with: leaves and needles as specks of light and shade, from the noise that is there already (two looks into it), laid on as seen from the ship */
+let WOOD = null;
+export function woodMat(noise) {
+  if (WOOD) return WOOD; const m = WOOD = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, envMapIntensity: 0.3 });
+  m.onBeforeCompile = s => { s.uniforms.uN = { value: noise }; s.vertexShader = 'varying vec2 vLf;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vLf = vec2(position.x, position.z - position.y * .8);');
+    s.fragmentShader = 'varying vec2 vLf; uniform sampler2D uN;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n { vec3 a = texture2D(uN, vLf / 5.3).rgb, b = texture2D(uN, vLf / 17.3 + .4).rgb; diffuseColor.rgb *= .52 + .44 * smoothstep(.42, .55, a.g) + .42 * smoothstep(.50, .62, a.r) + .3 * (b.g - .4); }'); };
+  m.customProgramCacheKey = () => 'wood'; return m;
+}
+
+/* ================= the trees, each about 1 high: spruce (whorls of boughs; always green), oak, beech, maple and golden birch (gold) in their autumn leaves, birch (nearly bare, white), stump */
 let KIT = null; const BARK = [0.09, 0.065, 0.045];
 function kit() {
   if (KIT) return KIT; const make = f => { const t = new Soft(); f(t); return t; }, rn = (s, i) => h2(s, i, 15), three = f => [1, 2, 3].map(s => make(f(s)));
-  /* a tier: an uneven skirt from a rim up to the stem; its points hang; dark below, light on the tips */
-  const tier = (t, y, h, r, n, s, a, b) => { const P = i => { const q = (i % n) / n * TAU + s, k = r * (i % 2 ? 0.74 : 1.06) * (0.92 + 0.16 * rn(s * 7 + (i % n), 3)); return [Math.cos(q) * k, y - (i % 2 ? 0 : 0.045), Math.sin(q) * k]; }, top = [0, y + h, 0], N = p => { const l = Math.hypot(p[0], p[2]) || 1; return [p[0] / l * 0.75, 0.66, p[2] / l * 0.75]; };
-    for (let i = 0; i < n; i++) { const p = P(i), q = P(i + 1); for (const [v, c, m] of [[p, i % 2 ? a : b, N(p)], [top, mix(a, b, 0.35), N([(p[0] + q[0]) / 2, 0, (p[2] + q[2]) / 2])], [q, i % 2 ? b : a, N(q)]]) { t.p.push(...v); t.n.push(...m); t.c.push(...c); } } };
-  const spruce = (a, b, w, n) => s => t => { t.parts.push({ h0: 0.1, h1: 1.02, w }); for (let i = 0; i < n; i++) { const u = i / n; tier(t, 0.1 + 0.74 * u, 0.36 - 0.06 * u, w * (1 - 0.72 * u), 8, s + i * 1.3, mul(a, 0.8 + 0.5 * u), mul(b, 0.85 + 0.4 * u)); } };
-  return KIT = { spruce: three(spruce([0.014, 0.030, 0.020], [0.052, 0.085, 0.043], 0.33, 4)), larch: three(spruce([0.17, 0.085, 0.018], [0.56, 0.33, 0.065], 0.27, 4)),
+  /* a tier: a whorl of n boughs seen from above as a star. Each bough is a ridge of two faces from the stem out to its tip, which hangs; dark in the notches and under the tier above, light at the tips */
+  const tier = (t, y, h, r, n, s, a, b, sag, full) => { const top = [0, y + h, 0], pt = (q, k, up) => [Math.cos(q) * k, up, Math.sin(q) * k], nor = (q, out) => [Math.cos(q) * out, 0.72, Math.sin(q) * out], heart = mix(a, b, 0.18);
+    for (let i = 0; i < n; i++) { const v = rn(s * 7 + i, 3), q = (i + 0.3 * (v - 0.5)) / n * TAU + s, w = Math.PI / n, k = r * (0.88 + 0.24 * v), tip = pt(q, k, y - sag * (0.7 + 0.6 * v)), col = mul(b, 0.82 + 0.36 * rn(s * 5 + i, 8));
+      for (const e of [-1, 1]) { const notch = pt(q + e * w, r * full, y + h * (1 - full) * 0.55), N = nor(q + e * 0.8, 0.66), F = [[notch, a, N], [tip, col, N]]; for (const [P, c, m] of e < 0 ? [F[0], [top, heart, N], F[1]] : [F[1], [top, heart, N], F[0]]) { t.p.push(...P); t.n.push(...m); t.c.push(...c); } } } };
+  /* a conifer: m tiers of boughs, each turned against the one below; the last one is the leader, slim and light */
+  const fir = (a, b, w, m, n, sag, full) => s => t => { t.parts.push({ h0: 0.1, h1: 1.02, w: w * 0.92 }); for (let i = 0; i < m; i++) { const u = i / (m - 1), k = 1 - u; tier(t, 0.08 + 0.72 * u, 0.30 - 0.06 * u, w * (0.22 + 0.84 * k), Math.max(5, Math.round(n - 4 * u)), s * 1.7 + i * 2.4, mul(a, 0.75 + 0.5 * u), mul(b, 0.72 + 0.62 * u), sag * (0.4 + 0.6 * k), full); } };
+  /* a spruce the bark beetle or a shell has killed: a grey pole with a few broken boughs */
+  const snag = s => t => { const G = [0.17, 0.15, 0.13]; t.rod([0, -0.08, 0], [0.03, 0.98, 0.02], 0.04, 0.008, G, 4); for (let i = 0; i < 7; i++) { const q = i * 2.4 + s, y = 0.25 + 0.09 * i, l = 0.27 * (1.05 - y) * (0.7 + 0.6 * rn(s, i)); t.rod([0.03 * y, y, 0], [Math.cos(q) * l, y - 0.04, Math.sin(q) * l], 0.016, 0.004, mul(G, 1.25), 3); } };
+  /* a broadleaf crown: one shell of a heap of leaves on top and n more packed round it, so nothing is drawn that is hidden in it. Each heap is seven faces: a light ridge, dark creases to its neighbours, a ragged rim; its normals lean away from its own ridge, so that it is lit as a round thing by itself;
+     each heap its own tone, as a turning tree is mottled. r: how far it reaches; tall: how high it stands */
+  const leafy = (a, b, n, r, tall) => s => { const t = new Soft(), D = TAU / n, at = i => (i + 0.6 * (rn(s, i % n) - 0.5)) * D + s * 2, R = i => r * (0.80 + 0.36 * rn(s, i % n + 10)), P = (q, k, y) => [Math.cos(q) * k, y * tall, Math.sin(q) * k], ox = r * 0.36 * (rn(s, 40) - 0.5), oz = r * 0.36 * (rn(s, 41) - 0.5), mid = [ox, 1.08 * tall, oz], cap = 0.78 + 0.44 * rn(s, 42);
+    const tri = (...V) => { const [A, B, C] = V.map(v => v[0]), up = (B[2] - A[2]) * (C[0] - A[0]) - (B[0] - A[0]) * (C[2] - A[2]); for (const [p, m, c] of up > 0 ? V : [V[0], V[2], V[1]]) { const l = Math.hypot(...m); t.p.push(...p); t.n.push(...m.map(v => v / l)); t.c.push(...c); } };
+    for (let i = 0; i < n; i++) { const q = at(i), q0 = (at(i + n - 1) - TAU + q) / 2, q1 = (q + at(i + 1)) / 2, k = R(i), lo = 0.84 * Math.min(k, R(i + n - 1)), hi = 0.84 * Math.min(k, R(i + 1)), tone = 0.72 + 0.52 * rn(s, i + 20), w = 0.84 + 0.3 * rn(s, i + 30), L = [b[0] * tone, b[1] * tone * w, b[2] * tone], h = 0.76 + 0.16 * rn(s, i + 50), N = (e, out, up) => [Math.cos(q) * out - Math.sin(q) * e, up, Math.sin(q) * out + Math.cos(q) * e];
+      const ring = (q, j) => { const g = r * (0.40 + 0.12 * rn(s, j % n + 80)), v = P(q, g, 0.72); return [v[0] + ox, v[1], v[2] + oz]; }, r0 = ring(q0, i), r1 = ring(q1, i + 1), B = mul(b, cap), T = [mid, N(0, 0.1, 1), mul(B, 1.1)], k0 = [r0, [Math.cos(q0) * 0.95, 0.5, Math.sin(q0) * 0.95], mix(a, B, 0.5)], k1 = [r1, [Math.cos(q1) * 0.95, 0.5, Math.sin(q1) * 0.95], mix(a, B, 0.5)], M = [P(q, k * 0.72, h), N(0, 0.3, 1), mul(L, 1.1)], c0 = [r0, N(-0.7, -0.6, 0.7), mix(a, L, 0.12)], c1 = [r1, N(0.7, -0.6, 0.7), mix(a, L, 0.12)], e0 = [P(q0, lo, 0.42), N(-0.9, 0.5, 0.4), mix(a, L, 0.1)], e1 = [P(q1, hi, 0.42), N(0.9, 0.5, 0.4), mix(a, L, 0.1)];
+      const p0 = [P(q - D * 0.24, k * (0.92 + 0.16 * rn(s, i + 60)), 0.40), N(-0.5, 0.95, 0.35), mix(a, L, 0.42)], p1 = [P(q + D * 0.2, k * (0.92 + 0.2 * rn(s, i + 70)), 0.38), N(0.5, 0.95, 0.35), mix(a, L, 0.42)]; tri(T, k1, k0); tri(c0, c1, M); tri(c0, M, e0); tri(c1, e1, M); tri(M, p0, e0); tri(M, p1, p0); tri(M, e1, p1); }
+    t.parts.push({ x: 0, y: 0.45 * tall, z: 0, r: r * 0.92, ry: 0.55 * tall }); return t; }, crowns = (...q) => [1, 2, 3, 4, 5].map(leafy(...q));
+  return KIT = { oak: crowns([0.030, 0.019, 0.007], [0.27, 0.158, 0.041], 6, 0.62, 0.95), beech: crowns([0.042, 0.016, 0.006], [0.36, 0.150, 0.034], 5, 0.58, 1.05), maple: crowns([0.036, 0.009, 0.006], [0.265, 0.066, 0.027], 5, 0.56, 1.05), gold: crowns([0.075, 0.042, 0.008], [0.47, 0.295, 0.044], 4, 0.46, 1.1),
+    spruce: three(fir([0.010, 0.021, 0.013], [0.115, 0.155, 0.062], 0.39, 4, 9, 0.045, 0.66)), young: three(fir([0.016, 0.030, 0.014], [0.15, 0.185, 0.066], 0.40, 3, 7, 0.03, 0.66)), snag: three(snag),
     birch: three(s => t => { t.rod([0, -0.05, 0], [0.04, 0.55, 0], 0.03, 0.02, [0.5, 0.48, 0.44], 4); t.rod([0.04, 0.55, 0], [0.02, 0.95, 0.03], 0.02, 0.006, [0.3, 0.27, 0.24], 3); for (let i = 0; i < 5; i++) { const a = i * 1.3 + s, y = 0.4 + 0.1 * i; t.rod([0.03, y, 0], [0.03 + Math.cos(a) * 0.22, y + 0.17, Math.sin(a) * 0.22], 0.013, 0.004, [0.3, 0.27, 0.24], 3); } t.lump(0.03, 0.62, 0, 0.17, 0.26, [0.20, 0.10, 0.025], [0.42, 0.25, 0.06], s, 0, 0.5, 0, 0); }),
     stump: three(s => t => { t.rod([0, -0.1, 0], [0.01, 0.34 + 0.4 * rn(s, 1), 0], 0.05, 0.03, [0.03, 0.027, 0.025], 5); }), rock: three(s => t => { t.lump(0, 0, 0, 0.5, 0.42, [0.11, 0.11, 0.12], [0.36, 0.35, 0.34], s, 0, 0, 0, 0); t.lump(0.3, -0.05, 0.12, 0.3, 0.26, [0.10, 0.10, 0.11], [0.30, 0.295, 0.285], s + 2, 0, 0, 0, 0); }) };
 }
 
 /* all that grows on a chunk, as coast3d.js's coastTrees gives it: { T, list } */
 export function* forestTrees(plan, D, o) { /* (in parts, as coastTrees) */
-  const T = new Soft(o.sun), KT = kit(), list = [], { here, wyOf, X, hAt, field: F, at } = o, pick = (k, s) => KT[k][Math.floor(s * 2.99)], STEP = 8;
-  const put = (k, x, y, hgt, wide, s, tint) => { const wy = wyOf(y), g = hAt(x, wy), a = T.size; if (g + hgt > 33.5) hgt = 33.5 - g; if (hgt < 3) return; T.stamp(pick(k, s), X(x), g - 0.4, wy, wide, s * TAU * 3, tint, hgt); list.push({ x, y: wy, r: 2.5, h: g, bush: true, a, b: T.size, k }); };
+  const T = new Soft(o.sun), KT = kit(), list = [], { here, wyOf, X, hAt, field: F, at } = o, pick = (k, s) => KT[k][Math.floor(s * (KT[k].length - 0.01))], STEP = 8;
+  const put = (k, x, y, hgt, wide, s, tint, warm = 0) => { const wy = wyOf(y), g = hAt(x, wy), a = T.size; if (g + hgt > 33.5) hgt = 33.5 - g; if (hgt < 3) return; T.stamp(pick(k, s), X(x), g - 0.4, wy, wide, s * TAU * 3, tint, hgt, warm); list.push({ x, y: wy, r: 2.5, h: g, bush: true, a, b: T.size, k }); };
   for (let l = STEP / 2; l < 64; l += STEP, yield) for (let x = 3; x < plan.W; x += STEP) { const y = o.row0 - l, s = h2(x, y, 175), s2 = h2(y, x, 176), px = clamp(x + s * 7 - 3.5, 1, plan.W - 1), py = y + s2 * 7 - 3.5; if (!here(py)) continue;
     const w = at(F.wood, px, py), u = at(F.dU, px, py), d = at(F.dR, px, py), g = Math.hypot(at(F.nx, px, py), at(F.nz, px, py)), h = hAt(px, wyOf(py)); if (u < 7 || d < 4 || h < 1.4 || py < 60) continue;
     if (g > 0.95) { if (s2 > 0.9 && h > 3) { const a = T.size; T.stamp(pick('rock', s), X(px), h - 1, wyOf(py), 5 + 5 * s, s * 9, 1, 5 + 4 * s); list.push({ x: px, y: wyOf(py), r: 3, h, rock: true, a, b: T.size, k: 'rock' }); } continue; }
-    const gold = h2(Math.floor(px / 58), Math.floor(py / 50), 177) * 0.6 + s * 0.4; /* (larches stand in groups) */
-    if (w > 0.5) { if (s2 < 0.1) continue; const L = gold > 0.62, q = 9.5 + 5.5 * s2 - 2.5 * clamp(g, 0, 1); put(L ? 'larch' : 'spruce', px, py, q, q * (L ? 1.05 : 1.12), s, 0.8 + 0.42 * s2); }
-    else if (d < 17 && s < 0.3) put(s2 < 0.6 ? 'birch' : 'larch', px, py, 7 + 4 * s2, 9, s, 1); else if (s > 0.93) put(s2 < 0.5 ? 'spruce' : 'birch', px, py, 7 + 4 * s2, 9, s2, 1); else if (s2 > 0.955 && d < 60) { const a = T.size; T.stamp(pick('rock', s), X(px), h - 0.6, wyOf(py), 3 + 4 * s, s * 9, 1, 3 + 3 * s); list.push({ x: px, y: wyOf(py), r: 2, h, rock: true, a, b: T.size, k: 'rock' }); } }
+    if (w > 0.5) { /* an autumn wood, as the game's own level 4 has it (tools/citygen.js, C_AUTUMN): broadleaf groves with dark conifers between them; in a grove birches in yellow, beeches and oaks in copper and rust, maples in red stand by kinds. The conifers stay green.
+         The size: old trees, in between them middling ones and saplings, each its own tone */
+      const c = h2(x + 3, y + 7, 178), leaf = h2(x * 11, y * 5, 180) < ss(0.40, 0.50, vn(px * 0.017 + 90, py * 0.017 + 40)) * 0.72 + 0.16, old = s2 > 0.68, small = s2 < 0.26, steep = 2 * clamp(g, 0, 1);
+      if (leaf) { if (s2 < 0.2 || u < (small ? 11 : 15)) continue; /* (no crown over the road: the tanks drive there) */ /* (their crowns are wide: fewer close the wood) */ const v = vn(px * 0.03 + 5, py * 0.03 + 60) + 0.22 * (c - 0.5), k = v < 0.36 ? 'gold' : v < 0.52 ? 'beech' : v < 0.68 ? 'oak' : 'maple', q = (small ? 8.5 : old ? 12.5 + 10 * (s2 - 0.68) : 9.5 + 5 * (s2 - 0.26)) - steep; put(k, px, py, q * (k === 'gold' ? 1.05 : 0.92), q * (k === 'gold' ? 1.02 : 1.16), s, 0.8 + 0.4 * c, 0.3 * (s - 0.5)); }
+      else { if (s2 < 0.07) continue; const q = (small ? 6.5 + 8 * s2 : old ? 12.8 + 11 * (s2 - 0.68) : 9.5 + 6 * (s2 - 0.26)) - steep; if (c > 0.972) put('snag', px, py, q * 1.05, q * 1.2, s, 1); else if (small) put('young', px, py, q, q * 1.15, s, 0.85 + 0.4 * c, 0.2 * (c - 0.4)); else put('spruce', px, py, q, q * 1.2, s, 0.78 + 0.44 * c, 0.36 * (h2(Math.floor(px / 40), Math.floor(py / 34), 179) * 0.5 + c * 0.5 - 0.42)); } }
+    else if (d < 17 && s < 0.3) put(s2 < 0.45 ? 'birch' : 'gold', px, py, 7 + 4 * s2, 9, s, 1); else if (s > 0.93) put(s2 < 0.5 ? 'spruce' : 'birch', px, py, 7 + 4 * s2, 9, s2, 1); else if (s2 > 0.955 && d < 60) { const a = T.size; T.stamp(pick('rock', s), X(px), h - 0.6, wyOf(py), 3 + 4 * s, s * 9, 1, 3 + 3 * s); list.push({ x: px, y: wyOf(py), r: 2, h, rock: true, a, b: T.size, k: 'rock' }); } }
   return { T, list };
 }
 
