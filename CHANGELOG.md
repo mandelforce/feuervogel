@@ -1,6 +1,11 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, **the fight with the Iron Leviathan without a break** (owner: "On the second encounter it has the right size. Give it this size when it [is] close to the coast", "instead of flying over the water to encounter it again, have the player fly a curve and then over the ship. The ship should not jump and keep logical spot relative to the player"; `LEV`, `levHigh`, `levPlan` and `levTurn` in `bridge.js`).
+  - **Off the coast** it has the size of the old second encounter from the first, and keeps well clear of the beach. The ship that shelled the player steams in from the side, comes about, lies along the coast and fires four broadsides, on the sea and on the beach. The beach lies lower on the screen for it.
+  - **Then it runs for the open sea** and the player goes after it. The two stretches of empty water are gone: the view leans forward while the ship is still in sight, the plane banks out to one side and back, and comes in low over the stern.
+  - **The ship never jumps.** Its place, heading and size follow in every step from its own course and the plane's. The turns between the low passes are real curves too; ship, wake, smoke and sea swing round together, and the sea goes by as fast as the plane flies.
+  - The order of the passes is now stern, one side, the other side, bow; the core still opens when every gun is gone.
 - Feuervogel 3D, **room for the tanks in level 1** (owner: "houses on the street or too close to the street", "Widen the bridge at the tank fight area"; `village` and `widen` in `coast.js`).
   - **The village:** no wall stands nearer than 24 px to the middle of the road (before: 5 to 10, and tanks drove through the houses). The church and the pond stood on the road itself; the road now runs straight over the green, the church on one side of it, the pond on the other.
   - **The bridge of the tank battle** is almost three times as wide (32 px between its parapets, before 12: less than a tank), paved with setts between two kerbs. The men cross it beside the tanks.

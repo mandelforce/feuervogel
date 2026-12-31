@@ -355,18 +355,18 @@ check('the Iron Leviathan gets its 3D hull', boss.boss3, boss);
 const wind = await page.evaluate(() => { const f = window.__fv3, w0 = f.sea.wind; f.step(300); f.draw(); const w1 = f.sea.wind; f.step(320); f.draw(); return { w0, w1, w2: f.sea.wind, u: f.sea.on.mat.uniforms.uWind.value }; });
 check('the wind rises for the Iron Leviathan', wind.w0 < 0.2 && wind.w1 > 0.4 && wind.w1 < 0.7 && wind.w2 === 1 && wind.u === 1, wind);
 
-/* its "Hard to port" turn: the 3D hull turns with the game's heading */
+/* it comes about: the 3D hull turns with the game's heading */
 const turn = await page.evaluate(() => {
   const f = window.__fv3, sf = document.querySelector('iframe').contentWindow.__sf;
   const glow = open => { sf(`(() => { const c = flagship().parts.find(q => q.k === 'core'); c.armored = ${!open}; c.hit = 0; })()`); /* (hit: a shot that has just landed flashes it white) */ let m = 0; for (let k = 0; k < 40; k++) { f.info.gf += 1; f.draw(); m = Math.max(m, f.boss3.core.material.color.r); } return +m.toFixed(2); };
   const petals = f.boss3.open, shut = glow(false), petals0 = f.boss3.open, open = glow(true); for (let k = 0; k < 80; k++) f.draw(); const petals1 = f.boss3.open;
   sf("(() => { const b = flagship(); if (b) { const c = b.parts.find(q => q.k === 'core'); c.hp = Math.min(c.hp, c.maxhp * 0.6); } })()");
   let t = 0;
-  for (let i = 0; i < 3000; i++) { const b = sf('flagship()'); if (!b) break; if (b.ram) t = b.ram.t; if (t >= 230) break; b.parts.forEach(q => { if (q.k === 'core') q.hp = Math.max(q.hp, q.maxhp * 0.5); }); f.step(1); }
+  for (let i = 0; i < 3000; i++) { const b = sf('flagship()'); if (!b) break; if (b.lv) t = b.lv.t; if (t >= 230) break; b.parts.forEach(q => { if (q.k === 'core') q.hp = Math.max(q.hp, q.maxhp * 0.5); }); f.step(1); }
   f.draw(); const b = sf('flagship()'), hd = b ? b.hd || 0 : 0;
   return { t, hd, rotY: f.boss3 ? f.boss3.grp.rotation.y : null, shut, open, petals, petals0, petals1 };
 });
-check('the Leviathan comes about ("Hard to port")', turn.t >= 230 && Math.abs(turn.hd) > 0.5, turn);
+check('the Leviathan comes about off the coast', turn.t >= 230 && Math.abs(turn.hd) > 0.5, turn);
 check('its 3D hull turns with it', turn.rotY !== null && Math.abs(turn.rotY + turn.hd) < 0.01, turn);
 check('its reactor lies open once the turrets are gone, and glows brighter', turn.shut > 0 && turn.open > turn.shut * 2, turn);
 check('its petals of armour are shut over the reactor while the turrets live, and open once they are gone', turn.petals === 0 && turn.petals0 === 0 && turn.petals1 === 1, turn);
