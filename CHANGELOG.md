@@ -1,10 +1,13 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
-- Feuervogel 3D, **the player's weapons hit and glow** (build 1.2.6.128; owner: "check how we can improve the player weapon visuals", yes to the first two steps). Looks only: damage, hit areas and timing are the game's as before, and so is the 2D game.
+- Feuervogel 3D, **the player's weapons hit and glow** (build 1.2.6.128; owner: "check how we can improve the player weapon visuals", yes to all of the steps below). Looks only: damage, hit areas and timing are the game's as before, and so is the 2D game.
   - **Hits:** each weapon throws splinters in its own colour off what it strikes, with a short light: teal, lime, pink, electric blue. A strong Seeker bursts in a ring as wide as its blast, the great laser sprays along its targets, and a bullet it wipes out bursts in violet. Until now the 3D page showed none of this.
   - **Muzzle:** a flash at the nose with every volley: a fan for the Scatter, a tongue for the Lance, two for the Seekers, a flickering spark for the Arc.
   - **Glow:** the player's shots have bright cores and a soft light in their colour round them. The enemy's bullets are as before and still lie on top.
+  - **The Arc** (`demos/threejs/bolts3d.js`; owner: yes to the next steps) is real lightning: a thin white core that jumps about in a soft blue light, bright knots running outward, short forks, a free end thinning out. The light keeps to the line that hits.
+  - **The great laser** is one stream: a white heart, a teal body and a violet edge, with light rushing up inside it in gusts. It opens from a flare at the nose, lights the ground, and no longer stops short of the picture's top edge.
+  - **At super level** the Lance's and the Seekers' bolts are slim cores in a clear sheath, so what is behind them shows; the rings round them are gone. The Seekers trail a curl of pink light.
   - **A target under fire** keeps its paint and outlines as it lights up; it was a plain pale block.
 - Feuervogel 3D, **modern music for every level** (build 1.2.6.128; owner: "do a modern music version of all tracks"). Levels 2 to 6 had the 2D game's songs; now each has a score that follows the flight, as level 1's does, played by a band of its own on the level's own tune.
   - **Level 2:** hand drums, an oud and a reed pipe over electronics. **Level 3:** dark synthesisers that get faster as the night goes on. **Level 4:** a march for horns, strings and drums. **Level 5:** trance with bells like ice and a choir, and a part of its own for the escape from the gorge. **Level 6:** broken beats, guitars and brass; Goliath has the last boss's theme, and level 1's theme comes back at the end.

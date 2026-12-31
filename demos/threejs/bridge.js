@@ -410,8 +410,8 @@ B.shots = () => {
     const k = EB3[b.kind] || 'orb', [w, l] = EB_SIZE[k], z = b.big ? 1.4 : 1;
     foe.push([k, b.x, b.y, b.a || 0, w * z, l * z, { t: gf + b.x * 0.3, blink: b.kind === 'amine' ? ((gf + Math.round(b.x) * 7 + Math.round(b.y) * 3) >> 3) & 1 : b.kind === 'fbomb' ? (b.fuse >> 2) & 1 : 0 }]);
   }
-  /* the great laser: from the nose to the picture's edge, or to where it meets the boss's */
-  const L = beam && player && !player.dead ? { x: player.x, y0: player.y - 18, y1: Math.round(beam.clashY ?? 0), w: beam.w * (0.6 + 0.4 * beam.t / beam.max), f: beam.t / beam.max, gf } : null;
+  /* the great laser: from the nose to beyond the picture's edge (the leaning camera sees further than the game's screen), or to where it meets the boss's */
+  const L = beam && player && !player.dead ? { x: player.x, y0: player.y - 18, y1: Math.round(beam.clashY ?? -90), met: beam.clashY !== undefined, w: beam.w * (0.6 + 0.4 * beam.t / beam.max), f: beam.t / beam.max, gf } : null;
   /* what is picked up: [model, x, y, its clock, the weapon's letter]; a spark about to go out flickers */
   const items = [];
   for (const i of world.items) { const k = ITEM3[i.kind]; if (k && k !== 'talon' && !(k === 'spark' && i.life < 60 && (i.life >> 2) & 1)) items.push([k, i.x, i.y, i.t || 0, WPN[i.w] ? i.w : 'S']); }
@@ -430,9 +430,10 @@ B.shots = () => {
   const muz = player && !player.dead && !player.out && gf - firedAt >= 0 && gf - firedAt < (player.wpn === 'A' ? 12 : 5) && !beam ? { x: player.x, y: player.y, w: player.wpn, lv: wl(player), t: player.wpn === 'A' ? 0 : gf - firedAt } : null;
   return { mine, foe, beam: L, arcs: arcLines(), items, beams, gf, muz };
 };
-/* the Arc's lightning: the game's own drawing of it, listened to instead of painted: its strokes as [points, colour, width, strength] */
-const arcPen = { lines: null, P: null, globalAlpha: 1, strokeStyle: '', lineWidth: 1, lineCap: '', lineJoin: '', fillStyle: '', beginPath() { this.P = []; }, moveTo(x, y) { this.P.push([x, y]); }, lineTo(x, y) { this.P.push([x, y]); }, stroke() { this.lines.push([this.P, this.strokeStyle, this.lineWidth, this.globalAlpha]); }, fillRect() {} };
-function arcLines() { if (!arcs.length) return []; const keep = ctx; arcPen.lines = []; ctx = arcPen; try { drawArcs(); } finally { ctx = keep; } return arcPen.lines; }
+/* the Arc's strands, this frame's: { pts, w, hit, sup, link, edge } (the 3D page draws the lightning along them: bolts3d.js) */
+const arcLines = () => { const f = Math.max(...arcs.map(a => a.f)); return arcs.filter(a => a.f === f && a.pts.length > 1); };
+/* the Seekers in the air, for their trails (ph: one side's curl the other way round) */
+B.seekers = () => world.shots.filter(s => s.k === 'h' && !s.dead).map(s => ({ x: s.x, y: s.y, a: Math.atan2(s.vy, s.vx), lv: s.lv || 1, t: s.t || 0, ph: s.ph3 === undefined ? (s.ph3 = s.vx < 0 ? Math.PI : 0) : s.ph3 }));
 B.drawOverlay = (A, ox, oy) => {
   if (!overlayFn) return;
   const keep = ctx, keepW = W; ctx = A; W = VF.on ? VF.W : W;
