@@ -2,7 +2,7 @@
    birch), boulders, and the great dam with its gates. Late autumn, a low sun from the side: long shadows, the colour is in the larches. */
 import * as THREE from 'three';
 import { h2 } from './landform.js';
-import { Soft, slabBox } from './coast3d.js';
+import { Soft, slabBox, GROUND_GLSL } from './coast3d.js';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, lin = h => new THREE.Color(h).toArray(), mul = (k, f) => [k[0] * f, k[1] * f, k[2] * f], mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 export const FOREST_LOOK = { sun: [0xffd9a8, 3.1, -330, 250, 40], sky: [0xb4c6dc, 0x6a5a48, 0.95] };
@@ -14,7 +14,7 @@ export function forestMat(noise, uT, uP) {
     Object.assign(s.uniforms, { uN: { value: noise }, uT }, uP);
     s.vertexShader = 'attribute vec4 aR; varying vec4 vR; varying vec2 vXZ;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vR = aR; vXZ = position.xz;');
     s.fragmentShader = `varying vec4 vR; varying vec2 vXZ; uniform sampler2D uN, uA, uB, uC; uniform float uT; uniform vec4 uMap;
-vec3 gN; float gRough; vec3 gGlow;
+vec3 gN; float gRough; vec3 gGlow; ${GROUND_GLSL}
 vec3 land(){
   float x = vXZ.x + 224.; x = x < 0. ? -x : x > 448. ? 896. - x : x; float row = uMap.x - vXZ.y; vec2 uv = vec2((x * .5 + .5) / uMap.z, ((row - uMap.y) * .5 + .5) / uMap.w);
   vec3 n1 = texture2D(uN, vXZ / 230.).rgb, n2 = texture2D(uN, vXZ / 61.).rgb, n3 = texture2D(uN, vXZ / 23.).rgb, n4 = texture2D(uN, vXZ / 9.3 + .37).rgb;
@@ -22,7 +22,11 @@ vec3 land(){
   float h = A.x, slope = length(A.yz), ao = (C.g - .5) * 16., wat = C.b * 48. - 16.; vec2 g = A.yz; gRough = .96; gGlow = vec3(0.);
   /* grass and needles; rust-red heather and bracken in drifts */
   vec3 col = B.rgb * B.rgb; col *= .78 + .30 * n1.g + .20 * n2.b; col = mix(col, vec3(.20, .078, .040), smoothstep(.56, .74, n1.b * .55 + n2.r * .45) * .55); col *= .86 + .28 * n4.g;
-  float mud = C.r + (n3.r - .5) * .4 + (n4.r - .5) * .2; col = mix(col, vec3(.150, .105, .066) * (.8 + .4 * n4.g), smoothstep(.3, .6, mud));
+  float mud = C.r + (n3.r - .5) * .4 + (n4.r - .5) * .2; { /* tufts of bleached grass, fern gone brown, fallen leaves of the larches, stones with moss */
+    float open = step(1.4, h) * (1. - smoothstep(.45, .8, slope)); vec3 t = strewn(vXZ, 6.1, .30 + .5 * step(.5, n1.b * .5 + n2.g * .5), 1.); col = mix(col, col * .55, t.z * open); col = mix(col, mix(col * .5, col * vec3(1.55, 1.48, 1.15), t.y), t.x * open * .85); t = strewn(vXZ + 23., 9.7, .34 * step(.50, n1.r * .5 + n2.b * .5), 2.); col = mix(col, col * .5, t.z * open); col = mix(col, mix(vec3(.13, .055, .022), vec3(.36, .16, .055), t.y), t.x * open);
+    t = strewn(vXZ + 51., 2.7, .42, 3.); col = mix(col, vec3(.52, .33, .07), t.x * open * smoothstep(.46, .54, n2.r * .6 + n1.g * .4) * .8); t = strewn(vXZ + 77., 13., .13, 4.); col = mix(col, col * .45, t.z * open); col = mix(col, mix(vec3(.10, .115, .06), vec3(.40, .39, .37), t.y), t.x * open); }
+  float mk = smoothstep(.38, .46, mud); col = mix(col, vec3(.150, .105, .066) * (.8 + .4 * n4.g), smoothstep(.22, .36, mud) * .6); col = mix(col, mix(vec3(.205, .145, .088), vec3(.120, .082, .050), smoothstep(.42, .58, n2.g * .7 + n3.b * .3)) * (.82 + .36 * n4.g), mk);
+  { vec3 t = strewn(vXZ + 9., 6.7, .30, 6.); col = mix(col, col * .6, t.z * mk); col = mix(col, mix(vec3(.09, .07, .05), vec3(.33, .27, .20), t.y), t.x * mk); float pud = mk * smoothstep(.70, .715, n2.r * .6 + n3.r * .4); col = mix(col, vec3(.075, .070, .062), pud); gRough = mix(gRough, .6, pud); }
   /* the road: grey gravel, two ruts with puddles */
   float r = abs(vR.x) + (n3.b - .5) * 2.; float on = 1. - smoothstep(4.8, 6.4, r); col = mix(col, vec3(.205, .175, .135) * (.85 + .3 * n4.g), on); col = mix(col, vec3(.085, .07, .055), (1. - smoothstep(.5, 1.3, abs(abs(vR.x) - 2.7 + (n2.g - .5)))) * .7 * on);
   /* granite where it is steep: big blocks with dark joints, pale faces, moss on the ledges, rust streaks where water runs */
@@ -37,7 +41,9 @@ vec3 land(){
   /* the river, its current drawn down the map; white where it falls; the lake above the dam, dark and still */
   float e = wat + (n3.r - .5) * 2.4; col = mix(col, vec3(.17, .165, .155) * (.6 + .6 * n4.g), (1. - smoothstep(.6, 5., e)) * (1. - ck * .5) * step(.5, h) * .8);
   if (e < .5) { float in_ = 1. - smoothstep(-.6, .4, e), lake = smoothstep(9., 12., h) * (1. - smoothstep(.12, .3, slope)) * step(500., row); vec2 fl = vec2(vXZ.x / 15., vXZ.y / 60. - uT * .22); float a = texture2D(uN, fl).g, b = texture2D(uN, fl * vec2(2.1, 2.6) - vec2(0., uT * .2)).b;
-    vec3 w = mix(vec3(.040, .115, .118), vec3(.014, .058, .072), smoothstep(0., -9., e)); w *= .75 + .55 * a; float fall = smoothstep(.10, .34, slope) * (1. - lake), foam = smoothstep(.60, .74, b * .55 + a * .45 + .1 * smoothstep(-4., 0., e)); w = mix(w, vec3(.62, .70, .70), clamp(foam * .75 + fall * (.45 + .75 * b), 0., 1.) * (1. - lake));
+    vec3 w = mix(vec3(.040, .115, .118), vec3(.014, .058, .072), smoothstep(0., -9., e)); w *= .75 + .55 * a; /* a gravel bed shows through at the sides; long threads of current; the sky on the bends */
+    vec3 bed = mix(vec3(.24, .215, .165), vec3(.13, .125, .10), step(.5, n3.g)) * (.75 + .5 * step(.5, n4.b)); w = mix(w, mix(bed, vec3(.050, .115, .100), .55), smoothstep(-5., -1., e + (n2.g - .5) * 7.)); { float q = texture2D(uN, vec2(vXZ.x / 11. + n2.r * .5, vXZ.y / 120. - uT * .11)).g, q2 = texture2D(uN, vec2(vXZ.x / 7., vXZ.y / 70. - uT * .17)).r; w *= .82 + .34 * step(.52, q); w = mix(w, vec3(.36, .44, .44), smoothstep(.66, .69, q * .5 + q2 * .5) * .6); w = mix(w, vec3(.62, .68, .66), (1. - smoothstep(0., .6, abs(e + .6 + .35 * sin(uT * 1.4 + vXZ.y * .2)))) * .6); }
+    float fall = smoothstep(.10, .34, slope) * (1. - lake), foam = smoothstep(.60, .74, b * .55 + a * .45 + .1 * smoothstep(-4., 0., e)); w = mix(w, vec3(.62, .70, .70), clamp(foam * .75 + fall * (.45 + .75 * b), 0., 1.) * (1. - lake));
     vec3 still = mix(vec3(.022, .060, .075), vec3(.05, .10, .115), texture2D(uN, vec2(vXZ.x / 90. + uT * .004, vXZ.y / 26. + uT * .01)).g); still = mix(still, vec3(.42, .40, .36), smoothstep(.74, .86, texture2D(uN, vec2(vXZ.x / 41. - uT * .006, vXZ.y / 9.)).b) * .35); w = mix(w, still, lake); col = mix(col, w, in_); gRough = mix(gRough, mix(.34, .12, lake), in_); g *= 1. - in_ * (1. - fall); }
   /* the chasm beside the castle: mist lies in it */
   float deep = smoothstep(-6., -50., h) * (1. - sea) * step(300., row); float mist = texture2D(uN, vXZ / 150. + vec2(uT * .006, uT * .003)).r * .6 + texture2D(uN, vXZ / 57. - vec2(uT * .01, 0.)).g * .4; col = mix(col, mix(vec3(.030, .045, .055), vec3(.23, .28, .33), smoothstep(.42, .78, mist)), deep * .94);

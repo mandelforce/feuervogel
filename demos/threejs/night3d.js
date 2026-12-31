@@ -3,7 +3,7 @@
    A colour brighter than 1 in a mesh here means a light of its own: a lit window, a lamp. */
 import * as THREE from 'three';
 import { h2, vn } from './landform.js';
-import { Soft, coastBuilding, slabBox, coastTrees } from './coast3d.js';
+import { Soft, coastBuilding, slabBox, coastTrees, GROUND_GLSL } from './coast3d.js';
 import { siteBuilding } from './sites.js';
 import { NLOOP } from './night.js';
 
@@ -13,9 +13,9 @@ export const uOff = { value: new THREE.Vector4(1, 0, 0, 0) }; /* from row, to ro
 
 /* ================= the ground */
 export function nightTextures(F) {
-  const N = F.w * F.h, a = new Uint16Array(N * 4), b = new Uint8Array(N * 4), c = new Uint8Array(N * 4), l = new Uint8Array(N * 4), H = THREE.DataUtils.toHalfFloat, B = v => v < 0 ? 0 : v > 1 ? 255 : v * 255;
-  for (let q = 0; q < N; q++) { const o = q * 4; a[o] = H(F.H[q]); a[o + 1] = H(F.nx[q]); a[o + 2] = H(F.nz[q]); a[o + 3] = H(F.paved[q] ? 1 : 0); for (let k = 0; k < 3; k++) b[o + k] = B(Math.sqrt(F.tone[o + k])); b[o + 3] = B(F.tone[o + 3]); c[o] = B(F.mud[q]); c[o + 1] = B(0.5 + F.ao[q] / 16); c[o + 2] = B(((F.dR[q] > 0 ? F.dR[q] : -F.dIn[q]) + 16) / 48); c[o + 3] = B(F.sand[q]); for (let k = 0; k < 4; k++) l[o + k] = B(Math.sqrt(F.glow[o + k] / 4)); }
-  return [[a, THREE.HalfFloatType], [b, THREE.UnsignedByteType], [c, THREE.UnsignedByteType], [l, THREE.UnsignedByteType]].map(([d, t]) => { const x = new THREE.DataTexture(d, F.w, F.h, THREE.RGBAFormat, t); x.magFilter = x.minFilter = THREE.LinearFilter; x.needsUpdate = true; return x; });
+  const N = F.w * F.h, a = new Uint16Array(N * 4), b = new Uint8Array(N * 4), c = new Uint8Array(N * 4), l = new Uint8Array(N * 4), e = new Uint8Array(N * 4), H = THREE.DataUtils.toHalfFloat, B = v => v < 0 ? 0 : v > 1 ? 255 : v * 255;
+  for (let q = 0; q < N; q++) { const o = q * 4; a[o] = H(F.H[q]); a[o + 1] = H(F.nx[q]); a[o + 2] = H(F.nz[q]); a[o + 3] = H(F.paved[q] ? 1 : 0); for (let k = 0; k < 3; k++) b[o + k] = B(Math.sqrt(F.tone[o + k])); b[o + 3] = B(F.tone[o + 3]); c[o] = B(F.mud[q]); c[o + 1] = B(0.5 + F.ao[q] / 16); c[o + 2] = B(((F.dR[q] > 0 ? F.dR[q] : -F.dIn[q]) + 16) / 48); c[o + 3] = B(F.sand[q]); for (let k = 0; k < 4; k++) l[o + k] = B(Math.sqrt(F.glow[o + k] / 4)); e[o] = B(F.edge[q] / 24); e[o + 1] = F.crop[q]; e[o + 2] = F.lie[q]; }
+  return [[a, THREE.HalfFloatType], [b, THREE.UnsignedByteType], [c, THREE.UnsignedByteType], [l, THREE.UnsignedByteType], [e, THREE.UnsignedByteType]].map(([d, t]) => { const x = new THREE.DataTexture(d, F.w, F.h, THREE.RGBAFormat, t); x.magFilter = x.minFilter = THREE.LinearFilter; x.needsUpdate = true; return x; });
 }
 /* a place of the world on the net, and the lamplight there. rw: the row as it is counted up the map, before the heath comes round again */
 const AT = `uniform sampler2D uL; uniform vec4 uMap, uOff; uniform vec2 uEnd; uniform float uT;
@@ -28,16 +28,19 @@ export function nightMat(noise, uT, uP, far) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, { uN: { value: noise }, uT, uOff }, uP);
     s.vertexShader = 'attribute vec4 aR; varying vec4 vR; varying vec2 vXZ;\n' + s.vertexShader.replace('#include <begin_vertex>', far ? '#include <begin_vertex>\n vR = vec4(99.); vXZ = (modelMatrix * vec4(position, 1.)).xz;' : '#include <begin_vertex>\n vR = aR; vXZ = position.xz;');
-    s.fragmentShader = `varying vec4 vR; varying vec2 vXZ; uniform sampler2D uN, uA, uB, uC;\n` + AT + `
+    s.fragmentShader = `varying vec4 vR; varying vec2 vXZ; uniform sampler2D uN, uA, uB, uC, uE;\n` + AT + GROUND_GLSL + `
 vec3 gN, gLamp; float gRough;
 vec3 land(){
   float rw; vec2 uv = netAt(vXZ, rw); gLamp = lampAt(uv, rw) * smoothstep(370., 300., abs(vXZ.x)); /* (the map lies mirrored beyond its edges, but its lamps do not) */
   vec3 n1 = texture2D(uN, vXZ / 230.).rgb, n2 = texture2D(uN, vXZ / 61.).rgb, n3 = texture2D(uN, vXZ / 23.).rgb, n4 = texture2D(uN, vXZ / 9.3 + .37).rgb;
   vec4 A = texture2D(uA, uv), B = texture2D(uB, uv + (n3.rg - .5) * vec2(1.6 / uMap.z, 1.6 / uMap.w)), C = texture2D(uC, uv);
   float h = A.x, ao = (C.g - .5) * 16., wat = C.b * 48. - 16.; vec2 g = A.yz; gRough = .96;
-  vec3 col = B.rgb * B.rgb; col *= .80 + .26 * n1.g + .16 * n2.b;
-  float rx = smoothstep(.13, .2, B.a) * (1. - smoothstep(.36, .46, B.a)), ry = smoothstep(.6, .7, B.a); float rows = rx * sin((vXZ.y + n2.r * 2.) * 2.35) + ry * sin((vXZ.x + n2.r * 2.) * 2.35); col *= 1. + .13 * rows; col *= .92 + .16 * n4.g;
-  float tram = max(rx * (1. - smoothstep(.35, .8, abs(mod(vXZ.y + n2.r * 2., 19.) - 9.5))), ry * (1. - smoothstep(.35, .8, abs(mod(vXZ.x + n2.r * 2., 19.) - 9.5)))); col = mix(col, col * .45, tram * .6);
+  vec3 col = B.rgb * B.rgb; col *= 1.0 + .32 * n1.g + .18 * n2.b;
+  /* the fields: each crop in its own pattern, a dark verge between them; tufts of grass with a moonlit and a dark side, stones */
+  vec4 E = texelFetch(uE, ivec2(clamp(uv * uMap.zw, vec2(0.), uMap.zw - 1.)), 0); int crop = int(E.g * 255. + .5); float side = texture2D(uE, uv + (n3.rg - .5) * vec2(.8 / uMap.z, .8 / uMap.w)).r * 24. + (n4.r - .5) * .5, s = (E.b > 0. ? vXZ.x : vXZ.y) + n2.r * 2.4, l = E.b > 0. ? vXZ.y : vXZ.x, lush = 1.;
+  col = cropped(col, crop, s, l, n1, n2, n3, n4, lush); if (crop != 0 && crop != 4 && crop != 5) col *= 1. - .22 * (1. - smoothstep(.5, .85, abs(side - 6.2)));
+  if (crop != 0) { float v = 1. - smoothstep(1.5, 1.9, side); col *= 1. - .4 * (1. - smoothstep(2., 2.9, side)); col = mix(col, mix(vec3(.075, .10, .045), vec3(.16, .19, .09), step(.5, n3.r)), v); lush = max(lush, v); }
+  { float open = 1. - smoothstep(.2, .5, A.w); vec3 t = strewn(vXZ, 6.3, .20 + .55 * step(.5, n1.b * .5 + n2.g * .5), 1.); col = mix(col, col * mix(1., .55, t.z), lush * open); col = mix(col, mix(vec3(.05, .07, .035), col * vec3(1.4, 1.46, 1.3), t.y * .8), t.x * lush * .85 * open); t = strewn(vXZ + 17., 11., .10, 8.); col = mix(col, col * .5, t.z * open); col = mix(col, mix(vec3(.08, .08, .085), vec3(.24, .24, .25), t.y), t.x * open * .9); }
   /* paving: slabs with dark joints, oil and wear */
   float pv = smoothstep(.4, .6, A.w); vec2 sl = abs(fract(vXZ / 8.) - .5); col = mix(col, col * (.86 + .22 * n3.g) * mix(1., .78, smoothstep(.455, .485, max(sl.x, sl.y))) * mix(1., .72, smoothstep(.58, .72, n2.g)), pv); gRough = mix(gRough, .72, pv);
   float up = clamp((h - .7) / 1.5, 0., 1.); vec3 sand = mix(vec3(.17, .16, .14), vec3(.42, .385, .31), smoothstep(.12, .62, up + (n2.r - .5) * .3)); sand *= .9 + .16 * n3.g; col = mix(col, sand, smoothstep(.3, .7, C.a)); if (h < 1.1) gRough = mix(gRough, .5, C.a);
@@ -48,7 +51,8 @@ vec3 land(){
   float rl = vR.y + (n3.g - .5) * 1.2; vec3 stone = vec3(.215, .205, .20) * (.6 + .8 * n4.g) * mix(.62, 1., smoothstep(2.5, 5.2, vR.y)); col = mix(col, vec3(.10, .095, .09), (1. - smoothstep(7.4, 9., rl)) * .8); col = mix(col, stone, 1. - smoothstep(6.2, 7., rl));
   /* water: the sea, the river, the ponds, with the moon on them */
   float e = wat + (n3.r - .5) * 2.2, in_ = 0.; vec2 fl = vec2(vXZ.x / 44. - uT * .03, vXZ.y / 30.); col = mix(col, vec3(.07, .08, .055), (1. - smoothstep(1., 5., e)) * .7 * (1. - C.a));
-  if (e < .6) { in_ = 1. - smoothstep(-.4, .5, e); vec3 w = mix(vec3(.040, .070, .085), vec3(.012, .026, .042), smoothstep(0., -9., e)); float foam = C.a * smoothstep(-7., -.5, e + 3.2 * sin(uT * .9 + n1.g * 9.)) * smoothstep(.45, .7, n4.g); w = mix(w, vec3(.5, .55, .6), foam); col = mix(col, w, in_); gRough = mix(gRough, .30, in_); }
+  { float bk = (1. - smoothstep(1.2, 2.6, e + (n2.r - .5) * 3.)) * (1. - C.a); col = mix(col, mix(vec3(.30, .28, .24), vec3(.17, .16, .14), step(.5, n3.g)) * (.7 + .6 * step(.5, n4.b)), bk * .85); } /* (gravel along the river) */
+  if (e < .6) { in_ = 1. - smoothstep(-.4, .5, e); vec3 w = mix(vec3(.040, .070, .085), vec3(.012, .026, .042), smoothstep(0., -9., e)); float foam = C.a * smoothstep(-7., -.5, e + 3.2 * sin(uT * .9 + n1.g * 9.)) * smoothstep(.45, .7, n4.g); w = mix(w, vec3(.5, .55, .6), foam); if (C.a < .5) { float a = texture2D(uN, vec2((vXZ.x - uT * 3.2) / 120., vXZ.y / 16.)).g, b = texture2D(uN, vec2((vXZ.x - uT * 5.) / 90., vXZ.y / 8.)).r; w = mix(w, vec3(.10, .12, .115), smoothstep(-3.5, -.5, e + (n2.g - .5) * 4.) * .7); w *= .8 + .4 * step(.52, a); w = mix(w, vec3(.34, .42, .52), smoothstep(.68, .70, b * .6 + a * .4) * .55); w = mix(w, vec3(.42, .48, .55), (1. - smoothstep(0., .5, abs(e + .5 + .3 * sin(uT * 1.3 + vXZ.x * .2)))) * .45); } col = mix(col, w, in_); gRough = mix(gRough, .30, in_); }
   col *= 1. + clamp(ao * .17, -.55, .22);
   float bump = .30 + .55 * k; gN = normalize(vec3(-g.x * 1.35 + (n4.r - .5) * bump, 1., -g.y * 1.35 + (n4.g - .5) * bump));
   if (in_ > 0.) { vec2 q = vec2(texture2D(uN, vXZ / vec2(37., 19.) + uT * vec2(.021, .034)).g + texture2D(uN, vXZ / vec2(15., 8.) - uT * vec2(.05, .03)).b - 1., texture2D(uN, vXZ / vec2(31., 17.) - uT * vec2(.017, .029)).g + texture2D(uN, vXZ / vec2(12., 7.) + uT * vec2(.03, .06)).b - 1.); gN = normalize(mix(gN, normalize(vec3(q.x * .55 + .12, 1., q.y * .75 + .1)), in_)); }

@@ -1,6 +1,11 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, **levels 3 to 6 as rich as levels 1 and 2** (build 1.2.6.128; owner: "Check the visual style of all other levels 3,4,5 and 6 and bring them on the same quality level"). Looks only: no rule, place or enemy has changed.
+  - **Level 3:** every field had the same pale stripes. Each crop now has its own pattern, with dark verges, stooks, haycocks and fences between them; tufts and stones with a moonlit side; the river runs over gravel and has a current. The houses are level 1's (roofs in courses, dormers).
+  - **Level 4:** tufts, brown fern, fallen larch needles and mossy stones on the forest's floor; the rides are churned mud with stones and pools; the river has gravel beds and threads of current.
+  - **Level 5:** the houses were blank white boxes: the snow has slid from parts of their roofs and shows the tiles. Under the snow lie fields with stone walls, stubble and ploughed ridges; drifts have a sharp lip; dry grass and stones stand out. At the gorge's mouth the two railways end at buffer stops under snow drifts, no longer cut off, and the thin line across the snow is gone.
+  - **Level 6:** streets of granite setts, a quay of great slabs, pavements of flags, no two stones alike, with puddles, planks, rope, spilt coal and drains. The harbour and the river have water of their own, with waves, foam and shade along the walls, in place of one small picture repeated.
 - Feuervogel 3D, **the battle after level 1's Landing** (build 1.2.6.127; owner: "I want the tanks to engage in battles with other tanks, the soldiers fight with other soldiers. Only after they won, the shadow wing approaches and bombs them"; "Good players can save up to three tanks"; `BATTLE` in `bridge.js`, the field: `D.duel` in `coast.js`).
   - **The storm**: enemy soldiers hold the trench and the gap; the men from the boats take cover on the beach under their fire, and storm the trench when the cliff guns are silent. More men come ashore behind the tanks.
   - **The tank battle**, across the first river behind the beach: the Allies' tanks line the near bank, five to seven enemy tanks come down the road and line the far one, soldiers lie along both. The ground stands still. It cannot be lost and cannot stop; what the player shoots decides how soon it is won and how many tanks live to see it.
