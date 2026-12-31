@@ -13,7 +13,7 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 page.on('pageerror', e => errors.push(e.message));
 page.on('console', m => { if (m.type() === 'error' && !/leaderboard|workers\.dev|Failed to load resource|net::ERR/i.test(m.text())) errors.push(m.text()); if (/not found in the game/.test(m.text())) errors.push(m.text()); });
 for (const level of LEVELS) {
-  await page.goto(BASE + 'demos/threejs/?level=' + level + '&god=1&sound=0&clouds=0');
+  await page.goto(BASE + 'demos/threejs/?level=' + level + '&god=1&sound=0&clouds=0', { timeout: 90000 });
   await page.waitForFunction(n => { const f = window.__fv3; return f && f.info && f.info.level === n && f.info.state === 'play' && document.getElementById('loading').style.display === 'none'; }, level, { timeout: 90000 });
   const L = 'level ' + level + ': ';
   const at = await page.evaluate(() => {
@@ -63,7 +63,7 @@ for (const level of LEVELS) {
     });
     check('hurt, it smokes and burns', end.hurt > end.whole + 1, end);
     check('shot down it falls burning, a wing giving way, and lies as a wreck until that leaves the screen', end.dying > 80 && end.y1 < end.y0 - 3 && end.fold > 0.1 && end.wreck && end.y2 < end.y1 - 4 && !end.lit && end.left > 10 && end.left < 3000, end);
-    check('in the air it is bigger, to hit as well as to see, and shrinks to its own size as it falls', end.big.every(k => Math.abs(k - 1.4) < 0.01) && end.mid < 1.38 && end.mid > 1.02 && end.small === 1, end);
+    check('in the air it is bigger, to hit as well as to see, and shrinks as it falls, to one and a half times its own size', end.big.every(k => Math.abs(k - 1.75) < 0.01) && end.mid < 1.74 && end.mid > 1.51 && end.small === 1.5, end);
     check('its time up, it climbs away and is gone', end.away > 5 && end.gone, end);
   }
 }

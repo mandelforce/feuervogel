@@ -30,12 +30,14 @@ check('it fades; a boat jostling on the spot makes none', tr.faded < tr.stays * 
 
 const bo = await page.evaluate(() => {
   const f = window.__fv3; let n = 0; while (!f.info.boss && n < 30000) { f.step(100); n += 100; }
-  const B = () => document.querySelector('iframe').contentWindow.__sf("world.enemies.find(e => e.type === 'boss')"), go = k => { for (let i = 0; i < k; i++) { B().parts.forEach(p => { if (!p.dead) p.hp = p.maxhp; }); f.step(1); if (i % 5 === 0) f.draw(); } f.draw(); };
-  const foam = () => { const w = f.wakes, b = w.box, o = f.boss3.grp.position, sum = (z0, z1) => { const x0 = Math.round((o.x - 40 - b.x) / b.z * w.rt.width), x1 = Math.round((o.x + 40 - b.x) / b.z * w.rt.width), v0 = Math.max(0, Math.round((o.z + z0 - b.y) / b.w * w.rt.height)), v1 = Math.min(w.rt.height, Math.round((o.z + z1 - b.y) / b.w * w.rt.height)); const d = new Uint8Array((x1 - x0) * (v1 - v0) * 4); f.renderer.readRenderTargetPixels(w.rt, x0, v0, x1 - x0, v1 - v0, d); let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1]; return Math.round(s / (d.length / 4)); }; const all = sum(120, 156), others = [...w.ships.keys()].filter(k => !/^boss/.test(k)); /* (the boss's own wake: a boat may cross ahead of it) */ for (const k of others) w.ships.delete(k); w.draw(f.renderer, b.x + b.z / 2, b.y + b.w / 2, b.z, b.w, f.info.gf); return { stern: sum(-160, -124), bow: sum(120, 156), withOthers: all, others: others.length }; };
-  go(330); const come = foam(), y0 = f.boss3.grp.position.z; go(520); return { come, fight: foam(), way: Math.round(f.boss3.grp.position.z - y0) };
+  const B = () => document.querySelector('iframe').contentWindow.__sf("world.enemies.find(e => e.type === 'boss')"), go = k => { for (let i = 0; i < k; i++) { B().parts.forEach(p => { if (!p.dead) p.hp = p.maxhp; }); f.step(1); if (i % 5 === 0) f.draw(); } };
+  /* the foam (0..510) in a small patch d beyond one end of the ship, along its own heading (1: before the bow, -1: behind the stern); the other ships' wakes taken away */
+  const foam = () => { const w = f.wakes, b = w.box, S = f.boss3, o = S.grp.position, hd = B().hd || 0, half = S.stern.y * S.grp.scale.z; for (const k of [...w.ships.keys()]) if (!/^boss/.test(k)) w.ships.delete(k); w.draw(f.renderer, b.x + b.z / 2, b.y + b.w / 2, b.z, b.w, f.info.gf);
+    const at = (e, d) => { const x = o.x - Math.sin(hd) * e * (half + d), z = o.z + Math.cos(hd) * e * (half + d), u = Math.round((x - b.x) / b.z * w.rt.width), v = Math.round((z - b.y) / b.w * w.rt.height), n = 13; if (u < 7 || v < 7 || u > w.rt.width - 7 || v > w.rt.height - 7) return -1; const D = new Uint8Array(n * n * 4); f.renderer.readRenderTargetPixels(w.rt, u - 6, v - 6, n, n, D); let s = 0; for (let i = 0; i < D.length; i += 4) s += D[i] + D[i + 1]; return Math.round(s / (n * n)); };
+    return { hd: +hd.toFixed(2), t: B().lv.t, stern: at(-1, 14), bow: at(1, 24) }; };
+  const out = []; for (const t of [400, 1200, 1250]) { let i = 0; while (B().lv.t < t && i++ < 2000) go(5); f.draw(); out.push(foam()); } return out;
 });
-check('the Iron Leviathan sails in with its wake astern', bo.come.stern > bo.come.bow * 2 && bo.come.stern > 5, bo);
-check('it goes astern in the fight: the foam lies before its bow, none behind its stern', bo.way < -20 && bo.fight.bow > 25 && bo.fight.stern < bo.fight.bow * 0.2, bo);
+check('the Iron Leviathan leaves its wake astern as it runs for the sea, and none before its bow along the coast (its stern lies beyond the edge there)', bo.filter(q => q.stern >= 0).length >= 2 && bo.every(q => q.bow < 5 && (q.stern < 0 || q.stern > 5)), bo);
 const warn = await page.evaluate(() => window.__fv3.B.warn.slice());
 check('neither page nor bridge reports errors', errors.length === 0 && warn.length === 0, { errors, warn });
 console.log(`${pass} passed, ${fail} failed`); await browser.close(); process.exit(fail ? 1 : 0);

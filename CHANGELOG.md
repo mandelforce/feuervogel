@@ -1,6 +1,14 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, **the end of level 1 as a film shot** (owner: "create an interesting cinematic shot showing feuervogel from the front flying through the fire and smoke", "The sky should be blue with clouds"; `FIN` in `bridge.js`, `finale3d.js`). Once the medals are in, the Feuervogel is seen from the front as it comes out of the smoke over the burning Leviathan, flies through four curtains of flame, rolls and passes close over the camera. Only then does the wreck go under (owner: "The ship can only sink once the cinematic played"), below a blue sky with clouds, as STAGE CLEAR appears. About four seconds; a tap or a key skips it.
+- Feuervogel 3D, **the Iron Leviathan, second round** (owner: "The turns are indeed a bit fast, the ship is also too fast and boosting away in the beginning").
+  - **Slower:** the plane's curves turn about a third slower, and the ship's run for the sea is slower and steadier.
+  - **Its cannons fire at sea too**, as they did over land: during its run and again after every turn as the player comes near. A ring marks where a shell will fall, then a column of water stands there; there is always a way through.
+  - **Shooting off a part hits harder:** a short stop, a flash, a fireball, a shock ring on the water, debris, soot and later explosions.
+  - **It no longer vanishes when beaten:** it burns, afloat, until the last shot has played; then it settles by the stern, rolls over and slowly goes under.
+  - **Enemy planes fly the turns too**, banking with the player, and there are more of them.
+- Feuervogel 3D: **the Shadow Wing is larger** in the air (1.75 times) and where it lies shot down on the ground (1.5 times). **No ships near the aircraft carrier** as level 1 begins: none appears until the carrier has fallen behind.
 - Feuervogel 3D, **the fight with the Iron Leviathan without a break** (owner: "On the second encounter it has the right size. Give it this size when it [is] close to the coast", "instead of flying over the water to encounter it again, have the player fly a curve and then over the ship. The ship should not jump and keep logical spot relative to the player"; `LEV`, `levHigh`, `levPlan` and `levTurn` in `bridge.js`).
   - **Off the coast** it has the size of the old second encounter from the first, and keeps well clear of the beach. The ship that shelled the player steams in from the side, comes about, lies along the coast and fires four broadsides, on the sea and on the beach. The beach lies lower on the screen for it.
   - **Then it runs for the open sea** and the player goes after it. The two stretches of empty water are gone: the view leans forward while the ship is still in sight, the plane banks out to one side and back, and comes in low over the stern.
