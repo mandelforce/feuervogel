@@ -76,9 +76,10 @@ export function shapeForest(S, P, K) {
   for (const o of D.flood) D.tanks.push({ x: o.x, y: o.y, t: o.t });
   for (const o of D.tanks) { for (let j = Math.floor((o.y - 16) / 2); j <= (o.y + 16) / 2; j++) for (let k = Math.floor((o.x - 16) / 2); k <= (o.x + 16) / 2; k++) { const q = j * w + k, d = Math.hypot(k * 2 - o.x, j * 2 - o.y); if (k < 0 || k >= w || d > 16 || dOut[q] < 2) continue; H[q] = lerp(2.4, H[q], ss(9, 16, d)); mud[q] = Math.max(mud[q], 0.85 * (1 - ss(7, 16, d))); wood[q] = 0; } }
 
-  if (D.hill) for (const g of D.hill.guns) { D.tanks.push({ x: g.x, y: g.y, t: g.t }); for (let j = -8; j <= 8; j++) for (let k = -8; k <= 8; k++) { const q = ((g.y >> 1) + j) * w + (g.x >> 1) + k; mud[q] = Math.max(mud[q], 0.7 * (1 - ss(8, 15, Math.hypot(j, k) * 2))); } }
+  if (D.hill) for (const g of D.hill.guns) { /* (bridge.js, knollTick, brings them) */ for (let j = -8; j <= 8; j++) for (let k = -8; k <= 8; k++) { const q = ((g.y >> 1) + j) * w + (g.x >> 1) + k; mud[q] = Math.max(mud[q], 0.7 * (1 - ss(8, 15, Math.hypot(j, k) * 2))); } }
   /* 6. nothing of the game's drives up a slope */
   for (let j = 1; j < n - 1; j++) { const y = y0 + j * 2; if (y >= L - 2) break; if (y < 230) continue; for (let k = 1; k < w - 1; k++) { const q = j * w + k; if (dU[q] < 3 || Math.abs(H[q + 1] - H[q - 1]) + Math.abs(H[q + w] - H[q - w]) < 3) continue; for (let a = 0; a < 4; a++) { const i = (y + (a >> 1)) * W + Math.min(W - 1, k * 2 + (a & 1)); if (P.K[i] === K.WOOD || P.K[i] === K.MEADOW) P.K[i] = K.ROCK; } } }
+  if (D.hill) for (let y = Math.max(0, D.hill.y - D.hill.r | 0); y <= D.hill.y + D.hill.r; y++) for (let x = Math.max(0, D.hill.x - D.hill.r | 0); x < Math.min(W, D.hill.x + D.hill.r); x++) { const i = y * W + x; if (Math.hypot(x - D.hill.x, y - D.hill.y) < D.hill.r && (P.K[i] === K.WOOD || P.K[i] === K.MEADOW)) P.K[i] = K.ROCK; } /* (nothing of the game's own is put on the hill) */
   D.fines = [[0, 330], ...(D.hill ? [[D.hill.y - D.hill.r - 10, D.hill.y + D.hill.r + 10]] : [])]; D.F = { w, h: n, y0, y1, H, dR: dOut, dIn, dU, dS, mud, wood, track, cliff: face, face, char }; return D;
 }
 

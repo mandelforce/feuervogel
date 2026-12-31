@@ -2,7 +2,7 @@
    three gates, the water that shoots through where one is gone, the breach, and the flood that goes down the valley. */
 import * as THREE from 'three';
 import { Soft, slabBox } from './coast3d.js';
-import { damKit } from './forest3d.js';
+import { damKit, hillRuin } from './forest3d.js';
 const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => v < a ? a : v > b ? b : v, TAU = Math.PI * 2, h1 = i => { const v = Math.sin(i * 127.1 + 3.7) * 43758.5453; return v - Math.floor(v); };
 const NOISE = 'float h1(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h1(i), h1(i + vec2(1., 0.)), f.x), mix(h1(i + vec2(0., 1.)), h1(i + vec2(1., 1.)), f.x), f.y); }';
 export function createWoods(c) {
@@ -30,6 +30,11 @@ export function createWoods(c) {
       const P = [], A = [], I = [], N = 13, y1 = L.dam.y - 2, y0 = Math.max(40, L.dam.y - 520); let r = 0; for (let y = y1; y > y0; y -= 5, r++) { const [rx, rw] = L.river(y), f = r * 5, lev = 7.6 - 2.6 * clamp(f / 420, 0, 1); for (let i = 0; i < N; i++) { const s = i / (N - 1) * 2 - 1; P.push(rx - W / 2 + s * (rw + 88), lev + 0.8 * Math.sin(f * 0.09 + s * 3), planY0 - y); A.push(s); if (r && i) { const a = r * N + i; I.push(a - N - 1, a - 1, a - N, a - N, a - 1, a); } } }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aS', new THREE.Float32BufferAttribute(A, 1)); g.setIndex(I); S.flood = add(g, floodMat, false); S.flood.renderOrder = 2; S.flood.material.side = THREE.DoubleSide; S.flood.visible = false; S.flood.frustumCulled = false; }
   }
+  /* the ruin, once the land it stands on is there */
+  function ruin(h, root) {
+    const wy = c.planY0() - h.y; if (c.hAt(h.x, wy) < 5 || c.hAt(h.x, wy - 40) < 5) return; const K = hillRuin((x, z) => c.hAt(h.x + x, wy + z)); S.hill = { wy, at: K.at };
+    for (const k of ['walls', 'keep', 'heap']) { const m = S.hill[k] = new THREE.Mesh(K[k], c.leaf), a = k === 'keep' ? K.at : [0, 0, 0]; m.castShadow = m.receiveShadow = true; m.position.set(X3(h.x) + a[0], a[1], wy + a[2]); m.visible = false; S.all.push(m); S.own.push(K[k]); root.add(m); }
+  }
   /* logs, brushwood and drums along a strip, but not in its breaks */
   function lay(q, root) {
     const T = new Soft(), o = q.o, B = c.B(), mul = (k, f) => k.map(v => v * f); for (let x = 5, i = 0; x < W; x += 6.5, i++) { if (B.fireGap(o, x)) continue; const s = h1(i + o.i * 91), z = o.wy + (s - 0.5) * 5, y = c.hAt(x, z); if (y < 1.2) continue; const X = X3(x);
@@ -47,6 +52,9 @@ export function createWoods(c) {
       else { if (o.t >= F.fuse + 24 && !q.burnt) { q.burnt = true; c.char(0, o.wy - 34, W, o.wy + 34, (x, wy) => { const d = Math.abs(wy - o.wy) + 9 * (h1(Math.floor(x / 9)) - 0.5); return clamp((B.fireGap(o, x) ? 0.5 : 1) * (1.25 - d / 26), 0, 1); }); }
         for (let k = 0; k < 9; k++) { const x = rnd(0, W), a = B.fireAt(o, x); if (a < 0.2) continue; const g = c.hAt(x, o.wy); fire.add({ x: X3(x), y: g + rnd(2, 16), z: o.wy + rnd(-7, 7), vx: rnd(-0.1, 0.1), vy: rnd(1, 2) * a, vz: rnd(-0.2, 0.2), life: rnd(14, 26), s0: rnd(11, 18), s1: 4, c: FLAME, drag: 0.97 }); if (k < 2) smoke.add({ x: X3(x), y: FLY + 4, z: o.wy, vx: rnd(-0.1, 0.2), vy: rnd(0.4, 0.8), vz: rnd(-0.5, -0.1), life: rnd(50, 90), s0: 9, s1: 30, c: DARK, drag: 0.985 }); if (k === 3) fire.add({ x: X3(x), y: FLY, z: o.wy, vx: rnd(-0.8, 0.8), vy: rnd(0.4, 1.2), vz: rnd(-0.8, 0.3), life: rnd(20, 44), s0: 2.4, s1: 1, c: SPARK, drag: 0.97 }); }
         if (gf % 16 === 0 && o.t < F.fuse + F.high) c.flash(rnd(40, W - 40), o.wy, 20, 900, 20, 0xff8a30); } }
+    /* the ruin on its hill: its guns shot, the keep leans out over its broken front, falls and slides down the rock steps */
+    if (L.hill && !S.hill && c.planY0() - L.hill.y + sc > -230) ruin(L.hill, root); if (S.hill) { const q = S.hill, k = w.knoll, y = q.wy + sc, near = y > -160 && y < H + 160, t = k && k.fell >= 0 ? (gf - k.fell) / B.KNOLL.fall : 0, down = t >= 0.72; q.walls.visible = near; q.keep.visible = near && !down; q.heap.visible = near && t > 0.5; q.keep.rotation.x = 1.5 * clamp(t / 0.72, 0, 1) ** 2.4; q.keep.rotation.z = 0.12 * clamp(t / 0.72, 0, 1); q.keep.position.y = q.at[1] - 5 * clamp(t / 0.72, 0, 1) ** 2;
+      if (fresh && near && t > 0 && t < 1.25) for (let i = 0; i < (t > 0.45 && t < 0.95 ? 6 : 2); i++) { const far = t < 0.45 ? rnd(-16, 4) : rnd(-6, 78), x = L.hill.x + q.at[0] + rnd(-13, 13) * (1 + Math.max(0, far) / 60), z = q.wy + q.at[2] + far; smoke.add({ x: X3(x), y: c.hAt(x, z) + rnd(1, 6), z, vx: rnd(-0.4, 0.4), vy: rnd(0.2, 0.7), vz: rnd(0, 0.6), life: rnd(30, 60), s0: 5, s1: 17, c: BROWN, drag: 0.96 }); } }
     /* the dam */
     const d = w.dam, y = S.damWy === undefined ? 1e4 : S.damWy + sc, seen = y > -200 && y < H + 160; if (S.wall) { const broke = !!(d && d.broke); S.wall.visible = seen && !broke; S.ruin.visible = seen && broke; jetMat.uniforms.uT.value = gf / 60;
       S.gates.forEach((m, k) => { const gone = !!(d && d['g' + k]), hit = d && d.gates && d.gates[k].hit > 0 && gf & 2; m.visible = seen && !gone && !broke; m.material = hit ? c.hitMat : c.leaf; S.jets[k].visible = seen && gone && y < H + 120; S.jets[k].scale.setScalar(broke ? 1.5 : 1); if (fresh && seen && gone && gf % 2 === 0) { const [x, z] = S.K.at[k]; smoke.add({ x: x + rnd(-13, 13), y: rnd(3, 12), z: S.damWy + z + rnd(4, 40), vx: rnd(-0.3, 0.3), vy: rnd(0.2, 0.7), vz: rnd(0.8, 2), life: rnd(16, 32), s0: 5, s1: 15, c: FOAM, drag: 0.96 }); } });

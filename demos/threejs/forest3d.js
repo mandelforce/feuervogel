@@ -109,23 +109,25 @@ export function* forestTrees(plan, D, o) { /* (in parts, as coastTrees) */
   return { T, list };
 }
 
-/* ================= the ruin on the hill before the dam: a round keep, broken open, a curtain wall with a gate's arch, a corner turret's stump, fallen blocks. Courses of stone, each its own shade; moss on the tops, creeper in autumn red. Its middle at x, z = 0, the ground's height from g(x, z) */
+/* ================= the ruin on the hill before the dam: a round keep, broken open, a curtain wall with a gate's arch, a corner turret's stump, fallen blocks. Courses of stone, each its own shade; moss on the tops, creeper in autumn red. Its middle at x, z = 0, the ground's height from g(x, z).
+   Three parts: walls; keep, which can topple (its origin: the foot of its front, at `at`); heap, what lies there when it has fallen: its stump and a slide of blocks down the rock steps */
 export function hillRuin(g) {
-  const T = new Soft(), ST = [0.31, 0.285, 0.245], MOSS = [0.13, 0.15, 0.055], RED = [0.27, 0.06, 0.026], r = (i, j) => h2(i, j, 191);
+  let T = new Soft(); const walls = T, keep = new Soft(), heap = new Soft(), ST = [0.31, 0.285, 0.245], MOSS = [0.13, 0.15, 0.055], RED = [0.27, 0.06, 0.026], r = (i, j) => h2(i, j, 191);
   /* a block of wall: w long along a, t thick, from y0 to y1, turned */
   const block = (x, z, a, w, t, y0, y1, k, top) => { const S = new Soft(); slabBox(S, -w / 2, 0, -t / 2, w / 2, 1, t / 2, k, top || undefined); T.stamp(S, x, y0, z, 1, a, 1, y1 - y0); };
   /* a stretch of wall in courses, its height h(u) broken off unevenly */
   let id = 0; const wall = (x0, z0, x1, z1, t, h, hole) => { const L = Math.hypot(x1 - x0, z1 - z0), a = -Math.atan2(z1 - z0, x1 - x0), n = Math.max(1, Math.round(L / 3.4)); for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, x = x0 + (x1 - x0) * u, z = z0 + (z1 - z0) * u, b = g(x, z) - 1.2, H = h(u) + 1.6 * (r(++id, 1) - 0.5); if (H < 0.6) continue;
       for (let c = 0, y = 0; y < H + 1.2; c++, y += 2.5) { if (hole && hole(u, y)) continue; const y1 = Math.min(H + 1.2, y + 2.5), last = y1 >= H + 1.1, v = 0.70 + 0.5 * r(id, c + 5), creep = r(i >> 2, 77 + (id >> 4)) > 0.66 && r(id, c + 40) > 0.3; block(x, z, a, L / n + 0.05, t * (1 + 0.10 * (r(id, c + 20) - 0.5)), b + y, b + y1 - 0.3, creep ? mul(RED, 0.7 + 0.7 * r(id, c)) : mul(ST, v * (c ? 1 : 0.7)), last ? r(id, 60) > 0.5 ? mul(MOSS, 1 + 0.5 * v) : mul(ST, 1.35 * v) : null); } } };
   /* the keep, at the back of the court: its far side still stands high, its front has fallen in; dark inside */
-  const KX = -5, KZ = -21, Q = 13, R = 11, P = i => [KX + Math.cos(i / Q * TAU) * R, KZ + Math.sin(i / Q * TAU) * R], y0 = g(KX, KZ); T.lump(KX, y0 - 0.6, KZ, 10, 1.6, [0.035, 0.03, 0.028], [0.075, 0.066, 0.058], 1, KX, y0, KZ);
-  for (let i = 0; i < Q; i++) { const a = P(i), b = P(i + 1), q = (i + 0.5) / Q, back = 0.5 - 0.5 * Math.cos((q - 0.22) * TAU), hi = back < 0.12 ? 1.4 : 3 + 10.5 * back ** 1.3 * (0.86 + 0.28 * r(i, 4)); wall(a[0], a[1], b[0], b[1], 3.6, () => hi); }
+  const KX = -5, KZ = -21, Q = 13, R = 11, P = i => [KX + Math.cos(i / Q * TAU) * R, KZ + Math.sin(i / Q * TAU) * R], y0 = g(KX, KZ); const tower = low => { T.lump(KX, y0 - 0.6, KZ, 10, 1.6, [0.035, 0.03, 0.028], [0.075, 0.066, 0.058], 1, KX, y0, KZ);
+  for (let i = 0; i < Q; i++) { const a = P(i), b = P(i + 1), q = (i + 0.5) / Q, back = 0.5 - 0.5 * Math.cos((q - 0.22) * TAU), hi = back < 0.12 ? 1.4 : 3 + 10.5 * back ** 1.3 * (0.86 + 0.28 * r(i, 4)); wall(a[0], a[1], b[0], b[1], 3.6, () => low ? 0.8 + 2.4 * r(i, 6) : hi); } }; T = keep; tower(false); T = heap; tower(true);
+  for (let i = 0; i < 120; i++) { const f = r(i, 31) ** 1.5, z = KZ + 6 + 82 * f, x = KX + (r(i, 32) + r(i, 33) - 1) * (13 + 20 * f), q = 1 + 2.2 * r(i, 34) * (1 - 0.4 * f); block(x, z, r(i, 35) * 6, q * 1.6, q * 1.1, g(x, z) - 0.4, g(x, z) + q * 0.8, mul(ST, 0.62 + 0.5 * r(i, 36))); } T = walls;
   /* the curtain wall round the court, breached to the front; the gate's arch; a corner turret */
   wall(-16, -20, -28, -8, 3, u => 7 - 2 * u); wall(-28, -8, -29, 8, 3, u => 5 - 3.4 * Math.sin(u * Math.PI)); wall(6, -21, 21, -17, 3, u => 6.5 - 4.5 * u); wall(26, -4, 27, 7, 3, u => 5.4 - 3 * u); wall(-10, 27, 4, 28, 3, u => 2.4 - 1.6 * u);
   { const X = -22, Z = 20; for (const e of [-1, 1]) wall(X + e * 5.4 - 1.6, Z, X + e * 5.4 + 1.6, Z, 4, () => 7); const y = g(X, Z); for (let i = 0; i < 6; i++) { const a = Math.PI * (i + 0.5) / 6; block(X + Math.cos(a) * 4.2, Z, 0, 2.7, 3.8, y + 5.2 + Math.sin(a) * 2.6, y + 7.8 + Math.sin(a) * 2.6, mul(ST, 0.8 + 0.35 * r(i, 3)), i & 1 ? mul(MOSS, 1.5) : null); } }
   for (let i = 0; i < 9; i++) { const a = i / 9 * TAU, b = (i + 1) / 9 * TAU, x = 25, z = -11; wall(x + Math.cos(a) * 5.4, z + Math.sin(a) * 5.4, x + Math.cos(b) * 5.4, z + Math.sin(b) * 5.4, 2.6, () => 5 + 5 * r(i, 9)); }
   for (let i = 0; i < 46; i++) { const a = r(i, 11) * TAU, d = 17 + 19 * r(i, 12), x = Math.cos(a) * d, z = Math.sin(a) * d * 0.8 + 2, q = 0.7 + 1.5 * r(i, 13); if (Math.hypot(x - 2, z - 7) < 17) continue; block(x, z, a * 3, q * 1.5, q, g(x, z) - 0.3, g(x, z) + q * 0.7, mul(ST, 0.75 + 0.5 * r(i, 14)), null); }
-  return T;
+  const at = [KX, y0, KZ + R], K = keep.geo(); K.translate(-at[0], -at[1], -at[2]); return { walls: walls.geo(), keep: K, heap: heap.geo(), at };
 }
 
 /* ================= the dam: a curved wall of grey blocks across the valley with buttresses, a road on its crest, a gatehouse, three iron gates (bridge.js, DAM: shot down one by one), and what is left when it has burst.

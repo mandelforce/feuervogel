@@ -128,7 +128,7 @@ B.setAudio = (k, on) => { settings[k] = on; saveSettings(); applyVolumes(); };
 B.K = () => CityGen.K;
 /* the 3D page may change a level's plan before the game reads it (landform.js): B.reshape(S, plan, K), set before a level starts. The 2D game never comes here */
 /* level 1's new land (coast.js): after the airbase island the level goes on over a mainland of the generator's own (its main_* stretches), longer than the old painted one. Not for a composed sortie */
-{ const real = buildSortie; buildSortie = function (level, seed, C) { const S = real.apply(this, arguments); if (level === 4 && !C && !S.autumn && B.land3 && B.woodland) { const M = B.woodland(); S.segs = M.segs; S.len = M.len; S.forest3 = true; S.arcLen = M.len - 3; S.bossAt = M.len - 1; S.ud = sortieUD(S.segs, S.len); S.wingU = 0.48; return S; } /* (level 4's new land: forest.js) */ if (level !== 1 || C || !B.land3 || !B.mainland) return S; const M = B.mainland(S.segs); if (!M) return S; S.segs = M.segs; S.len = M.len; S.coast = true; S.arcLen = M.segs[M.segs.length - 1].start + 1; S.bossAt = S.arcLen - 2; /* (the beach is still in sight: SIDE.shore) */ const at = t => S.segs.find(g => g.t === t).start;
+{ const real = buildSortie; buildSortie = function (level, seed, C) { const S = real.apply(this, arguments); if (level === 4 && !C && !S.autumn && B.land3 && B.woodland) { const M = B.woodland(); S.segs = M.segs; S.len = M.len; S.forest3 = true; S.arcLen = M.len - 3; S.bossAt = M.len - 1; S.ud = sortieUD(S.segs, S.len); S.wingU = Infinity; /* (after the ruin's hill: knollTick) */ return S; } /* (level 4's new land: forest.js) */ if (level !== 1 || C || !B.land3 || !B.mainland) return S; const M = B.mainland(S.segs); if (!M) return S; S.segs = M.segs; S.len = M.len; S.coast = true; S.arcLen = M.segs[M.segs.length - 1].start + 1; S.bossAt = S.arcLen - 2; /* (the beach is still in sight: SIDE.shore) */ const at = t => S.segs.find(g => g.t === t).start;
     S.encPlan = [{ id: 'firstcontact', c: 4, until: 10, live: true }, { id: 'formations', c: at('main_wood') - 1, until: at('main_wood') + 6, live: true }]; S.wingU = Infinity; /* (the Shadow Wing comes when the landing has been won: LAND) */ return S; };
   const isl = sortiePlanIslands; sortiePlanIslands = function (S) { if (!S.coast) return isl.apply(this, arguments);
     const n = S.len, L = n * CH, seg = t => S.segs.find(g => g.t === t), ch = seg('island_chain'), ab = seg('island_airbase'), params = { L, W, chain: [ch.start / n, (ch.start + ch.n) / n], big: [ab.start / n, (ab.start * CH + 620) / L], segs: S.segs.map(g => ({ ...g })) }; if (S.timeOfDay === 'sunset') params.burn = true;
@@ -1541,7 +1541,7 @@ function fireTick(D) {
 }
 function damTick(D) {
   const S = run.sortie, d = D.dam, sc = world.scroll, wy = S.planY0 - d.y, y = wy + sc, q = wd.dam || (wd.dam = { st: 'far', t: 0, wy, x: d.rx, front: null, drowned: 0 }), p = player, live = p && !p.dead; if (q.st === 'done') return; q.t++;
-  if (q.st === 'far') { if (y < -160) return; for (const e of world.enemies) if (e.type === 'wing' && !e.dying && !e.leaving && e.mt) e.stay = Math.min(e.stay || 1e9, e.mt); /* (the Shadow Wing turns away before the dam) */ if (y < -40) return; q.st = 'near'; q.gates = [-44, 0, 44].map((dx, i) => { const e = G('cgate', d.rx + dx, wy + 9, { hp: DAM.hp * hpm(), quiet: true, dam: true, out: true, keep: true, noGuard: true, score: DAM.pay.gate, inner: true, cd: 1e9 }); e.hw = 17; e.hh = 11; e.damI = i; world.enemies.push(e); return e; }); return; }
+  if (q.st === 'far') { if (y < -70) return; for (const e of world.enemies) if (e.type === 'wing' && !e.dying && !e.leaving && e.mt) e.stay = Math.min(e.stay || 1e9, e.mt); /* (the Shadow Wing turns away before the dam) */ if (y < -40) return; q.st = 'near'; q.gates = [-44, 0, 44].map((dx, i) => { const e = G('cgate', d.rx + dx, wy + 9, { hp: DAM.hp * hpm(), quiet: true, dam: true, out: true, keep: true, noGuard: true, score: DAM.pay.gate, inner: true, cd: 1e9 }); e.hw = 17; e.hh = 11; e.damI = i; world.enemies.push(e); return e; }); return; }
   if (q.st === 'near') { if (y < DAM.row) return; q.st = 'hold'; q.t = 0; world.scrollTarget = 0; sfx('horn'); haptic('warn'); showMsg('THE DAM', 'SHOOT IN ITS GATES', 150); return; }
   world.waveCd = Math.max(world.waveCd, 60); if (q.st === 'hold') { world.scrollTarget = 0; const up = q.gates.filter(e => !e.dead && world.enemies.includes(e)); q.gates.forEach((e, i) => { if (!up.includes(e) && !q['g' + i]) { q['g' + i] = gf; feel.shake = Math.max(feel.shake, 8); } });
     if (!up.length) { q.st = 'crack'; q.t = 0; sfx('bigboom'); haptic('boss'); showMsg('IT GIVES WAY', '', 100); return; }
@@ -1555,13 +1555,33 @@ function damTick(D) {
     if (q.front + sc > H + 60 || q.t > 260) { q.st = 'ebb'; q.t = 0; addScore(DAM.pay.all); checkExtend(); showMsg('THE VALLEY IS FLOODED', '+' + DAM.pay.all, 140); world.scrollTarget = SCROLL; world.items.push(mkItem('W', d.rx - 60, 60)); } return; }
   if (q.st === 'ebb' && q.t > 900) q.st = 'done';
 }
+/* The Ruin's Hill, the last stronghold before the dam (forest.js, D.hill): five guns on its ledges, which join in one after the other: the flak at its foot, a turret on either shoulder, the flak on the flank, and last the one in the court, which takes most.
+   All shot, the keep comes down the rock steps, and that pays. Then, or once the hill is past, the Shadow Wing comes over the valley, and the flight goes slowly as long as it is there, so that the dam waits for it. A gun left standing can still be shot then, and the keep still falls */
+const KNOLL = { from: [96, 60, 60, 20, 84], tough: 3, slow: 0.7, fall: 84, pay: 5000, wait: 700 };
+function knollTick(D) {
+  const S = run.sortie, h = D.hill, sc = world.scroll; if (!h) { if (S.wingU === Infinity) S.wingU = 0.48; return; } const wy = S.planY0 - h.y, y = wy + sc, wing = () => world.enemies.find(e => e.type === 'wing' && !e.dead);
+  let q = wd.knoll; if (!q) { const late = y > 40; q = wd.knoll = { st: 'far', t: 0, wy, x: h.x, fell: -1, guns: h.guns.map((g, i) => ({ g, wy: S.planY0 - g.y, e: world.enemies.find(e => e.knoll === i + 1) || null, met: late })) }; /* (a flight taken up again: the guns that still stand are found by their number) */
+    if (late && !q.guns.some(o => o.e)) { q.st = wing() || !world.midDone ? 'wing' : 'done'; q.fell = gf - 999; if (!world.midDone) S.wingU = 1e-4; } }
+  /* the last gun shot, whenever that is, the keep falls */
+  if (q.fell < 0 && y < H + 60 && q.guns.every(o => o.met && (!o.e || o.e.dead))) { q.fell = gf; sfx('bigboom'); haptic('big'); boom(h.x - 5, y - 14, 24, 'g'); if (q.st === 'up') { q.st = 'fall'; q.t = 0; } }
+  if (q.fell >= 0 && gf - q.fell < KNOLL.fall) { const t = gf - q.fell; feel.shake = Math.max(feel.shake, t < KNOLL.fall * 0.55 ? 2 : 6); if (t === Math.round(KNOLL.fall * 0.6)) { sfx('gboom'); boom(h.x - 5, y + 20, 22, 'g'); boom(h.x + 8, y + 46, 16, 'g'); addScore(KNOLL.pay); checkExtend(); label(h.x, y, String(KNOLL.pay)); world.items.push(mkItem('W', h.x, clamp(y, 40, H - 60))); } }
+  if (q.st === 'done') return; q.t++;
+  if (q.st === 'far' || q.st === 'up') {
+    q.guns.forEach((o, i) => { const gy = o.wy + sc; if (!o.met && gy >= -34) { o.met = true; o.e = o.g.t === 'flak' ? makeFlak(o.g.x, o.wy) : G('bunker', o.g.x, o.wy, { ga: PI / 2, cd: 60 }); if (o.g.t !== 'flak') world.enemies.push(o.e); o.e.knoll = i + 1; if (!i) { o.e.hp *= KNOLL.tough; if (o.e.maxhp) o.e.maxhp *= KNOLL.tough; } q.st = 'up'; }
+      if (o.e && !o.e.dead && gy < KNOLL.from[i]) o.e.cd = Math.max(o.e.cd, 24); });
+    if (q.st === 'up' && y > 0) world.scrollTarget = SCROLL * KNOLL.slow;
+    if (y > Math.min(300, H * 0.66)) { q.st = 'wing'; q.t = 0; } }
+  else if (q.st === 'fall' && q.t >= KNOLL.fall) { q.st = 'wing'; q.t = 0; }
+  if (q.st === 'wing') { const e = wing(), left = S.planY0 - D.dam.y + sc + 80; if (!q.seen && !world.midDone) S.wingU = 1e-4; if (e) q.seen = true; for (const o of q.guns) if (o.e && !o.e.dead) o.e.cd = Math.max(o.e.cd, 60); /* (guns left standing hold their fire while it is there) */
+    if (e && !e.dying && !e.leaving || !q.seen && !world.midDone && q.t < KNOLL.wait) world.scrollTarget = clamp(-left / Math.max(60, (e ? WING_STAY - (e.mt || 0) : WING_STAY) + 200), 0.012, 0.09); else if (!e || e.leaving) { q.st = 'done'; world.scrollTarget = SCROLL; } }
+}
 function woodsTick() {
   if (!woodsOn() || world.bossSpawned) { if (!run || !run.sortie || !run.sortie.forest3 || world.bossSpawned) wd = null; return; } if (app.state !== 'play' || app.results || app.congrats || app.cont > 0 || app.resumeT > 0) return;
-  const S = run.sortie; if (!wd || wd.run !== run || wd.base !== world.stageBaseP) wd = { run, base: world.stageBaseP }; if (!S.planY0) return; fireTick(S.plan.land3); damTick(S.plan.land3);
+  const S = run.sortie; if (!wd || wd.run !== run || wd.base !== world.stageBaseP) wd = { run, base: world.stageBaseP }; if (!S.planY0) return; fireTick(S.plan.land3); knollTick(S.plan.land3); damTick(S.plan.land3);
 }
 const damBusy = () => !!(wd && wd.dam && ['hold', 'crack', 'flood'].includes(wd.dam.st));
 { const real = encHeld; encHeld = function (k) { return real.apply(this, arguments) || !!(wd && (wd.burning || (wd.dam && wd.dam.st === 'near'))) || damBusy(); }; }
-B.FIRE = FIRE; B.DAM = DAM; B.fireAt = fireAtX; B.fireGap = inGap; B.woods = () => wd && woodsOn() ? { fires: wd.fires || [], dam: wd.dam || null } : null;
+B.FIRE = FIRE; B.DAM = DAM; B.fireAt = fireAtX; B.fireGap = inGap; B.woods = () => wd && woodsOn() ? { fires: wd.fires || [], dam: wd.dam || null, knoll: wd.knoll || null } : null; B.KNOLL = KNOLL;
 
 /* ================= the Tower of Ravenhold: level 4's boss on the new land (this page's; the 2D game's keep stays as it is everywhere else)
    Behind the castle's inner ward stands a tower three thousand px high. The player's plane pulls up before it (tip): the whole world swings through a right angle, castle and valley sink away behind the plane, and the tower's
