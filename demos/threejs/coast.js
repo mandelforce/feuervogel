@@ -37,6 +37,8 @@ export function shapeCoast(S, P, K) {
   if (P.ships) P.ships = P.ships.filter(q => !(q.y0 > y0 - 60 && q.y0 < base + DEEP)); for (const q of P.items) if (front(q)) { q.gone = true; q.t = 'gone'; }
   const fdAt = (x, y) => y - sY[clamp(Math.round(x), 0, W - 1)];
 
+  widen(P, K, base, mx); village(P, K, mx);
+
   /* 2. what is built or driven on lies level. dU: px to the nearest of it; dS: to the sea; dW: to water (negative in it) */
   const used = new Uint8Array(N), sea = new Uint8Array(N), wat = new Uint8Array(N), dry = new Uint8Array(N), wood = new Uint8Array(N), BUILT = new Set([K.ROAD, K.STREET, K.WALK, K.BLDG, K.PLAZA, K.FRONT, K.GARDEN, K.COURT, K.CHYARD, K.BRIDGE, K.QUAY, K.WORKS, K.APRON, K.LOT, K.PARK]);
   for (let j = 0; j < n; j++) for (let k = 0; k < w; k++) { const q = j * w + k, t = P.K[row(j) * W + Math.min(W - 1, k * 2)]; if (BUILT.has(t)) used[q] = 1; if (t === K.SEA) sea[q] = 1; if (t === K.RIVER || t === K.WATER || t === K.BRIDGE) wat[q] = 1; else dry[q] = 1; if (t === K.WOOD) wood[q] = 1; }
@@ -105,9 +107,36 @@ export function shapeCoast(S, P, K) {
   /* 9. the game's own plan: nothing drives up a slope, into a crater or over the teeth */
   const shut = (x, y) => { x = Math.round(x); y = Math.round(y); if (x >= 0 && x < W && y >= 0 && y < L && (P.K[y * W + x] === K.MEADOW || P.K[y * W + x] === K.FIELD)) P.K[y * W + x] = K.ROCK; };
   for (let j = 1; j < n - 1; j++) for (let k = 1; k < w - 1; k++) { const q = j * w + k; if (row(j) >= base + 340 && !cut[q]) continue; if (Math.abs(H[q + 1] - H[q - 1]) > 2.6 || Math.abs(H[q + w] - H[q - w]) > 2.6) for (let a = 0; a < 4; a++) shut(k * 2 + (a & 1), y0 + j * 2 + (a >> 1)); }
-  /* (the bridge's deck carries what drives) */ for (const b of P.bridges || []) if (b.y0 > base) for (let j = Math.floor((b.y0 - 5 - y0) / 2); j <= (b.y1 + 5 - y0) / 2; j++) for (let k = Math.floor((b.x - 6) / 2); k <= (b.x + 7) / 2; k++) if (j >= 0 && j < n) H[j * w + k] = 2.9;
+  /* (the bridge's deck carries what drives) */ for (const b of P.bridges || []) if (b.y0 > base) for (let j = Math.floor((b.y0 - 5 - y0) / 2); j <= (b.y1 + 5 - y0) / 2; j++) for (let k = Math.floor((b.x - b.hw) / 2); k <= (b.x + b.hw + 1) / 2; k++) if (j >= 0 && j < n) H[j * w + k] = 2.9;
   D.fines = [[base - 10, base + BEACH + 90], ...D.cuts.map(o => [o.y - o.ry * 1.3, o.y + o.ry * 1.3])]; D.F = { w, h: n, y0, y1, H, dR: dOut, dIn, dU, dS, mud, wood, track, cliff, face, cut }; D.duel = field(P, K, D, mx, at); isles(S, P, K, D); shores(P, K, D); return D;
 }
+/* the bridges of the mainland are wide enough for a tank with men on both sides of it (DECK: px from the road's middle to the parapet; the generator's deck is as wide as the road, less than a tank) */
+export const DECK = 16;
+function widen(P, K, base, mx) {
+  for (const b of P.bridges || []) if (b.y0 > base) { b.hw = DECK; const own = P.B[Math.round((b.y0 + b.y1) / 2) * P.W + Math.round(mx((b.y0 + b.y1) / 2))]; let lo = b.y0, hi = b.y1;
+    for (let y = b.y0 - 14; y <= b.y1 + 14; y++) for (let x = b.x - DECK; x <= b.x + DECK; x++) { const i = y * P.W + x; if (P.K[i] !== K.RIVER) continue; P.K[i] = K.BRIDGE; P.B[i] = own; lo = Math.min(lo, y); hi = Math.max(hi, y); } b.y0 = lo; b.y1 = hi; }
+}
+/* the village makes room for the tanks: CLEAR px from the road's middle to the nearest wall. Each side of it moves outward as one piece, yards, gardens, trees and guns with it, and what lay at the roadside is carried on over the
+   gap. The generator leads the road round a green with the church and a pond on it; here it runs straight on, so the church goes to one side of the green and the pond to the other */
+export const CLEAR = 24;
+function village(P, K, mx) {
+  const V = P.mainVillage, { W } = P, E = 4.5; if (!V) return; const inV = y => y >= V.y0 && y <= V.y1, its = P.items.filter(o => o.t !== 'gone' && inV(o.y0 + o.h / 2)), rows = (o, f) => { let v = -1e9; for (let y = o.y0; y <= o.y0 + o.h; y++) v = Math.max(v, f(mx(y))); return v; };
+  const room = o => -rows(o, m => -Math.max(o.x0 - m, m - o.x0 - o.w)), mid = new Set(its.filter(o => room(o) < E - 0.6)); for (const o of its) if (o.church && [...mid].some(q => q.church === o.church)) mid.add(o);
+  const s = Math.ceil(Math.max(0, ...its.filter(o => !mid.has(o)).map(o => CLEAR - room(o)))), n = V.y1 - V.y0 + 1, at0 = V.y0 * W, K0 = P.K.slice(at0, at0 + n * W), B0 = P.B.slice(at0, at0 + n * W), F0 = P.F && P.F.slice(at0, at0 + n * W), ids = new Set([...mid].map(o => o.id));
+  const yard = [], pond = [], centre = (x, j) => { const q = j * W + x, k = K0[q]; return k === K.BLDG && ids.has(B0[q]) || mid.size > 0 && k === K.CHYARD ? yard : k === K.WATER && Math.abs(x - mx(V.y0 + j)) < 30 ? pond : null; };
+  for (let j = 0; j < n; j++) { const y = V.y0 + j, m = mx(y); for (let x = 0; x < W; x++) { const c = centre(x, j); if (c) c.push([x, y, K0[j * W + x], B0[j * W + x]]);
+    const u = x - m, a = Math.abs(u), g = Math.sign(u), i = at0 + j * W + x; if (a <= E) { P.K[i] = K.ROAD; P.B[i] = -1; if (F0) P.F[i] = -1; continue; }
+    const X0 = clamp(x - g * s, 0, W - 1), gap = a <= E + s || a <= E + s + 2 && K0[j * W + X0] === K.ROAD /* (the old road's last px is not carried outward) */, X = gap ? Math.round(m + g * (E + 2.5)) : X0, q = j * W + X, park = centre(X, j), k = park ? K.PARK : gap && (K0[q] === K.BLDG || K0[q] === K.WALK) ? K.FRONT : K0[q]; P.K[i] = k; P.B[i] = k === K0[q] ? B0[q] : -1; if (F0) P.F[i] = k === K.FIELD ? F0[q] : -1; } }
+  const side = (x, y) => Math.abs(x - mx(y)) <= E ? 0 : Math.sign(x - mx(y)) * s, move = (o, d) => { for (const k of ['x', 'x0', 'x1', 'cx', 'acx']) if (typeof o[k] === 'number') o[k] += d; };
+  for (const o of its) if (!mid.has(o)) { move(o, side(o.x0 + o.w / 2, o.y0 + o.h / 2)); if (o.x0 < 2 || o.x0 + o.w > W - 2) { o.gone = true; o.t = 'gone'; } }
+  for (const k of ['trees', 'slots', 'pits', 'nets', 'craters', 'heaps', 'fires', 'barrels', 'obstacles', 'lots', 'farms', 'pastures']) if (Array.isArray(P[k])) { for (const q of P[k]) { const y = q.y ?? (q.y0 + (q.y1 ?? q.y0 + (q.h || 0))) / 2, x = q.x ?? (q.x0 + (q.x1 ?? q.x0 + (q.w || 0))) / 2; if (inV(y) && Number.isFinite(x)) move(q, side(x, y)); } P[k] = P[k].filter(q => q.x === undefined || !inV(q.y) || q.x > 1 && q.x < W - 2); }
+  /* a piece of the green set down beside the road, on open grass; null: no room on either side */
+  const put = (cells, solid, first) => { if (!solid.length) return null; for (const g of [first, -first]) { const d = g > 0 ? Math.ceil(Math.max(...solid.map(([x, y]) => mx(y) + CLEAR - x))) : Math.floor(Math.min(...solid.map(([x, y]) => mx(y) - CLEAR - x - 1))); if (solid.some(([x, y]) => x + d < 2 || x + d > W - 3 || P.K[y * W + x + d] !== K.PARK)) continue;
+    for (const [x, y, k, b] of cells) { const i = y * W + x + d; if (x + d >= 0 && x + d < W && P.K[i] === K.PARK && Math.abs(x + d - mx(y)) > 12) { P.K[i] = k; P.B[i] = b; } } const xs = solid.map(c => c[0] + d), ys = solid.map(c => c[1]), box = [Math.min(...xs) - 5, Math.max(...xs) + 5, Math.min(...ys) - 5, Math.max(...ys) + 5]; P.trees = P.trees.filter(t => !(t.x > box[0] && t.x < box[1] && t.y > box[2] && t.y < box[3])); return d; } return null; };
+  const d = put(yard, yard.filter(c => c[2] === K.BLDG), 1); for (const c of new Set([...mid].map(o => o.church).filter(Boolean))) if (d !== null) move(c, d); for (const o of mid) if (d === null) { o.gone = true; o.t = 'gone'; } else move(o, d);
+  put(pond, pond, -1);
+}
+
 /* the battlefield (bridge.js, LAND): the first river behind the beach and its one bridge. Places for the tanks on both banks, each with a way from the road (via) over open ground, clear of water, houses, steep ground and each other;
    from: where they leave the road; the men's places lie along the water. All in the plan's y. null: no room here, and the tanks drive on as they come */
 function field(P, K, D, mx, at) {
@@ -118,7 +147,7 @@ function field(P, K, D, mx, at) {
     for (const [ES, gap] of [[[0, -5, 5, 10, -10, 16], 31], [[0, 8, 16, 24, 32, 42, 52, 64, 76], 27]]) for (let d = 17; d <= 200 && out.length < 8; d += 3) for (const q of d % 2 ? [-1, 1] : [1, -1]) { const x = b.x + q * d; if (out.length > 7 || out.some(o => Math.abs(o.x - x) < gap)) continue; const u = out.length % 2 ? 27 : 44;
       for (const e of ES) { const y = y0 + s * (u + e), to = [x, y]; if (!free(x, y, 8)) continue; let via = way(from, to, 6) ? [from, to] : null; for (const v of [0, 26, -22, 52]) { if (via) break; const r = [mx(from[1] + s * v), from[1] + s * v], k = [x, r[1]]; if (way(r, k, 6) && way(k, to, 6)) via = [r, k, to]; } if (via) { out.push({ x, y, via }); break; } } }
     for (let i = 0; i < 15; i++) for (const q of [-1, 1]) { const x = b.x + q * (14 + i * 12), y = y0 + s * (15 + 5 * h2(i, q + 3, 9)); if (free(x, y, 2) && !out.some(o => Math.hypot(o.x - x, o.y - y) < 13)) men.push([x, y]); } return { from, tanks: out, men }; };
-  const near = bank(b.y0, -1), far = bank(b.y1, 1); return near.tanks.length < 4 || far.tanks.length < 4 ? null : { x: b.x, y0: b.y0, y1: b.y1, near, far };
+  const near = bank(b.y0, -1), far = bank(b.y1, 1); return near.tanks.length < 4 || far.tanks.length < 4 ? null : { x: b.x, hw: b.hw, y0: b.y0, y1: b.y1, near, far };
 }
 
 /* the islands before the coast, on the same land: the field is carried on down to them (their rows put before the mainland's). Meadows roll a little, the rocky shores are low chalk cliffs, the airfield lies flat; hedges, fences,

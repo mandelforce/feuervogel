@@ -1,6 +1,9 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, **room for the tanks in level 1** (owner: "houses on the street or too close to the street", "Widen the bridge at the tank fight area"; `village` and `widen` in `coast.js`).
+  - **The village:** no wall stands nearer than 24 px to the middle of the road (before: 5 to 10, and tanks drove through the houses). The church and the pond stood on the road itself; the road now runs straight over the green, the church on one side of it, the pond on the other.
+  - **The bridge of the tank battle** is almost three times as wide (32 px between its parapets, before 12: less than a tank), paved with setts between two kerbs. The men cross it beside the tanks.
 - Feuervogel 3D, **modern music for every level** (build 1.2.6.128; owner: "do a modern music version of all tracks"). Levels 2 to 6 had the 2D game's songs; now each has a score that follows the flight, as level 1's does, played by a band of its own on the level's own tune.
   - **Level 2:** hand drums, an oud and a reed pipe over electronics. **Level 3:** dark synthesisers that get faster as the night goes on. **Level 4:** a march for horns, strings and drums. **Level 5:** trance with bells like ice and a choir, and a part of its own for the escape from the gorge. **Level 6:** broken beats, guitars and brass; Goliath has the last boss's theme, and level 1's theme comes back at the end.
   - A fight has its own part; when it is won the whole tune comes back. The Shadow Wing's four notes are the same in every level. Each boss has the boss theme in its level's sound, and at its last third the level's tune.
