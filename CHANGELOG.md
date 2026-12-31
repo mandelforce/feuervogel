@@ -1,7 +1,13 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
-- Feuervogel 3D, **levels 3 to 6 as rich as levels 1 and 2** (build 1.2.6.128; owner: "Check the visual style of all other levels 3,4,5 and 6 and bring them on the same quality level"). Levels 3 to 6: looks only, no rule, place or enemy has changed, except for level 4's new hill.
+- Feuervogel 3D, **new places in levels 3 to 6** (build 1.2.6.128; owner: "Give levels one more check on where to add diversity", "Do all of them"). They take the place of plainer stretches, so no level is longer.
+  - **Level 3:** a river 116 px wide under the moon, with three patrol boats that carry searchlights; a refinery beside the line, three of its eight tanks on fire (a shot tank sets off its neighbours: 800 each, 6,000 for all); a drowned village in the mist, the railway on its bank through it. The railway swings out to a side three times, and trains follow it.
+  - **Level 4:** a misty moor with dark pools and dead trees; burnt forest after the last fire strips; a gorge whose rapids cross the whole map and join the river, the road on a viaduct over it.
+  - **Level 5:** a great frozen lake: shots break its ice at five thin places, and the tanks on it sink; a mountain village under a cable car whose cabins can be shot down; a sawmill and a mine; evening sun from there to the gorge.
+  - **Level 6:** two collapsed houses across the avenue, round which one flies right, then left; a park half way; an island that splits the river into two channels. Flying into the rubble or the island costs a ship.
+  - The hard straight edge in the sea at the start of levels 4 and 5 is gone.
+- Feuervogel 3D, **levels 3 to 6 as rich as levels 1 and 2** (build 1.2.6.128; owner: "Check the visual style of all other levels 3,4,5 and 6 and bring them on the same quality level"). These changes to levels 3 to 6 are looks only, except for level 4's new hill; new places are in the entry above.
   - **Level 3:** every field had the same pale stripes. Each crop now has its own pattern, with dark verges, stooks, haycocks and fences between them; tufts and stones with a moonlit side; the river runs over gravel and has a current. The houses are level 1's (roofs in courses, dormers).
   - **Level 4:** tufts, brown fern, fallen leaves and mossy stones on the forest's floor; the rides are churned mud with stones and pools; the river has gravel beds and threads of current.
   - **Level 5:** the houses were blank white boxes: the snow has slid from parts of their roofs and shows the tiles. Under the snow lie fields with stone walls, stubble and ploughed ridges; drifts have a sharp lip; dry grass and stones stand out. At the gorge's mouth the two railways end at buffer stops under snow drifts, no longer cut off, and the thin line across the snow is gone.
