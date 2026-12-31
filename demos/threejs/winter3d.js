@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { h2, vn } from './landform.js';
 import { Soft, slabBox, GROUND_GLSL } from './coast3d.js';
-import { dist } from './coast.js';
+import { dist, seaward } from './coast.js';
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, lin = h => new THREE.Color(h).toArray(), mul = (k, f) => [k[0] * f, k[1] * f, k[2] * f], mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 export const WINTER_LOOK = { sun: [0xffd9ae, 3.5, -400, 215, 60], sky: [0x9dbcf0, 0x7d8fb4, 0.92] };
 export const SNOW = [0.74, 0.79, 0.88];
@@ -26,7 +26,7 @@ export function winterField(P, K) {
       sand[q] = F.icy[q]; for (let a = 0; a < 3; a++) tone[o + a] = c[a]; } }
   const I = new Float64Array((w + 1) * (h + 1)); for (let j = 0; j < h; j++) { let s = 0; for (let i = 0; i < w; i++) { s += H[j * w + i]; I[(j + 1) * (w + 1) + i + 1] = I[j * (w + 1) + i + 1] + s; } } const mean = (i, j, r) => { const a = Math.max(0, i - r), b = Math.min(w, i + r + 1), c = Math.max(0, j - r), d = Math.min(h, j + r + 1); return (I[d * (w + 1) + b] - I[c * (w + 1) + b] - I[d * (w + 1) + a] + I[c * (w + 1) + a]) / ((b - a) * (d - c)); };
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const q = j * w + i; nx[q] = (H[j * w + Math.min(w - 1, i + 1)] - H[j * w + Math.max(0, i - 1)]) / 4; nz[q] = (H[Math.max(0, j - 1) * w + i] - H[Math.min(h - 1, j + 1) * w + i]) / 4; ao[q] = (H[q] - mean(i, j, 2)) * 0.5 + (H[q] - mean(i, j, 8)) * 0.5; }
-  return Object.assign(F, { paint, road, rail: F.cliff, nx, nz, ao, tone, sand, crop, lie, pave: new Uint8Array(N), edge: dist(rim, w, h) });
+  return seaward(Object.assign(F, { paint, road, rail: F.cliff, nx, nz, ao, tone, sand, crop, lie, pave: new Uint8Array(N), edge: dist(rim, w, h) }), D);
 }
 export function winterMat(noise, uT, uP) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, envMapIntensity: 0.3 });

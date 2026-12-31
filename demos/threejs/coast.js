@@ -162,3 +162,13 @@ export function coastField(P, K) {
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const q = j * w + i; nx[q] = (H[j * w + Math.min(w - 1, i + 1)] - H[j * w + Math.max(0, i - 1)]) / 4; nz[q] = (H[Math.max(0, j - 1) * w + i] - H[Math.min(h - 1, j + 1) * w + i]) / 4; ao[q] = (H[q] - mean(i, j, 2)) * 0.6 + (H[q] - mean(i, j, 7)) * 0.4; }
   return Object.assign(F, { paint, road, rail, nx, nz, ao, tone, sand, crop, lie, pave, edge: dist(rim, w, h) });
 }
+
+/* the land's own sea carried on down to where the flight starts (the first row's cells again, pad rows of them), so that its edge is never seen: else a straight line where the game's sea begins */
+export function seaward(F, D, pad = 448) {
+  const w = F.w, wet0 = Array.from({ length: w }, (_, i) => F.dR[i] <= 0), cap = wet0.map((v, i) => { if (v) return 0; let m = 0; while (m < 14 && !(wet0[i - m] ?? false) && !(wet0[i + m] ?? false)) m++; return m; }), open = wet0.reduce((b, v, i) => v && (b < 0 || F.dIn[i] > F.dIn[b]) ? i : b, -1);
+  const n = pad / 2, N = F.w * F.h, add = F.w * n; for (const k of Object.keys(F)) { const A = F[k]; if (!ArrayBuffer.isView(A) || A.length % N || !A.length) continue; const m = A.length / N, B = new A.constructor((N + add) * m), row = A.subarray(0, F.w * m); for (let j = 0; j < n; j++) B.set(row, j * F.w * m); B.set(A, add * m); if (k === 'H') for (let j = 0; j < n; j++) { const t = Math.min(1, (n - j) / 32); for (let i = 0; i < F.w; i++) if (row[i] < 0.5) B[j * F.w + i] = row[i] + (-6 - row[i]) * t; } F[k] = B; }
+  /* (level 5's drift ice: a floe cut by the first row gets a round end, then open water) */
+  if (F.icy && open >= 0) { const dry = new Uint8Array(w * n), wet = new Uint8Array(w * n); for (let j = 0; j < n; j++) for (let i = 0; i < w; i++) { const q = j * w + i; if (n - 1 - j < cap[i]) { dry[q] = 1; continue; } wet[q] = 1; for (const k of Object.keys(F)) { const A = F[k]; if (!ArrayBuffer.isView(A) || A.length % (N + add) || k === 'dR' || k === 'dIn') continue; const m = A.length / (N + add); for (let a = 0; a < m; a++) A[q * m + a] = A[(add + open) * m + a]; } }
+    const a = dist(wet, w, n), b = dist(dry, w, n); for (let q = 0; q < w * n; q++) { F.dR[q] = a[q]; F.dIn[q] = Math.min(60, b[q]); } }
+  F.h += n; F.y0 -= pad; D.y0 -= pad; return F;
+}
