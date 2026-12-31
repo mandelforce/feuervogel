@@ -709,7 +709,7 @@ fall and its wreck, its pad, and the menu's "Second loop".
 node tests/threejs-moth.mjs            # STARFALL_URL for another server or port
 ```
 
-`threejs-wake.mjs` (6 checks, about half a minute) checks that demo's wakes on level 1: they stay on the water where they were laid while the ship turns, fade, and lie before the Iron Leviathan's bow when it goes astern.
+`threejs-wake.mjs` (5 checks, about half a minute) checks that demo's wakes on level 1: they stay on the water where they were laid while the ship turns, fade, and lie astern of the Iron Leviathan as it runs for the sea.
 
 ```bash
 node tests/threejs-wake.mjs            # STARFALL_URL for another server or port

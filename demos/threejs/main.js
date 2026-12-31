@@ -706,11 +706,11 @@ function leanStep(want, how = LEVI) { /* (how: how far and with what lens; it ma
   lean = clamp(lean + clamp((want ? 1 : 0) - lean, -1 / DIVE.n, 1 / DIVE.n), 0, 1); if (lean === was && hall === h0 && same) return; const k = leanK(); tilt = lerp(TILT, Math.max(TILT, DIVE.at), k) + 0.145 * hall * hall * (3 - 2 * hall); camera.fov = lerp(FOV, DIVE.fov, k); camera.updateProjectionMatrix(); solveRig(); }
 /* how high the eye is under the glacier's vault: it depends on the screen's shape (a tall phone looks from further off), and the vault is made as much higher (gorge3d.js) */
 let hallFor = '', hallY = 0; function hallEye() { const key = view.H + ' ' + camera.aspect.toFixed(4); if (key === hallFor) return hallY; const t = tilt, l = lean, r = { ...rig }, f = camera.fov, d = { ...DIVE }; Object.assign(DIVE, LEVI); lean = 1; tilt = Math.max(TILT, DIVE.at) + 0.145; camera.fov = DIVE.fov; camera.updateProjectionMatrix(); solveRig(); hallY = FLY + rig.D * Math.cos(tilt); tilt = t; lean = l; Object.assign(rig, r); Object.assign(DIVE, d); camera.fov = f; camera.updateProjectionMatrix(); hallFor = key; return hallY; }
-/* the Iron Leviathan goes down, t steps after it was beaten: it lists and settles by the stern; then the deck comes awash; at last it rolls over and slides under, the bow last. (Its order of turns: about its heading first, so that list and trim are the ship's own) */
+/* the Iron Leviathan goes down once the last shot has been played (until then t is 0 and it lies afloat, burning); t: how far it has got: it lists and settles by the stern; then the deck comes awash; at last it rolls over and slides under, the bow last. (Its order of turns: about its heading first, so that list and trim are the ship's own) */
 const LEV_SINK = 1080;
 function levSink(o, t) {
-  const S = (a, b) => { const u = clamp((t - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); }, h = o.grp.scale.y; o.sunk = t; o.sunkGf = info.gf; o.sink = Math.max(0.001, t / LEV_SINK); o.grp.rotation.order = 'YXZ'; if (o.w) { o.w.dying = true; o.w.dieT = t; }
-  o.deep = h * (2.2 * S(30, 260) + 6.5 * S(200, 600) + 34 * S(560, LEV_SINK)); o.grp.position.y = seaY() - o.deep; o.grp.rotation.x = 0.03 * S(40, 260) + 0.06 * S(230, 640); o.grp.rotation.z = (o.over || (o.over = Math.random() < 0.5 ? 1 : -1)) * (0.1 * S(40, 220) + 0.5 * S(420, 960));
+  const S = (a, b) => { const u = clamp((t - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); }, h = o.grp.scale.y; o.sunk = t; o.sunkGf = info.gf; o.sink = Math.max(0.001, t / LEV_SINK); o.grp.rotation.order = 'YXZ'; if (o.w) { o.w.dying = true; o.w.sinkT = t; }
+  o.deep = h * (2.2 * S(30, 260) + 6.5 * S(200, 600) + 62 * S(560, LEV_SINK)); o.grp.position.y = seaY() - o.deep; o.grp.rotation.x = 0.03 * S(40, 260) + 0.06 * S(230, 640); o.grp.rotation.z = (o.over || (o.over = Math.random() < 0.5 ? 1 : -1)) * (0.1 * S(40, 220) + 0.5 * S(420, 960));
 }
 const leanK = () => lean * lean * (3 - 2 * lean), seaY = () => DIVE.sea * leanK();
 /* level 6's new city, and the boss that comes over it */
@@ -2405,7 +2405,7 @@ function draw() {
       bossE = e;
       if (!boss3 || boss3.id !== e.id) { if (boss3) playRoot.remove(boss3.grp); boss3 = leviathan(e); }
       if (boss3) {
-        boss3.e = e; leviathanGuns(boss3, e); boss3.grp.position.set(X3(e.x), seaY(), e.wy); boss3.grp.rotation.y = -e.hd; { const w = B.lev && B.lev(); if (w) boss3.w = w; if (e.dying) levSink(boss3, w && w.dieT >= 0 ? w.dieT : (boss3.sunk || 0) + 1); /* (first where it lies, then its fires there) */ if (w) lev3.ship(boss3, w, info.gf); } /* (the game turns by e.hd on screen, y down: the same turn in 3D, Z down the screen, is -e.hd about Y) */
+        boss3.e = e; leviathanGuns(boss3, e); boss3.grp.position.set(X3(e.x), seaY(), e.wy); boss3.grp.rotation.y = -e.hd; { const w = B.lev && B.lev(); if (w) boss3.w = w; if (e.dying) levSink(boss3, w ? w.sinkT : 0); /* (first where it lies, then its fires there) */ if (w) lev3.ship(boss3, w, info.gf); } /* (the game turns by e.hd on screen, y down: the same turn in 3D, Z down the screen, is -e.hd about Y) */
         continue;
       }
     }
@@ -2495,7 +2495,7 @@ function drawUI() {
   if (!info) return;
   const u = B.ui(), waits = !!(u.results || u.congrats || u.cont > 0 || u.state === 'over');
   hud.draw(u, uiSteps, atScreen, { note: opt.fast && !waits ? 'FAST FORWARD' : '', dive: diveHud() }); uiSteps = 0;
-  menu.novas(u.bombs, B.uiArt().nova.c); stage.classList.toggle('busy', waits || u.cine > 0); stage.classList.toggle('cine', u.cine > 0 && u.cine < 236);
+  menu.novas(u.bombs, B.uiArt().nova.c); stage.classList.toggle('busy', waits || u.cine > 0); stage.classList.toggle('cine', u.cine > 0 && u.cine < B.FIN.banner);
 }
 /* Freeze for a screenshot, as in the game: the menu and the buttons go, the game stands still; the next tap or key flies on */
 function freeze() {

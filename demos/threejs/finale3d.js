@@ -1,5 +1,5 @@
 /* Feuervogel 3D: the last shot of level 1 (its clock: FIN in bridge.js). The Iron Leviathan lies burning, and the Feuervogel comes out of the fire and the smoke, seen from the front: a long lens low over the water draws back before it,
-   curtains of flame part on its wings, then it is past, close overhead. The camera stays, and STAGE CLEAR stands over the wreck as it goes under. Everything follows from the clock, so it is the same shot at every frame rate. */
+   curtains of flame part on its wings, then it is past, close overhead. The camera stays, and only now does the wreck go under, STAGE CLEAR above it. Everything follows from the clock, so it is the same shot at every frame rate. */
 import * as THREE from 'three';
 const { sin, cos, PI } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, k) => a + (b - a) * k, rnd = (a, b) => a + Math.random() * (b - a), ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 /* how far before the ship the camera is: [step, distance] */

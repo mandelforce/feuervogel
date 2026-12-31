@@ -13,7 +13,7 @@ async function fly(level) {
     for (let i = 0; i < 24000; i++) {
       const w = B.lev(), b = B.broadside(), l = B.landing(); if (w) boss = true; const k = w ? 'boss' : b && b.st === 'broad' ? 'broadside' : l && l.st === 'run' ? 'landing' : ''; if (k && k !== was) { o.seen.push(k); was = k; }
       if (w) for (const s of [-1, 1]) { const n = w.sides.filter(q => q.s === s && q.dead).length; if (n >= 4 && !o.chain.some(c => c[0] === s)) o.chain.push([s, i, 0]); const c = o.chain.find(c => c[0] === s); if (c && n === 8 && !c[2]) c[2] = i - c[1]; }
-      if (boss && !w) { o.end = i / 60; break; }
+      if (boss && (!w || B.ui().clear)) { o.end = i / 60; break; }
       sf(level === 1 ? 'player.lvl = 1; player.wpn = "S"; 0' : 'player.lvl = 4; 0');
       sf('(() => { const e = world.enemies.find(e => e.type === "boss"); let x = null; if (e && e.lv) { const L = e.parts.filter(p => !p.dead && !p.off && (p.k !== "core" || !p.armored) && p.k !== "tower" && p.k !== "funnel" && e.y + p.oy > 5 && e.y + p.oy < player.y - 10 && (e.lv.run < 3 || Math.abs(e.x + p.ox - 224) < 90)); L.sort((a, b) => Math.abs(e.x + a.ox - player.x) - Math.abs(e.x + b.ox - player.x)); if (L[0]) x = e.x + L[0].ox; } else { const L = world.enemies.filter(e => !e.dead && !e.dying && e.y > 20 && e.y < player.y - 20); L.sort((a, b) => Math.abs(a.x - player.x) - Math.abs(b.x - player.x)); if (L[0]) x = L[0].x; } if (x !== null) player.x += Math.max(-2.2, Math.min(2.2, x - player.x)); player.y = 350; })(); 0');
       f.step(1); if (i % 4 === 0) f.groundWork(); if (i % 240 === 0) { f.draw(); o.covers = Math.max(o.covers, f.covers.size); o.cards = Math.max(o.cards, sf('world.enemies.filter(e => e.type === "camo").length')); }

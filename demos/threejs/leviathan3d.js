@@ -47,9 +47,9 @@ export function createLeviathan(c) {
       w.sides.forEach((q, i) => { if (q.dead && fresh && (gf + i * 3) % 6 === 0) { const z = c.B().SIDE.z[q.i], x = q.s * (o.K.half(z) + 1); burn(o, x, 7, z, 0.7); if ((gf + i * 3) % 18 === 0) reek(o, x, 7, z, 0.6); } });
       if (many && fresh) { const i = gf % 20; if (i < many && i % 3 !== 1) { burn(o, SPOTS[i][0], 9.6, SPOTS[i][1], 0.8); if (i % 2 && gf % 40 < 20) reek(o, SPOTS[i][0], 9.6, SPOTS[i][1], 0.7); } } }
     /* beaten: it burns from end to end, the smoke stands high over it; foam boils along its sides as it settles, and where it has gone under */
-    if (w.dying && fresh) { const T = Math.max(0, w.dieT), low = clamp((T - 150) / 500, 0, 1); for (let i = 0; i < 5; i++) { const z = rnd(-104, 100), x = rnd(-0.85, 0.85) * o.K.half(z); burn(o, x, o.K.at(z) > 15 ? 10 : o.K.at(z) + 1, z, 1.6); if (i === 0) reek(o, x, 11, z, 1.6); }
-      for (const [x, z] of [[10, -52], [-8, -84], [-7, 22], [6, 70]]) blaze(o, x, 12, z, 1.1 * Math.min(1, 0.4 + T / 120), gf + z);
-      const edge = clamp((760 - T) / 200, 0, 1), k = Math.sqrt(o.grp.scale.x); if (T < 1040) for (let i = 0; i < 1 + 5 * low; i++) { const rim = Math.random() < edge * 0.75, z = rnd(-112, 114), q = rim ? (Math.random() < 0.5 ? -1 : 1) * rnd(0.98, 1.15) : rnd(-0.9, 0.9), v = at(o, q * o.K.half(z), 6, z); if (!rim && v.y > c.sea() + 2) continue; /* (along its sides, later wherever it has gone under) */
+    if (w.dying && fresh) { const T = w.sinkT || 0, low = clamp((T - 150) / 500, 0, 1); for (let i = 0; i < 5; i++) { const z = rnd(-104, 100), x = rnd(-0.85, 0.85) * o.K.half(z); burn(o, x, o.K.at(z) > 15 ? 10 : o.K.at(z) + 1, z, 1.6); if (i === 0) reek(o, x, 11, z, 1.6); }
+      for (const [x, z] of [[10, -52], [-8, -84], [-7, 22], [6, 70]]) blaze(o, x, 12, z, 1.1 * Math.min(1, 0.4 + w.dieT / 120), gf + z);
+      const edge = clamp((760 - T) / 200, 0, 1), k = Math.sqrt(o.grp.scale.x); if (T > 0 && T < 1040) for (let i = 0; i < 1 + 5 * low; i++) { const rim = Math.random() < edge * 0.75, z = rnd(-112, 114), q = rim ? (Math.random() < 0.5 ? -1 : 1) * rnd(0.98, 1.15) : rnd(-0.9, 0.9), v = at(o, q * o.K.half(z), 6, z); if (!rim && v.y > c.sea() + 2) continue; /* (along its sides, later wherever it has gone under) */
         smoke.add({ x: v.x + rnd(-8, 8), y: c.sea() + 5 * k, z: v.z + rnd(-8, 8), vx: rnd(-0.3, 0.3), vy: 0.02, vz: rnd(-0.3, 0.3), life: rnd(40, 110), s0: rnd(5, 9) * k, s1: rnd(20, 42) * k, c: rim ? FOAM : BOIL, drag: 0.97 }); } }
     was = gf;
   }

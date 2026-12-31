@@ -1202,7 +1202,7 @@ const LEV = { K: [1, 1.5, 2.5],
   /* the planes that fly the curves with the player: [when, as a part of the curve; how they come: 'vee' from its outer side, 'pass' from behind, overtaking; how many] */
   wing: [[[0.06, 'vee', 5], [0.34, 'pass', 2]], [[0.05, 'vee', 5], [0.22, 'pass', 4], [0.42, 'vee', 3]]],
   blow: [[3, 0, 7, 0], [4, 0, 10, 3], [9, 26, 18, 8]], /* (a part shot off, by its size: the frames the clock stands still, runs at half speed, the shake, the flash) */
-  die: 420, /* (how long it burns and settles until the level is won. It is not taken away then: it lies there while the medals are gathered, through the last shot (FIN), and only then goes under: main.js, levSink) */
+  die: 420, /* (how long it burns until the level is won. It is not taken away then: it lies there afloat while the medals are gathered and through the last shot (FIN), and only then goes under: main.js, levSink) */
   hp: { side: 24, funnel: 34, tower: 62 }, pay: { side: 500, funnel: 1000, tower: 3000 }, tower: { y: 0, w: 6.4, h: 5.8 }, funnels: [[-15.9, 5.4, 7]],
   /* what no gun can fire through: [x, z, half width, half length], in the hull's own units: the houses amidships; for the outer turrets the inner ones too */
   solid: [0, 0.4, 12, 35.4], inner: [[0, 52, 7, 7], [0, -60, 7, 7]], train: 2.3 };
@@ -1364,13 +1364,13 @@ Object.assign(BOSS.ship, {
     feel.shake = Math.max(feel.shake, shake); if (!B.inChain) { feel.hitStop = Math.max(feel.hitStop, stop); feel.slowT = Math.max(feel.slowT, slow); feel.flashFx = Math.max(feel.flashFx, flashN); } sfx(big ? 'bigboom' : 'gboom'); haptic(big ? 'big' : 'gkill'); if (!muted && actx) tone(big ? 92 : 130, big ? 0.9 : 0.4, 'sine', big ? 0.16 : 0.09, big ? 26 : 45);
     if (big) for (let i = 0; i < 5; i++) world.later.push({ at: gf + 9 + i * 8, fn: () => { if (e.dead) return; const q = [e.x + p.ox + rnd(-14, 14) * K, e.y + p.oy + rnd(-14, 14) * K]; boom(q[0], q[1], i === 2 ? 26 : 16, 'a'); sfx('boom'); feel.shake = Math.max(feel.shake, 6); } }); if (p.k === 'tower' || p.k === 'funnel') world.later.push({ at: gf + 60, fn: () => { feel.shake = Math.max(feel.shake, 16); sfx('bigboom'); sfx('gboom'); haptic('big'); } });
   },
-  /* beaten, it does not blow up and vanish: a last great explosion amidships, then it burns from end to end, settles by the stern, rolls over and goes under */
+  /* beaten, it does not blow up and vanish: a last great explosion amidships, then it burns from end to end, still afloat; only after the last shot (FIN) does it settle by the stern, roll over and go under */
   dyingFrames: LEV.die,
   breakup(e) {
-    if (!e.lv) return false; const t = e.lv.die = (e.lv.die || 0) + 1; e.dying = 60; e.lv.sunk = (e.lv.sunk || 0) + (t <= LEV.die ? 1 : !fin ? 0.1 : fin.t < FIN.pass ? 0.3 : 1.5); const K = levK(e), at = z => { const c = Math.cos(e.hd), s = Math.sin(e.hd), x = rnd(-14, 14); return [e.x + (x * c - z * s) * K, e.y + (x * s + z * c) * K]; };
+    if (!e.lv) return false; const t = e.lv.die = (e.lv.die || 0) + 1; e.dying = 60; const s0 = e.lv.sunk || 0, s1 = e.lv.sunk = s0 + (e.lv.free || fin && fin.e === e && fin.t >= FIN.pass ? 2.7 : 0); /* (it stays afloat, burning, until the last shot has been played) */ const K = levK(e), at = z => { const c = Math.cos(e.hd), s = Math.sin(e.hd), x = rnd(-14, 14); return [e.x + (x * c - z * s) * K, e.y + (x * s + z * c) * K]; };
     if (t < 380 && t % (t < 150 ? 9 : 22) === 0) { const [x, y] = at(rnd(-96, 96)); boom(x, y, t < 150 && Math.random() < 0.4 ? 30 : 18, 'a'); sfx('boom'); feel.shake = Math.max(feel.shake, t < 150 ? 5 : 3); }
     if (t === 100) { B.events.push({ k: 'Iblow', x: e.x, wy: e.y - world.scroll, n: 4, K, up: e.lv.run === 2, side: 0, part: 'core' }); for (let i = -2; i <= 2; i++) { const [x, y] = at(i * 40); boom(x, y, 40, 'a'); } feel.hitStop = 10; feel.shake = 20; feel.flashFx = 12; sfx('bigboom'); sfx('gboom'); haptic('boss'); if (!muted && actx) tone(80, 1.8, 'sine', 0.2, 22); }
-    if (t === 230 || t === 330) { sfx('gboom'); feel.shake = Math.max(feel.shake, 8); if (!muted && actx) tone(70, 1.6, 'sawtooth', 0.035, 38); } /* (its hull groans) */
+    if ([90, 420, 700].some(q => s0 < q && s1 >= q)) { sfx('gboom'); feel.shake = Math.max(feel.shake, 8); if (!muted && actx) tone(70, 1.6, 'sawtooth', 0.035, 38); } /* (its hull groans) */
     if (t === LEV.die && e.onDead) fate(e, 'fs', () => e.onDead(e)); return true;
   },
   dyingDrift(e) { e.y += e.lv ? world.scrollV * clamp((e.lv.die || 0) / 240, 0.1, 1) : 0.12; /* (it loses its way, and lies still in the water) */ world.scrollTarget = SCROLL * 0.6; if (e.lv) { e.lv.out = Math.max(0, e.lv.out - 0.02); } },
@@ -1378,7 +1378,7 @@ Object.assign(BOSS.ship, {
 { const real = BOSS.ship.coreFire; BOSS.ship.coreFire = function (e, p, px, py, core, others, sp) { if (!e.lv || e.lv.run < 2) return real.apply(this, arguments); if (core.armored) { p.cd = 60; return; } p.cd = Math.round(72 * fireSlow()); e.spin += 0.31; for (let i = 0; i < 9; i++) eshot(px, py, e.spin + i * TAU / 9, sp * 0.72, 'B'); flash(px, py, 5); sfx('cannon'); }; }
 /* (what leviathan3d.js draws) */
 B.LEV = LEV; B.lev = () => { const e = world.enemies.find(q => q.type === 'boss' && q.kind === 'ship' && !q.dead), L = e && e.lv; if (!L) return null; const one = p => ({ dead: !!p.dead, at: p.at || 0, fall: p.fall || 1, hp: Math.max(0, p.hp / p.maxhp), hit: p.hit > 0, off: !!p.off, x: e.x + p.ox, y: e.y + p.oy, hw: p.hw, hh: p.hh });
-  return { id: e.__fv, from: L.from, yaw: L.yaw, bank: L.bank, st: L.st, run: L.run, lap: L.lap, t: L.t, K: L.K, low: L.low, to: L.to, sv: world.scrollV || 0, x: e.x, y: e.y, hd: e.hd || 0, dying: !!e.dying, dieT: e.dying ? L.sunk || 0 : -1, open: levOpen(e), left: bossLeft(e), tower: one(e.parts.find(p => p.k === 'tower')), funnels: e.parts.filter(p => p.k === 'funnel').map(one), sides: e.parts.filter(p => p.k === 'side').map(p => ({ s: p.s, i: p.i, ...one(p) })), guns: e.parts.filter(p => p.k === 'main' || p.k === 'aa').map(p => ({ k: p.k, ...one(p) })), core: one(e.parts.find(p => p.k === 'core')) }; };
+  return { id: e.__fv, from: L.from, yaw: L.yaw, bank: L.bank, st: L.st, run: L.run, lap: L.lap, t: L.t, K: L.K, low: L.low, to: L.to, sv: world.scrollV || 0, x: e.x, y: e.y, hd: e.hd || 0, dying: !!e.dying, dieT: e.dying ? L.die || 0 : -1, sinkT: L.sunk || 0, open: levOpen(e), left: bossLeft(e), tower: one(e.parts.find(p => p.k === 'tower')), funnels: e.parts.filter(p => p.k === 'funnel').map(one), sides: e.parts.filter(p => p.k === 'side').map(p => ({ s: p.s, i: p.i, ...one(p) })), guns: e.parts.filter(p => p.k === 'main' || p.k === 'aa').map(p => ({ k: p.k, ...one(p) })), core: one(e.parts.find(p => p.k === 'core')) }; };
 /* a heavy shell strikes: a column of water, or a crater with the earth it throws up */
 function heavyHit(L, m) { const wet = B.water(m.x, m.wy); L.push({ x: m.x, wy: m.wy, t: 0, r: m.r, hot: [], land: !wet }); B.events.push({ k: wet ? 'Qhit' : 'Qland', x: m.x, wy: m.wy, r: m.r, big: m.big }); if (m.big) { sfx(wet ? 'boom' : 'gboom'); feel.shake = Math.max(feel.shake, wet ? 4 : 6); } return wet; }
 function sideTick() {
@@ -1390,10 +1390,10 @@ function sideTick() {
   if (!b || !run.sortie || !run.sortie.coast) return; if (shoreY === null) { shoreY = -1; for (let y = H + 40; y > 150; y -= 4) if (!B.water(W / 2, y - sc)) shoreY = y - sc; }
   if (shoreY === -1 || b.shoreOff) return; if (!b.lv || b.lv.st !== 'high' || b.lv.t > LEV.high.off) { b.shoreOff = !!b.lv; return; } world.scrollTarget = shoreY + sc >= SIDE.shore ? 0 : 0.5;
 }
-/* the level's last shot (drawn by finale3d.js): once the medals are in, the player's plane is taken out of the player's hands and seen from the front as it flies out of the fire and smoke of the wreck. pass: the step at which it is past the camera; banner: STAGE CLEAR; skip: from when on
+/* the level's last shot (drawn by finale3d.js): once the medals are in, the player's plane is taken out of the player's hands and seen from the front as it flies out of the fire and smoke of the wreck. pass: the step at which it is past the camera; the wreck begins to sink then; banner: STAGE CLEAR; skip: from when on
    a touch or a key cuts to there */
-const FIN = B.FIN = { pass: 210, banner: 236, skip: 45 }; let fin = null, finN = 0;
-{ const real = startExit; startExit = function () { const e = world.enemies.find(q => q.type === 'boss' && q.kind === 'ship' && q.lv && q.dying && !q.dead), p = player; if (!e || fin || !p || p.dead || p2) return real.apply(this, arguments);
+const FIN = B.FIN = { pass: 210, banner: 330, skip: 45 }; let fin = null, finN = 0;
+{ const real = startExit; startExit = function () { const e = world.enemies.find(q => q.type === 'boss' && q.kind === 'ship' && q.lv && q.dying && !q.dead), p = player; if (!e || fin || !p || p.dead || p2) { if (e && !fin) e.lv.free = true; /* (no last shot: it may sink at once) */ return real.apply(this, arguments); }
   world.collect = null; world.ebul.length = world.shots.length = 0; fin = { t: 0, id: ++finN, run, e, x: p.x, y: p.y }; for (const q of world.enemies) if (q !== e) q.dead = true; sfx('charge'); }; }
 function finTick() {
   if (!fin) return; const p = player; if (fin.run !== run || !world.enemies.includes(fin.e) || !p) { fin = null; return; } if (app.state !== 'play' || app.results || app.congrats) return; const t = ++fin.t;
@@ -1401,7 +1401,7 @@ function finTick() {
   if (t === FIN.banner) { p.exitT = 0; p.y = -60; clearBanner(); }
 }
 B.fin = () => fin ? { t: fin.t, id: fin.id, pass: FIN.pass, x: fin.e.x, wy: fin.e.y - world.scroll, hd: fin.e.hd || 0 } : null;
-B.finSkip = () => { if (fin && fin.t >= FIN.skip && fin.t < FIN.pass) fin.t = FIN.pass; };
+B.finSkip = () => { if (fin && fin.t >= FIN.skip && fin.t < FIN.banner - 1) fin.t = (fin.t < FIN.pass ? FIN.pass : FIN.banner) - 1; };
 B.SIDE = SIDE; B.sideGuns = () => sb;
 B.BROAD = BROAD;
 B.broadside = () => br && (br.st === 'broad' || br.cols.length) ? { st: br.st, t: br.t, marks: br.marks, cols: br.cols, gaps: br.gaps, kill: BROAD.kill, stand: BROAD.stand, salvos: br.salvos, lured: br.lured, stopped: br.stopped } : null;
