@@ -1,6 +1,12 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, **the battle after level 1's Landing** (build 1.2.6.126; owner: "I want the tanks to engage in battles with other tanks, the soldiers fight with other soldiers. Only after they won, the shadow wing approaches and bombs them"; "Good players can save up to three tanks"; `BATTLE` in `bridge.js`, the field: `D.duel` in `coast.js`).
+  - **The storm**: enemy soldiers hold the trench and the gap; the men from the boats take cover on the beach under their fire, and storm the trench when the cliff guns are silent. More men come ashore behind the tanks.
+  - **The tank battle**, across the first river behind the beach: the Allies' tanks line the near bank, five to seven enemy tanks come down the road and line the far one, soldiers lie along both. The ground stands still. It cannot be lost and cannot stop; what the player shoots decides how soon it is won and how many tanks live to see it.
+  - **Victory**: the enemy's men run or give up, the Allies cheer, every tank left pays, and the column crosses the bridge.
+  - **The shadow**: a huge winged shadow slides over them from behind, the men scatter, a tank fires at the sky. Then the Shadow Wing takes the tanks one by one. Hit hard while its ring is on a tank it misses, and that tank is saved: 3000 points each, three at most, never the last one.
+  - Three new parts of the level's score: the storm, the hush, the tanks. The whole theme now comes back when the battle is won.
 - Feuervogel 3D, **level 1 has its own score, which follows the battle** (build 1.2.6.125; owner: "Redesign the music with the original theme at the beginning and then coming back at the right time. Stay with the modern music theme, maybe even some orchestral elements for the boss fight"; `demos/threejs/stage-music.js`). The other levels keep the game's songs, and so does the 2D game.
   - It opens with the original theme at its own speed, in the title track's sound. Over the sea the tune steps back. Under the bunkers' fire only its first four notes are heard, on a horn. When the beach is taken **the whole theme comes back**, with brass and strings. The Shadow Wing breaks it off in the middle of a bar: low strings, a choir, the four notes gone dark.
   - The boss's own theme is for orchestra (trumpets, horns, strings, choir, kettledrums) over the synthesisers. In its last third level 1's theme returns over the boss's rhythm. A drum roll as it goes down, and an ending in the major.

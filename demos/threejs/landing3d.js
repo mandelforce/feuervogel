@@ -12,7 +12,7 @@ const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.w
 const flat = (map, order) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false })); m.renderOrder = order; m.frustumCulled = false; m.visible = false; return m; };
 
 export function createLanding(c) {
-  const { X3, FLY, W, hAt, smoke, fire } = c, boats = new Map(), anew = c.canyon ? c.canyon.renewer({ chunks: c.chunks, GW: c.GW, settle: c.settle }) : null; let K = null, guns = [], last = 0, lanes, shells, ring;
+  const { X3, FLY, W, hAt, smoke, fire } = c, boats = new Map(), anew = c.canyon ? c.canyon.renewer({ chunks: c.chunks, GW: c.GW, settle: c.settle }) : null; let K = null, guns = [], last = 0, lanes, shells, ring, shade;
   /* what a boat carries is what is seen in it. A landing craft: six ranks of two men, wide pale helmets, packs, rifles over the shoulder; every rank that has gone ashore is gone from it (ranks: how many are left, the foremost go first).
      A big craft: its deck lies open from bow to bridge, and the tanks on it are the very ones that will drive off (deckOf) */
   const SMALL = 1.35, rankZ = i => -8.6 + i * 2.75;
@@ -31,6 +31,8 @@ export function createLanding(c) {
     lanes = [0, 1].map(() => { const t = lane.clone(); t.wrapS = THREE.RepeatWrapping; t.needsUpdate = true; return flat(t, 7); });
     shells = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(2.5, 12, 4, 10).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.1, 0.5), toneMapped: false })); m.renderOrder = 7.5; m.visible = m.frustumCulled = false; return m; });
     ring = flat(canvas(128, 128, g => { g.fillStyle = 'rgba(255,50,15,0.25)'; g.beginPath(); g.arc(64, 64, 56, 0, TAU); g.fill(); for (const [w, s] of [[11, 'rgba(50,8,4,0.75)'], [6, '#ff5a26']]) { g.lineWidth = w; g.strokeStyle = s; g.beginPath(); g.arc(64, 64, 56, 0, TAU); g.stroke(); for (let k = 0; k < 4; k++) { const a = k * TAU / 4, C = Math.cos(a), S = Math.sin(a); g.beginPath(); g.moveTo(64 + C * 34, 64 + S * 34); g.lineTo(64 + C * 54, 64 + S * 54); g.stroke(); } } }), 7.2);
+    /* the Shadow Wing's shadow, seen before it is: a broad swept wing, soft at the edges */
+    shade = flat(canvas(256, 256, g => { g.filter = 'blur(3px)'; g.fillStyle = '#05070c'; g.beginPath(); g.moveTo(128, 44); g.lineTo(150, 84); g.lineTo(246, 158); g.lineTo(240, 182); g.lineTo(168, 152); g.lineTo(146, 192); g.lineTo(128, 172); g.lineTo(110, 192); g.lineTo(88, 152); g.lineTo(16, 182); g.lineTo(10, 158); g.lineTo(106, 84); g.closePath(); g.fill(); }), 6.2);
     return K;
   }
   const BIG = 1.4; /* a gun in the chalk: a concrete front let into the cliff, the dark embrasure, a long barrel with its brake; above, the block of chalk that is cracked through */
@@ -42,7 +44,7 @@ export function createLanding(c) {
     const split = new THREE.Mesh(splitGeo([[-6.4, 1], [8.7, 2]]), K.mat); root.add(split);
     split.position.x = (g.cx - g.x) / BIG; root.scale.setScalar(BIG); return { root, gun, slabs, split, base, kick: 0, fall: -1 };
   }
-  function reset() { for (const m of boats.values()) m.removeFromParent(); boats.clear(); for (const g of guns) g.root.removeFromParent(); guns = []; if (anew) anew.clear(); if (K) for (const m of [...lanes, ...shells, ring]) m.visible = false; }
+  function reset() { for (const m of boats.values()) m.removeFromParent(); boats.clear(); for (const g of guns) g.root.removeFromParent(); guns = []; if (anew) anew.clear(); if (K) for (const m of [...lanes, ...shells, ring, shade]) m.visible = false; }
   const put = (P, n, f) => { for (let k = 0; k < n; k++) P.add(f(k)); };
 
   function event(e) {
@@ -51,6 +53,7 @@ export function createLanding(c) {
     else if (e.k === 'Lcol') { c.splashAt(e.x, e.wy, 15); put(fire, 34, k => { const a = rnd(TAU), s = rnd(0.05, 0.45); return { x: X + Math.cos(a) * 3, y: 1, z: e.wy + Math.sin(a) * 3, vx: Math.cos(a) * s, vy: rnd(1.1, 3), vz: Math.sin(a) * s, life: rnd(34, 58), s0: rnd(4, 8), s1: rnd(7, 13), c: SPRAY, drag: 0.965, rise: -0.075, air: true }; }); }
     else if (e.k === 'Lsink') { c.splashAt(e.x, e.wy, e.big ? 22 : 13); }
     else if (e.k === 'Lmuz') { c.flash(e.x, e.wy, y + 8, 900, 6); put(fire, 3, () => ({ x: X, y: y + 7, z: e.wy, vx: rnd(-0.4, 0.4), vy: 0.1, vz: rnd(-0.4, 0.4), life: 8, s0: 6, s1: 2, c: GLARE, drag: 0.85, air: true })); }
+    else if (e.k === 'Lhit') { c.flash(e.x, e.wy, y + 8, 1500, 9); put(fire, 7, () => { const a = rnd(TAU), s = rnd(0.3, 1.2); return { x: X, y: y + 8, z: e.wy, vx: Math.cos(a) * s, vy: rnd(0.2, 0.9), vz: Math.sin(a) * s, life: rnd(9, 18), s0: rnd(4, 9), s1: 1.5, c: GLARE, drag: 0.88, air: true }; }); put(smoke, 6, () => ({ x: X + rnd(-4, 4), y: y + 7, z: e.wy + rnd(-4, 4), vx: rnd(-0.4, 0.4), vy: rnd(0.2, 0.6), vz: rnd(-0.4, 0.4), life: rnd(30, 60), s0: 4, s1: 14, c: BLACK, drag: 0.95, air: true })); }
     else if (e.k === 'Lcrack' && o) { put(smoke, 14, () => ({ x: X + rnd(-18, 18), y: rnd(12, 22), z: e.wy + rnd(2, 14), vx: rnd(-0.3, 0.3), vy: rnd(-0.2, 0.3), vz: rnd(0.2, 1), life: rnd(36, 70), s0: rnd(3, 6), s1: rnd(12, 20), c: CHALK, drag: 0.95, rise: -0.02, air: true })); }
     else if (e.k === 'Lgun') { put(fire, 10, () => ({ x: X + rnd(-9, 9), y: rnd(6, 13), z: e.wy + rnd(0, 10), vx: rnd(-0.5, 0.5), vy: rnd(0.2, 0.9), vz: rnd(0.4, 1.6), life: rnd(20, 40), s0: rnd(12, 22), s1: 30, c: FLAME, drag: 0.92, air: true })); }
     else if (e.k === 'Lbolt') { put(fire, 16, k => { const u = k / 15, sz = i.scroll; return { x: X3(e.x + (e.tx - e.x) * u) + rnd(-1, 1), y: FLY * (1 - u) + 4, z: (e.y - sz) * (1 - u) + e.wy * u, vx: 0, vy: 0, vz: 0, life: rnd(8, 15), s0: 6, s1: 2, c: GLARE, drag: 0.9, air: true }; }); }
@@ -63,7 +66,7 @@ export function createLanding(c) {
   }
 
   function frame(seen) {
-    const w = c.B().landing && c.B().landing(), i = c.info(), gf = i.gf, fresh = gf !== last, sc = i.scroll; last = gf; if (!w) { if (K && (boats.size || guns.length)) reset(); return null; } kit(); const root = c.root(); if (ring.parent !== root) root.add(ring, ...lanes, ...shells);
+    const w = c.B().landing && c.B().landing(), i = c.info(), gf = i.gf, fresh = gf !== last, sc = i.scroll; last = gf; if (!w) { if (K && (boats.size || guns.length)) reset(); return null; } kit(); const root = c.root(); if (ring.parent !== root) root.add(ring, shade, ...lanes, ...shells);
     if (anew) anew.step();
     /* boats */
     const here = new Set(); for (const b of w.boats) { here.add(b.id); const open = b.k === 'land' && b.t > 14, geo = b.big ? K.big[open ? 1 : 0] : K.small[b.k === 'back' && b.t > 30 ? 8 : open || b.load < 6 ? 1 + b.load : 0]; let m = boats.get(b.id); if (!m) { m = new THREE.Mesh(geo, K.mat); m.castShadow = m.receiveShadow = true; root.add(m); boats.set(b.id, m); } if (m.geometry !== geo) m.geometry = geo; if (b.big) deckOf(m, b); else m.scale.setScalar(SMALL);
@@ -84,13 +87,15 @@ export function createLanding(c) {
     /* the Allies' tanks */
     for (const t of w.tanks) { const dead = t.k === 'dead'; seen.add(t.id); c.tankFrame({ id: t.id, tank: dead ? 'allyD' : 'ally', x: t.x, wy: t.wy, hdT: t.h, ta: t.ta, turDead: false, hit: 0, moving: !dead && !t.still }); if (!fresh) continue; const X = X3(t.x), y = hAt(t.x, t.wy);
       if (dead) { if (gf % 5 === t.i % 5) { smoke.add({ x: X + rnd(-2, 2), y: y + 9, z: t.wy, vx: 0.12, vy: rnd(0.35, 0.6), vz: -0.05, life: rnd(60, 100), s0: 4, s1: 17, c: BLACK, drag: 0.985, air: true }); fire.add({ x: X + rnd(-3, 3), y: y + 8, z: t.wy + rnd(-3, 3), vx: 0, vy: rnd(0.15, 0.35), vz: 0, life: rnd(10, 18), s0: 5, s1: 1, c: FLAME, drag: 0.9, air: true }); } }
+      else if (t.hp < 3 && gf % (t.hp < 2 ? 5 : 11) === 0) smoke.add({ x: X + rnd(-2, 2), y: y + 9, z: t.wy + 5, vx: 0.1, vy: rnd(0.3, 0.5), vz: 0, life: rnd(40, 70), s0: 2.5, s1: 10, c: BLACK, drag: 0.98, air: true }); /* (hit, not lost) */
       else if (!t.still && gf % 5 === t.i % 5) smoke.add({ x: X + rnd(-7, 7), y: y + 1.5, z: t.wy + 12, vx: 0, vy: 0.12, vz: 0.1, life: 34, s0: 3, s1: 9, c: DUST, drag: 0.97, air: true }); }
+    shade.visible = !!w.shadow; if (shade.visible) { shade.position.set(X3(w.shadow.x), 12, w.shadow.wy); shade.rotation.y = w.shadow.a; shade.scale.set(380, 1, 290); shade.material.opacity = 0.85; }
     ring.visible = !!w.mark && w.mark.x !== undefined; if (ring.visible) { const u = clamp(w.mark.t / c.B().LAND.mark, 0, 1), R = c.B().LAND.bomb * 64 / 56 * (1.35 - 0.35 * ss(0, 0.5, u)); ring.position.set(X3(w.mark.x), FLY, w.mark.y - sc); ring.scale.set(2 * R, 1, 2 * R); ring.rotation.y = u > 0.55 ? Math.PI / 4 : gf * 0.06; ring.material.opacity = u > 0.7 && (gf >> 2) & 1 ? 0.65 : 0.5 + 0.5 * u; }
     return w;
   }
   /* their wakes (sea3d.js) */
   const wakes = put2 => { const w = c.B().landing && c.B().landing(); if (w) for (const b of w.boats) if (b.k !== 'sunk') put2(b.id, X3(b.x), b.wy, (b.k === 'back' ? 1 : -1) * Math.sin(b.h), (b.k === 'back' ? 1 : -1) * Math.cos(b.h), b.big ? 36 : 17, b.big ? 19 : 6, 1, c.info().gf); };
   /* all it can show, for main.js to draw once behind the loading screen */
-  function warm() { kit(); const g = gunBuild({ x: 0, cx: 0 }), L = [...K.small, ...K.big].map(q => new THREE.Mesh(q, K.mat)); L.forEach(m => { m.castShadow = m.receiveShadow = true; }); g.root.traverse(o => { if (o.isMesh) L.push(o); }); return [...L, ...lanes, ...shells, ring]; }
+  function warm() { kit(); const g = gunBuild({ x: 0, cx: 0 }), L = [...K.small, ...K.big].map(q => new THREE.Mesh(q, K.mat)); L.forEach(m => { m.castShadow = m.receiveShadow = true; }); g.root.traverse(o => { if (o.isMesh) L.push(o); }); return [...L, ...lanes, ...shells, ring, shade]; }
   return { event, frame, reset, wakes, warm, get guns() { return guns; }, get boats() { return boats; }, get lanes() { return lanes; }, get ring() { return ring; } };
 }

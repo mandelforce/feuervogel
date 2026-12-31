@@ -1339,6 +1339,7 @@ function troopsFrame() {
     else if (run) Object.assign(m, { arms: 'up', swing: Math.sin(w * 2) * 0.45, roll: Math.sin(w) * 0.12 });
     else if (e.crate) Object.assign(m, { arms: 'crate', lean: -0.08 });
     else if (e.k === 'aim') Object.assign(m, { y: o.y, splay: 0.45, lean: -0.12, swing: -0.5 }); /* (he looks up along his rifle) */
+    else if (e.k === 'fire') Object.assign(m, { y: o.y, splay: 0.4, lean: 0.16, swing: Math.sin(t * 0.21) * 0.03 }); /* (his rifle at the shoulder: the Landing) */
     else if (e.k === 'gun') { const b = Math.sin(t * (e.cd > 0 && e.cd < 40 ? 0.3 : 0.07)); Object.assign(m, { arms: 'load', swing: b * 0.35, lean: 0.12 + b * 0.12 }); }
     else if (e.k === 'hose') { Object.assign(m, { arms: 'hose', swing: Math.sin(t * 0.2) * 0.08 }); if (n > 0) smoke.add({ x: m.x + Math.cos(o.h) * 6, y: m.y + 5, z: m.z + Math.sin(o.h) * 6, vx: Math.cos(o.h) * 0.6 + rnd(-0.1, 0.1), vy: 0.1, vz: Math.sin(o.h) * 0.6 + rnd(-0.1, 0.1), life: 12, s0: 1.4, s1: 3, c: hoseCol, drag: 0.98, air: true }); }
     else m.swing = go ? Math.sin(w * 2) * 0.1 : Math.sin(t * 0.03) * 0.06;
@@ -1365,6 +1366,7 @@ function warFrame() {
     for (const m of w.men) {
       const g = Math.max(hAt(m.x, m.wy), 0.3), y = allyY.has(m.id) ? lerp(allyY.get(m.id), g, 0.4) : g, s = m.way * 0.5 / MAN, go = m.k === 'walk' || m.k === 'run' || m.k === 'charge', p = { mg: m.mg, x: X3(m.x), y, z: m.wy, yaw: Math.PI / 2 - m.h }; allyY.set(m.id, y);
       if (go) { const run = m.k !== 'walk'; Object.assign(p, { y: y + Math.abs(Math.cos(s)) * 0.4, legs: Math.sin(s) * (run ? 1 : 0.75), lean: run ? 0.35 : 0.1, swing: Math.sin(s * 2) * 0.1 }); }
+      else if (m.k === 'cheer') { const j = Math.max(0, Math.sin(gf * 0.17 + m.id * 1.3)); Object.assign(p, { y: y + j * 1.3, arms: 'up', swing: Math.sin(gf * 0.2 + m.id) * 0.4, splay: 0.25, yaw: p.yaw + Math.sin(gf * 0.04 + m.id) * 0.5 }); }
       else if (m.k === 'prone') Object.assign(p, { y: y + 1.3 * MAN, lean: 1.45, swing: -1.35, splay: 0.35, roll: Math.sin(gf * 0.05 + m.id) * 0.04 }); /* (flat behind his rifle) */
       else { const f = clamp((gf - m.t) / 12, 0, 1); Object.assign(p, { y: y + 1.1 * f, lean: Math.PI / 2 * f * f * (m.id % 2 ? 1 : -1), legs: 0.35, splay: 0.35, arms: 'up', c: 4 * f }); }
       troopPut(ally3, p);

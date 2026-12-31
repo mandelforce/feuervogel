@@ -106,7 +106,19 @@ export function shapeCoast(S, P, K) {
   const shut = (x, y) => { x = Math.round(x); y = Math.round(y); if (x >= 0 && x < W && y >= 0 && y < L && (P.K[y * W + x] === K.MEADOW || P.K[y * W + x] === K.FIELD)) P.K[y * W + x] = K.ROCK; };
   for (let j = 1; j < n - 1; j++) for (let k = 1; k < w - 1; k++) { const q = j * w + k; if (row(j) >= base + 340 && !cut[q]) continue; if (Math.abs(H[q + 1] - H[q - 1]) > 2.6 || Math.abs(H[q + w] - H[q - w]) > 2.6) for (let a = 0; a < 4; a++) shut(k * 2 + (a & 1), y0 + j * 2 + (a >> 1)); }
   /* (the bridge's deck carries what drives) */ for (const b of P.bridges || []) if (b.y0 > base) for (let j = Math.floor((b.y0 - 5 - y0) / 2); j <= (b.y1 + 5 - y0) / 2; j++) for (let k = Math.floor((b.x - 6) / 2); k <= (b.x + 7) / 2; k++) if (j >= 0 && j < n) H[j * w + k] = 2.9;
-  D.fines = [[base - 10, base + BEACH + 90], ...D.cuts.map(o => [o.y - o.ry * 1.3, o.y + o.ry * 1.3])]; D.F = { w, h: n, y0, y1, H, dR: dOut, dIn, dU, dS, mud, wood, track, cliff, face, cut }; isles(S, P, K, D); shores(P, K, D); return D;
+  D.fines = [[base - 10, base + BEACH + 90], ...D.cuts.map(o => [o.y - o.ry * 1.3, o.y + o.ry * 1.3])]; D.F = { w, h: n, y0, y1, H, dR: dOut, dIn, dU, dS, mud, wood, track, cliff, face, cut }; D.duel = field(P, K, D, mx, at); isles(S, P, K, D); shores(P, K, D); return D;
+}
+/* the battlefield (bridge.js, LAND): the first river behind the beach and its one bridge. Places for the tanks on both banks, each with a way from the road (via) over open ground, clear of water, houses, steep ground and each other;
+   from: where they leave the road; the men's places lie along the water. All in the plan's y. null: no room here, and the tanks drive on as they come */
+function field(P, K, D, mx, at) {
+  const b = (P.bridges || []).filter(q => q.y0 > D.shore.base + 200).sort((p, q) => p.y0 - q.y0)[0], { W } = P, F = D.F; if (!b || b.y0 > D.shore.base + 760) return null;
+  const OK = new Set([K.MEADOW, K.FIELD, K.ROAD]), free = (x, y, r) => { if (x < r + 4 || x > W - r - 4 || at(F.dR, x, y) < r + 3) return false; let lo = 99, hi = -99; for (let a = -r; a <= r; a += r) for (let c = -r; c <= r; c += r) { if (!OK.has(P.K[Math.round(y + c) * W + Math.round(x + a)])) return false; const h = at(F.H, x + a, y + c); lo = Math.min(lo, h); hi = Math.max(hi, h); } return hi < 8 && hi - lo < 4 && !D.tanks.some(t => Math.abs(t.x - x) < 20 && Math.abs(t.y - y) < 20); };
+  const way = (p, q, r) => { const n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 5); for (let i = 1; i <= n; i++) if (!free(p[0] + (q[0] - p[0]) * i / n, p[1] + (q[1] - p[1]) * i / n, r)) return false; return true; };
+  const bank = (y0, s) => { const from = [mx(y0 + s * 84), y0 + s * 84], out = [], men = [];
+    for (const [ES, gap] of [[[0, -5, 5, 10, -10, 16], 31], [[0, 8, 16, 24, 32, 42, 52, 64, 76], 27]]) for (let d = 17; d <= 200 && out.length < 8; d += 3) for (const q of d % 2 ? [-1, 1] : [1, -1]) { const x = b.x + q * d; if (out.length > 7 || out.some(o => Math.abs(o.x - x) < gap)) continue; const u = out.length % 2 ? 27 : 44;
+      for (const e of ES) { const y = y0 + s * (u + e), to = [x, y]; if (!free(x, y, 8)) continue; let via = way(from, to, 6) ? [from, to] : null; for (const v of [0, 26, -22, 52]) { if (via) break; const r = [mx(from[1] + s * v), from[1] + s * v], k = [x, r[1]]; if (way(r, k, 6) && way(k, to, 6)) via = [r, k, to]; } if (via) { out.push({ x, y, via }); break; } } }
+    for (let i = 0; i < 15; i++) for (const q of [-1, 1]) { const x = b.x + q * (14 + i * 12), y = y0 + s * (15 + 5 * h2(i, q + 3, 9)); if (free(x, y, 2) && !out.some(o => Math.hypot(o.x - x, o.y - y) < 13)) men.push([x, y]); } return { from, tanks: out, men }; };
+  const near = bank(b.y0, -1), far = bank(b.y1, 1); return near.tanks.length < 4 || far.tanks.length < 4 ? null : { x: b.x, y0: b.y0, y1: b.y1, near, far };
 }
 
 /* the islands before the coast, on the same land: the field is carried on down to them (their rows put before the mainland's). Meadows roll a little, the rocky shores are low chalk cliffs, the airfield lies flat; hedges, fences,

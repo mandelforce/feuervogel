@@ -3,7 +3,10 @@
      theme   the flight begins: the theme as it always was, its own notes at its own speed (150), then an octave up in harmony
      sea     the flight on: the same groove without the tune, then its first phrases far away on bells
      guns    the landing under the bunkers' fire: short strings, drums, and only the theme's first four notes, on a horn: the tune is held back
-     won     the beach is taken: the whole theme comes back, with brass and strings
+     push    the guns are silent, the men storm the trench: a march that climbs, the theme's first half held low, on horns
+     hush    dust on the road ahead: almost nothing, a low string, a drum far away
+     duel    the tanks fight across the river: hard drums, low brass, the theme's second half torn into pieces
+     won     the battle is won: the whole theme comes back, with brass and strings
      shadow  the Shadow Wing: everything breaks off in the middle of the phrase; low strings, a choir, the four notes gone dark; from its ninth bar a chase
      broad   the way to the flagship, and its broadsides: a march of drums and brass
      boss    the boss's own theme (168) for orchestra and synthesisers
@@ -15,7 +18,7 @@ import { createBand } from './band.js';
 const BAR = 16, dtOf = bpm => 60 / bpm / 4;
 /* bars, speed, the bar it goes round to (or next: the part that follows), and how it comes in: at the next bar, or at once (a beat) */
 export const PARTS = {
-  theme: { bars: 32, bpm: 150, next: 'sea' }, sea: { bars: 32, bpm: 150, loop: 0 }, guns: { bars: 16, bpm: 150, loop: 0 }, won: { bars: 32, bpm: 150, loop: 0 },
+  theme: { bars: 32, bpm: 150, next: 'sea' }, sea: { bars: 32, bpm: 150, loop: 0 }, guns: { bars: 16, bpm: 150, loop: 0 }, push: { bars: 16, bpm: 150, loop: 0 }, hush: { bars: 8, bpm: 150, loop: 4 }, duel: { bars: 16, bpm: 150, loop: 0 }, won: { bars: 32, bpm: 150, loop: 0, now: true },
   shadow: { bars: 24, bpm: 150, loop: 8, now: true }, broad: { bars: 16, bpm: 150, loop: 0 }, boss: { bars: 32, bpm: 168, loop: 0, now: true }, last: { bars: 16, bpm: 168, loop: 0 },
   fall: { bars: 4, bpm: 168, loop: 0, now: true }, end: { bars: 6, bpm: 132, now: true },
 };
@@ -61,6 +64,23 @@ export function createStageMusic(ctx, stage, bossTune) {
       engine(b, t, i, hot ? 0.2 : 0.17, hot); drums(t, bar, i, hot ? 0.6 : 0.45); if (i % 4 === 0) K.kick(t, 0.6, 0.6); if (hot) K.hat(t, i % 2 ? 0.07 : 0.13); if (i === 12 && hot) K.clap(t, 0.6);
       if (i === 0) { if (bar % 2 === 0) { held(b, t, 2, 0.035, 50, { trem: 11 }); K.sub(low(b), t, 2 * BAR * DT, 0.08); } if (bar % 8 === 0) K.crash(t, 0.6); if (bar % 8 === 6) K.swell(t, 2 * BAR * DT, 0.1); }
       if (bar % 8 !== 6 && bar % 2 === 0) call(b, t, i, 57, bar % 4 ? 0.22 : 0.26); if (hot && i % 8 === 6) K.pluck(near(b, 62)[1] + 12, t, 0.1, 3000, 0.4);
+    },
+    push(bar, i, t, n) {
+      const b = stage.bars[bar % 8], hot = bar >= 8, e = tune(stage, bar % 8, i);
+      if (i === 0) { held(b, t, 1, 0.045, 57); K.sub(low(b), t, BAR * DT, 0.1); if (bar % 8 === 0) K.crash(t, 0.8); if (bar % 8 === 6) K.swell(t, 2 * BAR * DT, 0.12); if (hot) K.pad(near(b, 55), t, BAR * DT, 0.06, 2200, 3600); }
+      if (e) { const d = e[1] * DT * 0.95; K.brass(e[0] - 12, t, d, hot ? 0.2 : 0.17, { dark: 0.6, p: -0.15, far: 0.55 }); if (hot && e[1] >= 2) K.strings(e[0], t, d, 0.05, { p: 0.3, bright: 1.2 }); }
+      engine(b, t, i, 0.12, hot, hot ? 1 : 2); if (i % 4 === 0) K.kick(t, 0.8, 0.7); if (i === 4 || i === 12) K.snare(t, 0.55); if (i % 8 === 6 || bar % 2 && i >= 13) K.snare(t, 0.25); if (hot) K.hat(t, i % 4 === 2 ? 0.18 : 0.07, i % 4 === 2);
+    },
+    hush(bar, i, t, n) {
+      if (bar === 0 && i === 0) K.crash(t, 0.4); if (i === 0 && bar % 2 === 0) { held([26, 'm'], t, 2, 0.055, 38, { trem: 7, bright: 0.7 }); K.sub(38, t, 2 * BAR * DT, 0.1); } if (i === 0 || i === 6) K.timp(38, t, (i ? 0.25 : 0.45) + bar * 0.04);
+      if (bar >= 2 && i % 4 === 0) K.taiko(t, 0.12 + 0.05 * bar); if (bar % 4 === 2) call([38, 'm'], t, i, 50, 0.2); if (bar === 6 && i === 0) K.swell(t, 2 * BAR * DT, 0.14);
+    },
+    duel(bar, i, t, n) {
+      const b = stage.bars[8 + bar % 8], hot = bar >= 8, e = bar % 4 < 2 || hot ? tune(stage, 8 + bar % 8, i) : null;
+      if (i === 0) { if (bar % 8 === 0) K.crash(t, 1.1); K.sub(low(b), t, BAR * DT, 0.08); held(b, t, 1, 0.04, 57); if (bar % 8 === 7) K.swell(t, BAR * DT, 0.13); }
+      const R = { 0: 2, 6: 2, 10: 1, 12: 3 }[i]; if (R && !e) for (const m of near(b, 45)) K.brass(m, t, R * DT, 0.06, { dark: 0.8 });
+      if (e) { const d = e[1] * DT * 0.92; K.brass(e[0] - (hot ? 0 : 12), t, d, 0.17, { p: 0.1, dark: hot ? 1 : 0.7 }); if (hot) K.lead(e[0], t, d, 0.09, 4800, 9); }
+      engine(b, t, i, 0.15, hot); drums(t, bar, i, 0.6); if (i % 4 === 0) K.kick(t, 0.9); if (i === 4 || i === 12) K.clap(t, 0.7); if (hot) K.hat(t, i % 2 ? 0.07 : 0.14); if (i % 4) K.bass(low(b) + 12, t, DT * 0.8, 0.1, 1500); if (LEAN[i] && i % 6 === 0) K.timp(low(b), t, 0.5);
     },
     won(bar, i, t, n) {
       const b = stage.bars[bar % 16], e = tune(stage, bar % 16, i), two = bar >= 16;
