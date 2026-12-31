@@ -711,7 +711,7 @@ const city = createCity({ X3, FLY, B: () => B, info: () => info, scene, camera, 
 const goliath = createGoliath({ city, X3, FLY, B: () => B, info: () => info, scroll: () => world3(), fire, smoke, fireCol, scene, onPlane(x, y, z) { const cy = rig.D * Math.cos(tilt), sc = world3(), k = cy / Math.max(8, cy + FLY - y), x0 = B.camX(), y0 = view.H - rig.b + rig.D * Math.sin(tilt); return [x0 + (x + W / 2 - x0) * k, y0 + (z + sc - y0) * k]; } });
 function world3() { return B.scrollNow ? B.scrollNow() : info.scroll; }
 /* the Leviathan in that run: how it stands in the space below the ship: its scale each way (it is as tall as it should be only here: from straight above, height does not show), how deep its waterline lies */
-function levPose(K) { const k = leanK(); return { x: K * (1 - 0.04 * k), y: lerp(1 + (K - 1) * 0.2, 4, k), z: K * (1 + 0.32 * k), up: seaY() }; }
+function levPose(K) { const k = leanK(); return { x: K * (1 - 0.04 * k), y: lerp(1 + (K - 1) * 0.2, 4, k), z: K * (1 + 0.32 * k), up: seaY(), lean: k }; }
 /* where something `dep` below the ship's plane at (x, y) of the screen is seen on that plane: [x, y, how large] (the tower's guns and doors: towPut in bridge.js) */
 function towSeen(x, dep, y) { const cy = rig.D * Math.cos(tilt), k = cy / (cy + dep), x0 = B.camX(), y0 = view.H - rig.b + rig.D * Math.sin(tilt); return [x0 + (x - x0) * k, y0 + (y - y0) * k, k]; }
 /* where a part of it is seen on the plane the ship and all shots fly in, for the rules (bridge.js, placeTankParts): [x, y, how large against its own units]. What is taller than that plane stands in the way where it cuts it */
@@ -745,7 +745,7 @@ function targetY(e, x, wy, part) {
   const c = cards.get(id); return c ? c.grp.position.y : floor();
 }
 function seenAt(e, x, y, part) {
-  if (e.cl || (e.lv && e.lv.run === 3)) return [x, y]; /* (its parts are kept where they are seen: levPart) */
+  if (e.cl || (e.lv && e.lv.run === 2)) return [x, y]; /* (its parts are kept where they are seen: levPart) */
   const h = targetY(e, x, y - (B.info ? lastScroll : 0), part); if (h === FLY + 1) return [x, y];
   const cy = rig.D * Math.cos(tilt), k = (cy - 1) / (cy + FLY - h), x0 = B.camX(), y0 = view.H - rig.b + rig.D * Math.sin(tilt);
   return [x0 + (x - x0) * k, y0 + (y - y0) * k];
@@ -2273,6 +2273,7 @@ function step() {
   readEvents(); villageAnew();
   sea.wind = clamp(sea.wind + (boss3 && !boss3.sink && !boss3.e.dying ? 1 : -1) / 600, 0, 1); /* (the breeze freshens over 10 s when the Iron Leviathan comes, not for the Shadow Wing, and falls again once it is beaten) */
   if (curLevel === 1) land.step(info.scroll, view.H);
+  seaSwing();
   stormFrame();
   { const q = tower.look(); if (q) leanStep(true, q); else leanStep(lev3.over() || city.dive() || !!(B.gw && B.gw() && B.gw().lean)); }
   { const w = B.gw && B.gw(), f = w && !w.held && w.ph !== 'turn' ? w.v : 0; fire.step(dz, f); smoke.step(dz, f); if (w && f) for (const q of [fire, smoke]) for (const o of q.p) if (o.air) o.z += f * 0.35; if (curLevel === 5 && canyon && canyon.land) gorge3.idle(info.gf % 60 === 0); } /* (in the gorge the ground goes by though the game's stands still) */
@@ -2311,11 +2312,18 @@ function step() {
 /* ================= level 1's sea (water.js): the time, the wind, the rings, and the wakes of the carrier, the boss and the boats (wake.js) */
 /* the sea's pattern, turned about the ship while its plane turns (LEV in bridge.js): the angle so far, and what is added so that the point under the ship stays */
 const swing = { a: 0, x: 0, y: 0 };
-function seaTurn(u) { const w = B.lev && B.lev(); u.uOpen.value = (w && w.run === 3) || lean > 0 ? 1 : 0; const a = w ? w.yaw : 0; if (a !== swing.a) { if (!w || Math.abs(a - swing.a) > 0.5) { swing.x = swing.y = 0; } else { const z = u.uZoom.value, px = z.y + (X3(W / 2) - z.y) / z.x, py = z.z + (350 - info.scroll - z.z) / z.x, d = k => [Math.cos(k) * px - Math.sin(k) * py, Math.sin(k) * px + Math.cos(k) * py], p0 = d(swing.a), p1 = d(a); swing.x += p0[0] - p1[0]; swing.y += p0[1] - p1[1]; } swing.a = a; } u.uRot.value.set(Math.cos(a), Math.sin(a), swing.x, swing.y); }
+function seaTurn(u) { const w = B.lev && B.lev(); u.uOpen.value = (w && w.run === 2) || lean > 0 ? 1 : 0; const a = w ? w.yaw : 0; if (a !== swing.a) { if (!w || Math.abs(a - swing.a) > 0.5) { swing.x = swing.y = 0; } else { const z = u.uZoom.value, px = z.y + (X3(W / 2) - z.y) / z.x, py = z.z + (350 - info.scroll - z.z) / z.x, d = k => [Math.cos(k) * px - Math.sin(k) * py, Math.sin(k) * px + Math.cos(k) * py], p0 = d(swing.a), p1 = d(a); swing.x += p0[0] - p1[0]; swing.y += p0[1] - p1[1]; } swing.a = a; } u.uRot.value.set(Math.cos(a), Math.sin(a), swing.x, swing.y); }
+/* smoke, fire and the wake it leaves behind swing round with the sea, and grow with the ship as the plane comes down */
+const swung = { yaw: 0, K: 1 };
+function seaSwing() {
+  const w = B.lev && B.lev(), a = w ? swung.yaw - w.yaw : 0, k = w ? w.K / swung.K : 1; swung.yaw = w ? w.yaw : 0; swung.K = w ? w.K : 1; if (!w || w.st !== 'turn' || Math.abs(a) > 0.5) return;
+  const px = X3(W / 2), pz = 350 - info.scroll, c = Math.cos(a) * k, s = Math.sin(a) * k, dz = (nearSea - 1) * 0.8 * w.sv, go = o => { const x = o.x - px, z = o.z - pz; o.x = px + x * c - z * s; o.z = pz + x * s + z * c + dz; };
+  for (const q of [fire, smoke]) for (const o of q.p) go(o); wakes.swing(go, 'boss' + (boss3 ? boss3.id : '') + w.lap, info.gf);
+}
 function seaFrame() {
   const u = sea.on.mat.uniforms; u.uZoom.value.set(1 + (nearSea - 1) * 0.8, water.position.x, water.position.z); seaTurn(u); u.uT.value = info.gf / 60; u.uWind.value = sea.wind * sea.wind * (3 - 2 * sea.wind);
   if (carrier3 && carrier3.grp.visible && carrier3.C) { const C = carrier3.C; wakes.put('carrier', X3(C.x + CVM * C.s), C.wy, 0, -1, 185 * C.s, cvHullW(0) * C.s, 1, info.gf, { steady: 0.15 }); } /* (at sea long before the level starts) */
-  if (boss3 && boss3.e && !boss3.sink) { const e = boss3.e; const w = B.lev && B.lev(); wakes.put('boss' + e.id + (w ? w.from + w.lap : ''), X3(e.x), e.wy, -Math.sin(e.hd), Math.cos(e.hd), boss3.stern.y * boss3.grp.scale.z, boss3.hw * (1 + ((e.K || 1) - 1) * 0.25), w && w.st === 'turn' ? 0 : w && w.from === 'stern' ? 0.3 : 1, info.gf, { tip: 0.2, steady: e.K > 1 ? 0.35 * e.K : 0 }); } /* (its stem points down the screen; in the fight it goes astern, up the screen) */
+  if (boss3 && boss3.e && !boss3.sink) { const e = boss3.e; const w = B.lev && B.lev(); wakes.put('boss' + e.id + (w ? (w.st === 'high' ? 'h' : w.lap) : ''), X3(e.x), e.wy, -Math.sin(e.hd), Math.cos(e.hd), boss3.stern.y * boss3.grp.scale.z, boss3.hw * (1 + ((e.K || 1) - 1) * 0.25), !w ? 1 : w.st === 'high' ? 0.55 : (w.st === 'turn' ? clamp(w.t / 50, 0, 1) : 1) * ((w.st === 'turn' ? w.to : w.from) === 'stern' ? 0.3 : 1), info.gf, { tip: 0.2, steady: w && w.st !== 'high' ? 0.35 * e.K : 0, anew: !!w && w.st === 'turn' }); } /* (its stem points down the screen; in the fight it goes astern, up the screen) */
   for (const o of boats.values()) if (o.e && !o.sink && o.gf === info.gf) { const K = boatKitFor(o.key), s = o.grp.scale.x; wakes.put(o.e.id, o.grp.position.x, o.grp.position.z, Math.cos(o.e.bh), Math.sin(o.e.bh), K.len * s / 2, K.wid * s / 2, o.wet ? 1 : 0, info.gf); }
   landing.wakes((...a) => wakes.put(...a)); wakes.draw(renderer, water.position.x, water.position.z - 20 - 400 * lean, 400, view.H + 260 + 800 * lean, info.gf); /* (leaning forward, one sees further) */ u.uWake.value = wakes.rt.texture; u.uBox.value.copy(wakes.box);
   for (let i = 0; i < RINGS; i++) { const q = sea.rings[i], a = q ? (info.gf - q.gf) / 60 : -1; u.uRip.value[i].set(q ? q.x : 0, q ? q.z : 0, a > 5 ? -1 : a); }
@@ -2341,7 +2349,7 @@ function draw() {
   scene.fog.near = lerp(rig.D + 120, 1700, upK); scene.fog.far = lerp(rig.D + 1100, 7000, upK); if (city.on) { water.visible = false; city.light(sun, hemi, scene, rig, cx, cz); } const lit0 = [hemi.intensity, sun.intensity]; if (night3.flash > 0) { hemi.intensity += night3.flash * 5; sun.intensity += night3.flash * 2.4; } /* (the great gun fires: for a moment the whole land is lit) */
   water.position.set(cx, seaY(), cz); if (!northOn()) water.material.normalMap.offset.set(info.gf * 0.0006, info.gf * 0.0011 + sc / 240);
   /* the game's art: enemies and bosses into the atlas, shots and bullets into the overlay */
-  { if (gorge3.root.parent !== playRoot) playRoot.add(gorge3.root, snow3.root); const on = curLevel === 5 && gorge3.frame(), q = on && gorge3.state; groundRoot.visible = !q || q.held || ((q.ph === 'mouth' || q.ph === 'alpha') && q.u < 160); if (on) { const k = leanK(); sun.position.x = lerp(sun.position.x, cx - 190, k); sun.position.y = lerp(sun.position.y, 400, k); if (q.u > -420 || !q.held) water.visible = false; const G0 = canyon.land.G0, P0 = B.plan().planY0; for (const [n, rec] of chunks) rec.grp.visible = P0 + n * CH < G0; } } /* (where the gorge begins, the game's own ground ends) */
+  { if (gorge3.root.parent !== playRoot) playRoot.add(gorge3.root, snow3.root); const on = curLevel === 5 && gorge3.frame(), q = on && gorge3.state; groundRoot.visible = curLevel === 1 ? !(B.lev && (B.lev() || {}).run === 2) /* (out at sea with the Leviathan: the view leans and turns, and the coast lies far behind) */ : !q || q.held || ((q.ph === 'mouth' || q.ph === 'alpha') && q.u < 160); if (on) { const k = leanK(); sun.position.x = lerp(sun.position.x, cx - 190, k); sun.position.y = lerp(sun.position.y, 400, k); if (q.u > -420 || !q.held) water.visible = false; const G0 = canyon.land.G0, P0 = B.plan().planY0; for (const [n, rec] of chunks) rec.grp.visible = P0 + n * CH < G0; } } /* (where the gorge begins, the game's own ground ends) */
   if (curLevel === 5) { const s = snow3.frame(!!(gorge3.state && gorge3.state.ph !== 'far')); if (s > 0) { scene.fog.near = lerp(scene.fog.near, rig.D - 190, s); scene.fog.far = lerp(scene.fog.far, rig.D + 190, s); } scene.fog.color.copy(fogWas || (fogWas = scene.fog.color.clone())).lerp(STORM, s);
     /* in the ice: dark and blue, the fog closer, and white where the day comes in at the end */
     const m = gorge3.mood, k = gorge3.state ? m.k : 0; if (k > 0 || iceWas) { iceWas = iceWas || { sun: sun.intensity, hemi: hemi.intensity, bg: scene.background.clone() }; ICE.setHex(0x0d3049).lerp(DAYL, m.bright * 0.85); scene.fog.color.lerp(ICE, k); scene.background.copy(iceWas.bg).lerp(ICE, k); scene.fog.near = lerp(scene.fog.near, rig.D - 40, k); scene.fog.far = lerp(scene.fog.far, rig.D + 1000, k); sun.intensity = iceWas.sun * (1 - 0.72 * k * (1 - 0.6 * m.bright)); hemi.intensity = iceWas.hemi * (1 - 0.3 * k); if (!k) iceWas = null; } for (const q of clouds) q.s.visible = k < 0.05; }

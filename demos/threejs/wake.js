@@ -25,9 +25,9 @@ export function makeWakes() {
   return {
     ships, rt, box,
     /* a ship at (x, z), heading (hx, hz), half its length and width; on: how much wake it makes (0 .. 1); tip: how narrow its bow is, for the churn when it goes astern; steady: its speed, for one that holds one course and has long been under way (the carrier; the game draws it smaller and smaller as the ship climbs, so its wake is laid out anew each time) */
-    put(id, x, z, hx, hz, len, wid, on, gf, { tip = 0.3, steady = 0 } = {}) {
+    put(id, x, z, hx, hz, len, wid, on, gf, { tip = 0.3, steady = 0, anew = false } = {}) {
       const k = max(1, len / 46); let T = ships.get(id);
-      if (T && T.gf === gf) return; if (T && (gf < T.gf || gf - T.gf > 40)) { ships.delete(id); T = null; }
+      if (T && T.gf === gf) return; if (T && (gf < T.gf || gf - T.gf > 40)) { ships.delete(id); T = null; } if (anew) { ships.delete(id); T = null; } /* (it swings round with the whole sea: laid out straight each time) */
       if (!T || steady) { ships.set(id, T = { x, z, gf, v: steady, g: 0, dir: 1, runs: [], k, wid, tip, steady });
         if (steady) { const R = newRun(T, gf); for (const [L, s] of [[R.arms, 1], [R.churn, -1]]) for (let i = 65; i >= 0; i--) { const d = i * 4 * k; L.push({ x: x + hx * (len * s - d), z: z + hz * (len * s - d), gf: gf - d / steady, v: steady, g: on }); } }
         return; }
@@ -40,6 +40,8 @@ export function makeWakes() {
       R.ends = [[x + hx * len * T.dir, z + hz * len * T.dir], [x - hx * len * T.dir, z - hz * len * T.dir]];
       [R.arms, R.churn].forEach((L, i) => { const [px, pz] = R.ends[i], l = L[L.length - 1]; if (!l || hypot(px - l.x, pz - l.z) >= 4 * min(k, 2)) L.push({ x: px, z: pz, gf, v: max(0.12, T.v), g: T.g * min(1, R.far[i]++ / 12) }); }); /* (it begins faintly) */
     },
+    /* the sea swings round (main.js): what was left behind goes with it, and thins out; but for the ship `but` */
+    swing(go, but, gf) { for (const [id, T] of ships) if (id !== but) for (const R of T.runs) { R.live = false; R.end = R.end || gf; R.arms.forEach(go); R.churn.forEach(go); } },
     /* its shader made ready before play */
     warm(renderer) { const was = renderer.getRenderTarget(); renderer.setRenderTarget(rt); geo.setDrawRange(0, 6); renderer.render(scene, cam); renderer.setRenderTarget(was); this.blank = false; },
     /* the picture for this frame: the water about (cx, cz), w by h */
