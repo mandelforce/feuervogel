@@ -78,7 +78,7 @@ import { createGoliath } from './goliath3d.js';
 import { createRebirth } from './rebirth3d.js';
 import { createTitle } from './title3d.js';
 import { createTitleMusic } from './title-music.js';
-import { createStageMusic } from './stage-music.js';
+import { createStageMusic } from './stage-music.js'; import { createLevelScore, LEVELS } from './level-scores.js';
 import { createHud } from './hud.js';
 import { createMenu, gameStyle } from './menu.js';
 import { createRecorder } from './record.js';
@@ -2165,11 +2165,11 @@ function askStart() {
 /* its music plays as soon as the browser allows a sound: after GAME OVER at once, on a page just opened from the first tap anywhere (until then a line says so) */
 function titleSound() { const a = B.sounds() && B.audio(), v = a ? a.volume : 0; titleEl.querySelector('#tapHint').classList.toggle('on', !a && !!opt.sound && B.audioOn('musicOn')); if (!a) return; if (!tune3) tune3 = createTitleMusic(a.ctx, B.tune()); if (!tune3.on) tune3.start(a.out, v); else tune3.volume(v); }
 function titleOff() { if (tune3) tune3.stop(); B.holdSong(false); waiting = false; titleEl.hidden = true; stage.classList.remove('titled'); worldPass.scene = scene; worldPass.camera = camera; if (titleEl.contains(document.activeElement)) document.activeElement.blur(); }
-/* level 1's score follows what happens in it (B.cue); the other levels keep the game's own songs. Paused, it falls silent */
-let score = null;
+/* each level's score follows what happens in it (B.cue). Paused, it falls silent */
+let score = null, scoreOf = '';
 function scoreFrame(held) {
   const c = !waiting && B.sounds() && B.cue(), a = c && B.audio(), v = a ? a.volume * 0.7 : 0; if (!a) { if (score && score.on) score.stop(1.2); return; }
-  if (!score) score = createStageMusic(a.ctx, B.tune('stage'), B.tune('boss')); if (!score.on) score.start(a.out, v); else score.volume(v); /* (0.7: so that the shots and bursts are heard through it, as through the game's own songs) */ score.cue(c.part, c.no); score.hold(held);
+  if (c.score !== scoreOf) { if (score && score.on) score.stop(0.6); const L = LEVELS[c.score]; scoreOf = c.score; score = L ? createLevelScore(a.ctx, c.score, Object.fromEntries([L.song, L.boss, L.finale].map(k => [k, B.tune(k)]))) : createStageMusic(a.ctx, B.tune('stage'), B.tune('boss')); } if (!score.on) score.start(a.out, v); else score.volume(v); /* (0.7: so that the shots and bursts are heard through it, as through the game's own songs) */ score.cue(c.part, c.no); score.hold(held);
 }
 function begin() { if (!waiting) return; titleOff(); wakeSound(); B.playHeld(); last = performance.now(); uiDirty = true; }
 /* (a level chosen here starts at once: that was the tap) */
