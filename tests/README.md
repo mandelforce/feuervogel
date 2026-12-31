@@ -591,6 +591,7 @@ node tests/threejs-city.mjs            # 8 checks, about 40 seconds: level 6's n
 node tests/threejs-leviathan.mjs       # 24 checks: the fight with the Iron Leviathan: three runs at falling heights, the turns between the low passes, the ship steady under a player who moves, what a Nova does, when the core opens, the quiet between, what fires when and in which direction, the tower and the funnel in the way of planes and shots, the wrecks that stay
 node tests/threejs-side.mjs            # 9 checks: the Iron Leviathan's own broadside: its turn, the guns in its side, shells that strike sea and land where a ring showed it
 node tests/threejs-landing.mjs         # 11 checks: level 1's Landing (?land=valley): the crossing before it, what the boats show of their load, marked lanes, boats, the cliff, tanks, the Shadow Wing
+node tests/threejs-score.mjs           # 14 checks, about 40 seconds, with a server of its own: level 1's score: which part plays when, the pause, the ending, how loud each part is, and that it follows the level
 node tests/threejs-convoy.mjs          # 8 checks: convoys keep apart, react to the ship each in its own way, only the RPG can hit; tracks
 node tests/threejs-place.mjs           # 9 checks: the desert as one place (?land=valley): tanks, bridges, depots and what they pay, the ground past the plan's end, a Daily Sortie
 node --test tests/net.test.mjs         # the ground's net and the light shadows of every new land, no browser: no gaps, nothing off by more than it may be

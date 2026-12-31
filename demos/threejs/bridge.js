@@ -103,12 +103,22 @@ B.rebirth = () => {
 /* the game's sound: started from a key or tap on the 3D page, which the game's own page never sees */
 /* The game drops a song asked for before there is any sound (its own page has had a tap by then, this one has not when a level starts): so it is remembered, and played when the sound comes on.
    B.sound(true) may be called on every tap and key: the game's audio() also wakes a sound that was refused or that the device has stopped */
-let songWanted = null, songHeld = false;
-{ const play = playSong; playSong = function (name) { songWanted = name; if (songHeld) return; return play.apply(this, arguments); }; const stop = stopMusic; stopMusic = function () { songWanted = null; return stop.apply(this, arguments); }; }
+let songWanted = null, songHeld = false, songNo = 0, songEnd = false, bossGoing = false;
+/* level 1's songs (its theme and its boss's) are played by the page's own score (stage-music.js), which follows the level: B.cue says what is happening, as one of its parts, and songNo that the level began anew */
+const scored = name => !!(run && run.sortie && run.sortie.level === 1) && (name === 'stage' || name === 'boss');
+{ const play = playSong; playSong = function (name) { songWanted = name; songEnd = false; if (name !== 'boss') { songNo++; bossGoing = false; } if (songHeld) return; if (scored(name)) { stop.call(this); return; } return play.apply(this, arguments); };
+  const stop = stopMusic; stopMusic = function () { songEnd = !!songWanted && scored(songWanted) && bossGoing && app.state === 'play'; songWanted = null; return stop.apply(this, arguments); }; }
+B.cue = () => {
+  if (songEnd) return { part: 'end', no: songNo }; if (!songWanted || !scored(songWanted)) return null;
+  let part = 'sea', wing = false; for (const e of world.enemies) { if (e.type === 'wing' && !e.dead && !e.dying) wing = true;
+    if (e.type === 'boss' && e.parts && !e.dead) { if (e.dying) { bossGoing = true; return { part: 'fall', no: songNo }; } let hp = 0, mx = 0; for (const p of e.parts) { hp += Math.max(0, p.hp || 0); mx += p.maxhp || 0; } bossGoing = true; return { part: hp < mx * 0.34 ? 'last' : 'boss', no: songNo }; } }
+  const st = la && la.run === run ? la.st : null; if (bossGoing) part = 'fall'; else if (wing || st === 'hunt') part = 'shadow'; else if (st === 'run') part = 'guns'; else if (st === 'won') part = 'won'; else if (st === 'after' || br && br.st !== 'wait') part = 'broad';
+  return { part, no: songNo };
+};
 /* the title screen has its own music (title-music.js): the level's song waits meanwhile, and B.playHeld starts it. B.tune: level 1's theme; B.audio: where that music goes, and how loud the game's music is set */
 B.holdSong = on => { songHeld = on; if (on) Music.song = null; };
 B.playHeld = () => { if (actx && songWanted) playSong(songWanted, true); };
-B.tune = () => SONGS.stage;
+B.tune = name => SONGS[name || 'stage'];
 B.audio = () => actx ? { ctx: actx, out: master, volume: musicBase() } : null;
 B.sounds = () => !!actx && actx.state === 'running';
 B.sound = on => { const first = !actx; muted = !on; if (on) audio(); if (first && actx && songWanted && !songHeld) playSong(songWanted, true); if (master) master.gain.value = on ? 1 : 0; };

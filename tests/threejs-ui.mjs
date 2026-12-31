@@ -143,13 +143,13 @@ async function lag() {
 /* the sound comes on with the first tap, with the level's song, and again when the device has stopped it; and the ship, shot down, bursts and is put together again */
 async function sound() {
   const { page, shot, ev } = await open('sound', { viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true });
-  const snd = () => ev(() => sf("({ ctx: actx ? actx.state : '', song: !!Music.song, timer: !!Music.timer, next: Music.next, now: actx ? actx.currentTime : 0 })"));
-  await ev(() => { __fv3.opt.sound = true; }); const s0 = await snd(); await page.touchscreen.tap(190, 400); await page.waitForFunction(() => sf("!!actx && actx.state === 'running' && Music.next > actx.currentTime + 0.01"), null, { timeout: 10000 }).catch(() => {}); const s1 = await snd();
-  check("the first tap starts the sound, with the level's song", s0.ctx === '' && s1.ctx === 'running' && s1.song && s1.timer, { s0, s1 });
+  const snd = () => ev(() => sf("({ ctx: actx ? actx.state : '', song: !!Music.song })")).then(async o => ({ ...o, score: await ev(() => !!__fv3.score && __fv3.score.on && __fv3.score.part) }));
+  await ev(() => { __fv3.opt.sound = true; }); const s0 = await snd(); await page.touchscreen.tap(190, 400); await page.waitForFunction(() => sf("!!actx && actx.state === 'running'") && __fv3.score && __fv3.score.on, null, { timeout: 10000 }).catch(() => {}); const s1 = await snd();
+  check("the first tap starts the sound, with level 1's score in place of the game's song", s0.ctx === '' && s1.ctx === 'running' && s1.score === 'theme' && !s1.song, { s0, s1 });
   /* (an iPhone does not let a finger going down start it, only one that lifts) */
   await ev(() => { sf('window.woke = []; actx.suspend(); { const r = actx.resume.bind(actx); actx.resume = () => { window.woke.push(1); return window.lifted ? r() : Promise.reject(new Error("no tap")); }; }'); const w = document.querySelector('iframe').contentWindow; addEventListener('pointerup', () => { w.lifted = true; }, { capture: true, once: true }); document.querySelector('#stage canvas').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 9 })); });
   await page.waitForTimeout(200); const s2 = await snd(); await page.touchscreen.tap(190, 400); await page.waitForFunction(() => sf("actx.state === 'running'"), null, { timeout: 5000 }).catch(() => {}); const s3 = await snd();
-  check('stopped by the device, or refused as the finger goes down, it starts again when the finger lifts', s2.ctx === 'suspended' && s3.ctx === 'running' && s3.song, { s2, s3 });
+  check('stopped by the device, or refused as the finger goes down, it starts again when the finger lifts', s2.ctx === 'suspended' && s3.ctx === 'running' && s3.score === 'theme', { s2, s3 });
 
   const r = await ev(() => { __fv3.opt.god = false; let n = 0; while (__fv3.info.p.alt < 1 && n++ < 90) __fv3.step(10); __fv3.step(120); sf("world.enemies.length = 0; world.ebul.length = 0; player.x = 160; player.y = 250; player.inv = 0; die('test')"); window.rbs = []; return __fv3.reborn.pieces; });
   const go = async (n, name) => { const o = await ev(n => { for (let i = 0; i < n; i++) { __fv3.step(1); __fv3.draw(); } const q = __fv3.reborn.root; return { rb: __fv3.info.rb, dead: __fv3.info.p.dead, parts: q.visible, whole: q.parent.children[0].visible, x: q.parent.parent.position.x }; }, n); await shot('rebirth-' + name); return o; };

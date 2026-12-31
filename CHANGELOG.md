@@ -1,6 +1,11 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, **level 1 has its own score, which follows the battle** (build 1.2.6.125; owner: "Redesign the music with the original theme at the beginning and then coming back at the right time. Stay with the modern music theme, maybe even some orchestral elements for the boss fight"; `demos/threejs/stage-music.js`). The other levels keep the game's songs, and so does the 2D game.
+  - It opens with the original theme at its own speed, in the title track's sound. Over the sea the tune steps back. Under the bunkers' fire only its first four notes are heard, on a horn. When the beach is taken **the whole theme comes back**, with brass and strings. The Shadow Wing breaks it off in the middle of a bar: low strings, a choir, the four notes gone dark.
+  - The boss's own theme is for orchestra (trumpets, horns, strings, choir, kettledrums) over the synthesisers. In its last third level 1's theme returns over the boss's rhythm. A drum roll as it goes down, and an ending in the major.
+  - Synthesised as it plays, no recordings. The title track and the score share their instruments (`band.js`); short sounds are made once and kept, which halves the work or better.
+  - `tests/threejs-score.mjs`.
 - Feuervogel 3D, **level 1's landing beach and its craft made anew** (build 1.2.6.124; owner: yes to "the plain grey landing craft and the simple dragon's teeth"; `demos/threejs/beach3d.js`).
   - **No two landing craft ever overlap** (owner: "The craft boats can never overlap"; `LANE` in `bridge.js`). Each has a lane of its own from the sea to the beach, the big ones the two in the middle; an empty small craft backs out to sea, and its lane is free for the next. No boat takes a step that would bring it into another. The burnt wrecks lie at the beach's sides, clear of the lanes. `tests/threejs-landing.mjs` checks every pair in every frame.
   - The small landing craft has a curved hull of painted, rust-streaked plates with weed at the waterline, a planked well with benches, rope fenders, a coxswain, an engine cover, a gun and a planked ramp. The big one has ribbed sides, a deckhouse with an open bridge, funnel, mast, gun tubs, rafts and ropes. The men still leave rank by rank, the tanks still drive off.
