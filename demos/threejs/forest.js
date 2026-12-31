@@ -55,6 +55,14 @@ export function shapeForest(S, P, K) {
   for (let q = 0; q < N; q++) { const y = y0 + ((q / w) | 0) * 2, x = (q % w) * 2; if (sea[q]) H[q] = -6 * ss(0, 26, seaIn[q]); else if (dOut[q] <= 0) H[q] = y > dam ? LAKE : 1; else if (y <= dam && dOut[q] < 10 && y > top[clamp(x, 0, W - 1)]) H[q] = Math.min(H[q], 1.2 + 1.2 * ss(0, 9, dOut[q]) + Math.max(0, H[q] - 2.4) * ss(3, 10, dOut[q])); }
   /* the river's last stretch: it has cut its bed into the cliffs, down which it falls */
   for (let j = 0; j < n; j++) { const y = y0 + j * 2; if (y > 480) break; for (let k = 0; k < w; k++) { const q = j * w + k, x = Math.min(W - 1, k * 2), d = Math.abs(x - rx(y)) - rw(y); if (d > 9 || sea[q]) continue; const lip = top[Math.round(rx(y))] ?? 200, bed = lerp(1, RIM - 3, ss(CL.foot[0][Math.round(rx(y))] + 18, lip - 8, y)) * (1 - ss(lip + 40, lip + 235, y)) + 1 * ss(lip + 40, lip + 235, y); if (y > CL.foot[0][Math.round(x)]) { H[q] = d < 0 ? bed : Math.max(bed, lerp(bed, H[q], ss(0, 9, d))); if (d < 0) { dIn[q] = Math.max(dIn[q], 1 - d); dOut[q] = 0; wat[q] = 1; } } } }
+  /* the ruin's hill: a knoll of granite in the last wood before the dam, where there is most room between road and river. Three rock steps to the side the ship comes from, a wooded slope behind; a ruin on its top, guns on its ledges */
+  { let b = null; for (let y = v.start * 64 - 40; y < dam - 370; y += 6) for (let x = 60; x < W - 60; x += 4) { const m = Math.min(at(dU, x, y), at(dOut, x, y), 88); if (x > mx(y) && x < rx(y) && (!b || m > b.r)) b = { x, y, r: m }; }
+    if (b && b.r > 54) { const R = b.r - 4, N1 = (x, y) => 0.20 * (vn(x / 26, y / 26, seed + 31) - 0.5) + 0.10 * (vn(x / 9, y / 9, seed + 32) - 0.5), rho = (x, y) => Math.hypot(x - b.x, (y - b.y) * (y > b.y ? 0.92 : 1.04)) / R + N1(x, y), top = 20;
+      D.hill = { x: b.x, y: b.y, r: R, top, guns: [['flak', 0.03, -0.09], ['bunker', -0.60, -0.30], ['bunker', 0.62, -0.26], ['flak', -0.04, -0.72], ['flak', 0.66, 0.30]].map(([t, u, w2]) => ({ t, x: Math.round(b.x + u * R), y: Math.round(b.y + w2 * R) })) };
+      const rise = (x, y) => { const d = rho(x, y), st = 7.5 * (1 - ss(0.88, 0.98, d)) + 7.5 * (1 - ss(0.59, 0.69, d)) + 4 * (1 - ss(0.40, 0.48, d)), sl = 19 * (1 - ss(0.44, 1.02, d)); return lerp(st, sl, 0.75 * ss(b.y + R * 0.15, b.y + R * 0.6, y)); };
+      const flat = D.hill.guns.map(g => ({ ...g, h: Math.max(...[[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]].map(([i, j]) => rise(g.x + i, g.y + j))) }));
+      for (let j = Math.max(0, (b.y - R * 1.3) >> 1); j <= (b.y + R * 1.3) / 2; j++) for (let k = 0; k < w; k++) { const q = j * w + k, x = k * 2, y = j * 2, d = rho(x, y); if (d > 1.1) continue; let z = rise(x, y); for (const g of flat) z = lerp(g.h, z, ss(10, 15, Math.hypot(x - g.x, y - g.y))); H[q] = lerp(H[q], FLOOR + z, 1 - ss(0.98, 1.1, d)); if (d < 0.98) face[q] = Math.max(face[q], 0.5);
+        const near2 = flat.some(g => Math.hypot(x - g.x, y - g.y) < 15); wood[q] = d < 0.47 || near2 ? 0 : d < 0.95 && vn(x / 13, y / 13, seed + 33) > 0.40 ? 1 : wood[q] && d >= 0.95 ? 1 : 0; } } }
   D.fall = { x: rx(150), top: top[Math.round(rx(150))], foot: CL.foot[0][Math.round(rx(150))], w: rw(150) };
 
   /* 4. the enemy's strips of oil and brushwood across the valley, which light the forest (FIRE in bridge.js): across the whole width, each with the gaps the bridge gives it */
@@ -68,9 +76,10 @@ export function shapeForest(S, P, K) {
   for (const o of D.flood) D.tanks.push({ x: o.x, y: o.y, t: o.t });
   for (const o of D.tanks) { for (let j = Math.floor((o.y - 16) / 2); j <= (o.y + 16) / 2; j++) for (let k = Math.floor((o.x - 16) / 2); k <= (o.x + 16) / 2; k++) { const q = j * w + k, d = Math.hypot(k * 2 - o.x, j * 2 - o.y); if (k < 0 || k >= w || d > 16 || dOut[q] < 2) continue; H[q] = lerp(2.4, H[q], ss(9, 16, d)); mud[q] = Math.max(mud[q], 0.85 * (1 - ss(7, 16, d))); wood[q] = 0; } }
 
+  if (D.hill) for (const g of D.hill.guns) { D.tanks.push({ x: g.x, y: g.y, t: g.t }); for (let j = -8; j <= 8; j++) for (let k = -8; k <= 8; k++) { const q = ((g.y >> 1) + j) * w + (g.x >> 1) + k; mud[q] = Math.max(mud[q], 0.7 * (1 - ss(8, 15, Math.hypot(j, k) * 2))); } }
   /* 6. nothing of the game's drives up a slope */
   for (let j = 1; j < n - 1; j++) { const y = y0 + j * 2; if (y >= L - 2) break; if (y < 230) continue; for (let k = 1; k < w - 1; k++) { const q = j * w + k; if (dU[q] < 3 || Math.abs(H[q + 1] - H[q - 1]) + Math.abs(H[q + w] - H[q - w]) < 3) continue; for (let a = 0; a < 4; a++) { const i = (y + (a >> 1)) * W + Math.min(W - 1, k * 2 + (a & 1)); if (P.K[i] === K.WOOD || P.K[i] === K.MEADOW) P.K[i] = K.ROCK; } } }
-  D.fine = [0, 330]; D.F = { w, h: n, y0, y1, H, dR: dOut, dIn, dU, dS, mud, wood, track, cliff: face, face, char }; return D;
+  D.fines = [[0, 330], ...(D.hill ? [[D.hill.y - D.hill.r - 10, D.hill.y + D.hill.r + 10]] : [])]; D.F = { w, h: n, y0, y1, H, dR: dOut, dIn, dU, dS, mud, wood, track, cliff: face, face, char }; return D;
 }
 
 /* what is drawn, worked out when the level starts (as coast.js's coastField): the ground's own colour, the normals, how shut in a cell is */

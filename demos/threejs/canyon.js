@@ -18,7 +18,7 @@ import { nightField, NLOOP } from './night.js';
 import { NIGHT_LOOK, nightTextures, nightMat, nightLit, nightBuilding, nightProps, nightTrees, nightHalos, haloFrame, haloMat } from './night3d.js';
 import { WINTER_LOOK, winterField, winterMat, winterTrees, winterThings, snowOn } from './winter3d.js';
 import { forestField } from './forest.js';
-import { FOREST_LOOK, forestMat, forestTrees, woodMat } from './forest3d.js';
+import { FOREST_LOOK, forestMat, forestTrees, woodMat, hillRuin } from './forest3d.js';
 import { netNeed, netIndex, sunward, withShadow } from './net.js';
 import { fieldOf, heightOf, inLand, vn, h2, UP, DOWN, RISER, DROP, TOP, RIVER } from './landform.js';
 
@@ -265,6 +265,7 @@ vec3 ground(vec3 painted){
   function* coastProps(p, rec) {
     const wy0 = -p * CH, row0 = planY0 - wy0, o = { here: y => planY0 - y >= wy0 && planY0 - y < wy0 + CH && inLand(D, y) > 0.6, wyOf: y => planY0 - y, X: X3, hAt: heightAt, field: F, at: (M, x, y) => at(M, x, planY0 - y), row0, sun: look().sun.slice(2) }, { T, list } = D.winter ? winterTrees(plan, D, o) : yield* (D.forest ? forestTrees : coastTrees)(plan, D, o), S = new Soft(); yield; if (!D.forest) (D.winter ? winterThings : coastShore)(S, plan, D, o); yield;
     if (T.size) { const m = new THREE.Mesh(T.geo(list), D.forest ? woodMat(noise) : c.leaf); m.castShadow = m.receiveShadow = true; rec.grp.add(m); rec.plants = { m, list }; yield; } if (S.size) { const m = new THREE.Mesh(still(S.geo()), c.leaf); m.castShadow = m.receiveShadow = true; rec.grp.add(m); }
+    if (D.hill && o.here(D.hill.y)) { const h = D.hill, wy = planY0 - h.y, m = new THREE.Mesh(hillRuin((x, z) => heightAt(h.x + x, wy + z)).geo(), c.leaf); m.castShadow = m.receiveShadow = true; m.position.set(X3(h.x), 0, wy); rec.grp.add(m); yield; }
     if (D.smooth) { const put = (g, x = 0, z = 0, a = 0) => { const m = new THREE.Mesh(g, beachMat || (beachMat = surfaceMat())); m.castShadow = m.receiveShadow = true; m.position.set(x, 0, z); if (a) { m.position.y = 0.2; m.rotation.set(-0.03, a, a * 0.16); } rec.grp.add(m); }; yield; const g = beachGeo(D, o); if (g) put(g); for (const w of D.wrecks) if (o.here(w.y)) { yield; put(wreckGeo(), X3(w.x), planY0 - w.y, w.a); } } /* (level 1's beach: beach3d.js) */
   }
   let beachMat = null;
