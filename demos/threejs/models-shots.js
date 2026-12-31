@@ -15,6 +15,7 @@
      laser    the Seekers' bolt from the laser: a pink bar with a white spine
      seeker   the Seekers' missile
      bolt     the Talons' neutral bolt
+     streak   a splinter of light, pointed at both ends: thrown off where a shot hits, and out of the nose as the guns fire
    To pick up (they lie a little lower than the shots, so none hides a bullet)
      medal    a gold coin with a raised star, turning
      gem      the ace's violet gem
@@ -108,7 +109,7 @@ function glass() { const g = new THREE.SphereGeometry(6.4, 28, 12, 0, 2 * PI, 0,
 export function shotKits() {
   const K = (parts, w, l) => ({ geo: merge(parts), w, l, light: false }), L = geo => ({ geo, w: 1, l: 1, light: true });
   return { orb: K(orb(2.5), 5, 5), big: K(orb(3.5, true), 7, 7), shell: K(shell(), 3, 7), flak: K(flak(), 5, 5), rocket: K(rocket(), 3, 8), salvo: K(salvo(), 4, 8), mega: K(mega(), 12, 12), mine: K(mine(), 7, 7), bomb: K(bomb(), 5, 9), mortar: K(mortar(), 5, 6), lamp: K([ball(1, 0, 0, 0, [1, 1, 1], 8)], 2, 2),
-    dart: K(dart(), 3, 7), lance: K(lance(), 9, 16), laser: K(laser(), 5, 14), seeker: K(seeker(), 5, 9), bolt: K(bolt(), 2, 14),
+    dart: K(dart(), 3, 7), lance: K(lance(), 9, 16), laser: K(laser(), 5, 14), seeker: K(seeker(), 5, 9), bolt: K(bolt(), 2, 14), streak: K([tube([[-0.5, 0.05, 0.05], [0.12, 0.5, 0.5], [0.5, 0.05, 0.05]], 0, 0, [1, 1, 1], 5)], 1, 1),
     medal: K(medal(), 9.2, 9.2), gem: K(gem(), 11, 11), spark: K(spark(), 5, 5), S: K(weapon(CRYS), 16, 16), L: K(weapon(LIME), 16, 16), H: K(weapon(PINK), 16, 16), A: K(weapon(ARC), 16, 16),
     inS: K(fan(), 12, 12), inL: K(sword(), 12, 12), inH: K(pair(), 12, 12), inA: K(zigzag(), 12, 12), ...Object.fromEntries([...'SLHA'].map(k => ['abc' + k, K(letter(k), 12, 12)])), nova: K(nova(), 16, 16),
     /* flare: a column's narrow root, from a point to one pixel wide */

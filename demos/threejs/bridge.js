@@ -41,6 +41,16 @@ die = function (why) { if (B.god) { player.inv = 90; return; } return realDie.ap
 /* (a shot: the gun's countdown starts anew) */
 const talonIds = new WeakMap(); let talonN = 0;
 let firedAt = -99; const realFiring = firing;
+/* what the player's weapons hit, for the 3D page's splinters (main.js, hitsPose): { w: the weapon's letter ('T' a Talon's bolt, 'B' the great laser, 'Z' a bullet it wipes out), lv, x, wy, a: the shot's heading }. A shot's own hit is reported
+   by the game's copy (fvHit: main.js, AIM); a Seeker's burst, the Arc and the laser are listened to here. Nothing of the game's changes, its random numbers neither */
+const hitEv = (w, x, y, lv, a, o) => B.events.push(Object.assign({ k: 'hit', w, x, wy: y - world.scroll, lv, a }, o));
+window.fvHit = s => hitEv(s.drone ? 'T' : s.k === 'l' ? 'L' : s.k === 'h' || s.hl ? 'H' : 'S', s.x, s.y, s.lv || s.sl || s.hl || 1, Math.atan2(s.vy, s.vx));
+{ const real = seekBurst; seekBurst = function (s) { hitEv('H', s.x, s.y, s.lv || 4, 0, { r: (s.sk || SEEK[s.lv || 4]).splash }); return real.apply(this, arguments); }; }
+{ const real = arcHit; arcHit = function (t) { hitEv('A', t.x, t.y, wl(player), -PI / 2); return real.apply(this, arguments); }; }
+let inBeam = false;
+{ const real = updBeam; updBeam = function () { const live = beam ? world.ebul.filter(b => !b.dead) : null; inBeam = !!beam; try { return real.apply(this, arguments); } finally { inBeam = false; if (live) for (const b of live) if (b.dead) hitEv('Z', b.x, b.y, 1, -PI / 2); } }; }
+{ const real = damage; damage = function (e) { if (inBeam && gf % 3 === 0) { const q = window.fvSeen(e, e.x, e.y); hitEv('B', q[0], q[1], 4, -PI / 2); } return real.apply(this, arguments); }; }
+{ const real = damagePart; damagePart = function (e, p) { if (inBeam && gf % 3 === 0) { const q = window.fvSeen(e, e.x + p.ox, e.y + p.oy, p); hitEv('B', q[0], q[1], 4, -PI / 2); } return real.apply(this, arguments); }; }
 firing = function (p = player) { const cd = p.cd, r = realFiring.apply(this, arguments); if (p === player && p.cd > cd) firedAt = gf; return r; };
 const realBoom = boom;
 boom = function (x, y, size, layer = 'a') { B.events.push({ k: 'boom', x, wy: y - world.scroll, size: size || 8, layer }); return realBoom.apply(this, arguments); };
@@ -416,7 +426,9 @@ B.shots = () => {
       beams.push({ k: 'fire', x, y, a: F.a, w: 22 * env, l: C ? Math.hypot(px - x, C.y - y) - 6 : 700, env, clash: C ? [px, C.y, 13 + gf % 3 + 4 * C.t / 60] : null }); }
     if (N && N.ph === 'fire') { const ends = lanceEnds(e, N), env = clamp(Math.min(N.t / 10, (LANCE.close + LANCE.hold + LANCE.fade - N.t) / LANCE.fade), 0, 1);
       for (const p of lancePods(e)) { const x = e.x + p.ox, y = e.y + p.oy; beams.push({ k: 'lance', x, y: y + 8, a: Math.atan2(H + 40 - y, ends[p.ox < 0 ? '-1' : '1'] - x), w: 5, l: 700, env }); } } }
-  return { mine, foe, beam: L, arcs: arcLines(), items, beams, gf };
+  /* the flash at the nose: the weapon, its level, frames since the last shot (the Arc burns on as long as its rope is out) */
+  const muz = player && !player.dead && !player.out && gf - firedAt >= 0 && gf - firedAt < (player.wpn === 'A' ? 12 : 5) && !beam ? { x: player.x, y: player.y, w: player.wpn, lv: wl(player), t: player.wpn === 'A' ? 0 : gf - firedAt } : null;
+  return { mine, foe, beam: L, arcs: arcLines(), items, beams, gf, muz };
 };
 /* the Arc's lightning: the game's own drawing of it, listened to instead of painted: its strokes as [points, colour, width, strength] */
 const arcPen = { lines: null, P: null, globalAlpha: 1, strokeStyle: '', lineWidth: 1, lineCap: '', lineJoin: '', fillStyle: '', beginPath() { this.P = []; }, moveTo(x, y) { this.P.push([x, y]); }, lineTo(x, y) { this.P.push([x, y]); }, stroke() { this.lines.push([this.P, this.strokeStyle, this.lineWidth, this.globalAlpha]); }, fillRect() {} };

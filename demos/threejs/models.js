@@ -66,7 +66,7 @@ const facet = (w, zb, zf, cb, cf = cb) => { const P = [[w, zb + cb], [w, zf - cf
 const shell = (plan, y, prof, colour, lean = 0) => { const zs = plan.map(p => p[1]), m = (min(...zs) + max(...zs)) / 2, H = prof[prof.length - 1][0]; return skin(prof.map(([h, k]) => plan.map(([x, z]) => [x * k, y + h, m + (z - m) * k - (z > m ? lean * h / H : 0)])), colour, 0.35); };
 const paint = (o = {}) => new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true, roughness: 0.65, metalness: 0.12, envMapIntensity: 0.45, shadowSide: THREE.FrontSide }, o)); /* (shadowSide: the outline's shell must not shade the model in it) */
 /* hit: the model's own paint lit up warm, below what blooms (main.js, BLOOM), so that steady fire does not turn it into a white lamp */
-const HIT = { emissive: 0xffe6c4, emissiveIntensity: 0.32 }, hitMat = () => paint(HIT);
+const HIT = { emissive: 0xffe6c4, emissiveIntensity: 0.32 }, hitMat = () => { const m = paint(HIT); m.onBeforeCompile = q => { q.fragmentShader = q.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= 0.3 + 1.5 * vColor.rgb;'); }; m.customProgramCacheKey = () => 'hit'; return m; }; /* (it takes the colour of the paint: outlines and markings still show under steady fire) */
 const both = f => [1, -1].flatMap(s => { const q = f(s); return q.length && !Array.isArray(q[0]) ? [q] : q; }); /* (one part or a list of them, on either side) */
 /* the game's cross: a white field, black bars, lying on a surface at (x, y, z) */
 const cross = (x, y, z, s) => [box(s, 0.12, s * 0.62, x, y, z, WHITE), box(s * 0.62, 0.12, s, x, y, z, WHITE), box(s * 1.02, 0.14, s * 0.24, x, y + 0.02, z, DARK), box(s * 0.24, 0.14, s * 1.02, x, y + 0.02, z, DARK)];
