@@ -4,7 +4,7 @@
      ravenKit(): { body, wings [right, left] (hinged at the hull: turn about z, at [side * HINGE, 0]), beak [right, left] (the prow's halves: turn about y at [side * BEAK[0], BEAK[1], BEAK[2]]), throat
        (the fire behind them), eyes, gear (its undercarriage), dock (steps, a fuel cart: they stay on the ground), hose (its feet and theirs stand at PAD below the hull's middle), flames [[x, y, z, size]] (on the wings), mats { skin, hit } } */
 import * as THREE from 'three';
-import { lin, merge, INK, DARK, GUN, STEEL, box, cyl, rod, axle, rim, skin, tube, fin, paint, both, hash } from './models.js';
+import { lin, merge, dressed, INK, DARK, GUN, STEEL, box, cyl, rod, axle, rim, skin, tube, fin, paint, both, hash } from './models.js';
 import { brushes, tex } from './models-leviathan.js';
 
 const { PI, sin, cos, max, min, abs, hypot } = Math, clamp = (v, a, b) => max(a, min(b, v)), W1 = [1, 1, 1];
@@ -59,13 +59,13 @@ function art() {
 /* parts [geometry, colour, field] as one geometry with its places in the picture (field: 'body', 'wing0', 'wing1', 'hot', 'eye'; none: the worn plating) */
 export function dressWith(parts) {
   const uv = [], on = ([u, v, s = 1], a, b) => uv.push((u + a * s) / AW, 1 - (v - b * s) / AH);
-  const geo = merge(parts.map(([g, c, f], n) => { g = g.index ? g.toNonIndexed() : g; const p = g.attributes.position.array; g.computeBoundingBox(); const m = g.boundingBox.getCenter(new THREE.Vector3()), jx = (hash(n, 1) - 0.5) * 18, jz = (hash(n, 2) - 0.5) * 12;
+  const list = parts.map(([g, c, f], n) => { g = g.index ? g.toNonIndexed() : g; const p = g.attributes.position.array; g.computeBoundingBox(); const m = g.boundingBox.getCenter(new THREE.Vector3()), jx = (hash(n, 1) - 0.5) * 18, jz = (hash(n, 2) - 0.5) * 12;
     for (let i = 0; i < p.length; i += 9) { const a = [p[i + 3] - p[i], p[i + 4] - p[i + 1], p[i + 5] - p[i + 2]], b = [p[i + 6] - p[i], p[i + 7] - p[i + 1], p[i + 8] - p[i + 2]], nx = abs(a[1] * b[2] - a[2] * b[1]), ny = abs(a[2] * b[0] - a[0] * b[2]), nz = abs(a[0] * b[1] - a[1] * b[0]), up = ny >= max(nx, nz) * 0.8;
       for (let v = i; v < i + 9; v += 3) { const X = p[v], H = p[v + 1], Z = p[v + 2];
         if (f === 'body') on(FIELD.body, clamp(X, -12, 12), clamp(Z, -34, 34)); else if (f === 'wing0' || f === 'wing1') on(FIELD[f], clamp(abs(X), 9.2, 47.6), clamp(Z, -14.6, 14.6)); else if (f) on(FIELD[f], 0, 0);
         else { const [q, r] = up ? [X - m.x, Z - m.z] : nx > nz ? [Z - m.z, H - m.y] : [X - m.x, H - m.y]; on(FIELD.wear, clamp(q + jx, -15, 15), clamp(r + jz, -10.8, 10.8)); } } }
-    return [g, c]; }));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); return geo;
+    return [g, c]; });
+  const geo = dressed(list, uv); return geo;
 }
 const dress = dressWith; export const field = (L, f) => { L[0][0].deleteAttribute('color'); L[0] = [L[0][0], W1, f]; return L; };
 /* a feather of plate from its root (two points) to its tip, `t` thick, with a shaft along it */

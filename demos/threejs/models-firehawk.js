@@ -5,7 +5,7 @@
    The cape is one surface (capeGeo) between a front and a back outline; paintSkin paints it seen from above, SKIN pixels a unit: rows of feathers (or a
    jet's panels), each in the original's colour for its place (tone), and a second picture of what glows. FIRE lists the versions, from bird to jet. */
 import * as THREE from 'three';
-import { lin, merge, INK, DARK, GUN, STEEL, GLASS, raw, smooth, box, cyl, rod, rim, skin, paint, both, tube, foil, fin, canopy, hash } from './models.js';
+import { lin, merge, dressed, INK, DARK, GUN, STEEL, GLASS, raw, smooth, box, cyl, rod, rim, skin, paint, both, tube, foil, fin, canopy, hash } from './models.js';
 
 const { PI, sin, cos, min, max, abs, sqrt, pow, hypot, floor } = Math, clamp = (v, a, b) => max(a, min(b, v)), mix = (a, b, t) => a + (b - a) * t;
 const SKIN = 26, SPAN = 40, PAINT = [1, 1, 1]; /* (a part with the colour PAINT wears the painted skin, any other its own colour) */
@@ -106,7 +106,7 @@ function paintSkin(o, G) {
 function dress(parts, at) {
   /* one skin for all: a painted part takes the picture from above, any other a white spot of it */
   const uv = []; for (let i = 0; i < parts.length; i++) { let [g, c] = parts[i]; if (g.index) { g = g.toNonIndexed(); parts[i] = [g, c]; } const p = g.attributes.position.array; for (let v = 0; v < p.length; v += 3) if (c === PAINT) uv.push(0.5 - p[v] / SPAN, 0.5 + p[v + 2] / SPAN); else uv.push(0.002, 0.002); }
-  const geo = merge(parts); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); if (at) geo.translate(-at[0], -at[1], -at[2]); return geo.rotateY(PI);
+  const geo = dressed(parts, uv); if (at) geo.translate(-at[0], -at[1], -at[2]); return geo.rotateY(PI);
 }
 function wear(parts, T) {
   const geo = dress(parts);

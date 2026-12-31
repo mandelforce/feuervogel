@@ -7,13 +7,15 @@
        under it and does not turn; rise: how high over the roof it stands (the locomotive's: its barrels pass over the head)
    Nothing touches, whichever way the guns turn and however far the head is thrown back (tests/threejs-wolf.mjs turns them). */
 import * as THREE from 'three';
-import { lin, merge, INK, DARK, GUN, STEEL, box, cyl, rod, axle, rim, skin, facet, shell, paint, both, hash, stout } from './models.js';
+import { lin, merge, dressed, taller, INK, DARK, GUN, STEEL, box, cyl, rod, axle, rim, skin, facet, shell, paint, both, hash, stout } from './models.js';
 import { brushes, tex } from './models-leviathan.js';
 
 const { PI, sin, cos, max, min, abs } = Math, clamp = (v, a, b) => max(a, min(b, v)), W1 = [1, 1, 1];
 const IRON = lin(0x3b3e47), RUST = lin(0x5f3e2c), BONE = lin(0xded8c4), RED = lin(0x9a2a20), BRASS = lin(0x9a7c40), YEL = lin(0xc79a2e);
 const COATS = [ /* pale, middle, dark, darkest */ [0xc4ced8, 0x7b8794, 0x444d59, 0x262b34], [0xe6edf3, 0xa9b6c4, 0x66727f, 0x343b46]].map(L => L.map(lin));
-export const DECK = 12.6, headAt = [0, 10, 9.8]; /* (the roofs' height; where the head turns: up, along) */
+/* a train is higher than it is wide: its parts were drawn for roofs at 12.6; up brings their heights to the real ones, down back (for the places in the picture) */
+const D0 = 12.6, UP = 1.55, ON = 1.35, up = y => y < D0 ? y * UP : D0 * UP + (y - D0) * ON, down = y => y < D0 * UP ? y / UP : D0 + (y - D0 * UP) / ON;
+export const DECK = D0 * UP, headAt = [0, up(10), 9.8]; /* (the roofs' height; where the head turns: up, along) */
 
 /* ---------- the skin: for either coat the roof, the flank and the face, from above; worn plating; swatches that glow */
 const AW = 1024, AH = 1024, S = 8, HS = 14, FIELD = { deck0: [120, 240], deck1: [360, 240], side0: [240, 555], side1: [240, 690], head0: [686, 168], head1: [686, 513], wear: [240, 890], hot: [960, 880], ice: [960, 930], lamp: [960, 980] };
@@ -48,15 +50,15 @@ function art() {
 /* parts [geometry, colour, field] as one geometry with its places in the picture (field: 'coat' the roof or the flank, 'face', 'hot', 'ice', 'lamp'; none: the worn plating); k: which coat */
 function dress(parts, k = 0) {
   const uv = [], on = ([u, v], s, a, b) => uv.push((u + a * s) / AW, 1 - (v - b * s) / AH);
-  const geo = merge(parts.map(([g, c, f], n) => { g = g.index ? g.toNonIndexed() : g; const p = g.attributes.position.array; g.computeBoundingBox(); const m = g.boundingBox.getCenter(new THREE.Vector3()), jx = (hash(n, 1) - 0.5) * 36, jz = (hash(n, 2) - 0.5) * 14;
+  const list = parts.map(([g, c, f], n) => { g = g.index ? g.toNonIndexed() : g; const p = g.attributes.position.array; g.computeBoundingBox(); const m = g.boundingBox.getCenter(new THREE.Vector3()), jx = (hash(n, 1) - 0.5) * 36, jz = (hash(n, 2) - 0.5) * 14;
     for (let i = 0; i < p.length; i += 9) { const a = [p[i + 3] - p[i], p[i + 4] - p[i + 1], p[i + 5] - p[i + 2]], b = [p[i + 6] - p[i], p[i + 7] - p[i + 1], p[i + 8] - p[i + 2]], nx = abs(a[1] * b[2] - a[2] * b[1]), ny = abs(a[2] * b[0] - a[0] * b[2]), nz = abs(a[0] * b[1] - a[1] * b[0]), up = ny >= max(nx, nz) * 0.8;
       for (let v = i; v < i + 9; v += 3) { const X = p[v], H = p[v + 1], Z = p[v + 2];
-        if (f === 'coat') { if (up) on(FIELD['deck' + k], S, clamp(X, -14.6, 14.6), clamp(Z, -29.6, 29.6)); else on(FIELD['side' + k], S, clamp(nx > nz ? Z : X, -29.6, 29.6), clamp(H - 8, -7.8, 7.8)); }
-        else if (f === 'face') on(FIELD['head' + k], HS, clamp(X + (up ? 0 : (X > 0 ? 1 : -1) * (14 - H) * 0.15), -13.7, 13.7), clamp(Z - 18, -11.7, 11.7));
+        if (f === 'coat') { if (up) on(FIELD['deck' + k], S, clamp(X, -14.6, 14.6), clamp(Z, -29.6, 29.6)); else on(FIELD['side' + k], S, clamp(nx > nz ? Z : X, -29.6, 29.6), clamp(down(H) - 8, -7.8, 7.8)); }
+        else if (f === 'face') on(FIELD['head' + k], HS, clamp(X + (up ? 0 : (X > 0 ? 1 : -1) * (14 - down(H)) * 0.15), -13.7, 13.7), clamp(Z - 18, -11.7, 11.7));
         else if (f) on(FIELD[f], 1, 0, 0);
         else { const [q, r] = up ? [X - m.x, Z - m.z] : nx > nz ? [Z - m.z, H - m.y] : [X - m.x, H - m.y]; on(FIELD.wear, S, clamp(q + jx, -29, 29), clamp(r + jz, -14, 14)); } } }
-    return [g, c]; }));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); return geo;
+    return [g, c]; });
+  const geo = dressed(list, uv); return geo;
 }
 const field = (L, f) => { L[0][0].deleteAttribute('color'); L[0] = [L[0][0], W1, f]; return L; };
 const lit = (w, h, l, x, y, z, f = 'hot', ry = 0) => [new THREE.BoxGeometry(w, h, l).rotateY(ry).translate(x, y, z), W1, f];
@@ -102,17 +104,18 @@ export function wolfKit(white) {
 
   /* the cars: the second turret's, the rocket car, the flak car with its tail */
   const CW = [-15.5, -8, 8, 15.5], base = () => [...hullOf(-21.6, 21.6), ...under(-21.6, 21.6, CW), ...skirts(-19.6, 19.6, 6), ...both(s => [lit(0.3, 1, 2.6, s * 12.65, 9.4, -3.2), lit(0.3, 1, 2.6, s * 12.65, 9.4, 3.4)])];
-  const ridge = (z, h = 1.6) => [-1, 0, 1].flatMap(i => tuft([i * 3.4 - 1.7, DECK + h, z], [i * 3.4 + 1.7, DECK + h, z], [i * 4.6, DECK + h - 0.5, z - 3.6], h, i ? P1 : P0));
+  const ridge = (z, h = 1.6) => [-1, 0, 1].flatMap(i => tuft([i * 3.4 - 1.7, D0 + h, z], [i * 3.4 + 1.7, D0 + h, z], [i * 4.6, D0 + h - 0.5, z - 3.6], h, i ? P1 : P0));
   const main = [...base(), ...ridge(20), ...ridge(-16.2), ...both(s => [...rim(box(2.6, 1.6, 4, s * 8.6, 12.8, 17.6, P2), 0.2), ...rim(cyl(1.5, 1.7, 1.4, s * 8.4, 13, -17.8, P1, 1, 1, 12), 0.2)])];
   const rack = s => [0, 1, 2].flatMap(i => { const x = s * 10.2, y = 13 + (i === 1 ? 1.5 : 0), dx = (i - 1) * 0.9; return [...rim(rod(0.85, 0.85, 9, x + dx, y, -4.6, P0, 10), 0.16), ...rim([new THREE.ConeGeometry(0.85, 2.4, 10).rotateX(PI / 2).translate(x + dx, y, 5.6), RED], 0.15)]; });
   const rocket = [...base(), ...both(rack), ...both(s => [-3.6, 3].map(z => box(3, 0.6, 0.8, s * 10.2, 14.9, z, IRON))), ...[17.4, -17.4].flatMap(z => [...rim(box(15, 1.4, 4.4, 0, 12.9, z, DARK), 0.25), ...[-3, -2, -1, 0, 1, 2, 3].map(i => box(1.1, 0.2, 5, i * 2.1, 13.7, z, YEL, 0.55))])];
   const tail = [...Array.from({ length: 3 }, (_, i) => { const z = -22 - i * 3.4, w = [3.6, 3.2, 2][i], h = 11 - i * 1.4; return [-1, 0, 1].flatMap(j => tuft([j * w * 0.7 - 1.5, h, z], [j * w * 0.7 + 1.5, h, z], [j * w * 1.1, h - 1.8, z - 6 + abs(j)], 1.5, i === 2 ? (white ? P2 : P0) : (i + j) & 1 ? P1 : P2)); }).flat()];
-  const aa = [...base(), ...tail, ...ridge(19.8, 1.4), ...rim(shell(facet(3.6, -3.4, 3.4, 1.2), DECK - 0.4, [[0, 1], [2.2, 0.96], [3, 0.8]], P1), 0.25), box(4.2, 0.6, 0.3, 0, DECK + 1.2, 3.4, INK), lit(3.4, 0.4, 0.3, 0, DECK + 1.2, 3.5, 'lamp'), ...rim(cyl(1.3, 1.5, 0.8, 0, DECK + 3, 0, P2, 1, 1, 10), 0.18)];
+  const aa = [...base(), ...tail, ...ridge(19.8, 1.4), ...rim(shell(facet(3.6, -3.4, 3.4, 1.2), D0 - 0.4, [[0, 1], [2.2, 0.96], [3, 0.8]], P1), 0.25), box(4.2, 0.6, 0.3, 0, D0 + 1.2, 3.4, INK), lit(3.4, 0.4, 0.3, 0, D0 + 1.2, 3.5, 'lamp'), ...rim(cyl(1.3, 1.5, 0.8, 0, D0 + 3, 0, P2, 1, 1, 10), 0.18)];
 
   const wheel = dress([axle(1, 0.36, 0, 0, 0, IRON, 16), axle(0.76, 0.4, 0, 0, 0, DARK, 14), axle(0.24, 0.6, 0, 0, 0, STEEL, 8), ...[0, 1, 2].map(i => [new THREE.BoxGeometry(0.44, 0.2, 1.5).rotateX(i * PI / 3), RED])]);
   const rods = dress([...both(s => [...rim(box(0.7, 0.9, 28, s * 14.1, 0, -8.5, STEEL), 0.15), ...LW.map(z => axle(0.8, 1, s * 14.2, 0, z, BRASS, 8))])]);
-  return { loco: dress(loco, k), head: dress(head, k).translate(0, -headAt[1], -headAt[2]), core: core.translate(0, -headAt[1], -headAt[2]), eyes: eyes.translate(0, -headAt[1], -headAt[2]), jaw: merge(jaw), rod: rods,
-    cars: { main: dress(main, k), rocket: dress(rocket, k), aa: dress(aa, k) }, wheel, wheels: { loco: both(s => LW.map(z => [s * 11.6, 3.6, z, 3.6])), car: both(s => CW.map(z => [s * 11.2, 3, z, 3])) }, stack: new THREE.Vector3(0, 18, -21.6),
+  const T = L => taller(L, up), one = g => T([[g, W1]])[0][0], RL = 4.4, RC = 3.7;
+  return { loco: dress(T(loco), k), head: dress(T(head), k).translate(0, -headAt[1], -headAt[2]), core: one(core).translate(0, -headAt[1], -headAt[2]), eyes: one(eyes).translate(0, -headAt[1], -headAt[2]), jaw: merge(T(jaw)), rod: rods,
+    cars: { main: dress(T(main), k), rocket: dress(T(rocket), k), aa: dress(T(aa), k) }, wheel, wheels: { loco: both(s => LW.map(z => [s * 11.6, RL, z, RL])), car: both(s => CW.map(z => [s * 11.2, RC, z, RC])) }, stack: new THREE.Vector3(0, up(18), -21.6),
     mats: { skin: mat(), hit: mat({ color: 0xffe6c4, emissiveMap: null, emissive: 0x7a6e5c }) } };
 }
 
@@ -136,6 +139,7 @@ export function wolfGun(kind, white) {
     lift = [...rim(shell(facet(5, -4.6, 5, 0.8), 0, [[0, 0.95], [0.6, 1], [5.4, 1], [6, 0.95]], (i, q) => i > 1 ? P0 : P1), 0.32), box(10.3, 6.2, 0.9, 0, 3, -2.6, RED), box(10.3, 6.2, 0.6, 0, 3, 2.4, P3), box(3.4, 0.2, 5, 0, 6.05, 0, P3), ...tubes.flatMap(([x, y]) => [rod(1.2, 1.2, 0.3, x, y, 4.9, INK, 12), rod(0.9, 0.9, 0.3, x, y, -4.9, INK, 10)])];
     rocket = [[new THREE.CylinderGeometry(0.85, 0.85, 1.6, 10).rotateX(PI / 2).translate(0, 0, 0.4), BONE], [new THREE.ConeGeometry(0.85, 1.9, 10).rotateX(PI / 2).translate(0, 0, 2.1), RED]];
   }
+  if (kind === 'loco' || kind === 'main') { const f = y => y * 1.35; taller(base, f); taller(L, f); }
   const turn = P => P && dress(P, k).rotateY(PI / 2);
-  return { geo: turn(L), base: turn(base), lift: turn(lift), rocket: turn(rocket), rise: kind === 'loco' ? 5 : 0, tubes: tubes && tubes.map(([x, y]) => [3.4, y, -x]), liftAt: [-2.6, 1.8], stub: { loco: 2.6, main: 2.8, aa: 1.3, mortar: 1.3, rocket: 2 }[kind] };
+  return { geo: turn(L), base: turn(base), lift: turn(lift), rocket: turn(rocket), rise: kind === 'loco' ? 5 * ON : 0, tubes: tubes && tubes.map(([x, y]) => [3.4, y, -x]), liftAt: [-2.6, 1.8], stub: { loco: 2.6, main: 2.8, aa: 1.3, mortar: 1.3, rocket: 2 }[kind] };
 }

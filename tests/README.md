@@ -572,7 +572,7 @@ node tests/dials-probe.mjs --seeds 20 --draws 100 --verbose  # more sorties, and
 node tests/threejs-demo.mjs            # STARFALL_URL for another server or port
 ```
 
-`threejs-colossus.mjs` (12 checks, about a minute) plays that demo's level 2 to its boss, the Sand Colossus, and checks its 3D model: place, turn, size and aim as in the game, guns that touch nothing however they turn (`threejs-clip.mjs`, shared with the Iron Leviathan's check), tracks that run with the ground, crushed boulders, cracks that glow with the damage, the sandstorm, the last stand's aim lines and the wreck.
+`threejs-colossus.mjs` (13 checks, about a minute) plays that demo's level 2 to its boss, the Sand Colossus, and checks its 3D model: place, turn, size and aim as in the game, guns that touch nothing however they turn (`threejs-clip.mjs`, which also checks its height and that the ship is still seen over it, shared with the Iron Leviathan's check), tracks that run with the ground, crushed boulders, cracks that glow with the damage, the sandstorm, the last stand's aim lines and the wreck.
 
 ```bash
 node tests/threejs-colossus.mjs        # STARFALL_URL for another server or port
@@ -605,7 +605,7 @@ LAND=valley node tests/threejs-colossus.mjs   # level 2's boss on that land
 node tests/threejs-gorge.mjs           # STARFALL_URL for another server or port
 ```
 
-`threejs-hammer.mjs` (13 checks, about a minute and a half) plays level 3 to its boss, the Night Hammer, and checks its 3D model: place, size and aim as in the game, guns that touch nothing however they turn (the great barrel at each angle it swings to), wheels that turn with its way, the searchlights' and star shells' pools where the game catches the ship, the rings that light up as it winds up a shot, the recoil, the stubs and the wreck.
+`threejs-hammer.mjs` (14 checks, about a minute and a half) plays level 3 to its boss, the Night Hammer, and checks its 3D model: place, size and aim as in the game, guns that touch nothing however they turn (the great barrel at each angle it swings to), wheels that turn with its way, the searchlights' and star shells' pools where the game catches the ship, the rings that light up as it winds up a shot, the recoil, the stubs and the wreck.
 
 ```bash
 node tests/threejs-hammer.mjs          # STARFALL_URL for another server or port
@@ -619,7 +619,7 @@ Raven's Wheel with its crows, the burnt keep, the prototype that climbs away.
 node tests/threejs-castle.mjs          # STARFALL_URL for another server or port
 ```
 
-`threejs-wolf.mjs` (22 checks, about a minute and a half) plays level 5 to its boss, the Winter Wolf, and checks the 3D models of its two trains: cars and guns where the game has them, guns that
+`threejs-wolf.mjs` (23 checks, about a minute and a half) plays level 5 to its boss, the Winter Wolf, and checks the 3D models of its two trains: cars and guns where the game has them, guns that
 touch nothing however they turn and however far the head is thrown back, wheels that turn with its way, the howl and the rockets that leave the rack one by one, the fire it spits, the wrecks;
 and that snow does not glow.
 

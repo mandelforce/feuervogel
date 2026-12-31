@@ -8,12 +8,13 @@
    Carriage and barrel wear a painted skin (art): night camouflage, plates, the barrel's rings; the rest worn plating over the parts' own colours. It fights by night: its paint
    gives back a little moonlight of its own (moonlit), so that it can be read; the second picture is what glows (dim red). */
 import * as THREE from 'three';
-import { lin, merge, INK, DARK, GUN, STEEL, box, cyl, rod, axle, rim, skin, facet, shell, paint, both, hash, stout } from './models.js';
+import { lin, merge, dressed, taller, INK, DARK, GUN, STEEL, box, cyl, rod, axle, rim, skin, facet, shell, paint, both, hash, stout } from './models.js';
 import { brushes, tex } from './models-leviathan.js';
 
 const { PI, sin, cos, max, min, abs, atan2, hypot } = Math, clamp = (v, a, b) => max(a, min(b, v)), W1 = [1, 1, 1];
 const G1 = lin(0x5d6a45), G2 = lin(0x78865a), G3 = lin(0x3d4731), G4 = lin(0x262c22), B1 = lin(0x5c6b79), B2 = lin(0x8293a1), B3 = lin(0x3f4b57), B4 = lin(0x272e37), IRON = lin(0x4b4c52), RUST = lin(0x5f3e2c), BONE = lin(0xb6b2a2), RED = lin(0x9a3024), BRASS = lin(0x8d7440);
-const DK = 11.2, Y = 14.8, PZ = -15; /* (the deck; the barrel's height over it; the core's place) */
+/* It stands higher than the ship flies: its parts were drawn for a deck at 11.2 and a barrel 14.8 over it; up brings their heights to the real ones */
+const DK = 11.2, Y0 = 14.8, UP = 1.85, ON = 1.5, Y = 21, PZ = -15, up = y => y < DK ? y * UP : DK * UP + (y - DK) * ON; /* (the deck as drawn; the barrel's height over its foot; the core's place) */
 
 /* ---------- the skin: the carriage from above and its side, the barrel unrolled, worn plating, swatches that glow */
 const AW = 1024, AH = 1024, S = 6, GS = 9, FIELD = { deck: [228, 288], gun: [600, 622], side: [288, 660], wear: [880, 512], hot: [1012, 1012], lamp: [988, 1012] };
@@ -58,12 +59,12 @@ function dress(parts) {
   parts = parts.map(([g, c, f], n) => { g = g.index ? g.toNonIndexed() : g; const p = g.attributes.position.array; g.computeBoundingBox(); const m = g.boundingBox.getCenter(new THREE.Vector3()), jx = (hash(n, 1) - 0.5) * 12, jz = (hash(n, 2) - 0.5) * 60;
     for (let i = 0; i < p.length; i += 9) { const a = [p[i + 3] - p[i], p[i + 4] - p[i + 1], p[i + 5] - p[i + 2]], b = [p[i + 6] - p[i], p[i + 7] - p[i + 1], p[i + 8] - p[i + 2]], nx = abs(a[1] * b[2] - a[2] * b[1]), ny = abs(a[2] * b[0] - a[0] * b[2]), nz = abs(a[0] * b[1] - a[1] * b[0]), up = ny >= max(nx, nz), t0 = atan2((p[i] + p[i + 3] + p[i + 6]) / 3, (p[i + 1] + p[i + 4] + p[i + 7]) / 3 - Y);
       for (let v = i; v < i + 9; v += 3) { const X = p[v], H = p[v + 1], Z = p[v + 2];
-        if (f === 'hull') { if (up) on(FIELD.deck, S, clamp(X, -37, 37), clamp(Z, -47, 47)); else on(FIELD.side, S, clamp(nx > nz ? Z : X, -47, 47), clamp(H - 6, -12, 12)); }
+        if (f === 'hull') { if (up) on(FIELD.deck, S, clamp(X, -37, 37), clamp(Z, -47, 47)); else on(FIELD.side, S, clamp(nx > nz ? Z : X, -47, 47), clamp(H / UP - 6, -12, 12)); }
         else if (f === 'gun') { const t = atan2(X, H - Y), d = atan2(sin(t - t0), cos(t - t0)); on(FIELD.gun, GS, clamp((t0 + d) * 4.8, -15.3, 15.3), clamp(Z, -25, 63)); }
         else if (f) put(FIELD[f]);
         else { const [q, r] = up ? [X - m.x, Z - m.z] : nx > nz ? [H - m.y, Z - m.z] : [X - m.x, H - m.y]; on(FIELD.wear, S, clamp(q + jx, -22, 22), clamp(r + jz, -86, 86)); } } }
     return [g, c]; });
-  const geo = merge(parts); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); return geo;
+  const geo = dressed(parts, uv); return geo;
 }
 const field = (L, f) => { L[0][0].deleteAttribute('color'); L[0] = [L[0][0], W1, f]; return L; };
 const lit = (w, h, l, x, y, z, f = 'hot') => [new THREE.BoxGeometry(w, h, l).translate(x, y, z), W1, f];
@@ -74,7 +75,7 @@ const beam = (a, b, y, w, h, c) => rim(box(w, h, hypot(b[0] - a[0], b[1] - a[1])
 export function hammerKit() {
   const hull = field(rim(shell(facet(36, -44, 46, 9, 9), 5.2, [[0, 0.93], [1.6, 0.995], [4.9, 1], [6, 0.955]], W1), 0.7), 'hull'), sup = [], add = (...L) => sup.push(...L);
   /* the bogies: two rows of wheels a track, under plated frames; axle boxes and springs outside */
-  const wheels = []; for (const s of [1, -1]) for (const o of [3.9, -3.9]) for (let i = 0; i < 25; i++) { const z = -132 + i * 8.5; if (abs(z + 105) > 3) wheels.push([s * 19 + o, 3.2, z]); }
+  const wheels = []; for (const s of [1, -1]) for (const o of [3.9, -3.9]) for (let i = 0; i < 25; i++) { const z = -132 + i * 8.5; if (abs(z + 105) > 3) wheels.push([s * 19 + o, 4.1, z]); }
   add(...both(s => [[-122, 26], [-85, 66], [60, 27]].flatMap(([z, l]) => [...rim(box(6.2, 3.4, l, s * 19, 4.6, z, B4), 0.3), ...[1, -1].flatMap(q => [...rim(box(0.9, 2.2, l - 1, s * 19 + q * 5, 5.6, z, B3), 0.2), ...Array.from({ length: Math.floor(l / 8.5) }, (_, i) => box(1.1, 1.7, 2.2, s * 19 + q * 5.2, 3.9, z - l / 2 + 5 + i * 8.5, i % 3 ? IRON : RUST))])])));
 
   /* before the carriage: a platform like a brow, two slits of red under it, a blade for either track */
@@ -115,10 +116,10 @@ export function hammerKit() {
     ...both(s => [...rim(cyl(1.8, 2, 1.2, s * 14, 16, -136, B2, 1, 1, 10), 0.18), lit(1.6, 0.8, 0.4, s * 17, 10, -137.4)]));
 
   /* a wheel (instanced), a ring of the barrel (instanced, its colour set by main.js) */
-  const W = [axle(3.1, 1.5, 0, 0, 0, IRON, 14), axle(2.3, 1.7, 0, 0, 0, B4, 14), axle(0.8, 2.1, 0, 0, 0, STEEL, 8), ...[0, 1, 2].map(i => [new THREE.BoxGeometry(1.8, 0.7, 4.8).rotateX(i * PI / 3), B1])];
+  const W = [axle(4, 1.5, 0, 0, 0, IRON, 16), axle(3.1, 1.7, 0, 0, 0, B4, 14), axle(1.1, 2.1, 0, 0, 0, STEEL, 8), ...[0, 1, 2].map(i => [new THREE.BoxGeometry(1.8, 0.8, 6.3).rotateX(i * PI / 3), B1])];
   const mats = { hull: skinMat(0.5), gun: skinMat(0.4), sup: skinMat(0.9), hit: moonlit(skinMat(1, { color: 0xffe6c4, emissiveMap: null, emissive: 0x6a5f50 })) };
-  return { hull: dress(hull), sup: dress(sup), wheel: dress(W), wheels, coil: new THREE.TorusGeometry(1, 0.17, 6, 20).rotateY(PI / 2), coils: [16.6, 21.6, 26.6, 31.6, 36.6, 41.6, 46.6].map((z, i) => [z, 4.5 - i * 0.07]), mats,
-    at: k => k === 'core' ? DK + 1.2 : k === 'light' ? 16.9 : k === 'main' ? DK + 0.8 : DK + 0.5, axis: Y, len: 216 };
+  return { hull: dress(taller(hull, up)), sup: dress(taller(sup, up)), wheel: dress(W), wheels, coil: new THREE.TorusGeometry(1, 0.17, 6, 20).rotateY(PI / 2), coils: [16.6, 21.6, 26.6, 31.6, 36.6, 41.6, 46.6].map((z, i) => [z, 4.5 - i * 0.07]), mats,
+    at: k => up(k === 'core' ? DK + 1.2 : k === 'light' ? 16.9 : k === 'main' ? DK + 0.8 : DK + 0.5), axis: Y, len: 216 };
 }
 
 /* ---------- its guns, built along +z, handed over lying along +x: { geo, tips [[along, up, across]], stub } */
@@ -127,10 +128,11 @@ export function hammerGun(kind) {
   if (kind === 'core') {
     /* the cradle: a turntable, two cheeks that hold the barrel, the foot that rides the race before it, a shield round the breech */
     L = [...rim(cyl(15, 15.6, 1.4, 0, 0.6, 0, B1, 1, 1, 26), 0.35), ...[-1, 1].flatMap(q => Array.from({ length: 5 }, (_, i) => box(8, 0.35, 0.8, q * 8, 1.4, -8 + i * 4, B3))),
-      ...both(s => [...rim(skin([5.9, 8.4].map(x => [[-11, 1], [-6, 12], [-2.6, Y + 2.6], [2.6, Y + 2.6], [6, 11], [12.4, 1]].map(([z, h]) => [s * x, h, z])), (i, k) => k === 2 ? B2 : k % 2 ? G1 : G3, 0.3), 0.35), ...rim(axle(2.5, 1.4, s * 9, Y - 0.4, 0, B2, 14), 0.22), axle(1.2, 1.8, s * 9.2, Y - 0.4, 0, IRON, 10),
+      ...both(s => [...rim(skin([5.9, 8.4].map(x => [[-11, 1], [-6, 12], [-2.6, Y0 + 2.6], [2.6, Y0 + 2.6], [6, 11], [12.4, 1]].map(([z, h]) => [s * x, h, z])), (i, k) => k === 2 ? B2 : k % 2 ? G1 : G3, 0.3), 0.35), ...rim(axle(2.5, 1.4, s * 9, Y0 - 0.4, 0, B2, 14), 0.22), axle(1.2, 1.8, s * 9.2, Y0 - 0.4, 0, IRON, 10),
         ...rim(box(2.6, 4.4, 5.6, s * 10.6, 3, -3, B3), 0.22), lit(0.3, 0.7, 3.4, s * 12, 3.8, -3), ...rim(axle(1.4, 3, s * 10.6, 3, 5, G2, 10), 0.2),
         ...rim(skin([[3.6, 23.6, 1.2], [5.2, 27.6, 1.2]].map(([w, z]) => [[s * w - 0.9, z - 1.4], [s * w + 0.9, z - 1.4], [s * w + 0.9, z + 1.2], [s * w - 0.9, z + 1.2]]).map((P, i) => P.map(([a, z]) => [i ? a : a * 0.7, i ? 0.8 : 10.6, i ? 26 + (z - 27.6) : 26 + (z - 23.6)])), G1, 0.3), 0.22), ...rim(axle(1.3, 2.4, s * 5.2, 0.6, 26, STEEL, 10), 0.18)]),
       ...rim(box(6.8, 1.2, 15, 0, 6.4, 19, B3), 0.25), ...rim(box(9, 1.6, 3.4, 0, 10.2, 26, B1), 0.25), ...rim(box(10.6, 6, 5, 0, 4, -11, G3), 0.3)];
+    taller(L, y => y * Y / Y0);
     /* the barrel: a breech block, a jacket, the tube, and the hammer's head */
     const P = 16, ring = (r, z, k = 1) => Array.from({ length: P }, (_, i) => { const t = (i + 0.5) / P * 2 * PI; return [sin(t) * r * k, Y + cos(t) * r, z]; });
     const oct = (w, h, z, c = 0.42) => [[w * (1 - c), h], [w, h * (1 - c)], [w, -h * (1 - c)], [w * (1 - c), -h], [-w * (1 - c), -h], [-w, -h * (1 - c)], [-w, h * (1 - c)], [-w * (1 - c), h]].map(([a, b]) => [a, Y + b, z]);
@@ -145,7 +147,7 @@ export function hammerGun(kind) {
     L = [cyl(7, 7.4, 0.8, 0, 0.1, -0.6, DARK, 1, 1, 20), ...rim(shell(facet(7.6, -8, 5.6, 2.6, 3.4), 0.5, [[0, 0.94], [1.4, 1], [4, 0.95], [6, 0.72]], (i, k) => i === 0 ? B4 : k % 7 === 2 || k === 11 ? G3 : i > 1 ? B2 : B1, 1), 0.38), ...rim(shell(facet(3.7, 3.6, 7.2, 0.9), 1, [[0, 0.86], [0.8, 1], [4, 1], [4.7, 0.86]], B3), 0.25),
       ...T.flatMap(([a, b]) => rim(rod(0.72, 0.72, 9.6, a * 1.25, 3.4 + b * 1.15, 6.4, GUN, 8), 0.16)), ...rim(rod(2.6, 2.6, 1, 0, 3.4, 9.6, B3, 14), 0.2), ...rim(rod(2.5, 2.5, 1.2, 0, 3.4, 14.4, IRON, 14), 0.2), ...T.map(([a, b]) => rod(0.5, 0.5, 0.2, a * 1.25, 3.4 + b * 1.15, 15.95, INK, 8)),
       ...rim(cyl(1.8, 2, 0.6, -2.6, 6.5, -3.2, B3, 1, 1, 12), 0.18), box(2.4, 0.3, 2.4, 2.6, 6.5, -3.2, B3), ...rim(box(7.6, 2.4, 1.8, 0, 2.8, -8.6, G3), 0.22), lit(2, 0.5, 0.4, -2.6, 6.4, -1.2), box(8, 0.25, 0.8, 0, 6.6, 0.4, BONE)];
-    tips = [[16, 3.4, 0]];
+    taller(L, y => y * 1.4); tips = [[16, 3.4 * 1.4, 0]];
   } else if (kind === 'aa') { /* a flak twin behind an open shield */
     L = [cyl(3.4, 3.8, 0.8, 0, 0.2, 0, DARK, 1, 1, 14), ...rim(cyl(1.6, 2.4, 2.4, 0, 1.4, 0, B4, 1, 1, 10), 0.2), ...rim(skin([[-4.8, 0.3], [-2.6, 1.7], [2.6, 1.7], [4.8, 0.3]].map(([x, z]) => [[1, z], [5.4, z - 1.3], [5.4, z - 1.9], [1, z - 0.7]].map(([y, q]) => [x, y, q])), i => i === 1 ? B2 : G1, 0.3), 0.22), ...rim(box(3.8, 1.8, 3.6, 0, 3.2, -1.6, IRON), 0.2),
       ...both(s => [...stout(s * 1.5, 0, 0, 8.4, 0.75).map(([g, c]) => [g.rotateX(-0.2).translate(0, 3.4, 0.2), c]), ...rim(box(1.4, 1.9, 2.4, s * 3.1, 2.8, -2.6, G3), 0.18)])];

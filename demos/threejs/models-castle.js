@@ -7,7 +7,7 @@
      gateKit(), houseKit(k): the two gates, the barracks, the chapel, the armoury; each { stone, iron, glow, ruin }
    The tower is not as tall as it looks: its top stays under the shots, its shaft leans up the screen by the game's own measure (keepTop), which from above is the same picture. */
 import * as THREE from 'three';
-import { lin, merge, INK, DARK, GUN, STEEL, box, cyl, rod, axle, rim, skin, facet, shell, paint, both, hash, stout } from './models.js';
+import { lin, merge, dressed, INK, DARK, GUN, STEEL, box, cyl, rod, axle, rim, skin, facet, shell, paint, both, hash, stout } from './models.js';
 import { brushes, tex } from './models-leviathan.js';
 
 const { PI, sin, cos, max, min, abs, atan2, hypot, floor, round } = Math, clamp = (v, a, b) => max(a, min(b, v));
@@ -66,7 +66,7 @@ function lay(parts) {
     for (let i = 0; i < p.length; i += 9) { const a = [p[i + 3] - p[i], p[i + 4] - p[i + 1], p[i + 5] - p[i + 2]], b = [p[i + 6] - p[i], p[i + 7] - p[i + 1], p[i + 8] - p[i + 2]], nx = abs(a[1] * b[2] - a[2] * b[1]), ny = abs(a[2] * b[0] - a[0] * b[2]), nz = abs(a[0] * b[1] - a[1] * b[0]), up = !(o && o.k) && ny >= max(nx, nz), t0 = o && atan2((p[i] + p[i + 3] + p[i + 6]) / 3 - o.x, (p[i + 2] + p[i + 5] + p[i + 8]) / 3 - o.z);
       for (let v = i; v < i + 9; v += 3) { const X = p[v], H = p[v + 1], Z = p[v + 2]; if (up) uv.push(X / T, -Z / T); else if (o) { const t = atan2(X - o.x, Z - o.z), d = atan2(sin(t - t0), cos(t - t0)); uv.push((t0 + d) * round(o.r * 2 * PI / T) / (2 * PI), H * (o.k || 1) / T); } else uv.push((nx > nz ? Z : X) / T, H / T); } }
     return [g, c]; });
-  const geo = merge(L); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); return geo;
+  const geo = dressed(L, uv); return geo;
 }
 const glowGeo = L => L.length ? merge(L.map(([g, c]) => [g, c])) : null;
 const lit = (w, h, l, x, y, z, c = EMBER) => [new THREE.BoxGeometry(w, h, l).translate(x, y, z), c];

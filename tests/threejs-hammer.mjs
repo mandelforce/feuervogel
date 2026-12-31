@@ -4,7 +4,7 @@
    up a shot, and the barrel recoils when it fires; a star shell has its pool of light; shot off, a part leaves a stub; beaten, a burnt wreck stays and leaves with the ground.
    Serve the folder (python3 -m http.server), then: node tests/threejs-hammer.mjs [--verbose] */
 import { chromium } from 'playwright';
-import { clipOf } from './threejs-clip.mjs';
+import { clipOf, heightOf } from './threejs-clip.mjs';
 
 const BASE = (process.env.STARFALL_URL || 'http://localhost:8000/').replace(/\/?$/, '/'), VERBOSE = process.argv.includes('--verbose');
 let pass = 0, fail = 0;
@@ -23,7 +23,7 @@ const at = await page.evaluate(() => {
   window.go(120); const o = f.rail3, b = window.boss(), y0 = b.y - f.info.scroll, r0 = o.roll; window.go(60); return { n, kind: b && b.kind, model: !!o, cards: f.cards.has(o ? o.id : -1), roll: +(o.roll - r0).toFixed(2), way: +(b.y - f.info.scroll - y0).toFixed(1), dark: o.guns.filter(g => g.lens).every(g => g.lens.material.type === 'MeshStandardMaterial'), pools: f.spots.filter(s => s.pool.visible).length, warn: f.B.warn.slice() };
 });
 check("level 3's boss is the Night Hammer and has its 3D model, not a picture", at.kind === 'railgun' && at.model && !at.cards && !at.warn.length, at);
-check('its wheels turn with the way it makes over the ground', Math.abs(at.way) > 5 && Math.abs(at.roll - at.way / 3.1) < 0.4, at);
+check('its wheels turn with the way it makes over the ground', Math.abs(at.way) > 5 && Math.abs(at.roll - at.way / 4) < 0.4, at);
 check('its searchlights are still dark while it rolls in', at.dark && at.pools === 0, at);
 
 const pose = await page.evaluate(() => {
@@ -34,6 +34,8 @@ const pose = await page.evaluate(() => {
 });
 check('its guns stand and point where the game has them', pose.guns === 7 && pose.err < 0.01 && pose.off < 0.1, pose);
 check('it is about as wide and long as its art (74 x 212 without its outline)', Math.abs(pose.box[1] - pose.box[0] - 75) < 3 && Math.abs(pose.box[2] + 138.5) < 2.5 && Math.abs(pose.box[3] - 76) < 2.5, pose.box);
+const high = await page.evaluate(heightOf, ['rail3', 0]);
+check('it stands half as high as it is wide, and the ship is still seen whole over its great barrel', high.tall > 48 && high.on === 1 && high.sorts < 32 && !high.raw && !high.still && high.hides > 40, high);
 const clip = await page.evaluate(clipOf, 'rail3');
 check('its small guns turn all the way round, its barrel as far as it swings, and nothing touches', clip.bad.length === 0, clip);
 

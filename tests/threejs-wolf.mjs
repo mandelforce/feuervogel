@@ -4,7 +4,7 @@
    a gun leaves a stub; a beaten train stays as a burnt wreck, both leave with the ground; snow does not glow.
    Serve the folder (python3 -m http.server), then: node tests/threejs-wolf.mjs [--verbose] */
 import { chromium } from 'playwright';
-import { clipOf } from './threejs-clip.mjs';
+import { clipOf, heightOf } from './threejs-clip.mjs';
 
 const BASE = (process.env.STARFALL_URL || 'http://localhost:8000/').replace(/\/?$/, '/'), VERBOSE = process.argv.includes('--verbose');
 let pass = 0, fail = 0;
@@ -25,7 +25,7 @@ const at = await page.evaluate(() => {
 });
 check("level 5's boss is the Winter Wolf and has its 3D model, not a picture", at.kind === 'train' && !at.cards && !at.warn.length, at);
 check('only its first train is there at first', at.on[0] && !at.on[1], at);
-check('its wheels turn with the way it makes over the ground', Math.abs(at.way) > 5 && Math.abs(at.roll - at.way / 3.6) < 0.2, at);
+check('its wheels turn with the way it makes over the ground', Math.abs(at.way) > 5 && Math.abs(at.roll - at.way / 4.4) < 0.2, at);
 check('the snow does not glow', at.glow > 1.2, at.glow);
 
 const pose = await page.evaluate(() => {
@@ -38,6 +38,8 @@ const pose = await page.evaluate(() => {
 });
 check('both trains\' guns stand and point where the game has them', pose.guns === 10 && pose.err < 0.01 && pose.off < 0.7, pose);
 check('locomotive and cars are about as wide and long as their art (30 x 56, 26 x 44)', Math.abs(pose.loco[1] - pose.loco[0] - 30) < 2.5 && Math.abs(pose.loco[3] - 28) < 2.5 && Math.abs(pose.loco[2] + 28) < 3 && Math.abs(pose.car[1] - pose.car[0] - 26) < 2.5 && Math.abs(pose.car[3] - 22) < 1.5 && Math.abs(pose.car[2] + 22) < 3.5, pose);
+const high = await page.evaluate(heightOf, ['wolf3', 0]);
+check('its trains stand higher than they are wide, and the ship is still seen whole over them', high.tall > 34 && high.on === 1 && high.sorts < 32 && !high.raw, high);
 
 for (const [ti, back] of [[0, 0], [0, 1], [1, 0], [1, 1]]) for (const ci of back ? [0] : [0, 1, 2, 3]) {
   await page.evaluate(([ti, ci, back]) => { const f = window.__fv3, T = f.wolf3.trains[ti], c = T.cars[ci], bp = []; if (!ci) T.head.rotation.x = back ? -0.48 : 0; c.guns.forEach((g, i) => { bp[i] = { k: g.k === 'loco' ? 'main' : g.k, x: g.x, y: g.z }; if (g.lift) g.lift.rotation.z = 0; }); f.wolfcar = { grp: c.grp, keep: c.grp, guns: c.guns, e: { bp }, hull: c.hull.map(m => [m]), lids: ci ? [] : [T.core], rotor: { children: [] } }; }, [ti, ci, back]);
