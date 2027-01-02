@@ -1,6 +1,13 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, **level 4's coast comes alive** (owner: "What else would make this scene more appealing?" … "Do all of those"; rules `COAST` in `bridge.js`, drawing `coastwar3d.js`):
+  - **The alarm:** the coast sleeps for two and a half seconds, or until it is hit. Then a siren sounds, a flare climbs, crews run to their guns, and the three lines open fire one after the other from the beach up.
+  - **Magazines:** a casemate shot down burns for a second, then blows up (1000 more). The ledge before it breaks off and tumbles towards the sea; the ruin burns on.
+  - **A harbour:** the road ends at a stone pier with a patrol boat, which casts off at the alarm. Beside it stand fuel tanks; one takes the next with it.
+  - **Lived in:** steps up the walls, footpaths, cuts from the trench to the guns, camouflage nets, a radar station on the rim. All of it keeps off the road.
+  - **Mood:** a low morning sun on the coast, mist at the cliffs' foot, spray on the stacks, gulls that scatter at the alarm.
+  - **Ground:** heather, cropped turf and bare rock in wide patches; the tufts of grass stood evenly spread, like a pattern.
 - Feuervogel 3D, **level 4's coast is a fortress** (owner: "In the game, this part should be heavily fortified"; `wall.js`, `wall3d.js`). One flak and three field guns stood on a bare slope. Now there are three lines, in sight as the level begins:
   - **The beach:** steel hedgehogs, stakes and ramps in the shallows, wire, bunkers. The road stays clear from the water up.
   - **The first ledge:** a trench behind sandbags, flak, and two heavy casemates with long guns that turn in their slits. The gun is armoured (a bunker's goes at the first hit) and pays 600, the casemate 2000.

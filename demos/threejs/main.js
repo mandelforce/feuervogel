@@ -45,7 +45,7 @@ import { fortressKit, GEAR as SKY_GEAR, BEAK as SKY_BEAK, PROP, ORB as SKY_ORB, 
 import { orbKit } from './models-raven-orb.js';
 import { ravenKit, HINGE as RAVEN_HINGE, BEAK, PAD } from './models-raven.js';
 import { castleKit, keepKit, keepGun, gateKit, houseKit, bridgeKit, heightAt, FLOOR, ROOF, DRUM, LEAN, TOP, LOOKS, castleLook } from './models-castle.js';
-import { casemateKit } from './wall3d.js';
+import { casemateKit, storeKit } from './wall3d.js';
 import { DEF_KEYS, defModel, mountKit, ftruckKit, acarKit, staffKit, motoKit, locoKit, locoDKit, boxcarKit, ammocarKit, flatcarKit } from './models-ground.js';
 import { simpleTank, simpleDef, simpleRv, simpleShip, simpleSub } from './models-simple.js';
 import { createHaze } from './haze.js';
@@ -69,6 +69,7 @@ import { siteHeight } from './sites.js';
 import { coverGeo } from './coast3d.js';
 import { shapeForest, forestSegs } from './forest.js';
 import { createTower } from './tower3d.js';
+import { createCoastWar } from './coastwar3d.js';
 import { createWoods } from './woods3d.js';
 import { createFortress } from './fortress3d.js';
 import { townKit, townHeight, worksKit } from './models-fortress.js';
@@ -1446,6 +1447,7 @@ addEventListener('pointerdown', () => { if (B && B.finSkip) B.finSkip(); }); add
 const tower = createTower({ B: () => B, info: () => info, X3, FLY, view, camera, scene, groundRoot, playRoot, smoke, fire, cloud: cloudTex, stays: o => o === ship || o === ovMesh || o === heart || o === halo || o.isSprite || talons.some(t => t && (t.grp === o || t === o)) || [...planes.values(), ...ravens.values()].some(q => q.grp === o),
   castleGone() { if (castle3) { playRoot.remove(castle3.crows); castle3 = null; casU.value.set(0, 0, 0); } fortress.reset(); yards.clear(); defs.clear(); rvs.clear(); },
   fog(s, k) { if (!s || !scene.fog || !k) return; scene.fog.color.set(0xa8bfd4).lerp(s.lo, k).lerp(towWhite, s.white); sun.color.copy(s.sun); sun.intensity = lerp(2.5, s.pow * (1 - 0.5 * s.white), k); hemi.color.copy(s.mid).lerp(towWhite, 0.45); hemi.intensity = 1.15; } }), towWhite = new THREE.Color(0xccced2);
+const coastWar = createCoastWar({ B: () => B, info: () => info, X3, W, view, hAt, smoke, fire, flash, splashAt, wet: (x, wy) => B.water(x, wy), land: () => canyon && canyon.land, planY0: () => B.plan().planY0, dig: (x, wy, r) => chase.dig(x, wy, r), burn: (x, wy, r) => { for (const rec of chunks.values()) canyon.burn(rec, x, wy, r); } });
 const woods = createWoods({ B: () => B, info: () => info, X3, FLY, W, view, hAt, smoke, fire, flash, leaf: M.leaf, hitMat: bossHit, land: () => canyon && canyon.land, planY0: () => B.plan().planY0, char: (x0, a, x1, b, fn) => canyon.char(x0, a, x1, b, fn, renderer), burn: (x, wy, r) => { for (const rec of chunks.values()) canyon.burn(rec, x, wy, r); } });
 const fortress = createFortress({ B: () => B, info: () => info, X3, FLY, W, smoke, fire, mats: () => castle3 && castle3.town ? castle3.M2 : null, floorAt: (x, wy) => FLOOR + (castle3 ? wardAt(x - W / 2, castle3.gate - wy) : 0), plane: () => planeKitFor('fighter') });
 /* the castle on the hill is seen long before the game has put it there: a stand-in, which it then takes over */
@@ -2001,7 +2003,7 @@ function boatsSweep(seen) {
    off. The radar's antenna turns (e.rot); the searchlight's lamp turns to its beam (e.ba), a cone of light at night; the SAM's rack shows
    the missile gone that it has just fired (e.empty); the pop-up turret rises out of its hatch as its doors slide open (e.st). White when hit. */
 const defKit = new KitMap('def'), defs = new Map();
-function defKitFor(key) { const id = kitId(key); if (!defKit.has(id)) defKit.set(id, key === 'casemate' ? casemateKit() : !DEF_KEYS.includes(key) ? null : simple() ? simpleDef[key]() : defModel(key)); return defKit.get(id); }
+function defKitFor(key) { const id = kitId(key); if (!defKit.has(id)) defKit.set(id, key === 'casemate' ? casemateKit() : key === 'store' ? storeKit() : !DEF_KEYS.includes(key) ? null : simple() ? simpleDef[key]() : defModel(key)); return defKit.get(id); }
 const lensMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.55, 1.3) }), lensOff = new THREE.MeshStandardMaterial({ color: 0xb8c4cc, roughness: 0.15, metalness: 0.6 });
 const beamMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.26, 0.26, 0.21), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true, fog: false });
 /* the beam: a cone, its tip at the origin, opening along +Z (one unit long, one wide at the end) */
@@ -2474,7 +2476,7 @@ function draw() {
   lagRec.mark('models');
   if (cards.size) for (const e of list) if (cards.has(e.id)) sendSlot(e.sx, e.sy, e.s);
   lagRec.mark('send');
-  city.frame(); goliath.frame(); chase.frame(seen); landing.frame(seen); broadside.frame(playRoot); woods.frame(playRoot); lev3.frame(playRoot); finale.frame(); colFilm.frame(); night3.frame(); for (const v of B.rollers()) tracks.roll('r' + v.id, v.x, v.wy, v.h, v.k); tracks.frame(playRoot); convoy3.frame(playRoot); villageFires();
+  city.frame(); goliath.frame(); chase.frame(seen); landing.frame(seen); broadside.frame(playRoot); woods.frame(playRoot); coastWar.frame(playRoot); lev3.frame(playRoot); finale.frame(); colFilm.frame(); night3.frame(); for (const v of B.rollers()) tracks.roll('r' + v.id, v.x, v.wy, v.h, v.k); tracks.frame(playRoot); convoy3.frame(playRoot); villageFires();
   cvGunsSweep(seen);
   planesSweep(seen); tanksSweep(seen); trainsSweep(seen); boatsSweep(seen); defsSweep(seen); rvsSweep(seen); wrecksFrame();
   if (boss3 && !bossE) { const o = boss3, n = Math.max(0, info.gf - (o.sunkGf === undefined ? info.gf : o.sunkGf)); if (o.w) lev3.ship(o, o.w, info.gf); /* (it goes on burning and sinking where it lies, after the game has done with it) */ levSink(o, (o.sunk || 0) + n); if (o.sunk > LEV_SINK || !o.sunk || o.e.wy + info.scroll > view.H + 420) { playRoot.remove(o.grp); boss3 = null; } }
@@ -2656,4 +2658,4 @@ else requestAnimationFrame(loop);
 bootGame();
 
 /* a test hook (tests/threejs-demo.mjs) */
-window.__fv3 = { LOW, ovMesh, drawUI, hits3, gunLit, flashes, get tune() { return tune3; }, get score() { return score; }, get reborn() { return reborn; }, city, goliath, gorge3, snow3, tower, woods, fortress, lights: () => [hemi.intensity, sun.intensity, night3.flash], covers, landing, broadside, lev3, colFilm, get tilt() { return tilt; }, tracks, convoy3, remains, night3, groundDamage, chargeU, chargeDim, halo, seenAt, targetY, heart, camera, tanks, defs, boats, trains, rvs, groundWork, land, canyon, chase, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smalls, talons, talonItems, get troop3() { return troop3; }, get shots3() { return shots3; }, ov, BLOOM, get ally3() { return ally3; }, get tracer3() { return tracer3; }, troopMen, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, setModels, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
+window.__fv3 = { coastWar, LOW, ovMesh, drawUI, hits3, gunLit, flashes, get tune() { return tune3; }, get score() { return score; }, get reborn() { return reborn; }, city, goliath, gorge3, snow3, tower, woods, fortress, lights: () => [hemi.intensity, sun.intensity, night3.flash], covers, landing, broadside, lev3, colFilm, get tilt() { return tilt; }, tracks, convoy3, remains, night3, groundDamage, chargeU, chargeDim, halo, seenAt, targetY, heart, camera, tanks, defs, boats, trains, rvs, groundWork, land, canyon, chase, hAt, atlasTex, actx, kits: (n, k) => !!({ plane: planeKit, tank: tankKit, def: defKit })[n].get(k), rec: lagRec, stepsFor, opt, view, rig, chunks, cards, renderer, get B() { return B; }, get rail3() { return rail3; }, get castle3() { return castle3; }, get wolf3() { return wolf3; }, get sky3() { return sky3; }, swings, smalls, talons, talonItems, get troop3() { return troop3; }, get shots3() { return shots3; }, ov, BLOOM, get ally3() { return ally3; }, get tracer3() { return tracer3; }, troopMen, smoke, fire, ravens, docks, dustP, bloom, yards, castleAt, castleSpot, spots, get info() { return info; }, haze, wreck3, planes, get boss3() { return boss3; }, get fort3() { return fort3; }, wakes, novaMesh, get sandN() { return sandN; }, get ship() { return ship; }, get carrier3() { return carrier3; }, get water() { return water; }, get quality() { return quality; }, setQuality, autoQuality, setModels, sea, shoreField, makeWater, cvGuns, planes, wrecks, fire, tanks, boats, boatKitFor, planeKitFor, defs, defKitFor, rvs, rvKitFor, tankKitFor, trains, trainKitFor, camera, step: n => { for (let i = 0; i < n; i++) step(); }, startLevel, keepChunks, draw, drawUI, hud, menu, get frozen() { return frozen; } };
