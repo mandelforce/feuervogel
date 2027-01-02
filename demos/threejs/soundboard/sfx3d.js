@@ -1,5 +1,5 @@
-/* Feuervogel 3D: suggested new sound effects, three directions for each event, and the third without chords of the game. Everything is synthesised, no recordings.
-   render(id, dir, seed, step) makes one sound as an AudioBuffer: dir 'steel' | 'neon' | 'bird' | 'pure' (not every event has one: PURE); seed: another take of the same sound (so a burst never repeats itself);
+/* Feuervogel 3D: suggested new sound effects, three directions for each event, and the third without chords of the game. Everything is synthesised, but for the 'rec' set, which lays CC0 recordings (rec/) over the synthesised bass and fire.
+   render(id, dir, seed, step) makes one sound as an AudioBuffer: dir 'steel' | 'neon' | 'bird' | 'pure' | 'rec' (not every event has these two: PURE, REC); seed: another take of the same sound (so a burst never repeats itself);
    step: the place in a medal chain. The buffers are made once and played from memory, which a phone can do dozens of times at once.
    SOUNDS[id]: { len: seconds, lv: loudness in dB (see level), takes: how many are worth making, steel | neon | bird: [what it is, recipe(K, step)] }.
    The notes are D minor's, the key of level 1's score. */
@@ -19,8 +19,14 @@ function roomBuf(ctx, secs) {
 const tanhCurve = k => { const c = new Float32Array(1025), m = Math.tanh(k); for (let i = 0; i < 1025; i++) c[i] = Math.tanh(k * (i / 512 - 1)) / m; return c; };
 const stepCurve = n => { const c = new Float32Array(2049); for (let i = 0; i < 2049; i++) c[i] = Math.round((i / 1024 - 1) * n) / n; return c; };
 
+/* ---------- recordings (rec/*, all CC0: see rec/SOURCES.md), fetched once, when a 'rec' sound is first made */
+const tapes = new Map();
+/* cut to where it begins (an MP3 may start with a little silence, and a hit must not come late), and set to full strength */
+function cue(b) { const d = b.getChannelData(0); let top = 0, i = 0; for (const x of d) top = Math.max(top, Math.abs(x)); while (i < d.length - 1 && Math.abs(d[i]) < top * 0.12) i++; i = Math.max(0, i - 60); const o = new AudioBuffer({ length: d.length - i, sampleRate: b.sampleRate, numberOfChannels: 1 }), e = o.getChannelData(0); for (let k = 0; k < e.length; k++) e[k] = d[i + k] / top * Math.min(1, k / 40); return o; }
+function tape(name) { if (!tapes.has(name)) tapes.set(name, fetch(new URL('rec/' + name + '.mp3', import.meta.url)).then(r => { if (!r.ok) throw new Error(name + ': ' + r.status); return r.arrayBuffer(); }).then(a => { const Off = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext; return new Off(1, 1, SR).decodeAudioData(a); }).then(cue)); return tapes.get(name); }
+
 /* ---------- the kit. t: when, d: how long, v: how loud; o: { a: attack, rise: swells and is cut, to: a bus, pan } */
-function kit(ctx, seed) {
+function kit(ctx, seed, reels = {}) {
   const rand = rng(seed * 7919 + 13), r = (a, b) => a + rand() * (b - a), out = ctx.createGain(), verbs = {}; out.connect(ctx.destination);
   const G = (v, to) => { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
   const glide = (p, t, d, a, b) => { p.setValueAtTime(a, t); if (b && b !== a) p.exponentialRampToValueAtTime(b, t + d); };
@@ -41,9 +47,15 @@ function kit(ctx, seed) {
   }
   const src = (t, d, rate = 1) => { const s = ctx.createBufferSource(); s.buffer = noiseBuf(ctx); s.loop = true; s.playbackRate.value = rate; s.start(t, rand() * 2.5); s.stop(t + d + 0.02); return s; };
   const K = {
-    r, bus, hz,
+    r, bus, hz, take: seed - 1,
     /* filtered noise; rate below 1: grainy, old */
     n(t, d, v, type, f0, f1, q = 0.7, o = {}) { src(t, d, o.rate).connect(filt(type, t, d, f0, f1, q)).connect(env(t, d, v, o)); },
+    /* a recording; rate: speed and pitch, d: cut after so many seconds, lp / hp */
+    rec(t, name, v, o = {}) {
+      const s = ctx.createBufferSource(), b = reels[name], rate = o.rate || 1, d = Math.min(o.d || 99, b.duration / rate); s.buffer = b; s.playbackRate.value = rate; let x = s;
+      if (o.hp) x = x.connect(filt('highpass', t, d, o.hp)); if (o.lp) x = x.connect(filt('lowpass', t, d, o.lp));
+      const g = ctx.createGain(); g.gain.setValueAtTime(v, t); g.gain.setValueAtTime(v, t + d * 0.6); g.gain.linearRampToValueAtTime(0, t + d); x.connect(g); let to = o.to || out; if (o.pan) { const p = ctx.createStereoPanner(); p.pan.value = o.pan; p.connect(to); to = p; } g.connect(to); s.start(t); s.stop(t + d);
+    },
     /* an oscillator gliding f0 to f1 (within pd seconds); lp: [from, to] */
     o(type, t, d, v, f0, f1 = f0, o = {}) {
       const x = ctx.createOscillator(), e = env(t, d, v, o); x.type = type; glide(x.frequency, t, o.pd || d, f0, f1); x.detune.value = o.det || 0;
@@ -226,6 +238,22 @@ const PURE = {
 };
 for (const id in PURE) SOUNDS[id].pure = PURE[id];
 
+/* ---------- 'rec': recordings for the crack, the body and the debris, over the kit's own bass and fire. [what it is, recipe, the files it needs] */
+const one = (K, list) => list[K.take % list.length], V = (K, d = 0.05) => K.r(1 - d, 1 + d);
+const HITS = ['wood_hit_03', 'wood_hammer_01', 'wood_hit_01', 'wood_hit_07'], CLANGS = ['metal_hit_01', 'hammer_04', 'metal_hit_04', 'hammer_01'], BANGS = ['bang_04', 'bang_07', 'bang_01', 'bang_06'], CRUNCH = ['explosionCrunch_000', 'explosionCrunch_001', 'explosionCrunch_003'], CRACKS = ['bang_09', 'cannon_02', 'fw_06'], GUNS = ['shot_01', 'shot_03', 'shot_02'], CANNONS = ['cannon_02', 'cannon_01', 'cannon_05'];
+const REC = {
+  hit: ['Real knock on wood, cut short', K => { K.rec(0, one(K, HITS), 1, { d: 0.08, rate: 1.15 * V(K, 0.08) }); }, HITS],
+  hitm: ['Hammer on metal, damped', K => { K.rec(0, one(K, CLANGS), 1, { d: 0.14, rate: V(K, 0.08) }); K.o('triangle', 0, 0.05, 0.4, 260, 110); }, CLANGS],
+  boom: ['Real bang, splinters, a short bass', K => { const b = K.bus({ drive: 1.5, room: [0.35, 0.2] }); K.rec(0, one(K, BANGS), 1, { to: b, rate: V(K) }); K.sub(0, 0.28, 0.7, 150, 48); K.rec(0.07, K.take % 2 ? 'metal_falling_02' : 'wood_breaking_01', 0.22, { pan: K.r(-0.5, 0.5), d: 0.45, rate: V(K, 0.1) }); }, [...BANGS, 'metal_falling_02', 'wood_breaking_01']],
+  gboom: ['Real bang over a crunching body, plates', K => { const b = K.bus({ drive: 2, room: [1.6, 0.12] }); K.rec(0, one(K, CRACKS), 0.9, { to: b, rate: 0.85 * V(K) }); K.rec(0, one(K, CRUNCH), 0.7, { to: b, hp: 110, rate: V(K) }); K.sub(0, 0.45, 0.45, 125, 36); K.rec(0.2, K.take % 2 ? 'metal_sheet_03' : 'metal_sheet_01', 0.25, { pan: K.r(-0.6, 0.6), rate: 0.8 }); K.fire(0.1, 0.9, 0.3, 2200, 260); }, [...CRACKS, ...CRUNCH, 'metal_sheet_01', 'metal_sheet_03']],
+  bigboom: ['Three recorded blasts, torn metal, long rumble', K => { const b = K.bus({ drive: 2.5, room: [2.4, 0.22] }); K.rec(0, 'fw_04', 0.9, { to: b, rate: 0.75 * V(K) }); K.rec(0, 'explosionCrunch_004', 0.7, { to: b, hp: 90, rate: 0.85 }); K.rec(0.13, 'mechanical_explosion', 0.6, { to: b, rate: 0.7 }); K.rec(0.3, 'lowFrequency_explosion_000', 0.35, { hp: 50, rate: 0.6 }); K.sub(0, 1.1, 0.7, 125, 30); K.rec(0.45, 'metal_falling_01', 0.25, { pan: 0.5, rate: 0.75 }); K.rec(0.8, 'metal_sheet_03', 0.2, { pan: -0.6, rate: 0.6 }); K.fire(0.1, 2.3, 0.5, 2400, 200); }, ['fw_04', 'explosionCrunch_004', 'mechanical_explosion', 'lowFrequency_explosion_000', 'metal_falling_01', 'metal_sheet_03']],
+  nova: ['The cry, then slowed-down blasts rolling away', K => { const b = K.bus({ drive: 2.5, room: [2.4, 0.4] }); K.cry(0, 0.5, 1, 900, 1480, 560, { to: b }); K.whoosh(0, 0.45, 0.7, 250, 3000, 0.95); const t = 0.42; K.rec(t, 'fw_04', 1, { to: b, rate: 0.6 }); K.rec(t, 'explosionCrunch_004', 1, { to: b, rate: 0.6 }); K.rec(t + 0.25, 'explosionCrunch_003', 0.6, { to: b, rate: 0.5, pan: -0.6 }); K.rec(t + 0.6, 'lowFrequency_explosion_000', 0.8, { rate: 0.45, pan: 0.5 }); K.rec(t + 1.1, 'bang_09', 0.3, { to: b, rate: 0.5, pan: 0.6 }); K.sub(t, 2.4, 1.3, 130, 25); K.fire(t, 3.2, 1, 4200, 180, { to: b }); K.bits(t + 0.4, 2.6, 40, 0.25, 3000, 9000); }, ['fw_04', 'explosionCrunch_004', 'explosionCrunch_003', 'lowFrequency_explosion_000', 'bang_09']],
+  gun: ['Real small bang, a little muffled', K => { K.rec(0, one(K, GUNS), 1, { d: 0.18, lp: 3200, rate: 0.9 * V(K, 0.08) }); }, GUNS],
+  cannon: ['Real cannon-like bang, breech behind it', K => { const b = K.bus({ drive: 2, lp: 5500, room: [1.6, 0.1] }); K.rec(0, one(K, CANNONS), 1, { to: b, rate: 0.8 * V(K) }); K.sub(0, 0.34, 0.7, 120, 40); K.rec(0.34, 'hammer_04', 0.15, { d: 0.12, rate: 0.6 }); }, [...CANNONS, 'hammer_04']],
+  die: ['The cry, clattering wreck, a real blast', K => { const b = K.bus({ drive: 2, room: [2.4, 0.25] }); K.cry(0, 0.95, 1.1, 1350, 1500, 420, { to: b }); K.rec(0, 'bang_01', 0.8, { to: b, rate: 0.8 }); K.rec(0.03, 'mechanical_explosion', 0.9, { to: b, rate: 0.8 }); K.rec(0.1, 'explosionCrunch_001', 0.8, { to: b, rate: 0.75 }); K.rec(0.5, 'metal_falling_01', 0.25, { pan: 0.4, rate: 0.9 }); K.sub(0, 1, 0.9, 140, 32); K.fire(0.1, 1.8, 0.5, 3200, 200); }, ['bang_01', 'mechanical_explosion', 'explosionCrunch_001', 'metal_falling_01']],
+};
+for (const id in REC) SOUNDS[id].rec = REC[id];
+
 /* ---------- loudness: the loudest 100 ms without the deep bass (which small speakers hardly play), in dB below full scale. Sets a sound to lv; what would clip is rounded off */
 export function level(b) {
   const n = b.numberOfChannels, w = Math.floor(b.sampleRate * 0.1), k = 1 - Math.exp(-TAU * 120 / b.sampleRate), e = new Float32Array(Math.ceil(b.length / 441) + 1);
@@ -240,5 +268,6 @@ function settle(b, lv) {
 }
 export async function render(id, dir, seed = 0, step = 0) {
   const S = SOUNDS[id], Off = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext, ctx = new Off(2, Math.ceil(S.len * SR), SR);
-  S[dir][1](kit(ctx, seed + 1), step); return settle(await ctx.startRendering(), S.lv);
+  const names = S[dir][2] || [], got = await Promise.all(names.map(tape)), reels = Object.fromEntries(names.map((n, i) => [n, got[i]]));
+  S[dir][1](kit(ctx, seed + 1, reels), step); return settle(await ctx.startRendering(), S.lv);
 }
