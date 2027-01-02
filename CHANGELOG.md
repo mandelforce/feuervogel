@@ -3,6 +3,7 @@
 ## 1.2.5 beta (Unreleased)
 - Feuervogel 3D, **a soundboard with suggestions for new sound effects** (owner: "We need updated and more modern sound effects for Feuervogel 3D. Can you create a soundboard with your suggestions?"; `demos/threejs/soundboard/`, **not listened to yet**, only measured; the game itself is unchanged):
   - 28 events, each with today's sound and three new ones: Steel (heavy, mechanical), Neon (modern arcade), Firebird (flame, wings, bells, the cry). One is suggested for each; the picks can be copied as a list.
+  - **Firebird, no chords** (owner: "Add a firebird version that has no layered chords so it doesn't clash with the music"): 16 events have a version of their own with nothing stacked and no held notes; the Firebird's other 12 had none and are shared. It is now the suggestion wherever the Firebird with chords was.
   - A staged 26 second fight plays a whole set together over level 1's music.
   - Measured on the way: today the enemy's gun is some 36 dB quieter than a small explosion and its cannon some 25 dB, so they are hardly heard; blasts over the music go past full scale.
 - Feuervogel 3D, **the railways of levels 2 and 3** (owner: "fix broken trains - saw it in level 2 and level 3. Level 3 boss area lacks trains, some trains are just going on normal ground"; new `rails.js`):

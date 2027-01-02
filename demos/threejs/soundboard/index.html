@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Feuervogel 3D soundboard</title>
-<meta name="claude:search" content="Soundboard of suggested new sound effects for the shoot 'em up Feuervogel 3D. Every game event has today's sound and three new ones (Steel, Neon, Firebird) as pads to play and pick from, a 26 second staged fight with music plays the chosen set together, and the picks can be copied as a list. Dark violet and teal arcade look with waveforms. Also: sfx audition board, SFX comparison page.">
+<meta name="claude:search" content="Soundboard of suggested new sound effects for the shoot 'em up Feuervogel 3D. Every game event has today's sound and new ones (Steel, Neon, Firebird, and Firebird without chords) as pads to play and pick from, a 26 second staged fight with music plays the chosen set together, and the picks can be copied as a list. Dark violet and teal arcade look with waveforms. Also: sfx audition board, SFX comparison page.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Pixelify+Sans:wght@500;600&display=swap">
 <style>
-:root{--sea:#0d1f3a;--deep:#0a1629;--violet:#3a3262;--edge:#6e62a8;--ink:#f2ecd8;--soft:#b9b4d6;--gold:#ffc060;--now:#a9a6b8;--steel:#8fb4e0;--neon:#4fdcb4;--bird:#ff8a50}
+:root{--sea:#0d1f3a;--deep:#0a1629;--violet:#3a3262;--edge:#6e62a8;--ink:#f2ecd8;--soft:#b9b4d6;--gold:#ffc060;--now:#a9a6b8;--steel:#8fb4e0;--neon:#4fdcb4;--bird:#ff8a50;--pure:#ff8fb0}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:12px}
 body{margin:0;background:var(--deep);color:var(--ink);color-scheme:dark;font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
@@ -24,19 +24,22 @@ button,a{font:inherit;color:inherit}:focus-visible{outline:3px solid var(--gold)
 .seg{display:flex;flex-wrap:wrap}.seg button{margin-right:-2px}.seg button[aria-pressed=true]{background:var(--c,var(--gold));border-color:var(--c,var(--gold));color:#0a1629;font-weight:600}
 label.ctl{display:inline-flex;gap:10px;align-items:center;min-height:44px}input{accent-color:var(--gold)}input[type=checkbox]{width:20px;height:20px}
 #stat{min-height:1.5em;color:var(--soft)}
-#ways{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:0}#ways>div{max-width:none;margin:0;padding:24px max(2.5vw,16px);color:#0a1629;background:var(--c)}
+#ways{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:0}#ways>div{max-width:none;margin:0;padding:24px max(2.5vw,16px);color:#0a1629;background:var(--c)}
 #ways p{font-weight:500}
 nav{display:flex;gap:20px;overflow-x:auto}nav a{flex:none;padding:10px 0;color:var(--gold)}
 .grp{margin-top:36px}.row{border:0;margin:0;padding:18px 0 0}.row legend{padding:0;float:left;width:100%}.row legend+*{clear:both}
 .row .when{color:var(--soft)}
 .pads{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding-top:10px}
+.pads.five{grid-template-columns:repeat(5,minmax(0,1fr))}
 .pad{background:var(--sea);border:2px solid transparent;display:flex;flex-direction:column}.pad:has(input:checked){border-color:var(--c);background:#1b2f55}
 .pad button{flex:1;display:flex;flex-direction:column;gap:6px;text-align:left;padding:10px 12px;background:none;border:0;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .pad button:hover canvas,.pad.on canvas{background:#24406e}.pad b{color:var(--c);font-weight:600}.pad canvas{display:block;width:100%;height:46px;pointer-events:none;color:var(--c)}
 .pad span{font-size:15px;line-height:1.35}
 .pad label{display:flex;gap:8px;align-items:center;min-height:44px;padding:0 12px;cursor:pointer;font-size:15px;color:var(--soft)}.pad label input{width:18px;height:18px;margin:0;accent-color:var(--c)}
 #out{background:var(--violet)}#list{margin:16px auto 0;padding:14px;background:var(--deep);white-space:pre-wrap;font:15px/1.5 ui-monospace,monospace;columns:2 300px}
-@media(max-width:640px){.pads{grid-template-columns:repeat(2,minmax(0,1fr))}#ways{grid-template-columns:minmax(0,1fr)}#lanes{height:210px}}
+@media(max-width:1000px){#ways{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:820px){.pads.five{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:640px){.pads,.pads.five{grid-template-columns:repeat(2,minmax(0,1fr))}#ways{grid-template-columns:minmax(0,1fr)}#lanes{height:210px}}
 </style>
 </head>
 <body>
@@ -52,10 +55,11 @@ nav{display:flex;gap:20px;overflow-x:auto}nav a{flex:none;padding:10px 0;color:v
   <div style="--c:var(--steel)"><h3>Steel</h3><p>Heavy, dry, mechanical. In the spirit of military shooters like Raiden and 1942, with a modern film's weight: a crack, a body, a deep bottom and falling debris.</p></div>
   <div style="--c:var(--neon)"><h3>Neon</h3><p>Clean, bright, synthetic. In the spirit of modern arcade shooters like Resogun and Nex Machina: wide saws, FM zaps, big drops, a little digital grit.</p></div>
   <div style="--c:var(--bird)"><h3>Firebird</h3><p>The game's own voice: flame, wingbeats, embers, bells and the bird's cry, so the ship sounds alive among machines.</p></div>
+  <div style="--c:var(--pure)"><h3>Firebird, no chords</h3><p>The same bird with nothing stacked and no held notes: fire, air, thuds and single gliding tones. It has no key, so it stays out of the music's way.</p></div>
 </section>
 <section class="band">
   <h2>Pick a sound for every event</h2>
-  <p>Press a pad to hear it. Hold a gun, a hit or a small blast to repeat it at firing speed; press a medal again quickly and the chain climbs. Pads are set to the same loudness, so the louder one doesn't win. The fight above plays today's sounds at their real level.</p>
+  <p>Press a pad to hear it. Hold a gun, a hit or a small blast to repeat it at firing speed; press a medal again quickly and the chain climbs. Pads are set to the same loudness, so the louder one doesn't win. The fight above plays today's sounds at their real level. Where there is no fifth pad, the Firebird has no chord and both its sets share the sound.</p>
   <nav id="nav" aria-label="Groups"></nav>
   <div id="board"></div>
 </section>
@@ -68,17 +72,19 @@ nav{display:flex;gap:20px;overflow-x:auto}nav a{flex:none;padding:10px 0;color:v
 <script type="module">
 import { SOUNDS, render, level } from './sfx3d.js';
 const $ = id => document.getElementById(id), KEY = 'fv3d-soundboard-picks';
-const DIRS = { now: 'Today', steel: 'Steel', neon: 'Neon', bird: 'Firebird' }, NEW = ['steel', 'neon', 'bird'];
+const DIRS = { now: 'Today', steel: 'Steel', neon: 'Neon', bird: 'Firebird', pure: 'Firebird, no chords' }, NEW = ['steel', 'neon', 'bird', 'pure'];
+/* the Firebird without chords has sounds of its own only where the Firebird has chords or held notes; elsewhere it is the Firebird's */
+const has = (id, d) => d !== 'pure' || !!SOUNDS[id].pure, real = (id, d) => has(id, d) ? d : 'bird';
 /* id: [name, when it is heard, what today's sound is, the suggestion, repeat every .. ms while held] */
 const GROUPS = [
-  ['Your weapons', 'weapons', { scatter: ['Scatter', 'Your first gun, about nine times a second', 'Chip noise tap', 'neon', 117], lance: ['Lance', 'The piercing beam, seven or eight times a second', 'Chip square blip', 'neon', 133], seeker: ['Seeker missile', 'A homing missile leaves the wing', 'Chip noise puff', 'steel', 500], arc: ['Arc', 'The lightning whip, for as long as it is out', 'Chip buzz with crackle', 'neon'], charge: ['Laser charging', 'You hold back for the big shot', 'Rising whine', 'bird'], beam: ['Super laser', 'The charged shot goes', 'Sweep, hiss and hawk cry', 'bird'] }],
-  ['Hits and blasts', 'blasts', { hit: ['Hit', 'A shot lands on a plane or a truck', 'Short hiss', 'steel', 90], hitm: ['Hit on armour', 'A shot lands on a tank or a boss', 'Short hiss, square blip', 'steel', 90], boom: ['Small explosion', 'A plane or a boat is destroyed', 'Falling noise, sine drop', 'steel', 240], gboom: ['Ground explosion', 'A tank, a bunker, a boss\'s gun', 'The same, longer', 'steel', 480], bigboom: ['Big explosion', 'A boss breaks, a train goes up', 'The same, longest', 'steel'], nova: ['Nova bomb', 'The screen is cleared', 'Layered blast and rumble', 'bird'], splash: ['Splash', 'Shells and wrecks falling into the sea', 'Noise and a sine drop', 'steel'] }],
+  ['Your weapons', 'weapons', { scatter: ['Scatter', 'Your first gun, about nine times a second', 'Chip noise tap', 'neon', 117], lance: ['Lance', 'The piercing beam, seven or eight times a second', 'Chip square blip', 'neon', 133], seeker: ['Seeker missile', 'A homing missile leaves the wing', 'Chip noise puff', 'steel', 500], arc: ['Arc', 'The lightning whip, for as long as it is out', 'Chip buzz with crackle', 'pure'], charge: ['Laser charging', 'You hold back for the big shot', 'Rising whine', 'pure'], beam: ['Super laser', 'The charged shot goes', 'Sweep, hiss and hawk cry', 'pure'] }],
+  ['Hits and blasts', 'blasts', { hit: ['Hit', 'A shot lands on a plane or a truck', 'Short hiss', 'steel', 90], hitm: ['Hit on armour', 'A shot lands on a tank or a boss', 'Short hiss, square blip', 'steel', 90], boom: ['Small explosion', 'A plane or a boat is destroyed', 'Falling noise, sine drop', 'steel', 240], gboom: ['Ground explosion', 'A tank, a bunker, a boss\'s gun', 'The same, longer', 'steel', 480], bigboom: ['Big explosion', 'A boss breaks, a train goes up', 'The same, longest', 'steel'], nova: ['Nova bomb', 'The screen is cleared', 'Layered blast and rumble', 'pure'], splash: ['Splash', 'Shells and wrecks falling into the sea', 'Noise and a sine drop', 'steel'] }],
   ['The enemy', 'enemy', { gun: ['Enemy gun', 'Small arms and flak open fire', 'Very quiet noise tick', 'steel', 130], cannon: ['Cannon', 'Tanks, turrets and boss volleys', 'Quiet noise and square', 'steel', 480], rocket: ['Rocket', 'A rocket leaves its launcher', 'Noise, rising saw', 'steel'], warn: ['Boss warning', 'WARNING comes up', 'Five buzzing pulses', 'steel'], horn: ['Ship\'s horn', 'The Iron Leviathan turns or surges', 'Two held saws', 'steel'], spool: ['Engines start', 'The flying fortress runs up', 'Rising saw and noise', 'steel'] }],
-  ['The ship and its rewards', 'ship', { die: ['Ship destroyed', 'You are hit', 'Noise, falling saw', 'bird'], rebirth: ['Rebirth', 'The ship puts itself together again', 'Reversed boom and cry', 'bird'], medal: ['Medal', 'Each one in a chain is a step higher', 'Two square notes', 'bird', 170], medalLost: ['Chain lost', 'The medal chain runs out', 'Falling square', 'bird'], power: ['Weapon power-up', 'The gun goes up a level', 'Chip slam, surge, snap', 'bird'], novaget: ['Nova pick-up', 'One more bomb aboard', 'Chip suction and thud', 'neon'], extend: ['Extra life', 'The score reaches the next ship', 'Four triangle notes', 'bird'], cancel: ['Bullets cancelled', 'Enemy bullets dissolve', 'Five quick notes', 'bird'], tick: ['Menu tick', 'Moving through a menu', 'Triangle blip', 'neon'] }],
+  ['The ship and its rewards', 'ship', { die: ['Ship destroyed', 'You are hit', 'Noise, falling saw', 'bird'], rebirth: ['Rebirth', 'The ship puts itself together again', 'Reversed boom and cry', 'pure'], medal: ['Medal', 'Each one in a chain is a step higher', 'Two square notes', 'pure', 170], medalLost: ['Chain lost', 'The medal chain runs out', 'Falling square', 'bird'], power: ['Weapon power-up', 'The gun goes up a level', 'Chip slam, surge, snap', 'pure'], novaget: ['Nova pick-up', 'One more bomb aboard', 'Chip suction and thud', 'pure'], extend: ['Extra life', 'The score reaches the next ship', 'Four triangle notes', 'pure'], cancel: ['Bullets cancelled', 'Enemy bullets dissolve', 'Five quick notes', 'pure'], tick: ['Menu tick', 'Moving through a menu', 'Triangle blip', 'neon'] }],
 ];
 const INFO = Object.assign({}, ...GROUPS.map(g => g[2])), IDS = Object.keys(INFO);
 const picks = Object.fromEntries(IDS.map(id => [id, INFO[id][3]]));
-try { for (const [id, d] of Object.entries(JSON.parse(localStorage.getItem(KEY)) || {})) if (INFO[id] && DIRS[d]) picks[id] = d; } catch { /* (no storage here) */ }
+try { for (const [id, d] of Object.entries(JSON.parse(localStorage.getItem(KEY)) || {})) if (INFO[id] && DIRS[d]) picks[id] = real(id, d); } catch { /* (no storage here) */ }
 
 /* ---------- sound */
 const ctx = new (window.AudioContext || window.webkitAudioContext)(), G = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
@@ -105,7 +111,7 @@ function play(id, d, { at = 0, pan = 0, step = 0, match = false, gain = 1 } = {}
 }
 
 /* ---------- the board */
-$('board').innerHTML = GROUPS.map(([name, hash, list]) => `<div class="grp" id="${hash}"><h2>${name}</h2>` + Object.entries(list).map(([id, [nm, when, was, best]]) => `<fieldset class="row"><legend><h3>${nm}</h3><span class="when">${when}</span></legend><div class="pads">` + Object.entries(DIRS).map(([d, dn]) => `<div class="pad" style="--c:var(--${d})" data-id="${id}" data-d="${d}"><button type="button" aria-label="Play ${nm}, ${dn}"><b>${dn}</b><canvas></canvas><span>${d === 'now' ? was : SOUNDS[id][d][0]}</span></button><label><input type="radio" name="${id}" value="${d}" id="${id}-${d}">${d === best ? 'Pick (suggested)' : d === 'now' ? 'Keep' : 'Pick'}</label></div>`).join('') + '</div></fieldset>').join('') + '</div>').join('');
+$('board').innerHTML = GROUPS.map(([name, hash, list]) => `<div class="grp" id="${hash}"><h2>${name}</h2>` + Object.entries(list).map(([id, [nm, when, was, best]]) => `<fieldset class="row"><legend><h3>${nm}</h3><span class="when">${when}</span></legend><div class="pads${SOUNDS[id].pure ? ' five' : ''}">` + Object.entries(DIRS).filter(([d]) => has(id, d)).map(([d, dn]) => `<div class="pad" style="--c:var(--${d})" data-id="${id}" data-d="${d}"><button type="button" aria-label="Play ${nm}, ${dn}"><b>${dn}</b><canvas></canvas><span>${d === 'now' ? was : SOUNDS[id][d][0]}</span></button><label><input type="radio" name="${id}" value="${d}" id="${id}-${d}">${d === best ? 'Pick (suggested)' : d === 'now' ? 'Keep' : 'Pick'}</label></div>`).join('') + '</div></fieldset>').join('') + '</div>').join('');
 $('nav').innerHTML = GROUPS.map(([n, h]) => `<a href="#${h}">${n}</a>`).join('');
 const padOf = (id, d) => document.querySelector(`.pad[data-id="${id}"][data-d="${d}"]`);
 function wave(pad, b) {
@@ -131,7 +137,7 @@ function showPicks() {
   $('list').textContent = IDS.map(id => `${INFO[id][0]}: ${DIRS[picks[id]]}`).join('\n'); try { localStorage.setItem(KEY, JSON.stringify(picks)); } catch { /* (no storage here) */ } drawLanes();
 }
 $('all').innerHTML = [['best', 'Suggested'], ...Object.entries(DIRS).map(([k, n]) => [k, 'All ' + n])].map(([k, n]) => `<button type="button" data-k="${k}">${n}</button>`).join('');
-$('all').addEventListener('click', e => { const k = e.target.dataset.k; if (!k) return; for (const id of IDS) picks[id] = k === 'best' ? INFO[id][3] : k; showPicks(); });
+$('all').addEventListener('click', e => { const k = e.target.dataset.k; if (!k) return; for (const id of IDS) picks[id] = k === 'best' ? INFO[id][3] : real(id, k); showPicks(); });
 $('copy').addEventListener('click', async () => { const text = 'Feuervogel 3D sound picks\n' + $('list').textContent; try { await navigator.clipboard.writeText(text); $('copy').textContent = 'Copied'; } catch { const r = document.createRange(); r.selectNodeContents($('list')); getSelection().removeAllRanges(); getSelection().addRange(r); $('copy').textContent = 'Selected: copy it'; } setTimeout(() => { $('copy').textContent = 'Copy picks'; }, 2000); });
 
 /* ---------- the fight: what is heard when, the same every time */
@@ -145,7 +151,7 @@ const END = 26, PLAN = (() => {
   return P.sort((a, b) => a.t - b.t);
 })();
 const LANE = {}; GROUPS.forEach((g, i) => Object.keys(g[2]).forEach(id => { LANE[id] = i; }));
-let set = 'mine', on = false, zero = 0, next = 0, pos = 0, timer = 0, song = null, tune = null, run = 0; const dirOf = id => set === 'mine' ? picks[id] : set;
+let set = 'mine', on = false, zero = 0, next = 0, pos = 0, timer = 0, song = null, tune = null, run = 0; const dirOf = id => set === 'mine' ? picks[id] : real(id, set);
 $('set').innerHTML = [['mine', 'Your picks'], ...Object.entries(DIRS)].map(([k, n]) => `<button type="button" data-k="${k}"${DIRS[k] ? ` style="--c:var(--${k})"` : ''}>${n}</button>`).join('');
 const showSet = () => { for (const b of $('set').children) b.setAttribute('aria-pressed', b.dataset.k === set); drawLanes(); };
 $('set').addEventListener('click', e => { if (!e.target.dataset.k) return; set = e.target.dataset.k; if (on) freshBuses(); showSet(); });
@@ -178,11 +184,11 @@ $('mus').addEventListener('change', setMusic); $('vol').addEventListener('input'
 showPicks(); showSet(); const ro = new ResizeObserver(() => { drawLanes(); waves(); }); ro.observe($('board')); document.fonts?.ready.then(drawLanes);
 /* everything is made in the background: first one take of each sound, in the page's order, then the other takes and the chain's notes */
 (async () => {
-  let bad = 0, n = 0; const all = IDS.flatMap(id => Object.keys(DIRS).map(d => [id, d]));
+  let bad = 0, n = 0; const all = IDS.flatMap(id => Object.keys(DIRS).filter(d => has(id, d)).map(d => [id, d]));
   for (const [id, d] of all) { try { wave(padOf(id, d), await load(id, d)); } catch { bad++; } if (!on && ++n % 6 === 0 && $('go').textContent !== 'Stop') $('stat').textContent = `Preparing the sounds: ${n} of ${all.length}`; }
   if (!on) $('stat').textContent = bad ? `${bad} sounds could not be made in this browser.` : '';
   for (const d of Object.keys(DIRS)) for (let s = 1; s < 11; s++) await load('medal', d, 0, s).catch(() => 0);
-  for (const id of IDS) for (const d of NEW) for (let k = 1; k < SOUNDS[id].takes; k++) await load(id, d, k).catch(() => 0);
+  for (const id of IDS) for (const d of NEW) if (has(id, d)) for (let k = 1; k < SOUNDS[id].takes; k++) await load(id, d, k).catch(() => 0);
   document.body.dataset.ready = '1';
 })();
 </script>

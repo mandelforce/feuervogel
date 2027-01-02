@@ -1,5 +1,5 @@
-/* Feuervogel 3D: suggested new sound effects, three directions for each event of the game. Everything is synthesised, no recordings.
-   render(id, dir, seed, step) makes one sound as an AudioBuffer: dir 'steel' | 'neon' | 'bird'; seed: another take of the same sound (so a burst never repeats itself);
+/* Feuervogel 3D: suggested new sound effects, three directions for each event, and the third without chords of the game. Everything is synthesised, no recordings.
+   render(id, dir, seed, step) makes one sound as an AudioBuffer: dir 'steel' | 'neon' | 'bird' | 'pure' (not every event has one: PURE); seed: another take of the same sound (so a burst never repeats itself);
    step: the place in a medal chain. The buffers are made once and played from memory, which a phone can do dozens of times at once.
    SOUNDS[id]: { len: seconds, lv: loudness in dB (see level), takes: how many are worth making, steel | neon | bird: [what it is, recipe(K, step)] }.
    The notes are D minor's, the key of level 1's score. */
@@ -203,6 +203,28 @@ export const SOUNDS = {
     neon: ['Clean digital blip', K => K.fm(0, 0.06, 0.5, hz(86), hz(86), 2, 0.6, 0.02)],
     bird: ['Wood block, softly', K => { K.o('sine', 0, 0.06, 0.6, 980, 880); K.o('sine', 0, 0.04, 0.25, 2480, 2300); }] },
 };
+
+/* ---------- 'pure': the Firebird without chords. Nothing stacked, nothing held on a note: fire, air, thuds, and single tones that always glide, so it has no key and fits any music.
+   Only the events whose Firebird sound has a chord or a held note have one of their own; everywhere else the Firebird's is used as it is */
+const PURE = {
+  lance: ['One thin dart of light, falling', K => { const p = K.r(0.97, 1.03); K.o('triangle', 0, 0.12, 0.5, 1500 * p, 420); K.whoosh(0, 0.09, 0.8, 5200, 2000, 0.1); }],
+  arc: ['Whip of fire: hiss and crackle, no hum', K => { K.fire(0, 1, 0.9, 5200, 4200, { hold: 0.8 }); K.fire(0, 1, 0.7, 420, 360, { hold: 0.8 }); K.bits(0, 0.95, 50, 0.8, 2500, 8000); }],
+  charge: ['Drawing breath: only air, embers, one rising tone', K => { K.fire(0, 1.38, 1, 500, 5200, { rise: true }); K.whoosh(0, 1.38, 0.5, 300, 3800, 0.95, { q: 1.4 }); K.o('triangle', 0, 1.38, 0.22, 110, 1250, { rise: true }); for (let i = 0; i < 22; i++) K.bits(1.3 * (1 - (1 - i / 22) ** 2), 0.02, 1, 0.1 + i * 0.03, 3000, 8000); }],
+  beam: ['One cry, and a torrent of flame', K => { const b = K.bus({ room: [1.6, 0.4] }); K.cry(0, 0.8, 1.5, 1050, 1560, 640, { to: b }); K.n(0, 0.03, 0.8, 'highpass', 1800, 0, 0.7, { to: b }); K.fire(0, 1.35, 1.5, 6500, 280, { to: b }); K.whoosh(0, 0.9, 0.9, 2400, 260, 0.08, { q: 0.5, to: b }); K.sub(0, 0.8, 1, 150, 34); }],
+  hitm: ['Dull iron and a spray of sparks', K => { const p = K.r(0.92, 1.08); K.n(0, 0.05, 0.9, 'bandpass', 1500 * p, 800, 2); K.o('triangle', 0, 0.04, 0.4, 700 * p, 260); K.bits(0.004, 0.13, 7, 0.8, 3500, 9000); }],
+  bigboom: ['Firestorm without the gong', K => { const b = K.bus({ room: [2.4, 0.3] }); K.sub(0, 1.5, 1.3, 150, 32); K.n(0, 0.04, 1, 'bandpass', 1200, 0, 0.6, { to: b }); K.whoosh(0, 0.9, 1.3, 1500, 140, 0.08, { q: 0.5 }); K.fire(0.03, 2.3, 1.8, 3200, 200, { to: b }); K.fire(0.5, 1.8, 0.8, 1400, 200, { a: 0.4, pan: -0.6 }); K.sub(0.34, 0.7, 0.6, 90, 30); K.bits(0.3, 2, 50, 0.35, 2800, 8500); }],
+  nova: ['The bird calls, then nothing but fire and thunder', K => { const b = K.bus({ room: [2.4, 0.5] }); K.cry(0, 0.5, 1.1, 900, 1480, 560, { to: b }); K.whoosh(0, 0.45, 0.7, 250, 3000, 0.95); const t = 0.42; K.sub(t, 2.4, 1.6, 150, 25); K.n(t, 0.05, 0.9, 'highpass', 900, 0, 0.7, { to: b }); K.whoosh(t, 1.4, 1.5, 2600, 120, 0.05, { q: 0.4 }); K.fire(t, 3.3, 2.2, 5000, 180, { to: b }); K.fire(t + 0.3, 2.7, 1, 1800, 200, { pan: 0.7, a: 0.5 }); K.n(t + 0.5, 2.4, 0.6, 'lowpass', 380, 70, 1, { a: 0.3, pan: -0.5 }); K.bits(t + 0.4, 2.8, 70, 0.3, 3000, 9000); }],
+  rocket: ['Firework with a single whistle', K => { K.fire(0, 0.95, 1.1, 5200, 900); K.o('triangle', 0.02, 0.7, 0.2, 600, 2300 * K.r(0.95, 1.05), { a: 0.06 }); K.whoosh(0, 0.8, 0.5, 700, 4000, 0.3); }],
+  warn: ['War drums and a raven, no drone', K => { const b = K.bus({ room: [2.4, 0.45] }); [0, 0.34, 0.68, 1.36, 1.7, 2.04].forEach((t, i) => { K.sub(t, 0.45, i % 3 ? 0.8 : 1.2, 140, 48, { to: b }); K.n(t, 0.06, 0.6, 'lowpass', 1600, 300, 0.7, { to: b }); }); K.cry(0.1, 0.55, 1, 620, 800, 430, { to: b }); K.cry(1.45, 0.75, 1.2, 620, 860, 260, { to: b }); K.fire(0, 2.5, 0.5, 300, 2200, { a: 2 }); }],
+  horn: ['A beast\'s roar in place of the horn', K => { const b = K.bus({ drive: 2, lp: 2600, room: [2.4, 0.5] }); K.o('sawtooth', 0, 2, 0.5, 150, 34, { to: b, a: 0.2, hold: 0.5, lp: [1500, 260], vib: [27, 260] }); K.fire(0, 2.1, 1.4, 1500, 300, { to: b, a: 0.25, hold: 0.5 }); K.whoosh(0, 1.8, 0.9, 700, 220, 0.25, { q: 0.8, to: b }); }],
+  rebirth: ['Embers gather, one wingbeat, the cry', K => { const b = K.bus({ room: [2.4, 0.45] }); K.fire(0, 0.85, 1.5, 300, 6000, { rise: true }); for (let i = 0; i < 20; i++) K.bits(0.8 * (i / 20) ** 0.6, 0.02, 1, 0.15 + i * 0.025, 3000, 8000); K.whoosh(0.72, 0.4, 1.1, 260, 1000, 0.4, { q: 0.6 }); K.sub(0.84, 0.6, 1.1, 150, 40); K.cry(0.9, 0.62, 1.4, 900, 1600, 620, { to: b }); K.fire(0.88, 0.9, 0.7, 4200, 400); }],
+  medal: ['A spark that flicks up, higher each time', (K, k) => { const f = 900 * 1.11 ** k; K.o('sine', 0, 0.11, 0.55, f, f * 1.7, { a: 0.002 }); K.n(0, 0.012, 0.4, 'highpass', 5000); K.bits(0.03, 0.2, 5 + k, 0.3, 4500, 10000); }],
+  power: ['The fire is fed: breath in, whoomp, flare', K => { const b = K.bus({ room: [0.35, 0.3] }); K.whoosh(0, 0.25, 0.9, 250, 1800, 0.85, { q: 0.7 }); K.sub(0.2, 0.45, 1.1, 150, 46); K.fire(0.2, 0.8, 1.3, 5500, 500, { to: b }); K.o('triangle', 0.2, 0.3, 0.3, 380, 1700, { a: 0.02 }); K.bits(0.28, 0.6, 22, 0.5, 3500, 9000); }],
+  novaget: ['A coal dropped into the furnace', K => { const b = K.bus({ room: [1.6, 0.3] }); K.whoosh(0, 0.22, 0.8, 1600, 300, 0.7, { q: 0.9 }); K.sub(0.2, 0.6, 1.3, 130, 34); K.n(0.2, 0.06, 0.8, 'lowpass', 1400, 300, 0.8, { to: b }); K.fire(0.24, 0.85, 1.3, 1500, 260, { to: b }); K.bits(0.3, 0.6, 12, 0.3, 2500, 7000); }],
+  extend: ['The cry, and two strong wingbeats', K => { const b = K.bus({ room: [2.4, 0.4] }); K.whoosh(0, 0.34, 1, 260, 950, 0.45, { q: 0.6 }); K.sub(0.1, 0.3, 0.9, 120, 46); K.whoosh(0.32, 0.36, 1.1, 280, 1200, 0.45, { q: 0.6 }); K.sub(0.43, 0.35, 1, 130, 46); K.cry(0.5, 0.7, 1.4, 1000, 1650, 600, { to: b }); K.fire(0.45, 1.1, 0.6, 4500, 500); K.bits(0.6, 0.9, 20, 0.35, 4000, 9500); }],
+  cancel: ['Sparks drifting upward and out', K => { const b = K.bus({ room: [1.6, 0.35] }); K.bits(0, 0.85, 70, 0.8, 3500, 10000, { to: b }); K.whoosh(0, 0.85, 0.5, 1200, 7500, 0.35); }],
+};
+for (const id in PURE) SOUNDS[id].pure = PURE[id];
 
 /* ---------- loudness: the loudest 100 ms without the deep bass (which small speakers hardly play), in dB below full scale. Sets a sound to lv; what would clip is rounded off */
 export function level(b) {
