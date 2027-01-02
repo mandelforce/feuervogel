@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feuervogel 3D soundboard</title>
+<meta name="claude:search" content="Soundboard of suggested new sound effects for the shoot 'em up Feuervogel 3D. Every game event has today's sound and three new ones (Steel, Neon, Firebird) as pads to play and pick from, a 26 second staged fight with music plays the chosen set together, and the picks can be copied as a list. Dark violet and teal arcade look with waveforms. Also: sfx audition board, SFX comparison page.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Pixelify+Sans:wght@500;600&display=swap">
+<style>
+:root{--sea:#0d1f3a;--deep:#0a1629;--violet:#3a3262;--edge:#6e62a8;--ink:#f2ecd8;--soft:#b9b4d6;--gold:#ffc060;--now:#a9a6b8;--steel:#8fb4e0;--neon:#4fdcb4;--bird:#ff8a50}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:12px}
+body{margin:0;background:var(--deep);color:var(--ink);color-scheme:dark;font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}.band>*{max-width:1240px;margin-inline:auto}
+h1,h2,h3{font-family:'Pixelify Sans',ui-monospace,monospace;font-weight:600;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,5vw,46px);color:var(--gold)}h2{font-size:28px;color:var(--gold)}h3{font-size:20px;font-weight:500}
+p{margin:8px 0 0;max-width:68ch}
+button,a{font:inherit;color:inherit}:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#fight{background:linear-gradient(#2b2a58,var(--sea) 70%)}
+#lanes{display:block;width:100%;height:250px;margin-top:20px;background:var(--deep);border:3px solid var(--edge);cursor:pointer}
+.bar{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin-top:14px}
+.big,.seg button{min-height:44px;border:2px solid var(--edge);background:var(--violet);padding:8px 16px;cursor:pointer}
+.big{border-color:var(--gold);color:var(--gold);font-weight:600;min-width:150px}.big:hover{background:#4b4278}
+.seg{display:flex;flex-wrap:wrap}.seg button{margin-right:-2px}.seg button[aria-pressed=true]{background:var(--c,var(--gold));border-color:var(--c,var(--gold));color:#0a1629;font-weight:600}
+label.ctl{display:inline-flex;gap:10px;align-items:center;min-height:44px}input{accent-color:var(--gold)}input[type=checkbox]{width:20px;height:20px}
+#stat{min-height:1.5em;color:var(--soft)}
+#ways{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:0}#ways>div{max-width:none;margin:0;padding:24px max(2.5vw,16px);color:#0a1629;background:var(--c)}
+#ways p{font-weight:500}
+nav{display:flex;gap:20px;overflow-x:auto}nav a{flex:none;padding:10px 0;color:var(--gold)}
+.grp{margin-top:36px}.row{border:0;margin:0;padding:18px 0 0}.row legend{padding:0;float:left;width:100%}.row legend+*{clear:both}
+.row .when{color:var(--soft)}
+.pads{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding-top:10px}
+.pad{background:var(--sea);border:2px solid transparent;display:flex;flex-direction:column}.pad:has(input:checked){border-color:var(--c);background:#1b2f55}
+.pad button{flex:1;display:flex;flex-direction:column;gap:6px;text-align:left;padding:10px 12px;background:none;border:0;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.pad button:hover canvas,.pad.on canvas{background:#24406e}.pad b{color:var(--c);font-weight:600}.pad canvas{display:block;width:100%;height:46px;pointer-events:none;color:var(--c)}
+.pad span{font-size:15px;line-height:1.35}
+.pad label{display:flex;gap:8px;align-items:center;min-height:44px;padding:0 12px;cursor:pointer;font-size:15px;color:var(--soft)}.pad label input{width:18px;height:18px;margin:0;accent-color:var(--c)}
+#out{background:var(--violet)}#list{margin:16px auto 0;padding:14px;background:var(--deep);white-space:pre-wrap;font:15px/1.5 ui-monospace,monospace;columns:2 300px}
+@media(max-width:640px){.pads{grid-template-columns:repeat(2,minmax(0,1fr))}#ways{grid-template-columns:minmax(0,1fr)}#lanes{height:210px}}
+</style>
+</head>
+<body>
+<section class="band" id="fight">
+  <h1>Feuervogel 3D soundboard</h1>
+  <p>Hear a whole set at work first: a staged 26 second fight over level 1's music. Switch sets while it plays.</p>
+  <canvas id="lanes" aria-label="The fight's sounds over time. Click to jump."></canvas>
+  <div class="bar"><button class="big" id="go">Play the fight</button><div class="seg" id="set" role="group" aria-label="Sound set"></div></div>
+  <div class="bar"><label class="ctl"><input type="checkbox" id="mus" checked>Music</label><label class="ctl">Effects volume <input type="range" id="vol" min="0" max="100" value="85"></label></div>
+  <div id="stat" role="status">Preparing the sounds…</div>
+</section>
+<section id="ways" class="band">
+  <div style="--c:var(--steel)"><h3>Steel</h3><p>Heavy, dry, mechanical. In the spirit of military shooters like Raiden and 1942, with a modern film's weight: a crack, a body, a deep bottom and falling debris.</p></div>
+  <div style="--c:var(--neon)"><h3>Neon</h3><p>Clean, bright, synthetic. In the spirit of modern arcade shooters like Resogun and Nex Machina: wide saws, FM zaps, big drops, a little digital grit.</p></div>
+  <div style="--c:var(--bird)"><h3>Firebird</h3><p>The game's own voice: flame, wingbeats, embers, bells and the bird's cry, so the ship sounds alive among machines.</p></div>
+</section>
+<section class="band">
+  <h2>Pick a sound for every event</h2>
+  <p>Press a pad to hear it. Hold a gun, a hit or a small blast to repeat it at firing speed; press a medal again quickly and the chain climbs. Pads are set to the same loudness, so the louder one doesn't win. The fight above plays today's sounds at their real level.</p>
+  <nav id="nav" aria-label="Groups"></nav>
+  <div id="board"></div>
+</section>
+<section class="band" id="out">
+  <h2>Your picks</h2>
+  <p>Copy the list and paste it into the chat; these are the sounds that then go into the game.</p>
+  <div class="bar"><button class="big" id="copy">Copy picks</button><div class="seg" id="all" role="group" aria-label="Set every event to"></div></div>
+  <div id="list"></div>
+</section>
+<script type="module">
+import { SOUNDS, render, level } from './sfx3d.js';
+const $ = id => document.getElementById(id), KEY = 'fv3d-soundboard-picks';
+const DIRS = { now: 'Today', steel: 'Steel', neon: 'Neon', bird: 'Firebird' }, NEW = ['steel', 'neon', 'bird'];
+/* id: [name, when it is heard, what today's sound is, the suggestion, repeat every .. ms while held] */
+const GROUPS = [
+  ['Your weapons', 'weapons', { scatter: ['Scatter', 'Your first gun, about nine times a second', 'Chip noise tap', 'neon', 117], lance: ['Lance', 'The piercing beam, seven or eight times a second', 'Chip square blip', 'neon', 133], seeker: ['Seeker missile', 'A homing missile leaves the wing', 'Chip noise puff', 'steel', 500], arc: ['Arc', 'The lightning whip, for as long as it is out', 'Chip buzz with crackle', 'neon'], charge: ['Laser charging', 'You hold back for the big shot', 'Rising whine', 'bird'], beam: ['Super laser', 'The charged shot goes', 'Sweep, hiss and hawk cry', 'bird'] }],
+  ['Hits and blasts', 'blasts', { hit: ['Hit', 'A shot lands on a plane or a truck', 'Short hiss', 'steel', 90], hitm: ['Hit on armour', 'A shot lands on a tank or a boss', 'Short hiss, square blip', 'steel', 90], boom: ['Small explosion', 'A plane or a boat is destroyed', 'Falling noise, sine drop', 'steel', 240], gboom: ['Ground explosion', 'A tank, a bunker, a boss\'s gun', 'The same, longer', 'steel', 480], bigboom: ['Big explosion', 'A boss breaks, a train goes up', 'The same, longest', 'steel'], nova: ['Nova bomb', 'The screen is cleared', 'Layered blast and rumble', 'bird'], splash: ['Splash', 'Shells and wrecks falling into the sea', 'Noise and a sine drop', 'steel'] }],
+  ['The enemy', 'enemy', { gun: ['Enemy gun', 'Small arms and flak open fire', 'Very quiet noise tick', 'steel', 130], cannon: ['Cannon', 'Tanks, turrets and boss volleys', 'Quiet noise and square', 'steel', 480], rocket: ['Rocket', 'A rocket leaves its launcher', 'Noise, rising saw', 'steel'], warn: ['Boss warning', 'WARNING comes up', 'Five buzzing pulses', 'steel'], horn: ['Ship\'s horn', 'The Iron Leviathan turns or surges', 'Two held saws', 'steel'], spool: ['Engines start', 'The flying fortress runs up', 'Rising saw and noise', 'steel'] }],
+  ['The ship and its rewards', 'ship', { die: ['Ship destroyed', 'You are hit', 'Noise, falling saw', 'bird'], rebirth: ['Rebirth', 'The ship puts itself together again', 'Reversed boom and cry', 'bird'], medal: ['Medal', 'Each one in a chain is a step higher', 'Two square notes', 'bird', 170], medalLost: ['Chain lost', 'The medal chain runs out', 'Falling square', 'bird'], power: ['Weapon power-up', 'The gun goes up a level', 'Chip slam, surge, snap', 'bird'], novaget: ['Nova pick-up', 'One more bomb aboard', 'Chip suction and thud', 'neon'], extend: ['Extra life', 'The score reaches the next ship', 'Four triangle notes', 'bird'], cancel: ['Bullets cancelled', 'Enemy bullets dissolve', 'Five quick notes', 'bird'], tick: ['Menu tick', 'Moving through a menu', 'Triangle blip', 'neon'] }],
+];
+const INFO = Object.assign({}, ...GROUPS.map(g => g[2])), IDS = Object.keys(INFO);
+const picks = Object.fromEntries(IDS.map(id => [id, INFO[id][3]]));
+try { for (const [id, d] of Object.entries(JSON.parse(localStorage.getItem(KEY)) || {})) if (INFO[id] && DIRS[d]) picks[id] = d; } catch { /* (no storage here) */ }
+
+/* ---------- sound */
+const ctx = new (window.AudioContext || window.webkitAudioContext)(), G = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
+const master = G(1, ctx.destination), music = G(0.27, master); /* (0.27: as loud as the game plays its score by default) */
+/* the new sounds go through a limiter, so that no heap of explosions can distort; today's go straight out, as they do in the game */
+const lid = ctx.createDynamicsCompressor(); lid.threshold.value = -4; lid.knee.value = 3; lid.ratio.value = 20; lid.attack.value = 0.001; lid.release.value = 0.08; lid.connect(G(0.77, master));
+let fx = null, fxRaw = null; const volume = () => $('vol').value / 85;
+function freshBuses() { const old = [fx, fxRaw]; fx = G(volume(), lid); fxRaw = G(volume(), master); const t = ctx.currentTime; for (const g of old) if (g) { g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + 0.08); setTimeout(() => g.disconnect(), 200); } } freshBuses();
+const wake = () => { try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* (older browsers) */ } return ctx.state === 'running' ? null : ctx.resume(); };
+const bufs = new Map(), jobs = new Map();
+const file = async f => { const r = await fetch(f); if (!r.ok) throw new Error(f + ': ' + r.status); return ctx.decodeAudioData(await r.arrayBuffer()); };
+const keyOf = (id, d, take, step) => [id, d, d === 'now' ? 0 : take, step].join('/');
+function load(id, d, take = 0, step = 0) {
+  const k = keyOf(id, d, take, step); if (!jobs.has(k)) jobs.set(k, (d === 'now' ? file('now/' + id + (id === 'medal' ? step : '') + '.mp3') : render(id, d, take, step)).then(b => { bufs.set(k, b); return b; })); return jobs.get(k);
+}
+const turn = {}, even = {}; let chipLast = null;
+function play(id, d, { at = 0, pan = 0, step = 0, match = false, gain = 1 } = {}) {
+  const takes = d === 'now' ? 1 : SOUNDS[id].takes, n = turn[id] = (turn[id] || 0) + 1, b = bufs.get(keyOf(id, d, n % takes, step)) || bufs.get(keyOf(id, d, 0, step)); if (!b) return null;
+  const s = ctx.createBufferSource(), p = ctx.createStereoPanner(); s.buffer = b; if (takes > 1) s.playbackRate.value = 1 + (Math.random() - 0.5) * 0.03; p.pan.value = pan;
+  let v = gain; if (match && d === 'now') { const k = id + step; if (!(k in even)) { let top = 0; for (const x of b.getChannelData(0)) top = Math.max(top, Math.abs(x)); even[k] = Math.min(0.97 / top, 10 ** ((SOUNDS[id].lv - level(b)) / 20)); } v *= even[k]; }
+  const g = G(v, d === 'now' ? fxRaw : fx); s.connect(p).connect(g); s.start(at); s.onended = () => g.disconnect();
+  if (d === 'now' && /^(scatter|lance|seeker)$/.test(id)) { if (chipLast) try { chipLast.stop(at || ctx.currentTime); } catch { /* (it had ended) */ } chipLast = s; } /* (the game plays one chip shot at a time) */
+  return b.duration;
+}
+
+/* ---------- the board */
+$('board').innerHTML = GROUPS.map(([name, hash, list]) => `<div class="grp" id="${hash}"><h2>${name}</h2>` + Object.entries(list).map(([id, [nm, when, was, best]]) => `<fieldset class="row"><legend><h3>${nm}</h3><span class="when">${when}</span></legend><div class="pads">` + Object.entries(DIRS).map(([d, dn]) => `<div class="pad" style="--c:var(--${d})" data-id="${id}" data-d="${d}"><button type="button" aria-label="Play ${nm}, ${dn}"><b>${dn}</b><canvas></canvas><span>${d === 'now' ? was : SOUNDS[id][d][0]}</span></button><label><input type="radio" name="${id}" value="${d}" id="${id}-${d}">${d === best ? 'Pick (suggested)' : d === 'now' ? 'Keep' : 'Pick'}</label></div>`).join('') + '</div></fieldset>').join('') + '</div>').join('');
+$('nav').innerHTML = GROUPS.map(([n, h]) => `<a href="#${h}">${n}</a>`).join('');
+const padOf = (id, d) => document.querySelector(`.pad[data-id="${id}"][data-d="${d}"]`);
+function wave(pad, b) {
+  const c = pad.querySelector('canvas'), w = c.clientWidth, h = c.clientHeight, r = Math.min(2, devicePixelRatio || 1); if (!w || !b) return; c.width = w * r; c.height = h * r; const g = c.getContext('2d'); g.scale(r, r); g.fillStyle = getComputedStyle(c).color;
+  const L = b.getChannelData(0), n = Math.floor(w / 3), q = L.length / n, top = []; for (let i = 0; i < n; i++) { let m = 0; for (let j = Math.floor(i * q); j < (i + 1) * q; j += 2) m = Math.max(m, Math.abs(L[j] || 0)); top.push(m); } const max = Math.max(...top, 1e-4);
+  top.forEach((m, i) => { const y = Math.max(1, (m / max) ** 0.7 * (h - 6)); g.fillRect(i * 3, (h - y) / 2, 2, y); });
+}
+const waves = () => document.querySelectorAll('.pad').forEach(p => wave(p, bufs.get(keyOf(p.dataset.id, p.dataset.d, 0, 0))));
+let chain = 0, chainAt = 0;
+async function press(pad) {
+  const { id, d } = pad.dataset, up = wake(); let step = 0; if (id === 'medal') { const t = performance.now(); chain = t - chainAt < 1500 ? Math.min(10, chain + 1) : 0; chainAt = t; step = chain; }
+  try { await up; await load(id, d, 0, step); const secs = play(id, d, { step, match: true }); pad.classList.add('on'); clearTimeout(pad.off); pad.off = setTimeout(() => pad.classList.remove('on'), secs * 1000); } catch (e) { $('stat').textContent = 'That sound could not be played: ' + e.message; }
+}
+let held = 0, rep = 0, was = false; const letGo = () => { clearTimeout(held); clearInterval(rep); };
+$('board').addEventListener('pointerdown', e => { const b = e.target.closest('.pad button'); was = false; letGo(); if (!b || e.button) return; const pad = b.parentNode, ms = INFO[pad.dataset.id][4]; if (ms) held = setTimeout(() => { was = true; press(pad); rep = setInterval(() => press(pad), ms); }, 300); });
+for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, letGo);
+$('board').addEventListener('pointerout', e => { if (e.target.closest('.pad button') && !e.target.closest('.pad button').contains(e.relatedTarget)) letGo(); });
+$('board').addEventListener('contextmenu', e => { if (e.target.closest('.pad button')) e.preventDefault(); });
+$('board').addEventListener('click', e => { const b = e.target.closest('.pad button'); if (!b) return; if (was) { was = false; return; } press(b.parentNode); });
+$('board').addEventListener('change', e => { picks[e.target.name] = e.target.value; showPicks(); });
+function showPicks() {
+  for (const id of IDS) $(id + '-' + picks[id]).checked = true;
+  $('list').textContent = IDS.map(id => `${INFO[id][0]}: ${DIRS[picks[id]]}`).join('\n'); try { localStorage.setItem(KEY, JSON.stringify(picks)); } catch { /* (no storage here) */ } drawLanes();
+}
+$('all').innerHTML = [['best', 'Suggested'], ...Object.entries(DIRS).map(([k, n]) => [k, 'All ' + n])].map(([k, n]) => `<button type="button" data-k="${k}">${n}</button>`).join('');
+$('all').addEventListener('click', e => { const k = e.target.dataset.k; if (!k) return; for (const id of IDS) picks[id] = k === 'best' ? INFO[id][3] : k; showPicks(); });
+$('copy').addEventListener('click', async () => { const text = 'Feuervogel 3D sound picks\n' + $('list').textContent; try { await navigator.clipboard.writeText(text); $('copy').textContent = 'Copied'; } catch { const r = document.createRange(); r.selectNodeContents($('list')); getSelection().removeAllRanges(); getSelection().addRange(r); $('copy').textContent = 'Selected: copy it'; } setTimeout(() => { $('copy').textContent = 'Copy picks'; }, 2000); });
+
+/* ---------- the fight: what is heard when, the same every time */
+const END = 26, PLAN = (() => {
+  const P = []; let q = 5; const r = (a, b) => { q = q * 16807 % 2147483647; return a + q / 2147483647 * (b - a); }, add = (t, id, o = {}) => P.push({ t, id, pan: r(-0.6, 0.6), ...o });
+  const every = (a, b, s, id, o) => { for (let t = a; t < b; t += s) add(t, id, o); }, some = (a, b, lo, hi, id) => { for (let t = a; t < b; t += r(lo, hi)) add(t, id); };
+  const me = { pan: 0 }; every(0.3, 5.9, 0.117, 'scatter', me); some(0.9, 5.7, 0.09, 0.26, 'hit'); [1.1, 1.5, 2.2, 2.6, 3.4, 3.6, 4.5, 5.1].forEach((t, i) => { add(t, 'boom'); if (i < 7) add(t + 0.45, 'medal', { step: i, pan: 0 }); }); for (const t of [1.3, 2.9, 4.1]) every(t, t + 0.5, 0.13, 'gun', { pan: r(-0.6, 0.6) }); add(5.6, 'power', me);
+  every(6.1, 12.1, 0.133, 'lance', me); every(6.3, 12, 0.6, 'seeker'); some(6.5, 12, 0.1, 0.3, 'hitm'); [6.7, 7.4, 8.3, 9.1, 10.1, 11].forEach(t => add(t, 'cannon')); [7.9, 9.6, 11.3].forEach(t => { add(t, 'gboom'); add(t + 0.5, 'medal', { step: 7 + Math.floor((t - 7.9) / 1.7), pan: 0 }); }); [8.6, 10.5].forEach(t => add(t, 'rocket')); [9, 10.3, 10.8].forEach(t => add(t, 'splash')); add(8.9, 'boom'); add(11.9, 'novaget', me);
+  add(12.8, 'warn', me); add(13.5, 'spool', me); add(15.3, 'horn', { pan: 0.2 }); every(16, 18.9, 1, 'arc', me); some(16.2, 18.8, 0.1, 0.25, 'hitm'); [16.4, 17.1, 17.8, 18.5].forEach(t => add(t, 'cannon')); [16.8, 18.1].forEach(t => add(t, 'rocket')); every(17.3, 18, 0.13, 'gun', { pan: -0.5 });
+  add(18.9, 'nova', me); add(19.3, 'cancel', me); add(20.1, 'charge', me); add(21.5, 'beam', me); [21.9, 22.1].forEach(t => add(t, 'gboom')); add(22.4, 'bigboom', { pan: 0.1 }); [23.5, 23.67, 23.84, 24.01].forEach((t, i) => add(t, 'medal', { step: i, pan: 0 })); add(24.4, 'extend', me);
+  return P.sort((a, b) => a.t - b.t);
+})();
+const LANE = {}; GROUPS.forEach((g, i) => Object.keys(g[2]).forEach(id => { LANE[id] = i; }));
+let set = 'mine', on = false, zero = 0, next = 0, pos = 0, timer = 0, song = null, tune = null, run = 0; const dirOf = id => set === 'mine' ? picks[id] : set;
+$('set').innerHTML = [['mine', 'Your picks'], ...Object.entries(DIRS)].map(([k, n]) => `<button type="button" data-k="${k}"${DIRS[k] ? ` style="--c:var(--${k})"` : ''}>${n}</button>`).join('');
+const showSet = () => { for (const b of $('set').children) b.setAttribute('aria-pressed', b.dataset.k === set); drawLanes(); };
+$('set').addEventListener('click', e => { if (!e.target.dataset.k) return; set = e.target.dataset.k; if (on) freshBuses(); showSet(); });
+const css = getComputedStyle(document.documentElement), COL = Object.fromEntries(Object.keys(DIRS).map(d => [d, css.getPropertyValue('--' + d).trim()]));
+function drawLanes() {
+  const c = $('lanes'), w = c.clientWidth, h = c.clientHeight, r = Math.min(2, devicePixelRatio || 1); if (c.width !== Math.round(w * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); } const g = c.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h);
+  const lh = h / 4, X = t => 8 + t / END * (w - 16); g.font = '600 13px Barlow, sans-serif';
+  GROUPS.forEach((q, i) => { if (i % 2) { g.fillStyle = '#0f2140'; g.fillRect(0, i * lh, w, lh); } });
+  for (const e of PLAN) { const S = SOUNDS[e.id], y = LANE[e.id] * lh, tall = Math.max(6, Math.min(lh - 24, (S.lv + 34) / 23 * (lh - 24))), now = pos - e.t, lit = on && now >= 0 && now < Math.min(S.len, 0.6); g.globalAlpha = lit ? 1 : e.t < pos && on ? 0.35 : 0.7; g.fillStyle = lit ? '#fff6dc' : COL[dirOf(e.id)]; g.fillRect(X(e.t), y + lh - 3 - tall, Math.max(2, S.len / END * (w - 16) * (S.len > 1 ? 1 : 0.5)), tall); }
+  g.globalAlpha = 1; GROUPS.forEach((q, i) => { g.fillStyle = '#f2ecd8'; g.fillText(q[0], 8, i * lh + 15); }); g.fillStyle = '#ffc060'; g.fillRect(X(pos) - 1, 0, 3, h);
+}
+function songFrom(t) { if (song) { try { song.stop(); } catch { /* (it had ended) */ } } song = null; if (!tune || t >= tune.duration) return; song = ctx.createBufferSource(); song.buffer = tune; song.connect(music); song.start(zero + t, t); }
+function tickFight() {
+  const t = ctx.currentTime - zero; while (next < PLAN.length && PLAN[next].t < t + 0.15) { const e = PLAN[next++], at = Math.max(ctx.currentTime, zero + e.t); play(e.id, dirOf(e.id), { at, pan: e.pan, step: e.step || 0 }); const dip = { boom: [0.75, 0.12], gboom: [0.55, 0.27], bigboom: [0.5, 0.6], nova: [0.4, 1.6], beam: [0.6, 0.5] }[e.id]; if (dip && $('mus').checked) { const p = music.gain; p.setTargetAtTime(0.27 * dip[0], at, 0.01); p.setTargetAtTime(0.27, at + dip[1], 0.25); } }
+  if (t > END) stop();
+}
+function frame() { if (!on) return; pos = Math.max(0, ctx.currentTime - zero); drawLanes(); requestAnimationFrame(frame); }
+function from(t) { zero = ctx.currentTime + 0.1 - t; next = PLAN.findIndex(e => e.t >= t); if (next < 0) next = PLAN.length; songFrom(t); }
+async function start(t = 0) {
+  const mine = ++run; $('go').textContent = 'Stop'; $('stat').textContent = 'Preparing the sounds…';
+  try { await wake(); await Promise.all([...new Set(PLAN.map(e => e.id + '/' + (e.step || 0)))].map(k => { const [id, s] = k.split('/'); return load(id, dirOf(id), 0, +s); })); tune = tune || await file('music.mp3'); } catch (e) { $('stat').textContent = 'The fight could not start: ' + e.message; $('go').textContent = 'Play the fight'; return; }
+  if (mine !== run) return; on = true; $('stat').textContent = ''; freshBuses(); from(t); timer = setInterval(tickFight, 40); tickFight(); frame();
+}
+function stop() { run++; on = false; clearInterval(timer); if (song) try { song.stop(); } catch { /* (it had ended) */ } song = null; music.gain.cancelScheduledValues(ctx.currentTime); setMusic(); freshBuses(); pos = 0; $('go').textContent = 'Play the fight'; $('stat').textContent = ''; drawLanes(); }
+const setMusic = () => { music.gain.cancelScheduledValues(ctx.currentTime); music.gain.setTargetAtTime($('mus').checked ? 0.27 : 0, ctx.currentTime, 0.02); };
+$('go').addEventListener('click', () => $('go').textContent === 'Stop' ? stop() : start());
+$('lanes').addEventListener('click', e => { const b = $('lanes').getBoundingClientRect(), t = Math.max(0, Math.min(END - 1, (e.clientX - b.left - 8) / (b.width - 16) * END)); if (on) { freshBuses(); from(t); } else start(t); });
+$('mus').addEventListener('change', setMusic); $('vol').addEventListener('input', () => { fx.gain.value = fxRaw.gain.value = volume(); });
+
+showPicks(); showSet(); const ro = new ResizeObserver(() => { drawLanes(); waves(); }); ro.observe($('board')); document.fonts?.ready.then(drawLanes);
+/* everything is made in the background: first one take of each sound, in the page's order, then the other takes and the chain's notes */
+(async () => {
+  let bad = 0, n = 0; const all = IDS.flatMap(id => Object.keys(DIRS).map(d => [id, d]));
+  for (const [id, d] of all) { try { wave(padOf(id, d), await load(id, d)); } catch { bad++; } if (!on && ++n % 6 === 0 && $('go').textContent !== 'Stop') $('stat').textContent = `Preparing the sounds: ${n} of ${all.length}`; }
+  if (!on) $('stat').textContent = bad ? `${bad} sounds could not be made in this browser.` : '';
+  for (const d of Object.keys(DIRS)) for (let s = 1; s < 11; s++) await load('medal', d, 0, s).catch(() => 0);
+  for (const id of IDS) for (const d of NEW) for (let k = 1; k < SOUNDS[id].takes; k++) await load(id, d, k).catch(() => 0);
+  document.body.dataset.ready = '1';
+})();
+</script>
+</body>
+</html>

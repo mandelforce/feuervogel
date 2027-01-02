@@ -1,6 +1,10 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, **a soundboard with suggestions for new sound effects** (owner: "We need updated and more modern sound effects for Feuervogel 3D. Can you create a soundboard with your suggestions?"; `demos/threejs/soundboard/`, **not listened to yet**, only measured; the game itself is unchanged):
+  - 28 events, each with today's sound and three new ones: Steel (heavy, mechanical), Neon (modern arcade), Firebird (flame, wings, bells, the cry). One is suggested for each; the picks can be copied as a list.
+  - A staged 26 second fight plays a whole set together over level 1's music.
+  - Measured on the way: today the enemy's gun is some 36 dB quieter than a small explosion and its cannon some 25 dB, so they are hardly heard; blasts over the music go past full scale.
 - Feuervogel 3D, **the railways of levels 2 and 3** (owner: "fix broken trains - saw it in level 2 and level 3. Level 3 boss area lacks trains, some trains are just going on normal ground"; new `rails.js`):
   - **No track breaks off any more.** They were drawn from the ground's cells, which run into one where two tracks meet: points ended in the air, sidings began beside the line. Now each track is one line from its points to its end: curves at level 2's station and port, ladders and crossovers in level 3's yard, a buffer stop where one ends.
   - **Level 3's gun country has the two outer tracks the trains were already running on** (only the gun's pair was drawn, so they seemed to go over open ground), and a siding off each.
