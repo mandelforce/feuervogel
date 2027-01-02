@@ -26,6 +26,10 @@ export function winterField(P, K) {
       sand[q] = F.icy[q]; for (let a = 0; a < 3; a++) tone[o + a] = c[a]; } }
   const I = new Float64Array((w + 1) * (h + 1)); for (let j = 0; j < h; j++) { let s = 0; for (let i = 0; i < w; i++) { s += H[j * w + i]; I[(j + 1) * (w + 1) + i + 1] = I[j * (w + 1) + i + 1] + s; } } const mean = (i, j, r) => { const a = Math.max(0, i - r), b = Math.min(w, i + r + 1), c = Math.max(0, j - r), d = Math.min(h, j + r + 1); return (I[d * (w + 1) + b] - I[c * (w + 1) + b] - I[d * (w + 1) + a] + I[c * (w + 1) + a]) / ((b - a) * (d - c)); };
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const q = j * w + i; nx[q] = (H[j * w + Math.min(w - 1, i + 1)] - H[j * w + Math.max(0, i - 1)]) / 4; nz[q] = (H[Math.max(0, j - 1) * w + i] - H[Math.min(h - 1, j + 1) * w + i]) / 4; ao[q] = (H[q] - mean(i, j, 2)) * 0.5 + (H[q] - mean(i, j, 8)) * 0.5; }
+  /* the edge of the fast ice as the snow drifts over it: where nothing is built, in bays and tongues (the game's own map goes in steps) */
+  { const a = dist(F.icy, w, h), b = dist(Uint8Array.from(F.icy, v => 1 - v), w, h); let sd = Float32Array.from(a, (v, q) => Math.min(40, v) - Math.min(40, b[q])); const R = 5;
+    for (let n = 0; n < 2; n++) for (const [sx, sy] of [[1, 0], [0, 1]]) { const t = new Float32Array(N); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { let s = 0; for (let k = -R; k <= R; k++) s += sd[clamp(j + k * sy, 0, h - 1) * w + clamp(i + k * sx, 0, w - 1)]; t[j * w + i] = s / (2 * R + 1); } sd = t; }
+    for (let q = 0; q < N; q++) { if (F.dU[q] < 12 || Math.abs(sd[q]) > 16 || F.dR[q] < 4 || !F.icy[q] && H[q] > 2.6) continue; const x = (q % w) * 2, y = ((q / w) | 0) * 2, e = sd[q] + 15 * (vn(x / 29, y / 23, seed + 71) - 0.5) + 7 * (vn(x / 9, y / 9, seed + 72) - 0.5), k = clamp((F.dU[q] - 12) / 14, 0, 1); sand[q] = sand[q] * (1 - k) + clamp(0.5 - e / 5, 0, 1) * k; } }
   return seaward(Object.assign(F, { paint, road, rail: F.cliff, nx, nz, ao, tone, sand, crop, lie, pave: new Uint8Array(N), edge: dist(rim, w, h) }), D);
 }
 export function winterMat(noise, uT, uP) {
@@ -123,6 +127,17 @@ export function winterThings(T, plan, D, o) {
       if (i % 3 === 1) { const m = (a + b) / 2, zz = (za + zb) / 2; box(m - 1.6, 0, zz + 2, m + 1.6, top + 0.6, zz + 12.6, mul(k, 0.92), SNOW); } }
     for (const d of [-0.5, 0.5]) { const x = X(M.x + d * M.half), zz = wyOf(M.y + 13 * (1 - d * d)); box(x - 6, 2, zz - 9, x + 6, top + 8, zz + 6, CONC, SNOW); box(x - 6.7, top + 7, zz - 9.7, x + 6.7, top + 8.6, zz + 6.7, mul(CONC, 0.8), [0.84, 0.88, 0.95]); for (const w of [-3, 0, 3]) box(x + w - 0.7, top + 3, zz + 5.9, x + w + 0.7, top + 5.6, zz + 6.2, WARMK, WARMK); }
     for (let i = 0; i < 5; i++) { const x = X(M.x - 30 + 15 * i), zz = wyOf(M.y + 12) + 9; T.rod([x, 9.5, zz], [x, 9.5, zz + 3], 2.6, 2.6, IRON, 8); T.lump(x, 1, zz + 9, 5.5, 9, [0.42, 0.58, 0.70], [0.72, 0.84, 0.92], i, x, 2, zz + 6); } } /* (the outlets, frozen in the middle of their fall) */
+}
+/* what is built, in the snow: the wind's drifts on each white roof, the seams of its sheets under it, grey where it has thawed and run */
+export function snowLit(mat, noise) {
+  const m = mat.clone(); m.onBeforeCompile = s => { s.uniforms.uN = { value: noise };
+    s.vertexShader = 'varying vec3 vWP, vWN;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWP = (modelMatrix * vec4(position, 1.)).xyz; vWN = normal;');
+    s.fragmentShader = 'varying vec3 vWP, vWN; uniform sampler2D uN;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+ { float pale = smoothstep(.46, .60, min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b))) * smoothstep(.35, .6, vWN.y); if (pale > 0.) { vec3 a = texture2D(uN, vWP.xz / 31.).rgb, b = texture2D(uN, vWP.xz / 11. + .3).rgb; float d = a.g * .6 + b.r * .4;
+   vec3 c = diffuseColor.rgb * (.90 + .16 * b.g); c = mix(c, vec3(.47, .57, .78), (smoothstep(.50, .52, d) - smoothstep(.52, .64, d)) * .5); c = mix(c, vec3(.90, .92, .95), (smoothstep(.44, .49, d) - smoothstep(.49, .515, d)) * .55);
+   float thaw = smoothstep(.60, .66, a.r * .55 + b.b * .2 + a.b * .25); vec2 f = abs(fract(vWP.xz / vec2(6.5, 9.)) - .5); vec3 sheet = vec3(.27, .29, .34) * (.8 + .4 * b.g) * mix(1., .62, smoothstep(.44, .48, max(f.x, f.y))); c = mix(c, sheet, thaw * .85);
+   c *= 1. - .10 * smoothstep(.45, .49, f.x); diffuseColor.rgb = mix(diffuseColor.rgb, c, pale); } }`); };
+  m.customProgramCacheKey = () => 'snowLit' + (mat.flatShading ? 1 : 0); return m;
 }
 /* snow on a building's roofs and ledges: every plate that looks up, whitened, less on a steep one; a chimney's or a burnt ruin's stay dark */
 /* snow on what is built: whole on what lies flat; from a pitched roof it has slid here and there, course by course, and shows the tiles (three points in a row are one triangle; the two halves of a course share their box, so they agree) */

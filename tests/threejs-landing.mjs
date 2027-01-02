@@ -67,7 +67,25 @@ async function crossing() {
     o.tanks = B.landing().tanks.length + B.landing().saved; o.emptied = [...was.values()].filter(q => q[0] === 0).length; return o; }, SIZE);
   await page.close(); return r;
 }
-const [a, b, c, d, x] = await Promise.all([fly('gun', 6500), fly('chalk', 1700), fly('idle', 8000), lane(), crossing()]);
+/* the soldiers, each followed from step to step until the battle is over; and what stands just above the flat game's top edge while the view stands still: every weapon reaches it */
+async function soldiers() {
+  const page = await browser.newPage({ viewport: { width: 200, height: 435 } }); page.on('pageerror', e => errors.push(e.stack.slice(0, 300)));
+  await page.goto(BASE + 'demos/threejs/?level=1&land=valley&at=2344&god=1&sound=0&quality=low&clouds=0');
+  await page.waitForFunction(() => { const f = window.__fv3; return f && f.info && f.info.state === 'play' && document.getElementById('loading').style.display === 'none'; }, null, { timeout: 90000 });
+  const r = await page.evaluate(() => {
+    const f = window.__fv3, B = f.B, sf = document.querySelector('iframe').contentWindow.__sf, o = { gone: [], fast: 0, steps: 0, fell: { ally: 0, foe: 0 }, held: 0, hit: {}, still: 0 }; f.opt.paused = true; let prev = new Map(), duel = 0;
+    for (let n = 0; n < 6000; n++) { f.step(1); const l = B.landing(); if (!l) continue; if (l.st === 'shade') break; if (l.st === 'run' && n % 40 === 0) sf('world.enemies.filter(e => e.lg && e.hw === 12).forEach(e => damage(e, 20)); 0');
+      if (l.st === 'duel') { duel++; o.held = Math.max(o.held, l.foes.filter(m => m.k === 'post').length); if (duel > 420 && duel % 60 === 0) sf('{ const e = world.enemies.find(e => e.lf && !e.dead && !e.dying); if (e) damage(e, 30); } 0'); }
+      if (l.st === 'duel' && duel === 1) for (const w of ['S', 'L', 'H', 'A']) { sf('{ const wx = player.x; world.enemies = world.enemies.filter(e => e.lf); window.__t = G("tank", wx, -6 - world.scroll, tankStats({ road: false, hd: PI / 2, v: 0, summit: true })); window.__t.hp = window.__t.maxhp = 6; world.enemies.push(window.__t); player.y = 150; player.wpn = "' + w + '"; player.lv = 3; } 0'); let k = 0; for (; k < 260 && !sf('window.__t.dead || window.__t.dying || window.__t.hp < 6'); k++) { sf('beam = null; player.charge = 0; /* (the weapon alone, not the laser) */ player.x = window.__t.x; player.y = 150; world.enemies = world.enemies.filter(e => e.lf || e === window.__t); 0'); f.step(1); } o.hit[w] = k; }
+      const sc = f.info.scroll, now = new Map(); for (const [s, L] of [['ally', l.men], ['foe', l.foes]]) for (const m of L) { now.set(s + m.id, { s, k: m.k, x: m.x, wy: m.wy, y: m.wy + sc }); const q = prev.get(s + m.id); if (q && n && m.k !== 'dead' && !(l.st === 'duel' && duel === 1)) { const v = Math.hypot(m.x - q.x, m.wy - q.wy); o.steps++; o.fast = Math.max(o.fast, v); } if (q && q.k !== 'dead' && m.k === 'dead') o.fell[s]++; }
+      if (!(l.st === 'duel' && duel === 1)) for (const [id, q] of prev) if (!now.has(id) && q.y > -100 && q.y < f.info.H) o.gone.push([l.st, q.s, q.k, q.x | 0, q.y | 0]); prev = now; }
+    o.end = B.landing().st; return o; });
+  await page.close(); return r;
+}
+const [a, b, c, d, x] = await Promise.all([fly('gun', 6500), fly('chalk', 1700), fly('idle', 8000), lane(), crossing()]), m = await soldiers();
+check('no soldier vanishes in sight, none runs faster than a man', m.gone.length === 0 && m.fast < 0.7 && m.steps > 20000 && m.end === 'shade', m);
+check('both sides lose men, and the enemy holds his bank', m.fell.ally >= 5 && m.fell.foe >= 12 && m.held >= 4, m);
+check('a tank in sight above the flat game\'s top edge can be shot during the battle, with every weapon', ['S', 'L', 'H', 'A'].every(w => m.hit[w] < 260), m.hit);
 check('before the coast is seen six boats sail along with the ship over open sea, the island gone', x.both === 6 && x.sailed > 250 && x.land === 0, x);
 check('they keep clear of the enemy\'s hulls', x.near > 300 && x.touch / x.near < 0.02, x);
 check('no craft ever lies in another, nor in a wreck on the beach: at sea, landing, backing out, beside the big ones, with or without the guns', [a, b, c, x].every(q => q.over === 0) && x.fits === true && a.pairs > 3000 && c.back > 100 && a.bigs > 100, [a, b, c, x]);

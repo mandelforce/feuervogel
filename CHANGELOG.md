@@ -1,6 +1,32 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, **the railways of levels 2 and 3** (owner: "fix broken trains - saw it in level 2 and level 3. Level 3 boss area lacks trains, some trains are just going on normal ground"; new `rails.js`):
+  - **No track breaks off any more.** They were drawn from the ground's cells, which run into one where two tracks meet: points ended in the air, sidings began beside the line. Now each track is one line from its points to its end: curves at level 2's station and port, ladders and crossovers in level 3's yard, a buffer stop where one ends.
+  - **Level 3's gun country has the two outer tracks the trains were already running on** (only the gun's pair was drawn, so they seemed to go over open ground), and a siding off each.
+  - **Trains there:** one comes towards the ship, another from behind on the other track. Wagons stand in the marshalling yard and on the sidings; they can be shot like any other. In the yard they are the plan's own, which nobody had drawn.
+  - Every car follows its track through bends and points (the ammunition train was up to 7 px off in a bend). The heath's trees no longer end after its first round.
+- Feuervogel 3D, **the soldiers of level 1's battle** (owner: "run too fast and then they just vanish … They should be shot by tanks etc"; `BATTLE.pace`, `BATTLE.guns` in `bridge.js`):
+  - **Speed:** they run about 40 % slower. Those who get ahead of the tanks lie down until the tanks are up with them.
+  - **Nobody vanishes in sight.** Some thirty men ran out ahead and were taken away at a line that the 3D view shows; the enemy's men running away went the same way.
+  - **They are shot:** tanks on both sides fire bursts from their machine guns, bunkers hit, a tank shell that misses brings down who lies near. Nobody falls any more without a shot that is seen. Who has given up is left alone.
+- Feuervogel 3D, **the two tanks north of the battle can be shot** (owner: "the player needs to be allowed to shoot the two tanks further north"; `laReach`). They stand above the flat game's top edge, where nothing could be hit, but in sight here. While the view stands still every weapon reaches them.
+- Feuervogel 3D, **level 4's coast comes alive** (owner: "What else would make this scene more appealing?" … "Do all of those"; rules `COAST` in `bridge.js`, drawing `coastwar3d.js`):
+  - **The alarm:** the coast sleeps for two and a half seconds, or until it is hit. Then a siren sounds, a flare climbs, crews run to their guns, and the three lines open fire one after the other from the beach up.
+  - **Magazines:** a casemate shot down burns for a second, then blows up (1000 more). The ledge before it breaks off and tumbles towards the sea; the ruin burns on.
+  - **A harbour:** the road ends at a stone pier with a patrol boat, which casts off at the alarm. Beside it stand fuel tanks; one takes the next with it.
+  - **Lived in:** steps up the walls, footpaths, cuts from the trench to the guns, camouflage nets, a radar station on the rim. All of it keeps off the road.
+  - **Mood:** a low morning sun on the coast, mist at the cliffs' foot, spray on the stacks, gulls that scatter at the alarm.
+  - **Ground:** heather, cropped turf and bare rock in wide patches; the tufts of grass stood evenly spread, like a pattern.
+- Feuervogel 3D, **level 4's coast is a fortress** (owner: "In the game, this part should be heavily fortified"; `wall.js`, `wall3d.js`). One flak and three field guns stood on a bare slope. Now there are three lines, in sight as the level begins:
+  - **The beach:** steel hedgehogs, stakes and ramps in the shallows, wire, bunkers. The road stays clear from the water up.
+  - **The first ledge:** a trench behind sandbags, flak, and two heavy casemates with long guns that turn in their slits. The gun is armoured (a bunker's goes at the first hit) and pays 600, the casemate 2000.
+  - **The second ledge:** more bunkers and flak, below the field guns on the rim.
+  - Up to twelve guns more than before, all of which can be shot. Each loads 2.2 times as slowly as elsewhere (`WALL_LOAD` in `bridge.js`), as so many fire at once.
+- Feuervogel 3D, **second round on the levels' looks** (owner: "Continue with visual improvements"):
+  - **Level 2:** the open sand shows the wind's work: low waves, fine ripples, pans swept down to gravel.
+  - **Level 4:** the sea stacks are rock with steep sides; they were flat brown patches. The river falls in white strands, spreads over the beach and runs into the sea; it ended as a straight channel. Where the gorge's stream meets the river one current goes over into the other; they met along a hard line.
+  - **Level 5:** the edge of the ice runs in bays and tongues under the snow where nothing is built; it went in steps. Snow on roofs has drifts and has thawed in places down to the sheets, so the big hangar is no longer a blank white plate.
 - Feuervogel 3D, **a real sea in levels 2 to 5** (owner: "check all levels to improve their visuals, the ocean is not correct in some of them"; `CLIMATE` in `water.js`). Only level 1 had waves, surf and wakes; the others had a flat or dotted blue sheet. Each level now has level 1's sea in a climate of its own:
   - **Level 2:** a warm gulf, turquoise over pale sand along the harbour and the beach, blue further out.
   - **Level 3:** a dark swell under the moon with its light broken on the waves; the ship's fire shines on it.

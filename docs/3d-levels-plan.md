@@ -96,7 +96,7 @@ shadows and draws first, and compare lag reports with each set at a fixed qualit
 Flying upstream: port, the first hills with a dry wadi, village, station, salt lake, airfield beside the river's gravel bed, oasis and fields at the canyon's mouth, canyon, gorge under viaduct and bridge, the ridge with its fort, the dune sea with the Sand Colossus.
 
 - Try it: `demos/threejs/?level=2&land=valley` (`&at=2600` starts at the salt lake, `&god=1` to look around unharmed). A Daily Sortie: `demos/threejs/?daily=2026-12-27&land=valley`; `&kit=desert` gives any date's desert.
-- Files: `place.js` (the land, no drawing), `place3d.js` (how it is drawn), `canyon.js` (chunks, houses, palms, bridges).
+- Files: `place.js` (the land, no drawing), `place3d.js` (how it is drawn), `canyon.js` (chunks, houses, palms, bridges). `rails.js`: the tracks of levels 2 and 3, each one unbroken line, and how they are laid.
 - Still rough: pits, the runway and the port are the old pixel art. The Daily Sortie's twists (night, fog) are not checked in 3D.
 - The new tanks, guns and depots have not been balanced by playing.
 - Earlier experiments, kept for comparison only: `land=red`, `pale`, `dusk` (a canyon alone) and `land=journey` (five kinds of land in a row, turned down: it did not feel like a place).

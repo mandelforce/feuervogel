@@ -91,8 +91,25 @@ function trainTick() {
 }
 
 { const real = blockedMove; blockedMove = function (e) { return e && e.shells ? false : real.apply(this, arguments); }; } /* (nothing stops this one) */
-/* (and every train keeps to the line where it swings out, and turns with it) */
-{ const real = trainMove; trainMove = function (e) { const L = nightRun() && run.sortie.plan && run.sortie.plan.land3, at = L && L.swingAt; if (!at) return real.apply(this, arguments); const row = () => run.sortie.planY0 - e.wy, y = row(), in_ = !!at(y) || !!at(y + 34) || !!at(y - 34), was = e.scripted, x = e.wx; if (in_) e.scripted = true; const r = real.apply(this, arguments); e.scripted = was; if (in_) { e.wx = x + at(row()) - at(y) + clamp(e.wx - x - at(row()) + at(y), -1, 1); e.x = e.wx; e.ang = Math.atan(at(row() + 1) - at(row())); } else if (e.ang) e.ang = 0; return r; }; }
+/* (and every train keeps to its track through the swings and the points, and turns with it; a standing wagon stands) */
+{ const real = trainMove; trainMove = function (e) {
+  const D = nightRun() && run.sortie.plan && run.sortie.plan.land3; if (!D || !D.railAt) return real.apply(this, arguments); if (e.stands) { groundPos(e); return; }
+  const row = () => run.sortie.planY0 - e.wy, y = row(), at = D.swingAt, was = e.scripted, x = e.wx; if (at(y) || at(y + 34) || at(y - 34)) e.scripted = true; const r = real.apply(this, arguments); e.scripted = was; const z = row(), s0 = e.slope || 0, goal = x + s0 * (z - y); let b = null, c = 0;
+  for (const q of D.railAt(z)) { const d = Math.abs(q[0] - goal) + 8 * Math.abs(q[1] - s0); if (Math.abs(q[0] - goal) < 14 && (!b || d < c)) { b = q; c = d; } } if (!b) return r;
+  e.slope = b[1]; e.wx = goal + clamp(b[0] - goal, -0.8, 0.8); e.x = e.wx; e.ang = Math.atan(b[1]); return r; }; }
+/* wagons stand in the marshalling yard and on the heath's sidings: real ones, that burn like any other. They come on far above the picture */
+function yardStock(top) {
+  const D = run.sortie.plan.land3; if (!D || !D.stock) return; if (ng.stock === undefined) ng.stock = top - H - 40; for (const e of world.enemies) if (e.stands && e.y > H + 45) e.dead = true; const b = top + 170; if (b <= ng.stock) return; const list = D.stock(ng.stock, b); ng.stock = b;
+  for (const w of list) world.enemies.push(G(w.k === 2 ? 'flatcar' : 'boxcar', w.x, nightWy(w.y), { stands: true, far: 420, v: 0, ga: PI / 2, medals: 0, cd: w.k === 2 ? 90 + Math.floor(rnd(0, 120)) : 999 }));
+}
+/* in the gun's own country a second train, on the outer track the first one has left free: it comes from behind and overtakes the ship */
+{ const real = planTrains; planTrains = function (sc) {
+  const S = run.sortie, n0 = world.enemies.length, r = real.apply(this, arguments); if (!nightRun() || !S.arenaRails || !ng) return r; for (let k = n0; k < world.enemies.length; k++) { world.enemies[k].wy -= 110; world.enemies[k].far = 420; } /* (the 3D picture reaches further up) */
+  for (const l of world.enemies) if (l.north && l.type === 'loco' && !l.dead && l.y < -240) { const all = world.enemies.filter(e => e.train === l.train && !e.dead); if (all.every(e => e.y < -110)) for (const e of all) e.dead = true; } /* (the whole train out of sight ahead: gone, and the next may come) */
+  if (nightRow() < S.plan.L + H + 120 || ng.high || (ng.northCd = (ng.northCd === undefined ? 200 : ng.northCd) - 1) > 0 || world.enemies.some(e => e.type === 'loco' && e.up && !e.dead)) return r;
+  const free = S.arenaRails.filter(x => !world.enemies.some(o => TRAIN_CARS.has(o.type) && !o.dead && !o.stands && Math.abs(o.wx - x) < 20)); ng.northCd = 420 + Math.floor(rnd(0, 260)); if (!free.length) { ng.northCd = 90; return r; }
+  const x = free[Math.floor(rnd(0, free.length - 0.01))], m = hpm(), tid = ++world.trainId, n = 3 + Math.floor(rnd(0, 2.99)), v = -0.95, wy = H + 40 - sc; world.trainLeft[tid] = n + 1; trainBonus[tid] = 1500 * (n + 1);
+  world.enemies.push(G('loco', x, wy, { train: tid, diesel: true, hp: 26 * m, hh: 19, v, up: true, north: true, far: 420, scripted: true })); for (let k = 0; k < n; k++) { const kd = carKind(0.35); world.enemies.push(G(kd, x, wy + 36 + k * 30, { train: tid, v, up: true, north: true, far: 420, scripted: true, ga: -PI / 2, cd: kd !== 'boxcar' ? 60 + Math.floor(rnd(0, 60)) : 999 })); } return r; }; }
 /* (no other train on the line while the shells are on their way) */
 { const real = planTrain; planTrain = function () { if (ng && nightRun() && !run.sortie.arenaRails && ((ng.train && ng.train.on) || !ng.trainDone && nightRow() > NIGHT.train.at - 350)) return; return real.apply(this, arguments); }; }
 
@@ -177,6 +194,7 @@ function nightTick() {
   const busy = world.enemies.some(e => e.type === 'wing') || ng.belt || (ng.train && ng.train.on) || player.dead || app.resumeT > 0;
   while (ng.shells.length && top > ng.shells[0] + 170) ng.shells.shift(); /* (too late for this one) */ if (!boss && !world.bossSpawned && ng.shells.length && top > ng.shells[0] && !busy && !ng.shell) { ng.shells.shift(); if (!(ng.burnt >= 3 && ng.shells.length % 2)) farShell(false); }
   farTick(); if (boss) return; powerTick(top); refTick(); beltTick(top);
+  yardStock(top);
   if (!ng.trainDone && top > NIGHT.train.at && !world.enemies.some(e => e.type === 'wing') && !ng.shell) { if (top < NIGHT.train.last) trainStart(); else ng.trainDone = true; } trainTick();
 }
 B.night3 = () => { if (!ng || !nightRun()) return null; const h = ng.high, b = world.enemies.find(e => e.type === 'boss' && e.kind === 'railgun'), n = b && b.nh;
