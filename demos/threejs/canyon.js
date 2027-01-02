@@ -12,6 +12,7 @@ import { placeField, LOOP } from './place.js';
 import { placeTextures, placeMat } from './place3d.js';
 import { coastField } from './coast.js';
 import { surfaceMat } from './casemate3d.js';
+import { wallGeo } from './wall3d.js';
 import { beachGeo, wreckGeo } from './beach3d.js';
 import { COAST_LOOK, coastTextures, coastMat, coastTrees, coastShore, warmTrees, coastBuilding, Soft } from './coast3d.js';
 import { nightField, NLOOP } from './night.js';
@@ -264,10 +265,11 @@ vec3 ground(vec3 painted){
   }
   /* level 1's coast (coast3d.js): what grows, and what stands on the shore */
   function* coastProps(p, rec) {
-    const wy0 = -p * CH, row0 = planY0 - wy0, o = { here: y => planY0 - y >= wy0 && planY0 - y < wy0 + CH && inLand(D, y) > 0.6, wyOf: y => planY0 - y, X: X3, hAt: heightAt, field: F, at: (M, x, y) => at(M, x, planY0 - y), row0, sun: look().sun.slice(2) }, { T, list } = D.winter ? winterTrees(plan, D, o) : yield* (D.forest ? forestTrees : coastTrees)(plan, D, o), S = new Soft(); yield; if (!D.forest) (D.winter ? winterThings : coastShore)(S, plan, D, o); yield;
+    const wy0 = -p * CH, row0 = planY0 - wy0, o = { here: y => planY0 - y >= wy0 && planY0 - y < wy0 + CH && inLand(D, y) > 0.6, wyOf: y => planY0 - y, X: X3, hAt: heightAt, field: F, at: (M, x, y) => at(M, x, planY0 - y), row0, sun: look().sun.slice(2) }, { T, list } = D.winter ? winterTrees(plan, D, o) : yield* (D.forest ? forestTrees : coastTrees)(plan, D, o), S = new Soft(); yield; if (!D.forest) (D.winter ? winterThings : coastShore)(S, plan, D, o); else if (D.wall && row0 < 400) { coastShore(S, plan, { obst: [], teeth: [], trench: [], wire: D.wall.wire, shore: D.wall.shore }, o); yield; wallIn(rec, S, o); } yield;
     if (T.size) { const m = new THREE.Mesh(T.geo(list), D.forest ? woodMat(noise) : c.leaf); m.castShadow = m.receiveShadow = true; rec.grp.add(m); rec.plants = { m, list }; yield; } if (S.size) { const m = new THREE.Mesh(still(S.geo()), c.leaf); m.castShadow = m.receiveShadow = true; rec.grp.add(m); }
     if (D.smooth) { const put = (g, x = 0, z = 0, a = 0) => { const m = new THREE.Mesh(g, beachMat || (beachMat = surfaceMat())); m.castShadow = m.receiveShadow = true; m.position.set(x, 0, z); if (a) { m.position.y = 0.2; m.rotation.set(-0.03, a, a * 0.16); } rec.grp.add(m); }; yield; const g = beachGeo(D, o); if (g) put(g); for (const w of D.wrecks) if (o.here(w.y)) { yield; put(wreckGeo(), X3(w.x), planY0 - w.y, w.a); } } /* (level 1's beach: beach3d.js) */
   }
+  const wallIn = (rec, S, o) => { if (D.wall) for (const g of [beachGeo(D.wall, o), wallGeo(D.wall, o)]) if (g) { const m = new THREE.Mesh(g, beachMat || (beachMat = surfaceMat())); m.castShadow = m.receiveShadow = true; rec.grp.add(m); } };
   let beachMat = null;
   /* level 3's night (night3d.js): the railway, bridges, pylons and lamps, what grows, the lamps' halos; each of the page's materials here has a twin that takes the lamplight */
   const lit = new Map(), snowy = new Map(), matFor = m => { if (!D || !D.night && !(D.winter && m.vertexColors)) return m; const L = D.night ? lit : snowy; let q = L.get(m); if (!q) L.set(m, q = D.night ? nightLit(m, uT, uP) : snowLit(m, noise)); return q; };

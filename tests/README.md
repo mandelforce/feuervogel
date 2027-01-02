@@ -729,6 +729,8 @@ node tests/threejs-hunt.mjs            # STARFALL_URL for another server or port
 node tests/threejs-attacks.mjs         # STARFALL_URL for another server or port
 ```
 
+`threejs-wall.mjs` (6 checks, about a minute) flies over level 4's coast wall: every planned gun stands there and fires, the casemates' guns keep to their slits, and they can be shot for points.
+
 `threejs-sea.mjs` (22 checks, about half a minute) checks that demo's sea in levels 2 to 5: on at each level's start in the level's own colours, never over dry ground, not drawn inland, drift ice in level 5 only, the menu's painted sea and back.
 
 ```

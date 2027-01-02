@@ -45,6 +45,7 @@ import { fortressKit, GEAR as SKY_GEAR, BEAK as SKY_BEAK, PROP, ORB as SKY_ORB, 
 import { orbKit } from './models-raven-orb.js';
 import { ravenKit, HINGE as RAVEN_HINGE, BEAK, PAD } from './models-raven.js';
 import { castleKit, keepKit, keepGun, gateKit, houseKit, bridgeKit, heightAt, FLOOR, ROOF, DRUM, LEAN, TOP, LOOKS, castleLook } from './models-castle.js';
+import { casemateKit } from './wall3d.js';
 import { DEF_KEYS, defModel, mountKit, ftruckKit, acarKit, staffKit, motoKit, locoKit, locoDKit, boxcarKit, ammocarKit, flatcarKit } from './models-ground.js';
 import { simpleTank, simpleDef, simpleRv, simpleShip, simpleSub } from './models-simple.js';
 import { createHaze } from './haze.js';
@@ -2000,7 +2001,7 @@ function boatsSweep(seen) {
    off. The radar's antenna turns (e.rot); the searchlight's lamp turns to its beam (e.ba), a cone of light at night; the SAM's rack shows
    the missile gone that it has just fired (e.empty); the pop-up turret rises out of its hatch as its doors slide open (e.st). White when hit. */
 const defKit = new KitMap('def'), defs = new Map();
-function defKitFor(key) { const id = kitId(key); if (!defKit.has(id)) defKit.set(id, !DEF_KEYS.includes(key) ? null : simple() ? simpleDef[key]() : defModel(key)); return defKit.get(id); }
+function defKitFor(key) { const id = kitId(key); if (!defKit.has(id)) defKit.set(id, key === 'casemate' ? casemateKit() : !DEF_KEYS.includes(key) ? null : simple() ? simpleDef[key]() : defModel(key)); return defKit.get(id); }
 const lensMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.55, 1.3) }), lensOff = new THREE.MeshStandardMaterial({ color: 0xb8c4cc, roughness: 0.15, metalness: 0.6 });
 const beamMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.26, 0.26, 0.21), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true, fog: false });
 /* the beam: a cone, its tip at the origin, opening along +Z (one unit long, one wide at the end) */

@@ -1,6 +1,11 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, **level 4's coast is a fortress** (owner: "In the game, this part should be heavily fortified"; `wall.js`, `wall3d.js`). One flak and three field guns stood on a bare slope. Now there are three lines, in sight as the level begins:
+  - **The beach:** steel hedgehogs, stakes and ramps in the shallows, wire, two rows of dragon's teeth, bunkers.
+  - **The first ledge:** a trench behind sandbags, flak, and two heavy casemates with long guns that turn in their slits. The gun is armoured (a bunker's goes at the first hit) and pays 600, the casemate 2000.
+  - **The second ledge:** more bunkers and flak, below the field guns on the rim.
+  - Up to twelve guns more than before, all of which can be shot. Each loads 2.2 times as slowly as elsewhere (`WALL_LOAD` in `bridge.js`), as so many fire at once.
 - Feuervogel 3D, **second round on the levels' looks** (owner: "Continue with visual improvements"):
   - **Level 2:** the open sand shows the wind's work: low waves, fine ripples, pans swept down to gravel.
   - **Level 4:** the sea stacks are rock with steep sides; they were flat brown patches. The river falls in white strands, spreads over the beach and runs into the sea; it ended as a straight channel. Where the gorge's stream meets the river one current goes over into the other; they met along a hard line.

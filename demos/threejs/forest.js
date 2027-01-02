@@ -4,6 +4,7 @@
    Plan rows count up the map. The field goes on past the plan's end (to F.y1), for the castle stands there. */
 import { h2, vn } from './landform.js';
 import { dist, seaward } from './coast.js';
+import { buildWall, digWall } from './wall.js';
 import { slopeAt, FOOT, HALF, GORGE, flank } from './hill.js';
 export const FLOOR = 2.2, RIM = 20, LAKE = 13, CREST = 17, CHASM = -58, GATE = 338, /* (the castle's gate, rows past the plan's end) */ BEYOND = 2000;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -71,6 +72,8 @@ export function shapeForest(S, P, K) {
   /* the stacks: rock the sea has left standing before the cliffs, steep all round, a little turf on top */
   { const seen = new Uint8Array(N); for (let s = 0; s < w * 150; s++) { if (seen[s] || sea[s]) continue; const Q = [s]; seen[s] = 1; let big = false; for (let a = 0; a < Q.length; a++) { const o = Q[a], i = o % w, j = (o / w) | 0; if (j > 160 || Q.length > 900) { big = true; break; } for (const [b, ok] of [[o - 1, i > 0], [o + 1, i < w - 1], [o - w, j > 0], [o + w, j < n - 1]]) if (ok && !seen[b] && !sea[b]) { seen[b] = 1; Q.push(b); } }
       if (big) { for (const o of Q) seen[o] = 1; continue; } let m = 0; for (const o of Q) m = Math.max(m, dS[o]); for (const o of Q) { const x = (o % w) * 2, y = (o / w | 0) * 2; H[o] = 0.6 + (5 + 1.1 * Math.min(m, 12)) * ss(0.5, Math.min(m, 9) * 0.8 + 1, dS[o] + 4 * (vn(x / 6, y / 6, seed + 62) - 0.5)) * (0.72 + 0.5 * vn(x / 8, y / 8, seed + 63)); face[o] = 1; } } }
+  /* the coast wall (wall.js): bunkers, casemates, flak, a trench and obstacles, in three lines from the water up */
+  D.wall = buildWall({ W, w, n, y0, H, sea, wood, face, road: mx, river: y => [rx(y), rw(y)], busy: [...P.slots.filter(s => s.kind !== 'none'), ...(P.pits || []), ...P.items.filter(q => q.t !== 'gone' && q.w).map(q => ({ x: q.x0 + q.w / 2, y: q.y0 + q.h / 2 }))].filter(q => q.y < 300), steps: T.slice(1), seed });
   /* the ruin's hill: a knoll of granite in the last wood before the dam, where there is most room between road and river. Three rock steps to the side the ship comes from, a wooded slope behind; a ruin on its top, guns on its ledges */
   { let b = null; for (let y = v.start * 64 - 40; y < dam - 370; y += 6) for (let x = 60; x < W - 60; x += 4) { const m = Math.min(at(dU, x, y), at(dOut, x, y), 88); if (x > mx(y) && x < rx(y) && (!b || m > b.r)) b = { x, y, r: m }; }
     if (b && b.r > 54) { const R = b.r - 4, N1 = (x, y) => 0.20 * (vn(x / 26, y / 26, seed + 31) - 0.5) + 0.10 * (vn(x / 9, y / 9, seed + 32) - 0.5), rho = (x, y) => Math.hypot(x - b.x, (y - b.y) * (y > b.y ? 0.92 : 1.04)) / R + N1(x, y), top = 20;
@@ -89,9 +92,11 @@ export function shapeForest(S, P, K) {
   for (let j = 0; j < n; j++) for (let k = 0; k < w; k++) { const q = j * w + k, x = k * 2, y = y0 + j * 2; if (y >= L) wood[q] = y < D.gate + GORGE - 4 && dU[q] > 16 && vn(x / 30, y / 24, seed + 21) > 0.56 ? 1 : 0; if (y > D.burnt[0] - 30 && y < D.burnt[2] + 30) char[q] = burnt(x, y) * (dOut[q] > 1 ? 1 : 0) * ss(7, 12, Math.abs(x - mx(y)) + 3 * vn(x / 5, y / 5, seed + 48)) * (0.72 + 0.28 * vn(x / 12, y / 12, seed + 46)); const mo = y < L ? moor(y) : 0; if (mo > 0.4 && wood[q] && vn(x / 24, y / 24, seed + 47) < 0.62) wood[q] = 0; mud[q] = 0.75 * (1 - ss(3, 13, dU[q] + 7 * (vn(x / 9, y / 9, seed + 22) - 0.5))) * ss(120, 150, y) * (1 - ss(L, L + 60, y)); }
   /* a tank company in the clearing below the dam, on the river's bank: the flood takes it (DAM in bridge.js) */
   D.flood = []; for (let i = 0; i < 7; i++) { const y = dam - 90 - 44 * i, x = rx(y) - rw(y) - 20 - 13 * (i % 2); if (at(dU, x, y) > 9) D.flood.push({ x, y, t: i % 3 === 1 ? 'htank' : 'tank' }); }
+  digWall(D.wall, { w, n, y0, H, mud }); for (const g of D.wall.guns) for (let j = -7; j <= 7; j++) for (let k = -7; k <= 7; k++) { const q = ((g.y - y0 >> 1) + j) * w + (g.x >> 1) + k; if (q >= 0 && (g.x >> 1) + k >= 0 && (g.x >> 1) + k < w) dU[q] = Math.min(dU[q], Math.max(0, Math.hypot(j, k) * 2 - g.r)); }
   for (const o of D.flood) D.tanks.push({ x: o.x, y: o.y, t: o.t });
   for (const o of D.tanks) { for (let j = Math.floor((o.y - 16) / 2); j <= (o.y + 16) / 2; j++) for (let k = Math.floor((o.x - 16) / 2); k <= (o.x + 16) / 2; k++) { const q = j * w + k, d = Math.hypot(k * 2 - o.x, j * 2 - o.y); if (k < 0 || k >= w || d > 16 || dOut[q] < 2) continue; H[q] = lerp(2.4, H[q], ss(9, 16, d)); mud[q] = Math.max(mud[q], 0.85 * (1 - ss(7, 16, d))); wood[q] = 0; } }
 
+  for (const g of D.wall.guns) D.tanks.push({ x: g.x, y: g.y, t: g.t, wall: true }); /* (after the loop above, which levels the ground down to the valley's floor) */
   if (D.hill) for (const g of D.hill.guns) { /* (bridge.js, knollTick, brings them) */ for (let j = -8; j <= 8; j++) for (let k = -8; k <= 8; k++) { const q = ((g.y >> 1) + j) * w + (g.x >> 1) + k; mud[q] = Math.max(mud[q], 0.7 * (1 - ss(8, 15, Math.hypot(j, k) * 2))); } }
   /* 6. nothing of the game's drives up a slope */
   for (let j = 1; j < n - 1; j++) { const y = y0 + j * 2; if (y >= L - 2) break; if (y < 230) continue; for (let k = 1; k < w - 1; k++) { const q = j * w + k; if (dU[q] < 3 || Math.abs(H[q + 1] - H[q - 1]) + Math.abs(H[q + w] - H[q - w]) < 3) continue; for (let a = 0; a < 4; a++) { const i = (y + (a >> 1)) * W + Math.min(W - 1, k * 2 + (a & 1)); if (P.K[i] === K.WOOD || P.K[i] === K.MEADOW) P.K[i] = K.ROCK; } } }
