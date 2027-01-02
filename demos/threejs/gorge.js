@@ -5,7 +5,7 @@ import { vn, h2 } from './landform.js';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const DECK = 13, EDGE = 57, FOOT = 97, TRACK = 77, BED = -96, RIM = 108, LEN = 9000;
 /* past the part that is fought in the gorge runs up to a glacier, and through it: ICE_A its mouth, ICE_B where it opens on the far side of the mountain. ROOF: how high its hall is */
-export const ICE_A = 9792, ICE_B = 14208, ROOF = 288, LAND = 15600;
+export const ICE_A = 9792, ICE_B = 15936, ROOF = 288, LAND = 17328;
 const inn = u => Math.min(u, ICE_B - u); /* (how far in from the nearer end) */
 /* the middle of the gorge; in the ice its bends are long and slight */
 export const CX = u => u <= 0 || u >= ICE_B ? 0 : u > 8800 ? lerp(CXG(Math.min(u, 9300)), 30 * Math.sin((u - ICE_A) / 330) * ss(0, 700, ICE_B - u), ss(8800, 9300, u)) : CXG(u);
@@ -16,7 +16,7 @@ export const footAt = (u, side) => FOOT + 9 * (vn(u / 47, side + 5, 31) - 0.35) 
 /* the hall in the ice: a point of its vault, th from 0 (the right wall's foot) to PI (the left's): [a, y]. Ribs stand in every 150 px or so; it is upright where the ship flies */
 export function vault(u, th) { const c = Math.cos(th), s = Math.sin(th), f = footAt(u, c < 0 ? 0 : 1), rib = Math.max(0, Math.cos(u / 24)) ** 10, up = ss(0.15, 0.7, s), y = ROOF * (0.94 + 0.12 * vn(u / 90, 5, 61)) * s ** 0.92; return [CX(u) + Math.sign(c) * Math.abs(c) ** 0.42 * (f + 2 - up * (rib * 9 + 16 * (vn(u / 37, th * 3, 62) - 0.4))), 2 + y - up * (9 * rib + 14 * (vn(u / 29, th * 5, 63) - 0.5))]; }
 /* where the vault has fallen in and daylight comes down: { u, a: from the middle, r } */
-export const SKYLIGHTS = Array.from({ length: 7 }, (_, i) => ({ u: ICE_A + 420 + i * 560, a: (i % 2 ? 1 : -1) * 26, r: 34 }));
+export const SKYLIGHTS = Array.from({ length: 10 }, (_, i) => ({ u: ICE_A + 420 + i * 560, a: (i % 2 ? 1 : -1) * 26, r: 34 }));
 /* the bridges: from u to u + CROSS the rails change walls. Between two of them each track keeps its side */
 export const CROSS = 190, BRIDGES = Array.from({ length: 10 }, (_, i) => 640 + i * 860);
 /* on which side line `k` (0 or 1) runs at u, -1 .. 1 */

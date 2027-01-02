@@ -2,17 +2,20 @@
    The game's own Winter Wolf (BOSS.train) lends its two trains, their guns and the way they take damage; where they drive, what they do and how it ends is all here:
      mouth   the ship flies into the mountain; the view leans forward; from here on the gorge moves under the ship by itself (gw.u), the game's own ground stands still behind it
      alpha   the grey train flees ahead on its ledge, its locomotive leading. Its wagons are shot off from the tail: one without guns is uncoupled and falls. Cut it in the middle and all behind goes with it.
-             Left alone, the locomotive comes back facing the ship, its core open, and charges down its rails
+             Left alone, the locomotive comes back facing the ship, its core open, and charges down its rails; beaten, it flees up the line, burning
      omega   the white train comes from behind, passes the ship with its guns run out, then holds ahead of it. Its core is shut in ice but for the howls; it brings the snow down from the walls, and
              lets bomb wagons roll back down the line
-     quake   its core bursts, and the mountain comes down over both rims: white everywhere, no sky left to climb into
-     dive    ahead the glacier closes the gorge; the one way that is left is the cave in its foot
-     run     through the ice, the avalanche behind: boulders, slides, curtains of ice to shoot through, icicles from the vault
+     quake   its core cracks, and the mountain comes down over both rims: white everywhere, no sky left to climb into. Its wagons fall; the locomotive gets away
+     dive    ahead the glacier closes the gorge; the one way that is left is the cave in its foot. Omega runs in there before the ship
+     run     through the ice, the avalanche behind: boulders, slides, curtains of ice to shoot through, icicles from the vault. The rails go on in there, and so do the wolves (DEN): Alpha breaks out of the
+             avalanche with new wagons and passes; then both trains face the ship, one on either ledge, cores open, and charge in turn. Who is not shot down runs into the avalanche in a last charge
      out     into the daylight on the far side of the mountain
      turn    the plane swings round by itself and sees the snow burst out of the ice and come to rest (end)
    Snow hangs over the rim (the shape's cornices): shots that go into the wall there bring it down, on a train below it too. */
 (function () {
 const B = window.FV3B, LIFT = 1.25, NAME = ['WINTER WOLF: ALPHA', 'WINTER WOLF: OMEGA'], SLIDE = B.SLIDE = { warn: 78, fall: 26, hold: 40, over: 34 }, RUN = B.RUN = { v: 2.7 }, GW = B.GW = { alpha: [0.45, 0.45, 0.45, 0.62], omega: [0.5, 0.6, 0.45, 0.95], calm: 46 };
+/* the trains in the ice: what of its strength each part has again (guns, core); frames: Alpha's call before it comes, how long it flees with its wagons, one round of the two together; near: px before the daylight at which the last charge begins */
+const DEN = B.DEN = { guns: 0.36, core: [0.36, 0.3], call: 84, flee: 400, round: 320, near: 640, room: 1300 };
 let gw = null; const G = () => B.gorgeShape, sm = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, say = (a, b, n) => showMsg(a, b, n || 150), ev = o => gw.ev.push(o);
 const on = () => { const S = run.sortie; return !!(S && S.winterLand && S.plan && S.plan.land3 && S.plan.land3.winter && B.gorgeShape); };
 /* between the screen and the gorge: u at a row, across from the world's middle at a column, and back */
@@ -26,10 +29,10 @@ const hurt = why => { if (player && !player.dead && !player.inv) { die(why); ret
 const OFF = [0, 50, 98, 146];
 function start(e) {
   yardInit(e); const T = e.trains; T.forEach((t, i) => { t.white = i === 1; t.flip = false; t.y = H + 400; t.x = W / 2; t.cars = [0, 1, 2, 3].map(() => ({ st: 'on' })); t.line = i; t.t = 0; t.shut = i === 1; });
-  for (const p of e.parts) { if (p.tr === 1) { p.ly = -146 - p.ly; } p.car = OFF.reduce((b, o, j) => Math.abs(-o - p.ly) < Math.abs(-OFF[b] - p.ly) ? j : b, 0); p.lz = p.ly + OFF[p.car]; const k = GW[p.tr ? 'omega' : 'alpha'][p.k === 'core' ? 3 : p.car === 1 ? 0 : p.car === 2 ? 1 : 2]; p.hp *= k; p.maxhp = p.hp; p.off = true; p.dead = false; if (p.k !== 'core') { p.hw = Math.max(p.hw, 9); p.hh = Math.max(p.hh, 9); } else { p.hw = 13; p.hh = 13; } }
+  for (const p of e.parts) { if (p.tr === 1) { p.ly = -146 - p.ly; } p.car = OFF.reduce((b, o, j) => Math.abs(-o - p.ly) < Math.abs(-OFF[b] - p.ly) ? j : b, 0); p.lz = p.ly + OFF[p.car]; const k = GW[p.tr ? 'omega' : 'alpha'][p.k === 'core' ? 3 : p.car === 1 ? 0 : p.car === 2 ? 1 : 2]; p.hp *= k; p.maxhp = p.full = p.hp; p.off = true; p.dead = false; if (p.k !== 'core') { p.hw = Math.max(p.hw, 9); p.hh = Math.max(p.hh, 9); } else { p.hw = 13; p.hh = 13; } }
   { const m = e.parts.filter(p => p.tr === 1 && p.k === 'aa')[1]; m.mortar = true; m.hw = m.hh = 9; }
   e.gw = true; e.x = W / 2; e.y = H / 2; T[0].on = false; T[1].on = false; T[0].away = true;
-  gw = { e, run: run, S: run.sortie, ph: 'mouth', t: 0, all: 0, u: rowU(), v: 0, back: false, yaw: 0, bank: 0, cam: 0, lean: 0, slides: [], corn: G().CORNICES.map(c => ({ ...c, hp: 9, down: 0 })), ev: [], wrecks: [], front: H + 60, surge: null, held: true, next: 0, wave: 0, hint: 0, total: 1, dust: 0, cut: 0 };
+  gw = { e, run: run, S: run.sortie, ph: 'mouth', t: 0, all: 0, u: rowU(), v: 0, back: false, yaw: 0, bank: 0, cam: 0, lean: 0, slides: [], corn: G().CORNICES.map(c => ({ ...c, hp: 9, down: 0 })), ev: [], wrecks: [], front: H + 60, surge: null, held: true, next: 0, wave: 0, hint: 0, total: 1, dust: 0, cut: 0, rows: 0, den: null };
   world.scrollTarget = LIFT; world.quiet = true; for (const o of world.enemies) if (o !== e && o.type === 'wing' && !o.dying) o.mt = 1e5; /* (it flies off) */
 }
 /* where car i of the train stands: its middle on the screen, how it is turned (0: it faces down the screen), and u */
@@ -97,15 +100,20 @@ const thing = (k, u, a, o) => { const e = E('gwthing', Object.assign({ k, u, a, 
 
 /* ================= Alpha */
 const want = (t, y, k = 0.03, m = 2.4) => { const d = y - yAt(t.u); t.u -= clamp(d * k, -m, m); t.u += gw.v * (gw.back ? -1 : 1); }; /* (it keeps to a row of the screen as the gorge goes by) */
+const wagons = t => [3, 2, 1].filter(i => t.cars[i].st === 'on' && !t.cars[i].due);
+/* Alpha's wagons: one without guns is uncoupled, and all behind it */
+function shed(e, left) { const t = e.trains[0]; for (const i of left) if (!alive(e, 0, i)) { const cut = left.filter(j => j >= i); if (cut.length > 1) { addScore(5000); label(pose(t, i).x, pose(t, i).y - 16, 'LINE CUT 5000'); gw.cut++; } cut.forEach((j, n) => { for (const p of partsOf(e, 0, j)) p.dead = true; world.later.push({ at: gf + 6 + n * 16, fn: () => gw && gw.e === e && drop(e, 0, j) }); t.cars[j].due = true; }); break; } }
+/* beaten, it flees up the line, burning, until it is out of sight */
+function rout(t) { t.rt = (t.rt | 0) + 1; t.u += gw.v + 0.4 + t.rt * 0.05; if (gf % 2) { const q = pose(t, 0); ev({ k: 'burn', u: q.u, a: q.at }); } if (yAt(t.u) < -520) t.on = false; }
 function alphaTick(e) {
-  const t = e.trains[0], left = [3, 2, 1].filter(i => t.cars[i].st === 'on' && !t.cars[i].due); t.t++; if (t.stun > 0) t.stun--;
+  const t = e.trains[0], left = wagons(t); t.t++; if (t.stun > 0) t.stun--;
   if (t.st === undefined) { t.st = 'flee'; t.on = true; t.u = gw.u + H + 90; for (const p of partsOf(e, 0)) p.off = false; sfx('whistle'); }
   if (t.st === 'flee') {
     const tail = left[0]; if (tail === undefined) { t.st = 'gone'; t.t = 0; sfx('whistle'); say('IT IS TURNING', 'THE LOCOMOTIVE COMES BACK', 130); return; }
     /* t.u is the tail's place while it flees (OFF[3] - OFF[i] from there up): so as cars go, the rest falls back to the same row */
     want(t, 176 + BY * 0.6 + (OFF[3] - OFF[tail]) + 15 * Math.sin(t.t / 70), 0.022, 1.7);
     if (!t.stun && t.t > 60) gunsFire(e, 0, 0.8 + 0.25 * (3 - left.length));
-    for (const i of left) if (!alive(e, 0, i)) { const cut = left.filter(j => j >= i); if (cut.length > 1) { addScore(5000); label(pose(t, i).x, pose(t, i).y - 16, 'LINE CUT 5000'); gw.cut++; } cut.forEach((j, n) => { for (const p of partsOf(e, 0, j)) p.dead = true; world.later.push({ at: gf + 6 + n * 16, fn: () => gw && drop(e, 0, j) }); t.cars[j].due = true; }); break; }
+    shed(e, left);
     /* its rockets bring rock down on the side where the ship is */
     if (t.t % 330 === 200 && hasT()) { const c = G().CX(uAt(player.y)); slide(uAt(player.y) + gw.v * SLIDE.warn - 10, aAt(player.x) < c ? -1 : 1, 'rock'); }
     return; }
@@ -118,12 +126,14 @@ function alphaTick(e) {
 }
 
 /* ================= Omega */
+function broadside(e, guns) { for (const p of guns) { const y = e.y + p.oy, x = e.x + p.ox; if (y < H - 30 && !p.side && y < (player ? player.y : H) + 34) { p.side = true; const d = x < xAt(G().CX(uAt(y))) ? 0 : PI; for (let k = -1; k <= 1; k++) eshot(x, y, d + k * 0.2, bspeed() * 1.05, p.k === 'main' ? 'B' : 's'); flash(x, y, 7); smokePuff(x, y); sfx('cannon'); } } }
 function omegaTick(e) {
+  if (e.trains[0].on) rout(e.trains[0]);
   const t = e.trains[1], core = coreOf(e, 1), guns = e.parts.filter(p => p.tr === 1 && p.k !== 'core' && !p.dead); t.t++; if (t.stun > 0) t.stun--;
   if (t.st === undefined) { if (gw.t < 100) return; if (gw.t === 100) { sfx('whistle'); haptic('warn'); say('BEHIND YOU', 'THE WHITE WOLF', 130); return; } if (gw.t < 170) { feel.shake = Math.max(feel.shake, 1 + (gw.t - 100) * 0.03); return; } t.st = 'pass'; t.on = true; t.t = 0; { const sd = aAt(player.x) < G().CX(uAt(player.y)) ? 1 : -1; t.line = G().lineAt(0, uAt(player.y)) === sd ? 0 : 1; } /* (on the side the ship is not on) */ t.u = gw.u - 330; for (const p of partsOf(e, 1)) { p.dead = false; p.off = false; } sfx('howl'); }
   if (t.st === 'pass') { want(t, 118 + BY * 0.6, 0.014, 2.7); feel.shake = Math.max(feel.shake, 1.5);
     /* broadsides as its wagons go by: each gun straight across the gorge, in turn */
-    for (const p of guns) { const y = e.y + p.oy, x = e.x + p.ox; if (y < H - 30 && !p.side && y < (player ? player.y : H) + 34) { p.side = true; const d = x < xAt(G().CX(uAt(y))) ? 0 : PI; for (let k = -1; k <= 1; k++) eshot(x, y, d + k * 0.2, bspeed() * 1.05, p.k === 'main' ? 'B' : 's'); flash(x, y, 7); smokePuff(x, y); sfx('cannon'); } }
+    broadside(e, guns);
     if (yAt(t.u) < 134 + BY * 0.6) { t.st = 'hold'; t.t = 0; } return; }
   want(t, 104 + BY * 0.6 + 16 * Math.sin(t.t / 80), 0.03, 2.6); const C = 560, c = t.t % C, [x, y] = [e.x + core.ox, e.y + core.oy], bare = guns.length === 0;
   /* the howl: the ice over its core breaks open, its rockets climb, and all the snow within hearing trembles */
@@ -143,14 +153,16 @@ function omegaTick(e) {
 
 /* ================= the end: the mountain comes down */
 function quake() { const e = gw.e, t = e.trains[1]; gw.ph = 'quake'; gw.t = 0; gw.slides.length = 0; for (const p of e.parts) p.off = p.dead = true; cancelBullets(0, 0, 0); for (const o of world.enemies) if (o.type === 'gwthing') o.dead = true; if (player) player.inv = Math.max(player.inv, 200); feel.slowT = 60; feel.flashFx = 8; feel.hitStop = 6; addScore(15000); label(t.x, t.y - 12, '15000'); sfx('bigboom'); boom(t.x, t.y, 44, 'g'); stopMusic(); t.shut = false; t.pack = null; }
-function quakeTick(e) { const t = e.trains[1]; gw.v = lerp(gw.v, 0.7, 0.03); t.u += gw.v * 0.8; feel.shake = Math.max(feel.shake, 3 + gw.t * 0.05); [3, 2, 1, 0].forEach((i, n) => { if (gw.t === 24 + n * 22) drop(e, 1, i, i === 0 ? 'stay' : ''); }); if (gw.t % 17 === 0 && gw.t < 90) boom(t.x + rnd(-12, 12), t.y - rnd(0, 120), 24, 'g');
-  if (gw.t === 70) { say('AVALANCHE', 'IT COMES DOWN OVER BOTH RIMS', 130); sfx('roar'); haptic('big'); } if (gw.t === 112) t.hidden = true; if (player) player.inv = Math.max(player.inv, 60);
+function quakeTick(e) { const t = e.trains[1]; gw.v = lerp(gw.v, 0.7, 0.03); t.u += gw.v * 0.8; feel.shake = Math.max(feel.shake, 3 + gw.t * 0.05); [3, 2, 1, 0].forEach((i, n) => { if (gw.t === 24 + n * 22) if (i) drop(e, 1, i, ''); else { sfx('whistle'); t.fled = true; } }); if (t.fled) rout(t); if (gw.t % 17 === 0 && gw.t < 90) boom(t.x + rnd(-12, 12), t.y - rnd(0, 120), 24, 'g');
+  if (gw.t === 70) { say('AVALANCHE', 'IT COMES DOWN OVER BOTH RIMS', 130); sfx('roar'); haptic('big'); } if (player) player.inv = Math.max(player.inv, 60);
   gw.white = sm((gw.t - 128) / 38);
   /* wherever the fight has come to: in the white the gorge's last stretch before the glacier takes its place */
-  if (gw.t >= 172) { gw.ph = 'dive'; gw.t = 0; gw.white = 1; gw.wrecks.length = 0; gw.slides.length = 0; for (const c of gw.corn) c.down = 1; const p = player, k = p ? aAt(p.x) - G().CX(uAt(p.y)) : 0; gw.u = G().ICE_A - 560 - (H - (p ? p.y : H * 0.7)); if (p) p.x = xAt(G().CX(uAt(p.y)) + clamp(k, -60, 60)); gw.camX = undefined; gw.v = 1.6; } }
+  if (gw.t >= 172) { gw.ph = 'dive'; gw.t = 0; gw.white = 1; gw.wrecks.length = 0; gw.slides.length = 0; for (const c of gw.corn) c.down = 1; const p = player, k = p ? aAt(p.x) - G().CX(uAt(p.y)) : 0; gw.u = G().ICE_A - 560 - (H - (p ? p.y : H * 0.7)); if (p) p.x = xAt(G().CX(uAt(p.y)) + clamp(k, -60, 60)); gw.camX = undefined; gw.v = 1.6;
+    /* Omega runs for the cave, in sight as the white clears */ gone(e, 0); Object.assign(t, { on: true, away: true, line: 1, rt: 0, u: G().ICE_A - 390 - OFF[3] }); } }
 const TURN = 118;
-function diveTick() { const p = player; gw.white = 1 - sm(gw.t / 55); gw.v = lerp(gw.v, 2.9, 0.014); feel.shake = Math.max(feel.shake, 3); if (p) p.inv = Math.max(p.inv, 40); gw.front = lerp(H + 160, H + 6, sm(gw.t / 200)); if (gw.t === 40) { say('NO WAY UP', 'INTO THE GLACIER', 130); sfx('whistle'); }
-  if (uAt(p ? p.y : H * 0.7) > G().ICE_A + 50) { gw.ph = 'run'; gw.t = 0; gw.total = left(); gw.v0 = RUN.v; gw.next = 60; gw.wave = 0; gw.front = H + 6; playSong('boss', false); } }
+function diveTick() { const p = player; gw.white = 1 - sm(gw.t / 55); gw.v = lerp(gw.v, 2.9, 0.014); feel.shake = Math.max(feel.shake, 3); if (p) p.inv = Math.max(p.inv, 40); gw.front = lerp(H + 160, H + 6, sm(gw.t / 200)); if (gw.t === 40) { say('NO WAY UP', 'AFTER IT, INTO THE GLACIER', 130); sfx('whistle'); }
+  { const t = gw.e.trains[1]; if (t.on) { t.rt++; t.u += 2.1 + t.rt * 0.016; if (t.rt % 2) { const q = pose(t, 0); ev({ k: 'burn', u: q.u, a: q.at }); } if (t.u > G().ICE_A + 900) t.on = false; } }
+  if (uAt(p ? p.y : H * 0.7) > G().ICE_A + 50) { gw.ph = 'run'; gw.t = 0; gw.e.trains[1].on = false; gw.total = left(); gw.v0 = RUN.v; gw.next = 60; gw.wave = 0; gw.front = H + 6; playSong('boss', false); } }
 const left = () => Math.max(0, G().ICE_B - uAt(player ? player.y : H * 0.7));
 function turnTick() {
   const f = Math.min(1, gw.t / TURN), k = sm(f), p = player; p.inv = Math.max(p.inv, 90); if (gw.t === 1) sfx('whoosh');
@@ -158,26 +170,71 @@ function turnTick() {
   if (f >= 1) { gw.back = true; gw.yaw = PI; gw.bank = 0; gw.pivot = null; gw.u = gw.pu + (H - p.y); p.x = xAt(gw.pa); gw.ph = 'end'; gw.t = 0; sfx('bigboom'); sfx('roar'); haptic('big'); feel.shake = 12; ev({ k: 'burst' }); say('THE WINTER LINE IS CUT', '', 200); }
 }
 /* the way out. What waits, one after another; the easy ones first */
-const PLAN = ['boulders', 'spikes', 'ice', 'surge', 'slideB', 'spikes2', 'ice', 'boulders2', 'surge', 'slideC', 'spikes2', 'ice2', 'surge2'];
+const PLAN = ['boulders', 'spikes', 'den', 'boulders2', 'ice', 'surge', 'slideB', 'spikes2', 'ice2', 'surge2', 'slideC'], PACK = ['surge', 'ice', 'spikes', 'surge', 'ice'];
+/* ---------- the wolves in the ice. gw.den: { k: 'alpha' | 'pack', t } */
+/* a train there again: its parts whole (as far as DEN says), its cars on the rails */
+function revive(e, ti, o) { const t = e.trains[ti]; for (const p of partsOf(e, ti)) { p.dead = false; p.off = false; p.side = false; p.armored = false; p.fd = undefined; p.hit = 0; p.hp = p.maxhp = p.full * (p.k === 'core' ? DEN.core[ti] : DEN.guns); } t.cars = [0, 1, 2, 3].map(() => ({ st: 'on' })); Object.assign(t, { on: true, hidden: false, shut: false, pack: null, stun: 0, ram: 0, t: 0, rt: 0, away: false }, o); }
+function gone(e, ti) { const t = e.trains[ti]; t.on = false; t.ram = 0; for (const p of partsOf(e, ti)) p.off = p.dead = true; }
+/* who is under its wheels; what stands on its rails is broken */
+function plough(e, ti, kills) { const t = e.trains[ti], p = player; t.cars.forEach((c, i) => { if (c.st !== 'on') return; const q = pose(t, i); if (kills && p && !p.dead && Math.abs(p.x - q.x) < 15 && Math.abs(p.y - q.y) < 27) hurt('train');
+  for (const o of world.enemies) if (o.type === 'gwthing' && !o.dead && (o.k === 'ice' || o.k === 'boulder') && Math.abs(o.x - q.x) < 21 && Math.abs(o.y - q.y) < 32) { o.dead = true; ev({ k: o.k === 'ice' ? 'ice' : 'stone', x: o.x, y: o.y }); if (gf % 2) sfx('clunk'); } }); }
+function den() { const e = gw.e, sd = aAt(player.x) < G().CX(uAt(player.y)) ? 1 : -1; gw.den = { k: 'alpha', t: 0, n: 0 }; revive(e, 0, { st: 'den', away: true, line: G().lineAt(0, uAt(player.y)) === sd ? 0 : 1, u: gw.u - 330, on: false }); for (const p of partsOf(e, 0)) p.off = true; sfx('whistle'); haptic('warn'); say('BEHIND YOU', 'ALPHA IS NOT DONE', 130); }
+const denOn = () => !!(gw && gw.den && gw.ph === 'run' && gw.e.trains.some(t => t.on));
+function denDown(e, ti) { const t = e.trains[ti], q = pose(t, 0); t.st = 'down'; t.t = 0; t.ram = 0; for (const p of partsOf(e, ti)) p.dead = true; addScore(10000); label(q.x, q.y - 20, '10000'); cancelBullets(0, 0, 0); dropMedals(q.x, q.y, 5); sfx('bigboom'); haptic('big'); boom(q.x, q.y, 40, 'g'); feel.slowT = 40; feel.hitStop = 5; feel.flashFx = 6; feel.shake = Math.max(feel.shake, 10);
+  if (!e.trains[1 - ti].on || e.trains[1 - ti].st === 'down') { gw.broken = true; addScore(15000); say('THE PACK IS BROKEN', 'NOW OUT OF HERE', 140); } }
+function denTick(e) {
+  const D = gw.den, [A, O] = e.trains, near = left(); D.t++;
+  e.trains.forEach((t, ti) => { if (!t.on) return; t.t++; if (t.stun > 0) t.stun--;
+    /* off the rails: it stays behind, one car after the other falls */
+    if (t.st === 'down') { const i = t.t === 1 ? 0 : t.t % 12 === 0 ? t.t / 12 : -1; if (i >= 0 && i < 4 && t.cars[i].st === 'on') drop(e, ti, i, ''); if (t.t > 50) gone(e, ti); return; }
+    /* the last charge: past the ship, into the avalanche */
+    if (t.st === 'last') { if (t.t < 60) { t.ram = 1; want(t, 62 + BY * 0.4, 0.05, 3); } else { t.ram = 2; t.u += gw.v - Math.min(7, (t.t - 60) * 0.25); feel.shake = Math.max(feel.shake, 3); } plough(e, ti, t.t >= 60); if (yAt(t.u) > H + 40 && !t.paid) { t.paid = true; addScore(3000); label(pose(t, 0).x, H - 50, 'BURIED 3000'); ev({ k: 'through', u: t.u, a: pose(t, 0).at }); sfx('gboom'); } if (yAt(t.u + OFF[3]) > H + 60) gone(e, ti); } });
+  if (D.k === 'alpha') {
+    if (D.t < DEN.call) { feel.shake = Math.max(feel.shake, 1 + D.t * 0.03); if (D.t > 40 && gf % 5 === 0) ev({ k: 'through', u: uAt(H - 20), a: G().trackA(A.line, uAt(H - 20)), few: true }); return; }
+    if (D.t === DEN.call) { A.on = true; A.dp = 'pass'; A.t = 0; A.u = gw.u - 260; for (const p of partsOf(e, 0)) p.off = false; sfx('howl'); ev({ k: 'through', u: gw.u + 20, a: G().trackA(A.line, gw.u + 20) }); }
+    const on = wagons(A), tail = on[0], row = () => 168 + BY * 0.6 + (OFF[3] - OFF[tail === undefined ? 0 : tail]);
+    if (A.dp === 'pass') { want(A, row(), 0.03, 3); plough(e, 0, true); feel.shake = Math.max(feel.shake, 1.5); broadside(e, partsOf(e, 0).filter(p => !p.dead && p.car)); shed(e, on); if (yAt(A.u) < row() + 12) { A.dp = 'flee'; A.t = 0; } return; }
+    if (A.dp === 'flee') { plough(e, 0, false); if (tail === undefined || A.t > DEN.flee) { A.dp = 'ahead'; A.t = 0; sfx('whistle'); return; } want(A, row() + 12 * Math.sin(A.t / 60), 0.024, 1.8); shed(e, on); if (!A.stun && A.t > 30) gunsFire(e, 0, 0.8); if (A.t === 150) wave('spikes'); if (A.t === 300) wave('surge'); return; }
+    /* ahead, out of sight, it turns; the other one waits there */
+    A.u += gw.v + 0.6 + A.t * 0.07; plough(e, 0, false); if (A.t < 90) return;
+    if (near < DEN.room) { gone(e, 0); gw.den = null; gw.next = 30; return; }
+    { const hp = partsOf(e, 0, 0).map(p => p.dead ? 0 : p.hp); revive(e, 0, { st: 'pack', line: A.line, u: gw.u + H + 300 }); partsOf(e, 0, 0).forEach((p, i) => { if (!hp[i]) { p.dead = true; p.hp = 0; } }); A.cars.forEach((c, i) => { if (i) c.st = 'gone'; }); for (const p of partsOf(e, 0)) if (p.car) p.dead = true; }
+    revive(e, 1, { st: 'pack', line: 1 - A.line, u: gw.u + H + 380 }); gw.den = { k: 'pack', t: 0, n: 0 }; gw.next = 210; sfx('howl'); haptic('warn'); say('BOTH WOLVES', 'THEIR CORES ARE OPEN', 130); return;
+  }
+  /* the two together: they fire in turn, and one after the other charges */
+  const live = e.trains.filter(t => t.on && t.st === 'pack'); if (!live.length) { if (!e.trains.some(t => t.on)) { gw.den = null; gw.next = 40; } return; }
+  if (near < DEN.near) { sfx('howl'); haptic('warn'); if (player && !player.dead) say('THE LAST CHARGE', 'OFF THE RAILS', 100); for (const t of live) { t.st = 'last'; t.t = 0; } return; }
+  const c = D.t % DEN.round, lead = live[Math.floor(D.t / DEN.round) % live.length], alone = live.length === 1, hunt = D.t > 130 && hasT();
+  for (const t of live) { const ti = e.trains.indexOf(t), core = coreOf(e, ti), x = e.x + core.ox, y = e.y + core.oy, row = (ti ? 92 : 80) + BY * 0.5; core.cd = Math.max(0, (core.cd | 0) - 1);
+    if (t === lead && !t.stun && D.t > 130 && c >= 190 && c < 290) { if (c === 190) { sfx('whistle'); haptic('warn'); }
+      if (c < 240) { t.ram = 1; want(t, row - 20, 0.05, 3); } else { t.ram = 2; const y1 = c < 276 ? Math.min(H - 40, (player ? player.y : H * 0.7) + 40) : row; want(t, y1, c < 276 ? 0.09 : 0.03, c < 276 ? 8 : 4); if (gf % 3 === 0) feel.shake = Math.max(feel.shake, 2.5); }
+      plough(e, ti, t.ram === 2); continue; }
+    t.ram = 0; want(t, row + 14 * Math.sin(D.t / 50 + ti * 2), 0.045, 4); plough(e, ti, false); if (t.stun || !hunt || !calm(y)) continue;
+    if (!ti) { if (c % (alone ? 54 : 76) === 30) { fan(x, y + 8, 5, 0.2, bspeed() * 0.85); core.cd = 60; sfx('cannon'); } }
+    else if (c % (alone ? 74 : 104) === 64) { t.spin = (t.spin || 0) + 0.37; ring(x, y + 6, 9, bspeed() * 0.7, t.spin, 'B'); core.cd = 60; sfx('cannon'); }
+  }
+}
 function wave(k) {
+  if (k === 'den') { if (left() < DEN.room + 1200) return 1; den(); return 1; }
   const g = G(), p = player, far = uAt(-70), c = g.CX(far), s = aAt(p.x) < g.CX(uAt(p.y)) ? -1 : 1, lead = n => uAt(p.y) + gw.v * n; /* (lead: the place the ship will be at in n frames) */
   if (k === 'boulders' || k === 'boulders2') { const n = k === 'boulders' ? 3 : 5; for (let i = 0; i < n; i++) { const d = i % 2 ? 1 : -1, u = far + i * 58; thing('boulder', u, g.CX(u) + d * 86, { hp: 5, hw: 13, hh: 13, va: -d * (0.75 + 0.35 * Math.random()), vu: -0.4 }); } sfx('gboom'); return 130; }
   if (k === 'slideA') { slide(lead(100), s, 'snow', 44, 88); return 110; }
   if (k === 'slideB') { slide(lead(96), s, 'snow', 40, 84); slide(lead(96) + 190, -s, 'snow', 40, 128); return 165; }
   if (k === 'slideC') { for (let i = 0; i < 4; i++) slide(lead(96) + i * 150, i % 2 ? -s : s, 'snow', 34, 84 + i * 42); return 250; }
-  if (k === 'ice' || k === 'ice2') { const row = gw.wave, u = far + 60, n = 11, th = 2 + ((Math.random() * 7) | 0); for (const r of k === 'ice2' ? [0, 1] : [0]) for (let i = 0; i < n; i++) { const uu = u + r * 190, a = g.CX(uu) - 96 + 192 * (i + 0.5) / n, thin = r ? i === (th + 5) % 9 + 1 : i === th; thing('ice', uu, a, { hp: thin ? 5 : 26, hw: 9.4, hh: 8, thin, row: row * 2 + r, score: 150 }); } if (!gw.ice) { gw.ice = 1; say('ICE AHEAD', 'SHOOT THE CRACKED PILLAR', 90); } return k === 'ice2' ? 210 : 165; }
+  if (k === 'ice' || k === 'ice2') { const row = gw.rows++, u = far + 60, n = 11, th = 2 + ((Math.random() * 7) | 0); for (const r of k === 'ice2' ? [0, 1] : [0]) for (let i = 0; i < n; i++) { const uu = u + r * 190, a = g.CX(uu) - 96 + 192 * (i + 0.5) / n, thin = r ? i === (th + 5) % 9 + 1 : i === th; thing('ice', uu, a, { hp: thin ? 5 : 26, hw: 9.4, hh: 8, thin, row: row * 2 + r, score: 150 }); } if (!gw.ice) { gw.ice = 1; say('ICE AHEAD', 'SHOOT THE CRACKED PILLAR', 90); } return k === 'ice2' ? 210 : 165; }
   /* icicles break from the vault: a ring where each will come down, the first where the ship is going */
   if (k === 'spikes' || k === 'spikes2') { const n = k === 'spikes' ? 6 : 10, a0 = aAt(p.x) - g.CX(uAt(p.y)); sfx('snap'); for (let i = 0; i < n; i++) { const wait = 76 + i * 14, u = lead(wait), a = g.CX(u) + (i % 3 ? clamp((Math.random() * 2 - 1) * 82, -82, 82) : clamp(a0 + rnd(-8, 8), -82, 82)); thing('spike', u, a, { hp: 9, hw: 11, hh: 11, wait, untarget: true, score: 300 }); } return 110 + n * 14; }
   gw.surge = { t: 0, up: k === 'surge2' ? 118 : 96 }; sfx('roar'); return 150;
 }
 function runTick(e) {
   const p = player, near = left(); gw.v = lerp(gw.v, p && p.dead ? gw.v0 * 0.75 : gw.v0, 0.03); feel.shake = Math.max(feel.shake, 1.3);
-  if (near > 620 && !(p && p.dead) && --gw.next <= 0) { gw.next = wave(PLAN[gw.wave % PLAN.length]); gw.wave++; }
+  if (gw.den) denTick(e);
+  const D = gw.den; if (near > (D ? DEN.near + 260 : 620) && !(D && D.k === 'alpha') && !(p && p.dead) && --gw.next <= 0) { if (D) gw.next = wave(PACK[D.n++ % PACK.length]) + 50; else { gw.next = wave(PLAN[gw.wave % PLAN.length]); gw.wave++; } }
   /* the front: it rolls along the lower edge, and now and then it reaches for the ship, first a roar, then the wave */
   let y = H - 26 + 3 * Math.sin(gf / 23); const S = gw.surge; if (S) { S.t++; const f = S.t < 50 ? 0 : S.t < 95 ? sm((S.t - 50) / 45) : S.t < 135 ? 1 : 1 - sm((S.t - 135) / 60); y -= S.up * f; if (S.t > 200) gw.surge = null; } if (p && p.dead) { gw.surge = null; y = H + 60; } gw.front = lerp(gw.front, y, 0.12);
   if (p && !p.dead && p.y > gw.front - 5) { if (hurt('avalanche')) gw.surge = null; else p.y = Math.max(20, gw.front - 6); }
   if (gf % 55 === 0) sfx('gboom');
-  if (left() <= 0) { gw.ph = 'out'; gw.t = 0; for (const o of world.enemies) if (o.type === 'gwthing') o.dead = true; gw.slides.length = 0; gw.surge = null; if (p) p.inv = Math.max(p.inv, 400); sfx('bigboom'); sfx('roar'); feel.shake = 14; feel.flashFx = 6; ev({ k: 'burst' }); say('DAYLIGHT', '', 110); addScore(gw.deaths ? 10000 : 25000); if (p) label(p.x, p.y - 20, gw.deaths ? '10000' : 'ESCAPE 25000'); }
+  if (left() <= 0) { gw.ph = 'out'; gw.t = 0; gw.den = null; gone(e, 0); gone(e, 1); for (const o of world.enemies) if (o.type === 'gwthing') o.dead = true; gw.slides.length = 0; gw.surge = null; if (p) p.inv = Math.max(p.inv, 400); sfx('bigboom'); sfx('roar'); feel.shake = 14; feel.flashFx = 6; ev({ k: 'burst' }); say('DAYLIGHT', '', 110); addScore(gw.deaths ? 10000 : 25000); if (p) label(p.x, p.y - 20, gw.deaths ? '10000' : 'ESCAPE 25000'); }
 }
 
 /* ================= every frame */
@@ -197,24 +254,24 @@ function tick(e) {
   if (!turning()) { for (const w of gw.wrecks) w.t++; if (gw.ph === 'mouth' || gw.ph === 'out' || gw.ph === 'end') { /* open country */ } else wallsTick(); slidesTick(e); } place(e);
   if (p && p.dead && !gw.wasDead) gw.deaths = (gw.deaths | 0) + 1; gw.wasDead = !!(p && p.dead);
   if (gw.hint === 0 && gw.ph === 'alpha' && gw.t > 420) { gw.hint = 1; say('SNOW ON THE RIM', 'SHOOT IT DOWN ON THEM', 130); }
-  return gw.ph === 'alpha' || gw.ph === 'omega';
+  return gw.ph === 'alpha' || gw.ph === 'omega' || denOn();
 }
 { const real = BOSS.train.move; BOSS.train.move = function (e) { if (!e.gw && !e.trains && on()) start(e); return e.gw ? tick(e) : real.apply(this, arguments); }; }
 for (const [k, f] of [['holdFire', () => 40], ['shielded', () => false], ['coreFire', () => {}], ['tick', () => {}]]) { const real = BOSS.train[k]; BOSS.train[k] = function (e) { return e.gw ? f(e) : real ? real.apply(this, arguments) : undefined; }; }
 /* the escape is part of the fight: Omega's core does not end it */
-{ const real = damagePart; damagePart = function (e, p, d) { if (!e.gw) return real.apply(this, arguments); if (p.off || p.dead || !gw || (gw.ph !== 'alpha' && gw.ph !== 'omega')) return; if (p.k === 'core' && p.armored) { d *= 0.1; if (gf % 6 === 0) ev({ k: 'clang', x: e.x + p.ox, y: e.y + p.oy }); }
-  if (p.k === 'core' && p.hp - d <= 0) { p.hp = 0; if (p.tr === 1) { quake(); return; } } return real.call(this, e, p, d); }; }
-{ const real = yardTrainDown; yardTrainDown = function (e, p) { if (!e.gw) return real.apply(this, arguments); const t = e.trains[0]; addScore(10000); label(t.x, t.y - 20, '10000'); cancelBullets(t.x, t.y, 0); dropMedals(t.x, t.y, 5); drop(e, 0, 0, 'stay'); t.hidden = true; t.on = false; t.dead = true; e.dying = 0; gw.ph = 'omega'; gw.t = 0; gw.slides.length = 0; world.enemies.push(E('pod', { x: clamp(xAt(G().CX(uAt(0))), 30, W - 30), y: -16, bossPod: true })); return false; }; }
+{ const real = damagePart; damagePart = function (e, p, d) { if (!e.gw) return real.apply(this, arguments); if (p.off || p.dead || !gw || (gw.ph !== 'alpha' && gw.ph !== 'omega' && !denOn()) || !e.trains[p.tr].on) return; if (p.k === 'core' && p.armored) { d *= 0.1; if (gf % 6 === 0) ev({ k: 'clang', x: e.x + p.ox, y: e.y + p.oy }); }
+  if (p.k === 'core' && p.hp - d <= 0) { p.hp = 0; if (gw.ph === 'run') { denDown(e, p.tr); return; } if (p.tr === 1) { quake(); return; } } return real.call(this, e, p, d); }; }
+{ const real = yardTrainDown; yardTrainDown = function (e, p) { if (!e.gw) return real.apply(this, arguments); const t = e.trains[0]; addScore(10000); label(t.x, t.y - 20, '10000'); cancelBullets(t.x, t.y, 0); dropMedals(t.x, t.y, 5); boom(t.x, t.y, 30, 'g'); say('ALPHA FLEES', 'BURNING, UP THE LINE', 90); t.rt = 0; t.ram = 0; t.stun = 0; e.dying = 0; gw.ph = 'omega'; gw.t = 0; gw.slides.length = 0; world.enemies.push(E('pod', { x: clamp(xAt(G().CX(uAt(0))), 30, W - 30), y: -16, bossPod: true })); return false; }; }
 /* the view follows the gorge's bends, and the ship a little */
 { const real = vfCam; vfCam = function () { const c = real.apply(this, arguments); return gw && gw.cam > 0 ? Math.round(lerp(c, clamp(gw.camX, 0, VF.W - SW), sm(gw.cam))) : c; }; }
 { const real = B.ui; B.ui = () => { const u = real(); if (!gw || !gw.e || gw.over || gw.run !== run) return u; const e = gw.e, ti = gw.ph === 'omega' ? 1 : 0, sum = k => e.parts.reduce((n, p) => p.tr === ti ? n + Math.max(0, p.dead && k === 'hp' ? 0 : p[k]) : n, 0);
-  if (gw.ph === 'alpha' || (gw.ph === 'omega' && e.trains[1].on)) u.boss = { ref: 90001 + ti, boss: true, name: NAME[ti], hp: sum('hp'), mx: sum('maxhp'), ar: 0, am: 0 }; else if (gw.ph === 'run') u.boss = { ref: 90003, boss: true, name: 'TO THE LIGHT: ' + Math.max(0, Math.round(left() / 40) * 10) + ' M', hp: Math.max(1, left()), mx: gw.total, ar: 0, am: 0 }; else u.boss = null; return u; }; }
+  if (gw.ph === 'alpha' || (gw.ph === 'omega' && e.trains[1].on)) u.boss = { ref: 90001 + ti, boss: true, name: NAME[ti], hp: sum('hp'), mx: sum('maxhp'), ar: 0, am: 0 }; else if (denOn()) { const both = gw.den.k === 'pack', q = e.parts.filter(p => p.full && (both ? p.k === 'core' : p.tr === 0)), m = Math.max(0, Math.round(left() / 40) * 10); u.boss = { ref: both ? 90005 : 90004, boss: true, name: (both ? 'ALPHA AND OMEGA: ' : 'ALPHA: ') + m + ' M', hp: q.reduce((n, p) => n + (p.dead ? 0 : Math.max(0, p.hp)), 0), mx: q.reduce((n, p) => n + p.maxhp, 0), ar: 0, am: 0 }; } else if (gw.ph === 'run') u.boss = { ref: 90003, boss: true, name: 'TO THE LIGHT: ' + Math.max(0, Math.round(left() / 40) * 10) + ' M', hp: Math.max(1, left()), mx: gw.total, ar: 0, am: 0 }; else u.boss = null; return u; }; }
 { const real = B.step; B.step = () => { const r = real(); if (on() && (gf & 3) === 0) { const S = run.sortie, wy = S.planY0 - S.plan.land3.G0 + 14; for (const o of world.enemies) if (o.ground && o.wy !== undefined && o.wy < wy && o.type !== 'boss') o.dead = true; } /* (nothing of the plan's own gorge) */ if (gw && (gw.run !== run || gw.S !== run.sortie || app.state === 'title')) gw = null; if (!gw) return r;
   if (gw.over) { gw.u += gw.v * (gw.back ? -1 : 1); }
   const p = player, y = H * 0.5, c = xAt(G().CX(uAt(y))), t = turning() ? (p ? p.x : W / 2) : c + ((p && !p.dead ? p.x : c) - c) * 0.5; if (gw.ph !== 'mouth' || gw.u > -100) gw.cam = Math.min(1, gw.cam + 0.012); if (gw.ph === 'dive' && gw.t < 2) gw.camX = undefined; gw.camX = gw.camX === undefined ? t - SW / 2 : lerp(gw.camX, t - SW / 2, 0.07); return r; }; }
 /* for the page: everything gorge3d.js draws */
-B.gw = () => { if (!gw || gw.run !== run) return null; const e = gw.e, V = gw.pivot || [W / 2, H, 0, gw.u]; return { ph: gw.ph, t: gw.t, all: gw.all, u: gw.u, v: gw.v, held: gw.held, back: gw.back, fu: gw.fu, white: gw.white || 0, yaw: gw.yaw, bank: gw.bank, lean: gw.lean, pivot: V, front: gw.front, surge: gw.surge ? gw.surge.t : 0, slides: gw.slides, corn: gw.corn, wrecks: gw.wrecks, over: !!gw.over, ram: e.trains[0].ram | 0, things: world.enemies.filter(o => o.type === 'gwthing' && !o.dead), G0: run.sortie.plan.land3.G0, planY0: run.sortie.planY0, trains: e.trains }; };
+B.gw = () => { if (!gw || gw.run !== run) return null; const e = gw.e, V = gw.pivot || [W / 2, H, 0, gw.u]; return { ph: gw.ph, t: gw.t, all: gw.all, u: gw.u, v: gw.v, held: gw.held, back: gw.back, fu: gw.fu, white: gw.white || 0, yaw: gw.yaw, bank: gw.bank, lean: gw.lean, pivot: V, front: gw.front, surge: gw.surge ? gw.surge.t : 0, slides: gw.slides, corn: gw.corn, wrecks: gw.wrecks, over: !!gw.over, ram: e.trains[0].ram | 0, things: world.enemies.filter(o => o.type === 'gwthing' && !o.dead), G0: run.sortie.plan.land3.G0, planY0: run.sortie.planY0, trains: e.trains, den: gw.den }; };
 B.gwEvents = () => { if (!gw || !gw.ev.length) return []; const v = gw.ev; gw.ev = []; return v; };
 B.gwState = () => gw; /* (for the tests) */
-B.gwTest = { quake, slide, thing, pose, uAt, yAt, aAt, xAt, walls, wave };
+B.gwTest = { quake, slide, thing, pose, uAt, yAt, aAt, xAt, walls, wave, den };
 })();

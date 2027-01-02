@@ -1,6 +1,12 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, **the Winter Wolf follows into the ice** (level 5; owner: "improve boss 5 fight, maybe the trains also enter the ice cave"; `DEN` in `gorge-rules.js`, `gorge3d.js`):
+  - **Neither train dies in the gorge any more.** Alpha, beaten, flees up the line, burning. Omega loses its wagons to the avalanche, but its locomotive gets away and runs into the glacier before the ship.
+  - **Alpha comes back:** in the cave it breaks out of the avalanche behind the ship with three new wagons, passes with broadsides and flees ahead. Its wagons can be shot off again, with the line cut as before.
+  - **Both wolves together:** one on either ledge, facing the ship, cores open. They fire in turn and charge in turn. Red arrows run along the rails a train is about to come down; the middle is safe from it. They break the ice and boulders that stand in their way.
+  - **Shot down,** a train goes off the rails and its cars fall one after another (10000; 15000 more for both). Who is left makes a last charge before the daylight and ends in the avalanche (3000).
+  - The cave is longer for it: about 40 seconds, before 30. The bar at the top shows their strength and how far it is to the light.
 - Feuervogel 3D, **the Night Hammer's long shot and its fight** (level 3; owner: "The arrows of the warning are upside down, show the shot coming in better and the impact needs to be an explosion. Then improve the boss fight …"; `night-rules.js`, `night-scenes.js`):
   - **The shell from beyond the horizon:** the lane's arrows point and run the way it flies. A ring closes on the place it will strike, a light grows at the head of the lane, and the shell is in sight for 0.4 seconds (was 0.2), larger, with fire and smoke behind it. It bursts where the ring is: a ball of fire, a shock ring, burning pieces, fire on down the lane, and a crater that burns on. It used to fly out of the picture. As before, the whole lane is deadly and passing close pays. In the boss fight the gun itself winds up and kicks for it.
   - **The climb is flown by the player** (`NIGHT.rise`): six and a half seconds, seen from behind, between flak ahead and the gun's shells from below, each in a marked strip.

@@ -7,7 +7,7 @@ import { WINTER_GLSL, SNOW, firKit } from './winter3d.js';
 import { Soft, slabBox } from './coast3d.js';
 import { h2, vn } from './landform.js';
 const TAU = Math.PI * 2, { PI } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, rnd = (a = 0, b = 1) => a + Math.random() * (b - a), lin = h => new THREE.Color(h).toArray(), mul = (k, f) => k.map(v => v * f);
-export const STRIP = 192, FIRST = -1, LAST = 44, FROM = 47, TILL = 81, KS = []; /* strips from FIRST * STRIP on; those of the ice, and the land before and behind it, from FROM on */
+export const STRIP = 192, FIRST = -1, LAST = 44, FROM = 47, TILL = 90, KS = []; /* strips from FIRST * STRIP on; those of the ice, and the land before and behind it, from FROM on */
 for (let k = 0; k <= LAST; k++) KS.push(k); for (let k = FROM; k <= TILL; k++) KS.push(k); KS.push(FIRST);
 const iced = u => u > ICE_A && u < ICE_B, end = u => Math.min(u, ICE_B - u);
 /* across: close together where the ledge breaks off and where the wall begins */
@@ -20,7 +20,7 @@ export function lumpGeo(seed, det = 2) { const V = new THREE.Vector3(); const q 
 export function poles(T, x, z, r, h = 1) { for (const s of [-1, 0, 1]) for (const [a, b, k] of [[-0.2, 0.55, [1.5, 0.32, 0.04]], [0.55, 0.85, [0.1, 0.09, 0.1]], [0.85, 1.35, [1.7, 0.36, 0.04]]]) T.rod([x - 0.45, a * h, s * z], [x - 0.45, b * h, s * z], r * 2.1, r * 2.1, k, 5); }
 
 export function createGorge(c) {
-  const { X3, FLY, W, smoke, fire } = c, root = new THREE.Group(), strips = new Map(), uT = { value: 0 }, wrecks = [], V = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), P = new THREE.Vector3(); let g = null, last = -1, mats = null, uf = null, slid = [], big = null, marks = null, corn = null, things = null, glows = null, rings = null, veil = null; let vaultY = 1; const mood = { k: 0, bright: 0, hall: 0 };
+  const { X3, FLY, W, smoke, fire } = c, root = new THREE.Group(), strips = new Map(), uT = { value: 0 }, wrecks = [], V = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), P = new THREE.Vector3(); let g = null, last = -1, mats = null, uf = null, slid = [], big = null, marks = null, corn = null, things = null, glows = null, rings = null, arrows = null, veil = null; let vaultY = 1; const mood = { k: 0, bright: 0, hall: 0 };
   root.visible = false;
   const flat = (o = {}) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, envMapIntensity: 0.3, ...o });
 
@@ -119,7 +119,9 @@ vec3 land(){ vec2 p = vec2(vP.x + vP.y * .55, vP.z); float h = vP.y; vec3 N = no
     slid = inst(lumpGeo(1, 1), mats.snow, MANY); big = inst(lumpGeo(4, 2), mats.snow, FRONT + ARMS + 90); slid.castShadow = true; big.renderOrder = 3;
     { const T = new Soft(); for (let i = 0; i < 9; i++) { const u = (i - 4) / 4, k = 1 - Math.abs(u) ** 2.4 * 0.7; T.lump(0, 0, u * 0.9, 0.34 * k, 0.42 * k, [0.52, 0.62, 0.78], [0.86, 0.9, 0.96], i, 1, -1, u, 1); } poles(T, 0.45, 0.6, 0.012, 0.62); corn = inst(T.geo(), mats.prop, 60); corn.castShadow = true; }
     const st = lumpGeo(7, 1), cap = new THREE.SphereGeometry(0.86, 9, 5, 0, TAU, 0, 1.0); things = { boulder: inst(st, mats.stone, 24), cap: inst(cap, mats.snow, 24), ice: inst(pillar(), mats.ice, 40), thin: inst(pillar(), mats.thin, 8), wagon: inst(wagon(), mats.prop, 6), spike: inst(new THREE.ConeGeometry(1, 1, 7).rotateX(PI), new THREE.MeshStandardMaterial({ color: 0x3f8fc0, roughness: 0.2, flatShading: true, emissive: 0x0d4a70, emissiveIntensity: 0.7 }), 14) }; for (const k in things) things[k].castShadow = true;
-    glows = inst(new THREE.PlaneGeometry(1, 1).rotateX(-0.45), mats.glow, 24); rings = inst(new THREE.RingGeometry(0.82, 1, 28).rotateX(-PI / 2), mats.ring, 28); rings.renderOrder = 5; veil = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), mats.veil); veil.renderOrder = 90; veil.visible = false; veil.frustumCulled = false; root.add(veil);
+    glows = inst(new THREE.PlaneGeometry(1, 1).rotateX(-0.45), mats.glow, 32); rings = inst(new THREE.RingGeometry(0.82, 1, 28).rotateX(-PI / 2), mats.ring, 28); rings.renderOrder = 5;
+    { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 1, 1, 0, 0, 1, 0, -0.7, 0, 0, 0.3, -1, 0, -0.7, -1, 0, 0], 3)); q.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5]); const m = mats.ring.clone(); m.color.setHex(0xff3a1c); m.side = THREE.DoubleSide; arrows = inst(q, m, 28); arrows.renderOrder = 5; } /* (points along +z: down the gorge) */
+    veil = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), mats.veil); veil.renderOrder = 90; veil.visible = false; veil.frustumCulled = false; root.add(veil);
     marks = Array.from({ length: 6 }, () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2), mats.warn.clone()); m.renderOrder = 5; m.visible = false; root.add(m); return m; });
   }
   function glowTex() { const k = document.createElement('canvas'); k.width = k.height = 64; const x = k.getContext('2d'), q = x.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, 'rgba(255,210,140,1)'); q.addColorStop(0.2, 'rgba(255,160,70,0.5)'); q.addColorStop(1, 'rgba(255,110,30,0)'); x.fillStyle = q; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(k); }
@@ -143,6 +145,8 @@ vec3 land(){ vec2 p = vec2(vP.x + vP.y * .55, vP.z); float h = vP.y; vec3 N = no
     else if (e.k === 'slide') { for (let i = 0; i < 26; i++) puff(world(CX(e.u) + e.s * rnd(70, 140), rnd(20, 110), e.u + rnd(-e.half, e.half)), 6, 30, 90, WHITE, 0.2, 1.1); }
     else if (e.k === 'ice' || e.k === 'stone') { const sc = c.info().scroll; for (let i = 0; i < 16; i++) (i < 11 ? fire : smoke).add({ x: X3(e.x) + rnd(-6, 6), y: FLY + rnd(-14, 20), z: e.y - sc, vx: rnd(-1.6, 1.6), vy: rnd(-0.2, 1.5), vz: rnd(-1.2, 1.2), life: rnd(16, 40), s0: rnd(2, 5), s1: i < 11 ? 1 : 14, c: i < 11 ? CHIP : e.k === 'ice' ? WHITE : DUSTC, drag: 0.96, rise: -0.05 }); }
     else if (e.k === 'fall') { for (let i = 0; i < 12; i++) puff(world(e.a, 18, e.u), 8, 20, 60, DUSTC, 0.5, 0.9); }
+    else if (e.k === 'burn') { const v = world(e.a, rail(e.u) + 22, e.u); for (let i = 0; i < 2; i++) { smoke.add({ x: v.x + rnd(-6, 6), y: v.y, z: v.z + rnd(-10, 10), vx: rnd(-0.2, 0.2), vy: rnd(0.3, 0.7), vz: rnd(0.2, 0.6), life: rnd(50, 90), s0: 7, s1: rnd(18, 30), c: DARK, drag: 0.98 }); fire.add({ x: v.x + rnd(-7, 7), y: v.y - 3, z: v.z + rnd(-12, 12), vx: 0, vy: rnd(0.2, 0.6), vz: rnd(0, 0.4), life: rnd(12, 24), s0: 8, s1: 2, c: FLAME, drag: 0.92 }); } }
+    else if (e.k === 'through') { for (let i = 0; i < (e.few ? 5 : 26); i++) puff(world(e.a, rail(e.u) + rnd(4, 40), e.u + rnd(-14, 14)), 9, 34, 70, WHITE, 0.6, 1.5); }
     else if (e.k === 'burst') { for (let i = 0; i < 70; i++) puff(world(rnd(-90, 90), rnd(4, 170), ICE_B + rnd(-30, 90)), 10, 46, 130, WHITE, 0.5, 1.6); }
   }
   /* a fallen car: it tips off the ledge, turns over and lies burning on the river's scree; the locomotives stay, thrown across their rails */
@@ -202,7 +206,12 @@ vec3 land(){ vec2 p = vec2(vP.x + vP.y * .55, vP.z); float h = vP.y; vec3 N = no
     snowFrame(fresh, gf); frontFrame(fresh, gf); thingsFrame(fresh, gf);
     /* the light: how far in the ice it is, and how near the day at its end; lamps along the rails; the white of the powder */
     const su = g.ph === 'far' || g.ph === 'mouth' ? 0 : pu + dir * (py - i.H * 0.7) , k = clamp(Math.min((su - ICE_A + 120) / 420, (ICE_B - 40 - su) / 330), 0, 1); mood.k = k; mood.hall = su > ICE_A - 260 && su < ICE_B - 60 && (g.ph === 'dive' || g.ph === 'run') ? 1 : 0; mood.bright = ss(ICE_B - 1100, ICE_B - 200, su);
-    { let n = 0; if (k > 0.02) for (let q = Math.ceil((pu - 120) / 58); q * 58 < pu + 900 && n < 24; q++) { const u = q * 58; if (q % 4 >= 2 || !iced(u) || end(u) < 90) continue; const s = q % 2 ? 1 : -1, z = 44 + 3 * Math.sin(gf * 0.31 + q); put(glows, n++, CX(u) + s * 64.6, rail(u) + 9, -u, z, z, 1); } done(glows, n); mats.glow.opacity = 0.8 * k; }
+    { let n = 0; if (k > 0.02) for (let q = Math.ceil((pu - 120) / 58); q * 58 < pu + 900 && n < 24; q++) { const u = q * 58; if (q % 4 >= 2 || !iced(u) || end(u) < 90) continue; const s = q % 2 ? 1 : -1, z = 44 + 3 * Math.sin(gf * 0.31 + q); put(glows, n++, CX(u) + s * 64.6, rail(u) + 9, -u, z, z, 1); } 
+      /* the trains' headlamps: the first that is seen of them in the dark. In the den also arrows on the rails that one of them is about to come down, the way it will come */
+      let m = 0; if (k > 0.02) for (const t of g.trains) { const call = g.den && g.den.k === 'alpha' && t === g.trains[0] && !t.on; if (!t.on && !call || t.st === 'down' || t.cars[0].st !== 'on') continue; const u = call ? g.u + 34 : t.u + (t.away ? 146 + 44 : -44), a = trackA(t.line, u), z = call ? 120 * ss(20, 80, g.den.t) : (t.ram ? 62 : 40) + 4 * Math.sin(gf * 0.4); if (z > 8) put(glows, n++, a, call ? rail(u) + 16 : rail(u) + 2, -u, z, z, 1);
+        const pass = call || t.dp === 'pass' && t.away; if (!pass && !t.ram) continue; const from = call ? g.u + 20 : pass ? t.u + 190 : t.u - 46, d = pass ? 1 : -1; for (let q = 0; q < 11; q++) { const v = from + d * (q * 34 + gf * 1.6 % 34); if (call ? v > g.u + 330 : !pass && v < g.u - 10) break; if (m < 28) put(arrows, m++, trackA(t.line, v), FLY - 4, -v, 9, 1, -d * 13); } }
+      done(arrows, m); arrows.material.opacity = 0.75 + 0.2 * Math.sin(gf * 0.35);
+      done(glows, n); mats.glow.opacity = 0.8 * k; }
     veil.visible = g.white > 0.004; if (veil.visible) { mats.veil.opacity = Math.min(1, g.white); const cam = c.camera; veil.quaternion.copy(root.quaternion).invert().multiply(cam.quaternion); V.set(0, 0, -60).applyQuaternion(cam.quaternion).add(cam.position); root.worldToLocal(V); veil.position.copy(V); }
     return true;
   }
@@ -212,5 +221,5 @@ vec3 land(){ vec2 p = vec2(vP.x + vP.y * .55, vP.z); float h = vP.y; vec3 N = no
   function hAt(x, wy) { if (!g || !root.visible) return null; const v = local(x, wy), u = -v.z; return u < (g.held ? 0 : FIRST * STRIP) ? null : gorgeY(v.x, u); }
   function railAt(x, wy) { if (!g || !root.visible) return null; return rail(-local(x, wy).z); }
   function reset() { g = null; mood.k = mood.bright = mood.hall = 0; uf = null; root.visible = false; while (wrecks.length) root.remove(wrecks.pop().grp); }
-  return { root, frame, idle, hAt, railAt, reset, warm() { if (!mats) build(); make(0); make(51); return [slid, big, corn, glows, rings, veil, ...Object.values(things), ...marks, ...strips.get(0).children, ...strips.get(51).children]; }, get vaultY() { return vaultY; }, mood, get state() { return g; }, strips, get front() { return uf; } };
+  return { root, frame, idle, hAt, railAt, reset, warm() { if (!mats) build(); make(0); make(51); return [slid, big, corn, glows, rings, arrows, veil, ...Object.values(things), ...marks, ...strips.get(0).children, ...strips.get(51).children]; }, get vaultY() { return vaultY; }, mood, get state() { return g; }, strips, get front() { return uf; } };
 }
