@@ -5,6 +5,7 @@
    for as long as the fight lasts. */
 import { h2, vn, TOP } from './landform.js';
 import { dist } from './coast.js';
+import { lineTracks, tracksAt } from './rails.js';
 export const FLOOR = 2.2, SEA = 448, NLOOP = 1024, BLEND = 128, GUNX = 224;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, Hypot = Math.hypot;
 
@@ -22,10 +23,22 @@ export function nightParams(S) {
 /* the river: its middle at column x, the plan row; it lies in the second farmland, south of the searchlights */
 export const RIVER = { w: 58, amp: 22 };
 export function riverRow(D, x) { const r = D.river; return r.y + RIVER.amp * Math.sin(x / 74 + r.ph) + 7 * Math.sin(x / 27 + r.ph * 2); }
+/* the heath's railway: the gun's pair in the middle, the yard's two outer tracks beside it, and a siding off each of those, where trains stand: [from that track, to this place, from row, to row] of every round */
+export const HEATH = [167, 205, 243, 281], STABLES = [[167, 130, 270, 690], [281, 318, 110, 570]], LADDER = 115;
+const heathRound = (D, y) => ((y - D.L - BLEND) % NLOOP + NLOOP) % NLOOP; /* (not by D.y1: canyon.js moves that one out of the way once the land is made) */
+export function heathTracks(r) { const out = HEATH.map(x => [x, 0]); for (const [a, b, r0, r1] of STABLES) if (r >= r0 && r <= r1) { const e = r - r0 < LADDER ? 1 : r1 - r < LADDER ? -1 : 0, u = e > 0 ? (r - r0) / LADDER : e < 0 ? (r1 - r) / LADDER : 1, k = u * u * (3 - 2 * u); out.push([a + (b - a) * k, e * (b - a) * 6 * u * (1 - u) / LADDER]); } return out; }
+/* the wagons that stand on the rows [a, b): in the yard the plan's own, on the heath a row of them on each siding, in every round. { id, x, y, k } */
+function standing(D, P, a, b) {
+  const out = [], first = D.L + BLEND; if (a < D.L) ((P.yard && P.yard.wagons) || []).forEach((w, i) => { const y = w.y0 + w.h / 2; if (y >= a && y < b) out.push({ id: 'y' + i, x: w.x, y, k: w.kind === 2 && i % 2 ? 0 : w.kind }); });
+  for (let m = Math.max(0, Math.floor((a - first) / NLOOP)); first + m * NLOOP < b; m++) STABLES.forEach(([, x, r0, r1], s) => { for (let i = 0, r = r0 + LADDER + 22; r + 16 < r1 - LADDER; r += 30, i++) { const y = first + m * NLOOP + r; if (y >= a && y < b && (i + m * 2 + s) % 5 !== 3) out.push({ id: m + ':' + s + ':' + i, x, y, k: i % 5 === 1 ? 2 : i % 3 }); } });
+  return out;
+}
+/* every track at the plan's row y, or on the heath past its end: [[x, slope], ...] */
+export const nightRow = (D, y) => y < D.L ? tracksAt(D.lines, y) : heathTracks(heathRound(D, y));
 /* the heath past the plan's end, the same after every NLOOP rows: what lies at (x, row) there */
 const PONDS = [[96, 180, 30, 44], [372, 620, 40, 30], [60, 940, 26, 30], [330, 60, 22, 34]]; /* [x, row, half width, half length] */
 export function heath(D, K, x, y) {
-  const r = ((y - D.y1 + NLOOP) % NLOOP + NLOOP) % NLOOP, a = Math.abs(x - GUNX); if (a < 30) return K.RAIL; if (r > 300 && r < 311) return K.ROAD; if (r > 700 && r < 711 && x < GUNX) return K.ROAD; if (a > 52 && a < 118 && (r > 420 && r < 520 || r > 830 && r < 900)) return K.WORKS;
+  const r = ((y - D.y1 + NLOOP) % NLOOP + NLOOP) % NLOOP, a = Math.abs(x - GUNX); if (a < 30 || heathTracks(r).some(q => Math.abs(x - q[0]) < 8)) return K.RAIL; if (r > 300 && r < 311) return K.ROAD; if (r > 700 && r < 711 && x < GUNX) return K.ROAD; if (a > 52 && a < 118 && (r > 420 && r < 520 || r > 830 && r < 900)) return K.WORKS;
   for (const [px, pr, rx, rr] of PONDS) if (Hypot((x - px) / rx, (r - pr) / rr) < 1 + 0.35 * (vn(x / 17, r / 17, D.seed + 8) - 0.5)) return K.WATER;
   return a > 60 && vn(x / 61, 7 + Math.sin(r / NLOOP * Math.PI * 2) * 2.4 + 3, D.seed + 5) + 0.35 * vn(x / 19, r / 19, D.seed + 6) - 0.5 * ss(120, 60, a) > 0.72 ? K.WOOD : K.MEADOW;
 }
@@ -74,14 +87,12 @@ export function shapeNight(S, P, K) {
     const yc = Float32Array.from({ length: W }, (_, c) => riverRow(D, c)), rv = { id: 0, Y0: D.river.y, yc, hw: new Float32Array(W).fill(RIVER.w), ix: 0, iy: 0, rx: 0, ry: 0, island: false, flow: 1, yMin: D.river.y - 53 - RIVER.w, yMax: D.river.y + 53 + RIVER.w }; P.rivers = [rv]; P.river = rv; }
   places(D, S, P, K, rnd, mx);
 
-  /* 2. what lies where, on the field's own net; where the rails run (the plan's, then the gun's pair up the heath) */
-  const kind = new Uint8Array(N), rails = [], RMw = (x, y) => P.RM && P.RM[y * W + x] === 2;
+  /* 2. what lies where, on the field's own net; where the rails run (the plan's tracks by their own courses, the main line last: the yard's pair, which goes on into the heath, lies on it; then the heath's) */
+  D.lines = lineTracks([...P.railway.lines.slice(1), P.railway.lines[0]], L, swingAt); D.railAt = y => nightRow(D, y); D.stock = (a, b) => standing(D, P, a, b);
+  const kind = new Uint8Array(N), rails = [];
   for (let j = 0; j < n; j++) { const y = y0 + j * 2; for (let i = 0; i < w; i++) { const x = Math.min(W - 1, i * 2); kind[j * w + i] = y < 0 ? K.SEA : y < L ? P.K[y * W + x] : heath(D, K, x, y); if (y < base + 6) { const d = y - sY[x]; if (d < 0) kind[j * w + i] = K.SEA; else if (d < 52 && y < base + 6) kind[j * w + i] = K.BEACH; } } }
   { const X = P.K; for (let y = 0; y < base; y++) for (let x = 0; x < W; x++) { const i = y * W + x, d = y - sY[x], t = X[i]; if (t === K.SEA || t === K.BEACH || t === K.MEADOW || t === K.SURF) X[i] = d < 0 ? K.SEA : K.BEACH; } }
-  for (let y = 0; y < y1; y += 4) { const row = []; if (y < L) { for (let x = 1; x + 6 < W; x++) if (RMw(x, y) && RMw(x + 6, y)) { row.push(x + 3); x += 6; } } else if (y >= L) for (const s of [-19, 19]) row.push(GUNX + s); rails.push([y, row]); }
-  /* (the plan's rails go in whole pixels: evened out along each track, so that no rail has a kink) */
-  { const raw = rails.map(r => r[1].slice()), near = (i, x) => { let b = null; for (const q of raw[i] || []) if (Math.abs(q - x) < 4 && (b === null || Math.abs(q - x) < Math.abs(b - x))) b = q; return b; };
-    raw.forEach((row, i) => row.forEach((x0, k) => { let sum = x0, n = 1; for (const s of [-1, 1]) { let x = x0; for (let d = 1; d <= 5; d++) { x = near(i + s * d, x); if (x === null) break; sum += x; n++; } } rails[i][1][k] = sum / n; })); }
+  for (let y = 0; y < y1; y += 4) rails.push([y, nightRow(D, y).map(q => q[0])]);
   D.rails = rails; const near = new Uint8Array(N); for (const [y, row] of rails) for (const x of row) for (let a = 0; a < 2; a++) { const j = (y + a * 2 - y0) >> 1; if (j < n) near[j * w + Math.round(x / 2)] = 1; }
   const dRail = dist(near, w, n);
 

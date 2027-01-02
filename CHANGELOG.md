@@ -1,6 +1,11 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, **the railways of levels 2 and 3** (owner: "fix broken trains - saw it in level 2 and level 3. Level 3 boss area lacks trains, some trains are just going on normal ground"; new `rails.js`):
+  - **No track breaks off any more.** They were drawn from the ground's cells, which run into one where two tracks meet: points ended in the air, sidings began beside the line. Now each track is one line from its points to its end: curves at level 2's station and port, ladders and crossovers in level 3's yard, a buffer stop where one ends.
+  - **Level 3's gun country has the two outer tracks the trains were already running on** (only the gun's pair was drawn, so they seemed to go over open ground), and a siding off each.
+  - **Trains there:** one comes towards the ship, another from behind on the other track. Wagons stand in the marshalling yard and on the sidings; they can be shot like any other. In the yard they are the plan's own, which nobody had drawn.
+  - Every car follows its track through bends and points (the ammunition train was up to 7 px off in a bend). The heath's trees no longer end after its first round.
 - Feuervogel 3D, **the soldiers of level 1's battle** (owner: "run too fast and then they just vanish … They should be shot by tanks etc"; `BATTLE.pace`, `BATTLE.guns` in `bridge.js`):
   - **Speed:** they run about 40 % slower. Those who get ahead of the tanks lie down until the tanks are up with them.
   - **Nobody vanishes in sight.** Some thirty men ran out ahead and were taken away at a line that the 3D view shows; the enemy's men running away went the same way.

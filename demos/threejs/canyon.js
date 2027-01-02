@@ -9,6 +9,7 @@ import { villageHouse } from './village.js';
 import { siteBuilding, siteThings } from './sites.js';
 import * as THREE from 'three';
 import { placeField, LOOP } from './place.js';
+import { tracksAt, layTracks, bufferStop, trackEnd } from './rails.js';
 import { placeTextures, placeMat } from './place3d.js';
 import { coastField } from './coast.js';
 import { surfaceMat } from './casemate3d.js';
@@ -238,7 +239,10 @@ vec3 ground(vec3 painted){
     for (const q of L) { P.set(q.p, o * 3); M.set(q.m, o * 3); C.set(q.c, o * 3); for (const i of q.dark) I[d++] = o + i; o += q.n; } for (const [k, a] of [['position', P], ['normal', M], ['color', C]]) g.setAttribute(k, new THREE.BufferAttribute(a, 3)); if (D && n) { g.setIndex(new THREE.BufferAttribute(I, 1)); g.setDrawRange(0, n); g.userData.shadow = { start: n, count: s }; } return g; };
   function* buildingSteps(list) { let n = 0; for (const b of list) { n += piece(b).n; if (n > PART) { n = 0; yield; } } }
   /* and all that is no building; made once a level, drawn chunk by chunk */
-  let things = null; const thingsIn = (wy0, wy1) => { if (!things) things = siteThings(plan, { K: c.K(), X: X3, Z: y => planY0 - y, hAt: (x, y) => { const wy = planY0 - y; return c.chunks().has(-Math.floor(wy / CH)) ? c.hAt(x, wy) : heightAt(x, wy); }, land: plan.land ? plan.land.y0 : 0, railAt: y => { const wy = planY0 - y; return 224 - at(F.rail, 224, wy); } }); return things.filter(t => planY0 - t.y >= wy0 && planY0 - t.y < wy1); };
+  /* the railway's main line: its middle at wy; the other tracks are D.lines (place.js) */
+  const mainX = wy => { if (!F.railX) return 224 - at(F.rail, 224, wy); const v = (planY0 - wy - F.y0) / 2, n = F.railX.length - 1, i = Math.max(0, Math.min(n, Math.floor(v))), a = F.railX[i], b = F.railX[Math.min(n, i + 1)]; return a < 0 || b < 0 ? a : a + (b - a) * Math.max(0, Math.min(1, v - i)); };
+  const railway = y => { const wy = planY0 - y, x = mainX(wy), out = x > -60 ? [[x, (mainX(wy - 2) - mainX(wy + 2)) / 4]] : []; for (const q of tracksAt(D.lines || [], y)) if (!out.length || Math.abs(q[0] - x) > 1.2) out.push(q); return out; };
+  let things = null; const thingsIn = (wy0, wy1) => { if (!things) things = siteThings(plan, { K: c.K(), X: X3, Z: y => planY0 - y, hAt: (x, y) => { const wy = planY0 - y; return c.chunks().has(-Math.floor(wy / CH)) ? c.hAt(x, wy) : heightAt(x, wy); }, land: plan.land ? plan.land.y0 : 0, railAt: y => { const wy = planY0 - y; return mainX(wy); } }); return things.filter(t => planY0 - t.y >= wy0 && planY0 - t.y < wy1); };
   /* a hidden depot: a long tent, stacks of crates and drums round the lorries' stand, a net on poles over one end */
   const depot = (T, o, wy) => { const X = X3(o.x), y = o.z, g = o.sg, IN = lin(0x33261a), CL = lin(0x8a7a50), WD = lin(0x7d5a34), DR = [lin(0x6d6a45), lin(0x7a4a30)], tx = X + g * 6, tz = wy - 25;
     T.box(tx - 10, y - 2, tz - 6, tx + 10, y + 0.4, tz + 6, IN, IN); for (const s of [-1, 1]) T.quad(...(s < 0 ? [[tx - 9, y + 6.5, tz], [tx + 9, y + 6.5, tz], [tx + 9, y + 0.4, tz - 5.4], [tx - 9, y + 0.4, tz - 5.4]] : [[tx - 9, y + 0.4, tz + 5.4], [tx + 9, y + 0.4, tz + 5.4], [tx + 9, y + 6.5, tz], [tx - 9, y + 6.5, tz]]), mul(CL, s < 0 ? 0.85 : 1.25)); T.box(tx - 9.4, y + 6.2, tz - 0.5, tx + 9.4, y + 7, tz + 0.5, IN, mul(CL, 0.6));
@@ -282,7 +286,8 @@ vec3 ground(vec3 painted){
     if (D.coast) { yield* coastProps(p, rec); return; }
     const wy0 = -p * CH, T = new Plates(), plants = [], hAt = heightAt, inn = wy => inLand(D, planY0 - wy) > 0.6, clear = (x, wy, r) => Math.abs(at(F.road, x, wy)) > r + 8 && Math.abs(at(F.rail, x, wy)) > r + 11 && at(F.paint, x, wy) < 0.05 && (D.place || at(F.green, x, wy) < 0.05);
     /* the railway: sleepers and two rails (over the gorge the viaduct carries them) */
-    for (let l = 2; l < CH; l += 4) { const wy = wy0 + l, x = X3(224 - (at(F.rail, 224, wy))), y = 2.35, z = wy; if (Math.abs(x) > 300) continue; T.box(x - 4.6, y - 0.6, z - 0.75, x + 4.6, y + 0.35, z + 0.75, [0.085, 0.05, 0.032], [0.15, 0.09, 0.055]); for (const s of [-3, 3]) { T.box(x + s - 0.85, y, z - 2, x + s + 0.85, y + 0.5, z + 2, INK, INK); T.box(x + s - 0.4, y + 0.4, z - 2, x + s + 0.4, y + 0.95, z + 2, [0.24, 0.24, 0.27], [0.62, 0.62, 0.66]); } }
+    { const row0 = planY0 - wy0, o = { X: X3, Z: y => planY0 - y, H: (x, y) => Math.abs(x - mainX(planY0 - y)) < 3 ? 2.25 : Math.max(0.6, hAt(x, planY0 - y)) + 0.1, ink: INK, woodTop: [0.15, 0.09, 0.055], iron: [0.2, 0.19, 0.2], head: [0.62, 0.62, 0.66], earth: [0.3, 0.2, 0.11] };
+      layTracks(T, railway, row0 - CH, row0, o); for (const t of D.lines || []) t.buf.forEach((b, e) => { const y = e ? trackEnd(t) : t.y0; if (b && y >= row0 - CH && y < row0) bufferStop(T, o, e ? t.xs[t.xs.length - 1] : t.xs[0], y, e ? 1 : -1); }); }
     for (const t of plan.trees) { const wy = planY0 - t.y; if (wy < wy0 || wy >= wy0 + CH || !inn(wy)) continue; const s = h2(t.x, t.y, 3), n0 = T.n, r = t.palm ? 3.1 + s * 0.9 : 1.7 + s * 0.8, y = hAt(t.x, wy); if (t.palm) palm(T, t.x, wy, y, r, s); else bush(T, t.x, wy, y, r, s); plants.push({ x: t.x, y: wy, r, h: y, bush: !t.palm, a: n0, b: T.n }); }
     if (D.place) { placeProps(T, wy0, plants, inn, clear); }
     else for (let l = 3; l < CH; l += 7) for (let x = 4; x < W; x += 7) {
@@ -301,7 +306,7 @@ vec3 ground(vec3 painted){
 
   /* ================= over the gorge */
   function bridges(T, mid, rec) {
-    const L = (D.ravine.y1 - D.ravine.y0) / 2 + 5, z0 = mid - L, z1 = mid + L, y = 2.2, xr = X3(224 - at(F.rail, 224, mid)), xt = X3(224 - at(F.road, 224, mid)), ST = lin(0xb99a70), S2 = lin(0x8a6c4c), IRON = lin(0x57483c), PL = lin(0x7a5434);
+    const L = (D.ravine.y1 - D.ravine.y0) / 2 + 5, z0 = mid - L, z1 = mid + L, y = 2.2, xr = X3(mainX(mid)), xt = X3(224 - at(F.road, 224, mid)), ST = lin(0xb99a70), S2 = lin(0x8a6c4c), IRON = lin(0x57483c), PL = lin(0x7a5434);
     /* the viaduct: tall piers with cutwaters, a deck, parapets with coping stones */
     const pier = z => { T.turn(xr, z, [[-46, 11.5, INK], [-34, 10.5, S2], [-20, 9, ST], [-6, 8.4, S2], [y - 2.4, 10.5, ST]], 8, TAU / 16, 0, 1.15); };
     const n0 = T.n; const D2 = new Plates(), deck = (P, a, b) => { P.box(xr - 11.2, y - 3.2, a, xr + 11.2, y - 0.4, b, INK, INK); P.box(xr - 10, y - 2.6, a, xr + 10, y + 0.1, b, S2, mul(ST, 0.72)); for (const s of [-1, 1]) { P.box(xr + s * 9.6 - 1.4, y - 1, a, xr + s * 9.6 + 1.4, y + 2.4, b, INK, INK); for (let z = a; z < b - 0.5; z += 4.5) P.box(xr + s * 9.6 - 1, y, z + 0.3, xr + s * 9.6 + 1, y + 2.9, Math.min(b, z + 4.1), ST, mul(ST, 1.3)); } };

@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { h2, vn } from './landform.js';
 import { Soft, coastBuilding, slabBox, coastTrees, GROUND_GLSL } from './coast3d.js';
 import { siteBuilding } from './sites.js';
-import { NLOOP } from './night.js';
+import { NLOOP, nightRow } from './night.js';
+import { layTracks, bufferStop, trackEnd } from './rails.js';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, lin = h => new THREE.Color(h).toArray(), mul = (k, f) => [k[0] * f, k[1] * f, k[2] * f], mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 export const NIGHT_LOOK = { sun: [0xb4ccff, 2.6, -330, 330, -210], sky: [0x7494dc, 0x20263e, 1.2] };
@@ -92,9 +93,9 @@ export function nightBuilding(T, o) {
 /* ================= a chunk's own things. o: { here(y), wyOf(y), X, hAt(x, wy), at(M, x, y), field, row0 }; T: canyon.js's plates */
 export function nightProps(T, plan, D, o) {
   const { here, wyOf, X, hAt } = o, box = (a, b, c, d, e, f, k, t) => T.box(Math.min(a, d), b, Math.min(c, f), Math.max(a, d), e, Math.max(c, f), k, t), SL = [0.10, 0.075, 0.055], IR = [0.15, 0.15, 0.17], HEAD = [0.62, 0.66, 0.74], pp = (a, b, r, k) => bar(T, a, b, r, k);
-  /* the tracks: sleepers, two rails; each piece runs to its track's place four rows on */
-  for (const row0 of [0]) { const lo = o.row0 - 64, rows = trackRows(D, lo - 4, o.row0 + 4); for (let i = 0; i + 1 < rows.length; i++) { const [y, xs] = rows[i], [yb, xb] = rows[i + 1]; if (!(y > lo - 1 && y <= o.row0)) continue; const wa = wyOf(y), wb = wyOf(yb); for (const x of xs) { let n = null; for (const q of xb) if (Math.abs(q - x) < 4 && (n === null || Math.abs(q - x) < Math.abs(n - x))) n = q; const wet = o.at(o.field.dR, x, y) <= 0, h = wet ? 4.2 : hAt(x, wa) + 0.25, xb2 = n === null ? x : n, h2_ = o.at(o.field.dR, xb2, yb) <= 0 ? 4.2 : hAt(xb2, wb) + 0.25;
-      { const L = X(x) - 4.7, R = X(x) + 4.7, t = h + 0.35; T.quad([L, t, wa + 0.75], [R, t, wa + 0.75], [R, t, wa - 0.75], [L, t, wa - 0.75], [0.17, 0.135, 0.105]); T.quad([L, h - 0.4, wa + 0.75], [R, h - 0.4, wa + 0.75], [R, t, wa + 0.75], [L, t, wa + 0.75], SL); } if (n === null) continue; for (const s of [-3, 3]) { const A = X(x) + s, B = X(n) + s; for (const [r, t, k] of [[0.62, 0.62, IR], [0.34, 1.0, HEAD]]) { T.quad([A - r, h + t, wa], [A + r, h + t, wa], [B + r, h2_ + t, wb], [B - r, h2_ + t, wb], k); } } } } }
+  /* the tracks, each along its own course (rails.js), and a buffer stop where one ends */
+  { const w = { X, Z: wyOf, H: (x, y) => o.at(o.field.dR, x, y) <= 0 ? 4.0 : hAt(x, wyOf(y)) + 0.1, ink: SL, woodTop: [0.17, 0.135, 0.105], iron: IR, head: HEAD, earth: [0.12, 0.1, 0.08], red: [0.5, 0.06, 0.05], white: [0.6, 0.6, 0.58] }; layTracks(T, y => y < 0 ? [] : nightRow(D, y), o.row0 - 64, o.row0, w);
+    for (const t of D.lines) t.buf.forEach((b, e) => { const y = e ? trackEnd(t) : t.y0; if (b && here(y)) bufferStop(T, w, e ? t.xs[t.xs.length - 1] : t.xs[0], y, e ? 1 : -1); }); }
   /* the river's bridges: a steel truss for the railway, stone for the road */
   if (D.river) { const b = D.bridge; if (here((b.y0 + b.y1) / 2)) { const x = X(b.x), za = wyOf(b.y1), zb = wyOf(b.y0); box(x - 7.4, 0, za, x + 7.4, 2.8, zb, CONC2, [0.17, 0.17, 0.165]); for (const s of [-1, 1]) for (let z = za; z < zb - 1; z += 4) box(x + s * 6.8 - 0.7, 2.7, z + 0.15, x + s * 6.8 + 0.7, 4.4, Math.min(zb, z + 3.85), CONC, mul(CONC, 1.1)); }
     for (const [y, xs] of D.rails) if (here(y) && Math.abs(y - (D.river.mid ??= Math.round(D.river.y / 4) * 4)) < 2.1) for (const x of xs) { const half = Math.round((D.river.w + 15) / 4) * 4, za = wyOf(y + half), zb = wyOf(y - half), cx = X(x), top = 15; box(cx - 7, 2.4, za, cx + 7, 3.6, zb, STEEL, mul(STEEL, 0.7)); for (const s of [-1, 1]) { const u = cx + s * 7.2, m = half / 4; pp([u, 3.4, za], [u, 3.4, zb], 0.75, STEEL); pp([u, top, za + 8], [u, top, zb - 8], 0.75, mul(STEEL, 1.5)); pp([u, 3.4, za], [u, top, za + 8], 0.7, STEEL); pp([u, 3.4, zb], [u, top, zb - 8], 0.7, STEEL); for (let i = 1; i < m; i++) { const z = za + 8 * i; pp([u, 3.4, z], [u, top, z], 0.4, STEEL); if (i < m - 1) pp([u, i % 2 ? top : 3.4, z], [u, i % 2 ? 3.4 : top, z + 8], 0.36, STEEL); } } for (let i = 1; i < half / 4; i++) { const z = za + 8 * i; pp([cx - 7.2, top, z], [cx + 7.2, top, z], 0.45, mul(STEEL, 1.4)); if (i < half / 4 - 1) pp([cx - 7.2, top, z], [cx + 7.2, top, z + 8], 0.26, STEEL); } for (let i = 0, n = Math.max(3, Math.round(half / 16)); i < n; i++) for (const z of [lerp(za + 14, zb - 14, i / (n - 1))]) box(cx - 8.5, -1, z - 2.4, cx + 8.5, 2.6, z + 2.4, CONC2, CONC); } }
@@ -115,13 +116,11 @@ export function nightProps(T, plan, D, o) {
   for (const l of D.lamps) if (l.h && here(l.y)) { const x = X(l.x), z = wyOf(l.y), g = hAt(l.x, z); if (l.k === 'low') { box(x - 0.5, g - 0.5, z - 0.5, x + 0.5, g + l.h, z + 0.5, STEEL); continue; } pp([x, g - 1, z], [x, g + l.h, z], l.h > 15 ? 0.5 : 0.3, STEEL); if (l.h > 15) box(x - 3, g + l.h, z - 0.6, x + 3, g + l.h + 1, z + 0.6, STEEL, mul(STEEL, 1.4)); }
 }
 const FL = 2.2, riverMid = (D, o) => { let m = null; for (const [y, xs] of D.rails) for (const x of xs) if (y > 60 && o.at(o.field.dR, x, y) <= 0) m = m ? [Math.min(m[0], y), Math.max(m[1], y)] : [y, y]; return m ? Math.round((m[0] + m[1]) / 8) * 4 : -1; };
-/* the tracks' places on the rows lo .. hi (the heath's go on for ever) */
-const trackRows = (D, lo, hi) => { const out = []; for (let y = Math.ceil(lo / 4) * 4; y <= hi; y += 4) { if (y < 0) continue; out.push([y, y < D.L ? D.rails[y / 4][1] : [205, 243]]); } return out; };
 function bar(T, a, b, r, k) { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d) || 1, up = Math.abs(d[1]) / l > 0.9 ? [1, 0, 0] : [0, 1, 0]; let s = [d[1] * up[2] - d[2] * up[1], d[2] * up[0] - d[0] * up[2], d[0] * up[1] - d[1] * up[0]]; const sl = Math.hypot(...s) || 1; s = s.map(v => v / sl * r); const t = [d[1] * s[2] - d[2] * s[1], d[2] * s[0] - d[0] * s[2], d[0] * s[1] - d[1] * s[0]].map(v => v / l), P = (p, i) => { const c = [[1, 1], [-1, 1], [-1, -1], [1, -1]][i & 3]; return p.map((v, q) => v + s[q] * c[0] + t[q] * c[1]); }; for (let i = 0; i < 4; i++) T.quad(P(a, i), P(a, i + 1), P(b, i + 1), P(b, i), mul(k, [1.3, 0.9, 0.7, 1][i])); }
 
 /* what grows: coast3d.js's trees and hedges; on the heath its own thickets, the same after every round */
 export function* nightTrees(plan, D, o) {
-  const R = yield* coastTrees(plan, D, o), lo = o.row0 - 64; if (o.row0 > D.L) { const f = y => y > D.y1 ? D.y1 - NLOOP + (y - D.y1) % NLOOP : y, a = f(lo), shift = lo - a, wild = D.wild.filter(q => q.y >= a && q.y < a + 64 || q.y + NLOOP >= a && q.y + NLOOP < a + 64 && a + 64 > D.y1); for (const q of wild) { const y = q.y + shift + (q.y < a ? NLOOP : 0); if (!o.here(y)) continue; R.tree(h2(q.x | 0, q.y | 0, 7) < 0.6 ? 'pine' : 'beech', q.x, y, q.r); } } return R;
+  const R = yield* coastTrees(plan, D, o), lo = o.row0 - 64; if (o.row0 > D.L) { const f = y => y > D.F.y1 ? D.F.y1 - NLOOP + (y - D.F.y1) % NLOOP : y, a = f(lo), shift = lo - a, wild = D.wild.filter(q => q.y >= a && q.y < a + 64 || q.y + NLOOP >= a && q.y + NLOOP < a + 64 && a + 64 > D.F.y1); for (const q of wild) { const y = q.y + shift + (q.y < a ? NLOOP : 0); if (!o.here(y)) continue; R.tree(h2(q.x | 0, q.y | 0, 7) < 0.6 ? 'pine' : 'beech', q.x, y, q.r); } } return R;
 }
 
 /* ================= the lamps themselves: a small bright disc facing up with a soft halo, a chunk's in one mesh */
