@@ -148,7 +148,7 @@ async function sound() {
   check("the first tap starts the sound, with level 1's score in place of the game's song", s0.ctx === '' && s1.ctx === 'running' && s1.score === 'theme' && !s1.song, { s0, s1 });
   /* (an iPhone does not let a finger going down start it, only one that lifts) */
   await ev(() => { sf('window.woke = []; actx.suspend(); { const r = actx.resume.bind(actx); actx.resume = () => { window.woke.push(1); return window.lifted ? r() : Promise.reject(new Error("no tap")); }; }'); const w = document.querySelector('iframe').contentWindow; addEventListener('pointerup', () => { w.lifted = true; }, { capture: true, once: true }); document.querySelector('#stage canvas').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 9 })); });
-  await page.waitForTimeout(200); const s2 = await snd(); await page.touchscreen.tap(190, 400); await page.waitForFunction(() => sf("actx.state === 'running'"), null, { timeout: 5000 }).catch(() => {}); const s3 = await snd();
+  await page.waitForTimeout(200); const s2 = await snd(); await page.touchscreen.tap(190, 400); await page.waitForFunction(() => sf("actx.state === 'running'") && __fv3.score && __fv3.score.on, null, { timeout: 5000 }).catch(() => {}); const s3 = await snd();
   check('stopped by the device, or refused as the finger goes down, it starts again when the finger lifts', s2.ctx === 'suspended' && s3.ctx === 'running' && s3.score === 'theme', { s2, s3 });
 
   const r = await ev(() => { __fv3.opt.god = false; let n = 0; while (__fv3.info.p.alt < 1 && n++ < 90) __fv3.step(10); __fv3.step(120); sf("world.enemies.length = 0; world.ebul.length = 0; player.x = 160; player.y = 250; player.inv = 0; die('test')"); window.rbs = []; return __fv3.reborn.pieces; });
