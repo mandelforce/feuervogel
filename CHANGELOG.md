@@ -1,6 +1,11 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, **the soldiers of level 1's battle** (owner: "run too fast and then they just vanish … They should be shot by tanks etc"; `BATTLE.pace`, `BATTLE.guns` in `bridge.js`):
+  - **Speed:** they run about 40 % slower. Those who get ahead of the tanks lie down until the tanks are up with them.
+  - **Nobody vanishes in sight.** Some thirty men ran out ahead and were taken away at a line that the 3D view shows; the enemy's men running away went the same way.
+  - **They are shot:** tanks on both sides fire bursts from their machine guns, bunkers hit, a tank shell that misses brings down who lies near. Nobody falls any more without a shot that is seen. Who has given up is left alone.
+- Feuervogel 3D, **the two tanks north of the battle can be shot** (owner: "the player needs to be allowed to shoot the two tanks further north"; `laReach`). They stand above the flat game's top edge, where nothing could be hit, but in sight here. While the view stands still every weapon reaches them.
 - Feuervogel 3D, **level 4's coast comes alive** (owner: "What else would make this scene more appealing?" … "Do all of those"; rules `COAST` in `bridge.js`, drawing `coastwar3d.js`):
   - **The alarm:** the coast sleeps for two and a half seconds, or until it is hit. Then a siren sounds, a flare climbs, crews run to their guns, and the three lines open fire one after the other from the beach up.
   - **Magazines:** a casemate shot down burns for a second, then blows up (1000 more). The ledge before it breaks off and tumbles towards the sea; the ruin burns on.

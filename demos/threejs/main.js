@@ -299,11 +299,15 @@ const AIM = [
   ['Math.abs(e.x + pt.ox - bx) < pt.hw + half && e.y + pt.oy < top', 'Math.abs(fvSeen(e, e.x + pt.ox, e.y + pt.oy, pt)[0] - bx) < pt.hw + half && e.y + pt.oy < top'],
   ['else if (Math.abs(e.x - bx) < e.hw + half) {', 'else if (Math.abs(fvSeen(e, e.x, e.y)[0] - bx) < e.hw + half) {'],
   ['if (Math.abs(x - e.x - q.ox) < q.hw + 1.5 && Math.abs(y - e.y - q.oy) < q.hh + 2)', 'const sn = fvSeen(e, e.x + q.ox, e.y + q.oy, q); if (Math.abs(x - sn[0]) < q.hw + 1.5 && Math.abs(y - sn[1]) < q.hh + 2)'],
-  ['if (e.y < 4 || Math.abs(x - e.x) >= e.hw + 1.5 || Math.abs(y - e.y) >= e.hh + 2) continue;', 'if (e.y < 4) continue; const sn = fvSeen(e, e.x, e.y); if (Math.abs(x - sn[0]) >= e.hw + 1.5 || Math.abs(y - sn[1]) >= e.hh + 2) continue;'],
+  ['if (e.y < 4 || Math.abs(x - e.x) >= e.hw + 1.5 || Math.abs(y - e.y) >= e.hh + 2) continue;', 'if (e.y < 4 && !e.reach) continue; const sn = fvSeen(e, e.x, e.y); if (Math.abs(x - sn[0]) >= e.hw + 1.5 || Math.abs(y - sn[1]) >= e.hh + 2) continue;'],
   ['const t = e.hw > 10 ? { e, x, y } : { e, x: e.x, y: e.y };', 'const t = e.hw > 10 ? { e, x, y } : { e, x: sn[0], y: sn[1] };'],
   ['const x = e.x + q.ox, y = e.y + q.oy; if (y >= 4 && y < p.y - 16) near.push(', 'const [x, y] = fvSeen(e, e.x + q.ox, e.y + q.oy, q); if (y >= 4 && y < p.y - 16) near.push('],
-  ['if (e.y >= 4 && e.y < p.y - 16) near.push({ e, x: e.x, y: e.y, low:', 'const sn = fvSeen(e, e.x, e.y); if (e.y >= 4 && sn[1] < p.y - 16) near.push({ e, x: sn[0], y: sn[1], low:'],
+  ['if (e.y >= 4 && e.y < p.y - 16) near.push({ e, x: e.x, y: e.y, low:', 'const sn = fvSeen(e, e.x, e.y); if ((e.y >= 4 || e.reach) && sn[1] < p.y - 16) near.push({ e, x: sn[0], y: sn[1], low:'],
   ['const d = Math.hypot(e.x - cur.x, e.y - cur.y); if (d < bd) { bd = d; nb = { e, x: e.x, y: e.y }; }', 'const sn = fvSeen(e, e.x, e.y), d = Math.hypot(sn[0] - cur.x, sn[1] - cur.y); if (d < bd) { bd = d; nb = { e, x: sn[0], y: sn[1] }; }'],
+  /* what stands just above the flat game's top edge is in sight here. Where the view stands still it can be hit too (e.reach: bridge.js, laReach) */
+  ["(e.y < 4 && e.type !== 'boss')", "(e.y < 4 && !e.reach && e.type !== 'boss')"],
+  ['(e.y > top || e.y < 4)', '(e.y > top || e.y < 4 && !e.reach)'],
+  ["used.has(e) || e.y < 4) continue;", "used.has(e) || e.y < 4 && !e.reach) continue;"],
 ];
 /* offline play: once the game runs, the site's service worker (sw.js) stores all it needs on the device; next time it starts without a network too */
 function keepOffline() {
