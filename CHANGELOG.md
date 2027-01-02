@@ -1,6 +1,13 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, **the Night Hammer's long shot and its fight** (level 3; owner: "The arrows of the warning are upside down, show the shot coming in better and the impact needs to be an explosion. Then improve the boss fight …"; `night-rules.js`, `night-scenes.js`):
+  - **The shell from beyond the horizon:** the lane's arrows point and run the way it flies. A ring closes on the place it will strike, a light grows at the head of the lane, and the shell is in sight for 0.4 seconds (was 0.2), larger, with fire and smoke behind it. It bursts where the ring is: a ball of fire, a shock ring, burning pieces, fire on down the lane, and a crater that burns on. It used to fly out of the picture. As before, the whole lane is deadly and passing close pays. In the boss fight the gun itself winds up and kicks for it.
+  - **The climb is flown by the player** (`NIGHT.rise`): six and a half seconds, seen from behind, between flak ahead and the gun's shells from below, each in a marked strip.
+  - **Three different attacks** (`NIGHT.acts`): balloons and flak; searchlights, which bring flak down on who stays in them, and the gun's shells; everything, with the barrel straight up. The low flights between them are shorter.
+  - **The last attack takes a Nova.** One floats by in the climb, and again in the dive if it was missed. Without any the attack does nothing, and the next climb brings another.
+  - **Dropped into the muzzle, a film shot** (`NIGHT.film`): down with the Nova, into the barrel, its light runs from ring to ring, a moment of dark, then the gun goes up from within. The Feuervogel comes out of the fire, and the barrel comes down before the wreck, where it stays. A tap or a key cuts it short.
+  - Fixed: whoever was steering down just as the time to pull out came pulled out at once, for the lowest pay.
 - Feuervogel 3D, **the railways of levels 2 and 3** (owner: "fix broken trains - saw it in level 2 and level 3. Level 3 boss area lacks trains, some trains are just going on normal ground"; new `rails.js`):
   - **No track breaks off any more.** They were drawn from the ground's cells, which run into one where two tracks meet: points ended in the air, sidings began beside the line. Now each track is one line from its points to its end: curves at level 2's station and port, ladders and crossovers in level 3's yard, a buffer stop where one ends.
   - **Level 3's gun country has the two outer tracks the trains were already running on** (only the gun's pair was drawn, so they seemed to go over open ground), and a siding off each.

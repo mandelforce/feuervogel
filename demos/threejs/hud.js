@@ -247,6 +247,7 @@ export function createHud(stage, touch) {
     if (d.st !== 'dive' || !d.aim) return; const col = d.on ? '#a8f6dc' : '#ffb060', r = clamp(d.rim * SW, 7, 90); ringAt(d.gun, r, d.on ? 'rgba(168,246,220,.95)' : 'rgba(255,120,60,.9)', 1.2);
     for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + d.gf * 0.02, c = Math.cos(a), s = Math.sin(a), q = r + 3; rect(d.gun[0] * SW + c * q - 1, d.gun[1] * H + s * q - 1, 2, 2, col); }
     const X = d.aim[0] * SW, Z = d.aim[1] * H; for (const [a, b, w, h] of [[-9, -0.5, 6, 1], [3, -0.5, 6, 1], [-0.5, -9, 1, 6], [-0.5, 3, 1, 6]]) rect(X + a, Z + b, w, h, col);
+    if (d.last && art.nova && (d.nova || d.gf >> 4 & 1)) alpha(d.nova ? 1 : 0.35, () => g.drawImage(art.nova.c, (X + 9) * S, (Z - 15) * S, 10 * S, 10 * S)); /* (the last attack takes a Nova: is there one) */
     if (d.now) { { const y = H * 0.24 + (beat ? 3 : 0), X = SW / 2; for (const [o, c] of [[1.5, '#0a0e1a'], [0, beat ? '#ffffff' : '#ffb0a0']]) for (const q of [0, 14]) for (let i = 0; i < 9; i++) for (const s of [-1, 1]) rect(X + s * (18 - i * 2) - 2 - o, y + q + i * 1.5 - o, 4 + 2 * o, 4 + 2 * o, c); } /* (two chevrons down, "pull": no words over the action) */ const k = clamp((d.alt - d.floor) / (d.open - d.floor), 0, 1); rect(SW / 2 - 50, H * 0.24 + 38, 100, 4, 'rgba(10,14,26,.6)'); rect(SW / 2 - 50, H * 0.24 + 38, 100 * k, 4, k > 0.53 ? '#ffffff' : k > 0.22 ? '#f4d050' : '#ff5a3a'); }
   }
 
