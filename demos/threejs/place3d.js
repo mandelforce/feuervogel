@@ -23,6 +23,11 @@ vec3 land(vec3 painted){
   float h = A.x, slope = length(A.yz), ao = (B.g - .5) * 40., bank = C.g * 80. - 16., wat = C.b * 80. - 16.; vec2 g = A.yz; gWet = 0.;
   /* sand and gravel, in broad soft changes of tone */
   vec3 sand = mix(vec3(.56, .355, .145), vec3(.75, .52, .245), smoothstep(.2, .8, n1.r * .7 + n2.r * .3)); sand *= .95 + .07 * step(.6, n2.g) - .10 * step(.86, n3.b);
+  /* the wind's work on the open sand: long low waves with a pale back and a soft lee, fine ripples across them, here and there a pan swept down to gravel */
+  float open_ = step(1.5, h) * (1. - smoothstep(.05, .2, slope)); { vec2 wq = vec2(vXZ.x * .30 + vXZ.y, vXZ.y * .30 - vXZ.x); float wv = wq.x / 21. + (n1.g - .5) * 5. + (n2.r - .5) * 1.1, f = fract(wv), lie = smoothstep(.34, .60, n1.b * .5 + n2.g * .5);
+    sand *= 1. + open_ * lie * (.085 * smoothstep(.0, .72, f) * (1. - smoothstep(.72, .80, f)) - .10 * smoothstep(.72, .80, f) * (1. - smoothstep(.80, 1., f)));
+    float rip = abs(fract(wq.x / 3.1 + (n2.g - .5) * 5. + (n3.r - .5) * .9) - .5) * 2.; sand *= 1. + open_ * (.25 + .75 * lie) * (.10 * smoothstep(.45, .95, rip) - .045);
+    float pan = smoothstep(.60, .70, n1.r * .5 + n2.b * .3 + n1.g * .2) * open_; vec2 gc = floor(vXZ / 2.3), gf = fract(vXZ / 2.3) - .5; float gk = r21(gc + 11.); sand = mix(sand, sand * vec3(.90, .87, .84), pan * .8); sand *= 1. - (pan * .8 + .06) * step(.80, gk) * (1. - smoothstep(.16, .30, length(gf + (gk - .9) * 2.))) * .38; }
   vec3 col = sand;
   /* rock, where it is too steep for sand to lie: level beds, the hard ones standing out */
   float wob = (n2.g - .5) * 2.4 + (n1.g - .5) * 5.; vec3 rock = beds(h + wob + vXZ.x * .012); rock *= .88 + .24 * n3.g;

@@ -16,7 +16,7 @@ import { beachGeo, wreckGeo } from './beach3d.js';
 import { COAST_LOOK, coastTextures, coastMat, coastTrees, coastShore, warmTrees, coastBuilding, Soft } from './coast3d.js';
 import { nightField, NLOOP } from './night.js';
 import { NIGHT_LOOK, nightTextures, nightMat, nightLit, nightBuilding, nightProps, nightTrees, nightHalos, haloFrame, haloMat } from './night3d.js';
-import { WINTER_LOOK, winterField, winterMat, winterTrees, winterThings, snowOn } from './winter3d.js';
+import { WINTER_LOOK, winterField, winterMat, winterTrees, winterThings, snowOn, snowLit } from './winter3d.js';
 import { forestField } from './forest.js';
 import { FOREST_LOOK, forestMat, forestTrees, woodMat } from './forest3d.js';
 import { netNeed, netIndex, sunward, withShadow } from './net.js';
@@ -270,7 +270,7 @@ vec3 ground(vec3 painted){
   }
   let beachMat = null;
   /* level 3's night (night3d.js): the railway, bridges, pylons and lamps, what grows, the lamps' halos; each of the page's materials here has a twin that takes the lamplight */
-  const lit = new Map(), matFor = m => { if (!D || !D.night) return m; let q = lit.get(m); if (!q) lit.set(m, q = nightLit(m, uT, uP)); return q; };
+  const lit = new Map(), snowy = new Map(), matFor = m => { if (!D || !D.night && !(D.winter && m.vertexColors)) return m; const L = D.night ? lit : snowy; let q = L.get(m); if (!q) L.set(m, q = D.night ? nightLit(m, uT, uP) : snowLit(m, noise)); return q; };
   function* nightAll(p, rec) {
     const wy0 = -p * CH, row0 = planY0 - wy0, o = { here: y => planY0 - y >= wy0 && planY0 - y < wy0 + CH, wyOf: y => planY0 - y, X: X3, hAt: heightAt, field: F, at: (M, x, y) => at(M, x, planY0 - y), row0, sun: look().sun.slice(2) }, { T, list } = yield* nightTrees(plan, D, o), q = new Plates(), S = new Soft(), add = (g, m) => { const x = new THREE.Mesh(g, matFor(m)); x.castShadow = x.receiveShadow = true; rec.grp.add(x); return x; };
     yield; if (T.size) rec.plants = { m: add(T.geo(list), c.leaf), list }; yield; nightProps(q, plan, D, o); yield; if (q.n) add(still(q.geo()), c.wall); yield; if (row0 < 200) { coastShore(S, plan, D, o); if (S.size) add(still(S.geo()), c.leaf); } const h = nightHalos(D, plan, o); if (h) rec.grp.add(h);

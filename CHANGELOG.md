@@ -1,6 +1,10 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, **second round on the levels' looks** (owner: "Continue with visual improvements"):
+  - **Level 2:** the open sand shows the wind's work: low waves, fine ripples, pans swept down to gravel.
+  - **Level 4:** the sea stacks are rock with steep sides; they were flat brown patches. The river falls in white strands, spreads over the beach and runs into the sea; it ended as a straight channel. Where the gorge's stream meets the river one current goes over into the other; they met along a hard line.
+  - **Level 5:** the edge of the ice runs in bays and tongues under the snow where nothing is built; it went in steps. Snow on roofs has drifts and has thawed in places down to the sheets, so the big hangar is no longer a blank white plate.
 - Feuervogel 3D, **a real sea in levels 2 to 5** (owner: "check all levels to improve their visuals, the ocean is not correct in some of them"; `CLIMATE` in `water.js`). Only level 1 had waves, surf and wakes; the others had a flat or dotted blue sheet. Each level now has level 1's sea in a climate of its own:
   - **Level 2:** a warm gulf, turquoise over pale sand along the harbour and the beach, blue further out.
   - **Level 3:** a dark swell under the moon with its light broken on the waves; the ship's fire shines on it.
