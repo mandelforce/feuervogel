@@ -50,11 +50,11 @@ function kit(ctx, seed, reels = {}) {
     r, bus, hz, take: seed - 1,
     /* filtered noise; rate below 1: grainy, old */
     n(t, d, v, type, f0, f1, q = 0.7, o = {}) { src(t, d, o.rate).connect(filt(type, t, d, f0, f1, q)).connect(env(t, d, v, o)); },
-    /* a recording; rate: speed and pitch, d: cut after so many seconds, lp / hp */
+    /* a recording; rate: speed and pitch, d: cut after so many seconds, lp / hp, from: start so far into it, rise: swells and is cut */
     rec(t, name, v, o = {}) {
-      const s = ctx.createBufferSource(), b = reels[name], rate = o.rate || 1, d = Math.min(o.d || 99, b.duration / rate); s.buffer = b; s.playbackRate.value = rate; let x = s;
+      const s = ctx.createBufferSource(), b = reels[name], rate = o.rate || 1, from = o.from || 0, d = Math.min(o.d || 99, (b.duration - from) / rate); s.buffer = b; s.playbackRate.value = rate; let x = s;
       if (o.hp) x = x.connect(filt('highpass', t, d, o.hp)); if (o.lp) x = x.connect(filt('lowpass', t, d, o.lp));
-      const g = ctx.createGain(); g.gain.setValueAtTime(v, t); g.gain.setValueAtTime(v, t + d * 0.6); g.gain.linearRampToValueAtTime(0, t + d); x.connect(g); let to = o.to || out; if (o.pan) { const p = ctx.createStereoPanner(); p.pan.value = o.pan; p.connect(to); to = p; } g.connect(to); s.start(t); s.stop(t + d);
+      const g = ctx.createGain(); if (o.rise) { g.gain.setValueAtTime(v * 0.05, t); g.gain.exponentialRampToValueAtTime(v, t + d * 0.95); } else { g.gain.setValueAtTime(v, t); g.gain.setValueAtTime(v, t + d * 0.6); } g.gain.linearRampToValueAtTime(0, t + d); x.connect(g); let to = o.to || out; if (o.pan) { const p = ctx.createStereoPanner(); p.pan.value = o.pan; p.connect(to); to = p; } g.connect(to); s.start(t, from); s.stop(t + d);
     },
     /* an oscillator gliding f0 to f1 (within pd seconds); lp: [from, to] */
     o(type, t, d, v, f0, f1 = f0, o = {}) {
@@ -241,7 +241,13 @@ for (const id in PURE) SOUNDS[id].pure = PURE[id];
 /* ---------- 'rec': recordings for the crack, the body and the debris, over the kit's own bass and fire. [what it is, recipe, the files it needs] */
 const one = (K, list) => list[K.take % list.length], V = (K, d = 0.05) => K.r(1 - d, 1 + d);
 const HITS = ['wood_hit_03', 'wood_hammer_01', 'wood_hit_01', 'wood_hit_07'], CLANGS = ['metal_hit_01', 'hammer_04', 'metal_hit_04', 'hammer_01'], BANGS = ['bang_04', 'bang_07', 'bang_01', 'bang_06'], CRUNCH = ['explosionCrunch_000', 'explosionCrunch_001', 'explosionCrunch_003'], CRACKS = ['bang_09', 'cannon_02', 'fw_06'], GUNS = ['shot_01', 'shot_03', 'shot_02'], CANNONS = ['cannon_02', 'cannon_01', 'cannon_05'];
+const SPARKS = ['spark', 'continuousspark'];
 const REC = {
+  scatter: ['Real bang, thinned to a bright snap', K => { K.rec(0, one(K, GUNS), 1, { d: 0.06, hp: 900, rate: 1.7 * V(K, 0.06) }); K.o('triangle', 0, 0.04, 0.25, 900, 380); }, GUNS],
+  seeker: ['A swish, and a struck match as the motor', K => { K.rec(0, 'swish_10', 0.6, { rate: V(K, 0.1) }); K.rec(0.06, 'ignition', 1, { d: 0.5, from: 0.3, rate: 1.25 * V(K, 0.08) }); K.sub(0.05, 0.2, 0.35, 140, 60); }, ['swish_10', 'ignition']],
+  arc: ['Real sparks from a Tesla coil', K => { const b = K.bus({ drive: 5, lp: 8000, room: [0.35, 0.15] }); for (let t = 0; t < 0.95; t += K.r(0.03, 0.1)) K.rec(t, SPARKS[K.r(0, 2) | 0], K.r(0.35, 1), { to: b, rate: K.r(0.6, 1.25), d: Math.min(1.05 - t, K.r(0.05, 0.2)), pan: K.r(-0.6, 0.6) }); K.fire(0, 1, 0.5, 420, 360, { hold: 0.8 }); }, SPARKS],
+  charge: ['Fire and Tesla sparks, ever denser', K => { K.rec(0, 'fire_crackling', 1, { d: 1.38, hp: 250, rate: 1.4, rise: true }); for (let i = 0; i < 24; i++) { const u = i / 24; K.rec(1.3 * (1 - (1 - u) ** 2), SPARKS[i % 2], 0.06 + 0.5 * u * u, { d: 0.07, rate: 0.8 + 0.7 * u, pan: K.r(-0.6, 0.6) }); } K.whoosh(0, 1.38, 0.5, 300, 3800, 0.95, { q: 1.4 }); K.o('triangle', 0, 1.38, 0.2, 110, 1250, { rise: true }); }, ['fire_crackling', ...SPARKS]],
+  beam: ['The cry over a slowed blast and real fire', K => { const b = K.bus({ drive: 1.8, room: [1.6, 0.3] }); K.cry(0, 0.8, 1.2, 1050, 1560, 640, { to: b }); K.rec(0, 'fw_04', 0.9, { to: b, rate: 0.7 }); K.rec(0, 'swish_3', 0.5, { rate: 0.6 }); K.rec(0.05, 'ignition', 0.7, { to: b, from: 0.2, rate: 0.7 }); K.rec(0.1, 'fire_crackling', 0.6, { to: b, hp: 200, d: 1.4 }); K.fire(0, 1.3, 0.7, 6000, 280, { to: b }); K.sub(0, 0.8, 0.9, 150, 34); }, ['fw_04', 'swish_3', 'ignition', 'fire_crackling']],
   hit: ['Real knock on wood, cut short', K => { K.rec(0, one(K, HITS), 1, { d: 0.08, rate: 1.15 * V(K, 0.08) }); }, HITS],
   hitm: ['Hammer on metal, damped', K => { K.rec(0, one(K, CLANGS), 1, { d: 0.14, rate: V(K, 0.08) }); K.o('triangle', 0, 0.05, 0.4, 260, 110); }, CLANGS],
   boom: ['Real bang, splinters, a short bass', K => { const b = K.bus({ drive: 1.5, room: [0.35, 0.2] }); K.rec(0, one(K, BANGS), 1, { to: b, rate: V(K) }); K.sub(0, 0.28, 0.7, 150, 48); K.rec(0.07, K.take % 2 ? 'metal_falling_02' : 'wood_breaking_01', 0.22, { pan: K.r(-0.5, 0.5), d: 0.45, rate: V(K, 0.1) }); }, [...BANGS, 'metal_falling_02', 'wood_breaking_01']],
