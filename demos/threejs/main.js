@@ -2,8 +2,8 @@
    Not part of the game. The game itself runs in a hidden frame (its own index.html, opened to tests like the lighting demo's copy) and does
    all the playing: the Campaign's levels, their waves, every enemy and boss, scoring, pickups, the next level. bridge.js, run inside it, lets
    this page step it 60 times a second and read it; this page draws what it reads:
-     level 1's sea    the clear water of a northern coast (water.js) with the ships' wakes on it (wake.js), a fresh wind over it in the fight with the Iron Leviathan; elsewhere the painted
-                      sea under a tinted sheet
+     the sea          of levels 1 to 5 (water.js), each level's in its own climate, with the ships' wakes on it (wake.js), a fresh wind over it in the fight with the Iron Leviathan; level 6's harbour
+                      is city3d.js's
      the ground       the game's own chunk canvases on a height field (the level plan's terrain kinds; colour on the older hand-made ground),
                       with the plan's buildings, the older ground's houses and the chunks' trees raised
      the enemies      models built by hand, turned (and rolled, or tilted) as the game moves them; what has no model yet the game's own art
@@ -106,7 +106,7 @@ function keep(k, v) { try { localStorage.setItem('fv3.' + k, v); } catch { /* (t
 const opt = {
   level: clamp(parseInt(qs.get('level') || '1', 10) || 1, 1, 6),
   tex: qs.get('tex') === 'smooth' ? 'smooth' : 'pixel',
-  water: qs.get('water') === 'painted' ? 'painted' : 'north', /* (level 1's sea: water.js, or the painted one under a tinted sheet, as every other level has) */
+  water: qs.get('water') === 'painted' ? 'painted' : 'north', /* (the sea of levels 1 to 5: water.js, or the painted one under a tinted sheet) */
   quality: ['high', 'medium', 'low'].includes(qs.get('quality')) ? qs.get('quality') : 'auto',
   bloom: qs.get('bloom') !== '0', shadows: qs.get('shadows') !== '0', clouds: qs.get('clouds') !== '0',
   land: LAND in CANYON_LOOKS || LAND === 'journey' ? LAND : null, style: STYLES.includes(qs.get('style')) ? qs.get('style') : 'relief', /* (?land=journey: five kinds of land one after the other; ?style= how it is drawn) */ /* (?land=red, pale or dusk: the new landscape, a proof on level 2's pass: landform.js, canyon.js) */
@@ -336,8 +336,8 @@ async function bootGame() {
 
 /* ================= world state */
 const groundRoot = new THREE.Group(), playRoot = new THREE.Group(); scene.add(groundRoot, playRoot);
-const shoreField = seaField(), sea = { wind: 0, rings: [] }; /* (level 1's sea: the wind 0 .. 1, the rings { x, z, gf } of what fell in) */
-const northOn = () => !!sea.on, wakes = makeWakes(); /* (the ships' wakes on it: wake.js) */
+const shoreField = seaField(), sea = { wind: 0, rings: [] }; /* (the sea of levels 1 to 5: the wind 0 .. 1, the rings { x, z, gf } of what fell in) */
+const northOn = () => !!sea.on, northAt = (x, wy) => !!sea.on && (curLevel === 1 || !!shoreAt(x, wy)), ownSea = () => curLevel === 1 || (curLevel < 6 && !!(canyon && canyon.land)), /* (levels with this sea: 1, and the new lands of 2 to 5) */ wakes = makeWakes(); /* (the ships' wakes on it: wake.js) */
 let water = null, lvNight = false, curLevel = 0, info = null, lastScroll = 0;
 const view = { camX: W / 2, H: 400 };
 const rig = { D: 400, b: -150, t: 250 };
@@ -370,31 +370,46 @@ function vnoise(x, y) {
   const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
+/* how far the shore is at a place on the sea, 0 on land and on rivers */
+const shoreAt = (x, wy) => { const p = -Math.floor(wy / CH); return shoreField.at(p, clamp(Math.round(x / 2), 0, GW - 1), clamp(Math.floor((wy + p * CH) / 2), 0, 31)); };
+/* takes land of less than 14 cells (56 square px) in the sea out of m */
+function specks(m, open) {
+  const seen = new Uint8Array(m.length); for (let s = 0; s < m.length; s++) { if (seen[s] || !m[s] || !open[s]) continue; const L = [s]; seen[s] = 1; let keep = false;
+    for (let k = 0; k < L.length; k++) { const o = L[k], i = o % GW; if (!open[o] || o < GW || o >= m.length - GW) keep = true; for (const [n, ok] of [[o - 1, i > 0], [o + 1, i < GW - 1], [o - GW, o >= GW], [o + GW, o < m.length - GW]]) if (ok && !seen[n] && m[n]) { seen[n] = 1; if (open[n]) L.push(n); else keep = true; } }
+    if (!keep && L.length < 14) for (const o of L) m[o] = 0; }
+}
+/* what is not open sea in chunk p, for the shore field: level 1 as painted; the new lands say it themselves (canyon.seaAt); else what the plan calls sea and is not painted over (a pier, a rig) */
+function shoreOf(p, R) {
+  if (curLevel === 1 || !R) return R && R.land; if (R.shore) return R.shore; const m = R.shore = new Uint8Array(GW * 32), wy0 = -p * CH;
+  for (let j = 0; j < 32; j++) for (let i = 0; i < GW; i++) { const q = j * GW + i, s = canyon && canyon.seaAt(Math.min(W - 1, i * 2), wy0 + j * 2); m[q] = s === null || s === undefined ? (R.open[q] ? R.land[q] : 1) : s ? 0 : 1; }
+  if (curLevel === 2) specks(m, R.open); /* (posts and obstacles in the shallows are too small for a surf of their own) */
+  return m;
+}
 /* a chunk's heights before blurring, one per 2 x 2 px cell, 32 rows: base and canopy */
 function rawHeights(p, px) {
-  const n = GW * 32, base = new Float32Array(n), can = new Float32Array(n), land = new Uint8Array(n); /* (land: painted as land, a pier too, for level 1's sea) */
-  const ci = B.chunkInfo(p), PL = ci && ci.plan ? B.plan() : null, wy0 = -p * CH;
+  const n = GW * 32, base = new Float32Array(n), can = new Float32Array(n), land = new Uint8Array(n), open = new Uint8Array(n); /* (land: painted as land, a pier too, for the sea; open: the plan's sea, or water before the plan begins) */
+  const ci = B.chunkInfo(p), PL = ci && ci.plan ? B.plan() : null, wy0 = -p * CH, whole = B.plan();
   for (let j = 0; j < 32; j++) {
     const ly = j * 2, wy = wy0 + ly;
-    let P = null, py = 0;
+    let P = null, py = 0; const before = !!whole && whole.planY0 - wy < 0;
     if (PL) { py = PL.planY0 - wy; P = PL.plan; if (py >= P.L && P.arena) { py -= P.arena.y0 || 0; P = P.arena; } if (py < 0 || py >= P.L || !P.K) P = null; }
     for (let i = 0; i < GW; i++) {
       const x = Math.min(W - 1, i * 2), o = (ly * W + x) * 4, r = px[o], g = px[o + 1], b = px[o + 2], q = j * GW + i, lum = (r + g + b) / 765;
       land[q] = !(b > r + 14 && b >= g - 6) && r + g + b < 600 ? 1 : 0;
       if (P) {
         const k = P.K[py * P.W + x];
-        base[q] = KH[k]; if (KH[k] > 0) land[q] = 1;
+        base[q] = KH[k]; if (KH[k] > 0) land[q] = 1; if (k === KK.SEA || k === KK.SURF) open[q] = 1;
         can[q] = k === KK.WOOD || (curLevel !== 1 && !lvNight && KH[k] > 0 && g > r + 4 && g >= b && r + g + b < 260) ? 0.6 + lum : 0;
-      } else if (lvNight) base[q] = 2;
+      } else if (lvNight) { const wat = before && ownSea(); base[q] = wat ? -6 : 2; if (wat) open[q] = 1; }
       else {
         const wat = b > r + 14 && b >= g - 6;
-        base[q] = wat ? -6 : 2.2;
+        base[q] = wat ? -6 : 2.2; if (before) open[q] = 1;
         if (curLevel !== 1 && !wat && g > r + 4 && g >= b && r + g + b < 260) can[q] = 0.6 + lum;
         if (!wat && Math.abs(r - g) < 12 && Math.abs(g - b) < 14 && r + g + b > 240 && r + g + b < 560) base[q] += 2.5;
       }
     }
   }
-  return { base, can, land };
+  return { base, can, land, open };
 }
 function blurRows(a, w, h, r) {
   const t = new Float32Array(a.length);
@@ -411,7 +426,7 @@ function chunkHeights(p) {
   for (let j = 0; j <= 32; j++) for (let i = 0; i < GW; i++) {
     const q = (32 + j) * GW + i, s = buf[q], wy = wy0 + j * 2, landF = clamp((s + 1) / 3, 0, 1);
     out[j * GW + i] = s + landF * ((vnoise(i / 22, wy / 44) - 0.5) * 4 + (vnoise(i / 7, wy / 14) - 0.5)) + cb[q] * 3.2 + (curLevel === 1 ? land.hill(i * 2, wy, clamp((s - 0.6) / 1.5, 0, 1)) : 0);
-    if (curLevel === 1 && out[j * GW + i] < 1 && (j < 32 ? Bc : C).land[(j % 32) * GW + i]) out[j * GW + i] = 1; /* (what is painted as shore or pier stands out of the opaque sea) */
+    if ((curLevel === 1 || (curLevel === 2 && ownSea())) && out[j * GW + i] < 1 && (j < 32 ? Bc : C).land[(j % 32) * GW + i]) out[j * GW + i] = 1; /* (what is painted as shore or pier stands out of the opaque sea) */
   }
   return out;
 }
@@ -455,7 +470,7 @@ function* terrainSteps(p, Hh) { /* (in parts, as chunkSteps) */
   g.setIndex(idx); g.computeBoundingSphere(); g.userData.land = land; return g;
 }
 /* leave out the sea bed under the opaque sea */
-function seaBed(rec) { const g = rec.ter.geometry; g.setDrawRange(0, northOn() ? g.userData.land : Infinity); }
+function seaBed(rec) { const g = rec.ter.geometry; g.setDrawRange(0, northOn() ? g.userData.land ?? Infinity : Infinity); }
 const BH = { house: 5, farmhouse: 5.5, farm: 5, barn: 6.5, church: 9, works: 8, terrace: 7.5, civic: 10, station: 7, cube: 6, store: 6, block: 12, shed: 3, monument: 13 };
 const PLASTER = { house: [0.85, 0.8, 0.7], farmhouse: [0.86, 0.8, 0.68], farm: [0.66, 0.45, 0.3], barn: [0.6, 0.38, 0.24], church: [0.86, 0.83, 0.77], works: [0.55, 0.52, 0.5], station: [0.62, 0.5, 0.42], store: [0.6, 0.57, 0.52], shed: [0.5, 0.42, 0.34], terrace: [0.76, 0.68, 0.58], block: [0.7, 0.66, 0.6], civic: [0.8, 0.76, 0.66], monument: [0.78, 0.75, 0.68], cube: [0.82, 0.8, 0.74] };
 /* buildings: boxes with flat or gable roofs; the roof carries the painted roof (the stacked canvas of this chunk and its neighbours) */
@@ -593,7 +608,7 @@ function* chunkSteps(p) {
   const rv = c._rv | 0; if (!raw.has(p)) raw.set(p, rawHeights(p, px));
   yield;
   const above = B.chunk(p + 1); if (above && !raw.has(p + 1)) { raw.set(p + 1, rawHeights(p + 1, copyChunk(above).getContext('2d').getImageData(0, 0, W, CH).data)); yield; }
-  if (curLevel === 1) { const a = raw.get(p + 1), b = raw.get(p - 1); const ci = B.chunkInfo(p); yield* shoreField.chunkSteps(p, a && a.land, raw.get(p).land, b && b.land, !(ci && ci.plan)); }
+  if (ownSea()) { const a = raw.get(p + 1), b = raw.get(p - 1); const ci = B.chunkInfo(p); yield* shoreField.chunkSteps(p, shoreOf(p + 1, a), shoreOf(p, raw.get(p)), shoreOf(p - 1, b), curLevel === 1 && !(ci && ci.plan)); }
   yield;
   const newLand = canyon && canyon.chunkIn(p), dull = !newLand && muted(); let mpx = null; if (dull) { mpx = mutePx(px); yield; mute(cv, mpx); yield; } const soft = !!(canyon && canyon.land && canyon.land.place && !canyon.land.coast && B.chunkInfo(p) && B.chunkInfo(p).plan); if (soft) { yield* soften(cv, p); yield; }
   let h = chunkHeights(p); const tex = chunkTex(cv), old = h; if (soft) tex.magFilter = THREE.LinearFilter; if (newLand) { yield; h = canyon.heights(p, old, GW); }
@@ -602,7 +617,7 @@ function* chunkSteps(p) {
   if (lvNight && !newLand) { mat.emissiveMap = tex; mat.emissive = new THREE.Color(1, 1, 1); mat.emissiveIntensity = 0.75; }
   if (curLevel === 4 && !newLand) castleHole(mat);
   const grp = new THREE.Group(), ter = new THREE.Mesh(newLand ? yield* canyon.groundSteps(p, old, GW) : yield* terrainSteps(p, h), mat); ter.receiveShadow = true; ter.castShadow = !!newLand && canyon.casts(p); grp.add(ter);
-  const rec = { soft, dull, mpx, grp, ter, tex, cv, rv, h, old, mat, extra: [] }; if (!newLand) seaBed(rec);
+  const rec = { wet: curLevel === 1 || (ownSea() && shoreOf(p, raw.get(p) || null)?.includes(0)), soft, dull, mpx, grp, ter, tex, cv, rv, h, old, mat, extra: [] }; if (!newLand) seaBed(rec);
   yield;
   if (curLevel === 1 || newLand) chunks.set(p, rec); /* (its heights known from here on: its buildings and plants stand on them) */
   const bl = chunkBuildings(p, px); yield;
@@ -1938,13 +1953,13 @@ function boatFrame(e) {
   o.body.rotation.set(Math.sin(ph * 0.7) * 0.012 + (P ? P.pitch : 0), 0, Math.sin(ph) * 0.025 - (o.heel || 0));
   if (P) for (const q of o.unders) q.visible = P.y < -0.2 || P.pitch !== 0;
   if (o.scope) o.scope.position.y = 4.9 * clamp(1 - vis * 1.6, 0, 1);
-  if (P && !northOn()) P.D = P.R = -1; if (P && o.fxGf !== info.gf) { o.fxGf = info.gf; subWater(e, o, P, K.len * s, K.wid * s, s); }
+  if (P && !(northOn() && curLevel === 1)) P.D = P.R = -1; if (P && o.fxGf !== info.gf) { o.fxGf = info.gf; subWater(e, o, P, K.len * s, K.wid * s, s); }
   for (const g of o.guns) { g.t.rotation.y = e.bh - (g.aim === 'tb' ? e.tb : e.ta); g.t.visible = !e.turDead; g.stub.visible = !!e.turDead; }
   boatHot(o, K, e.hit > 0);
   o.e = e;
   /* on the water: the wake at bow and stern while it moves (the submarine's only where it breaks the surface), the funnel's smoke */
   const mv = Math.hypot(e.x - o.lx, e.wy - o.lwy) > 0.01 || e.boat === 'sub'; o.lx = e.x; o.lwy = e.wy; o.wet = vis > 0.2;
-  if (mv && info.gf % 3 === 0 && vis > 0.2 && !northOn()) { const c = Math.cos(e.bh), sn = Math.sin(e.bh), L = K.len * s / 2;
+  if (mv && info.gf % 3 === 0 && vis > 0.2 && !northAt(e.x, e.wy)) { const c = Math.cos(e.bh), sn = Math.sin(e.bh), L = K.len * s / 2;
     for (const [k, sp] of [[0.92, 1], [-1.02, 2.2]]) { const a = rnd(-1, 1) * K.wid * s * 0.3; smoke.add({ x: X3(e.x) + c * L * k - sn * a, y: 0.4, z: e.wy + sn * L * k + c * a, vx: -sn * Math.sign(a) * 0.06, vy: 0.01, vz: c * Math.sign(a) * 0.06, life: rnd(30, 50), s0: 2 * sp * s, s1: 6 * sp * s, c: foamCol, drag: 0.97 }); } }
   if (e.boat === 'sub' && vis <= 0.02 && vis >= 0 && info.gf % 5 === 0) smoke.add({ x: X3(e.x) + Math.cos(e.bh) * 2, y: 0.4, z: e.wy + Math.sin(e.bh) * 2, vx: 0, vy: 0.01, vz: 0, life: 40, s0: 1.2, s1: 3.5, c: foamCol, drag: 0.97 });
   if (K.funnelTop && info.gf % 5 === 0) { const v = K.funnelTop.clone(); o.body.localToWorld(v); smoke.add({ x: v.x, y: v.y, z: v.z, vx: rnd(-0.05, 0.05), vy: rnd(0.2, 0.3), vz: rnd(-0.05, 0.05) - 0.08, life: rnd(60, 90), s0: 2.5, s1: 10, c: smokeCol(lvNight), drag: 0.98, air: true }); }
@@ -2121,8 +2136,8 @@ function setLook(night) {
 }
 function makeWater(night) {
   if (water) { scene.remove(water); if (sea.on) sea.on.dispose(); else { water.geometry.dispose(); water.material.dispose(); } sea.on = null; }
-  if (curLevel === 1 && opt.water === 'north' && !SHOWROOM) {
-    sea.on = makeSea(night, shoreField); water = sea.on.mesh; scene.add(water); for (const c of chunks.values()) seaBed(c); return;
+  if (ownSea() && opt.water === 'north' && !SHOWROOM) {
+    sea.on = makeSea(night, shoreField, curLevel); water = sea.on.mesh; scene.add(water); for (const c of chunks.values()) seaBed(c); return;
   }
   for (const c of chunks.values()) seaBed(c);
   water = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400).rotateX(-Math.PI / 2),
@@ -2186,7 +2201,7 @@ function onLevel() {
   hits3.length = 0; info = B.info(); curLevel = info.level; lastScroll = info.scroll; opt.level = curLevel || opt.level;
   if (!KH) { KK = B.K(); KH = kindHeights(KK); }
   sea.wind = 0; sea.rings.length = 0; auto.t = auto.n = auto.slow = auto.good = 0; auto.up = false; auto.wait = 2.5; /* (a level's first moments are slow on any device: they do not count) */
-  setLook(info.night); view.H = info.H; lean = 0; tilt = TILT; camera.fov = FOV; camera.updateProjectionMatrix(); solveRig(); resetGround(); if (canyon) canyon.start(B.plan()); if (nightLand()) { scene.background.set(NIGHT_SKY); scene.fog.color.set(NIGHT_SKY); } if (curLevel === 1 || (canyon && canyon.land)) land.reset(); chase.reset(); landing.reset(); broadside.reset(); lev3.reset(); tower.reset(); woods.reset(); fortress.reset(); gorge3.reset(); snow3.reset(); fogWas = iceWas = null; tracks.reset(); convoy3.reset(); wreck3.clear();
+  setLook(info.night); view.H = info.H; lean = 0; tilt = TILT; camera.fov = FOV; camera.updateProjectionMatrix(); solveRig(); resetGround(); if (canyon) canyon.start(B.plan()); shoreField.clear(curLevel === 1 ? 64 : 0); if (curLevel !== 1) makeWater(info.night); /* (now that the land is known) */ if (nightLand()) { scene.background.set(NIGHT_SKY); scene.fog.color.set(NIGHT_SKY); } if (curLevel === 1 || (canyon && canyon.land)) land.reset(); chase.reset(); landing.reset(); broadside.reset(); lev3.reset(); tower.reset(); woods.reset(); fortress.reset(); gorge3.reset(); snow3.reset(); fogWas = iceWas = null; tracks.reset(); convoy3.reset(); wreck3.clear();
   goliath.reset(); city.start(); water.visible = !city.on; if (city.on) scene.fog.color.set(0xcdb898);
   rs = 1989 + curLevel * 77;
 }
@@ -2347,10 +2362,10 @@ function step() {
   }
 }
 
-/* ================= level 1's sea (water.js): the time, the wind, the rings, and the wakes of the carrier, the boss and the boats (wake.js) */
+/* ================= the sea of levels 1 to 5 (water.js): the time, the wind, the rings, and the wakes of the carrier, the boss and the boats (wake.js) */
 /* the sea's pattern, turned about the ship while its plane turns (LEV in bridge.js): the angle so far, and what is added so that the point under the ship stays */
 const swing = { a: 0, x: 0, y: 0 };
-function seaTurn(u) { const w = B.lev && B.lev(); u.uOpen.value = (w && w.run === 2) || lean > 0 ? 1 : 0; const a = w ? w.yaw : 0; if (a !== swing.a) { if (!w || Math.abs(a - swing.a) > 0.5) { swing.x = swing.y = 0; } else { const z = u.uZoom.value, px = z.y + (X3(W / 2) - z.y) / z.x, py = z.z + (350 - info.scroll - z.z) / z.x, d = k => [Math.cos(k) * px - Math.sin(k) * py, Math.sin(k) * px + Math.cos(k) * py], p0 = d(swing.a), p1 = d(a); swing.x += p0[0] - p1[0]; swing.y += p0[1] - p1[1]; } swing.a = a; } u.uRot.value.set(Math.cos(a), Math.sin(a), swing.x, swing.y); }
+function seaTurn(u) { const w = B.lev && B.lev(); u.uOpen.value = curLevel === 1 && ((w && w.run === 2) || lean > 0) ? 1 : 0; const a = w ? w.yaw : 0; if (a !== swing.a) { if (!w || Math.abs(a - swing.a) > 0.5) { swing.x = swing.y = 0; } else { const z = u.uZoom.value, px = z.y + (X3(W / 2) - z.y) / z.x, py = z.z + (350 - info.scroll - z.z) / z.x, d = k => [Math.cos(k) * px - Math.sin(k) * py, Math.sin(k) * px + Math.cos(k) * py], p0 = d(swing.a), p1 = d(a); swing.x += p0[0] - p1[0]; swing.y += p0[1] - p1[1]; } swing.a = a; } u.uRot.value.set(Math.cos(a), Math.sin(a), swing.x, swing.y); }
 /* smoke, fire and the wake it leaves behind swing round with the sea, and grow with the ship as the plane comes down */
 const swung = { yaw: 0, K: 1 };
 function seaSwing() {
@@ -2359,7 +2374,7 @@ function seaSwing() {
   for (const q of [fire, smoke]) for (const o of q.p) go(o); wakes.swing(go, 'boss' + (boss3 ? boss3.id : '') + w.lap, info.gf);
 }
 function seaFrame() {
-  const u = sea.on.mat.uniforms; u.uZoom.value.set(1 + (nearSea - 1) * 0.8, water.position.x, water.position.z); seaTurn(u); u.uT.value = info.gf / 60; u.uWind.value = sea.wind * sea.wind * (3 - 2 * sea.wind);
+  const u = sea.on.mat.uniforms; u.uZoom.value.set(1 + (nearSea - 1) * 0.8, water.position.x, water.position.z); seaTurn(u); u.uT.value = info.gf / 60; u.uWind.value = Math.max(sea.on.breeze, sea.wind * sea.wind * (3 - 2 * sea.wind));
   if (carrier3 && carrier3.grp.visible && carrier3.C) { const C = carrier3.C; wakes.put('carrier', X3(C.x + CVM * C.s), C.wy, 0, -1, 185 * C.s, cvHullW(0) * C.s, 1, info.gf, { steady: 0.15 }); } /* (at sea long before the level starts) */
   if (boss3 && boss3.e && !boss3.sink) { const e = boss3.e; const w = B.lev && B.lev(); wakes.put('boss' + e.id + (w ? (w.st === 'high' ? 'h' : w.lap) : ''), X3(e.x), e.wy, -Math.sin(e.hd), Math.cos(e.hd), boss3.stern.y * boss3.grp.scale.z, boss3.hw * (1 + ((e.K || 1) - 1) * 0.25), !w ? 1 : w.st === 'high' ? 0.55 : (w.st === 'turn' ? clamp(w.t / 50, 0, 1) : 1) * ((w.st === 'turn' ? w.to : w.from) === 'stern' ? 0.3 : 1), info.gf, { tip: 0.2, steady: w && w.st !== 'high' ? 0.35 * e.K : 0, anew: !!w && w.st === 'turn' }); } /* (its stem points down the screen; in the fight it goes astern, up the screen) */
   for (const o of boats.values()) if (o.e && !o.sink && o.gf === info.gf) { const K = boatKitFor(o.key), s = o.grp.scale.x; wakes.put(o.e.id, o.grp.position.x, o.grp.position.z, Math.cos(o.e.bh), Math.sin(o.e.bh), K.len * s / 2, K.wid * s / 2, o.wet ? 1 : 0, info.gf); }
@@ -2382,11 +2397,12 @@ function draw() {
   view.camX = lerp(view.camX, info.cam + 112, 0.3);
   const up3 = night3.pose(B.night3 && (B.night3() || {}).high, tilt), upK = up3 ? up3.k : 0; if (up3) highCam(up3, sc, H); else { if (highWas) { highWas = false; camera.fov = lerp(FOV, DIVE.fov, leanK()); camera.far = 3000; camera.updateProjectionMatrix(); } placeCam(X3(view.camX), (H - sc) - rig.b, rig.D); } { const w = B.lev && B.lev(); if (w && w.bank) { camera.rotateZ(-0.3 * w.bank); camera.updateMatrixWorld(); } const q = B.gw && B.gw(); if (q && q.bank) { camera.rotateZ(-0.42 * q.bank); camera.updateMatrixWorld(); } } const film = colFilm.view(), shot = film || finale.view(), away = up3 || shot; if (shot) { highWas = true; (film ? colFilm : finale).aim(camera, shot, B.shake ? B.shake() : 0); } /* (the plane turns by itself between two attacks on the Leviathan: the view banks with it) */ novaFrame();
   const cx = X3(view.camX), cz = -sc + H * 0.45;
-  sun.target.position.set(cx, 0, cz); { const k = canyon ? canyon.light(cz, sun, hemi, DAY) : 0, [a, b, d] = canyon ? canyon.sunAt(k) : [-260, 420, -220]; const low = 1 / (1 + (nearSea - 1) * 0.75); sun.position.set(cx + a * low, b, cz + d * low); if (canyon) water.visible = !canyon.gorgeIn(-sc - 160, -sc + H + 60) && !(chase.craters.length && !(canyon.land && canyon.land.coast));  if (canyon && canyon.land) { canyon.uT.value = info.gf / 60; for (const c of chunks.values()) if (c.span) c.span.visible = !B.spanDown(0); } } sun.castShadow = opt.shadows;
+  sun.target.position.set(cx, 0, cz); { const k = canyon ? canyon.light(cz, sun, hemi, DAY) : 0, [a, b, d] = canyon ? canyon.sunAt(k) : [-260, 420, -220]; const low = 1 / (1 + (nearSea - 1) * 0.75); sun.position.set(cx + a * low, b, cz + d * low); if (canyon) water.visible = (northOn() && curLevel !== 1) || !canyon.gorgeIn(-sc - 160, -sc + H + 60) && !(chase.craters.length && !(canyon.land && canyon.land.coast));  if (canyon && canyon.land) { canyon.uT.value = info.gf / 60; for (const c of chunks.values()) if (c.span) c.span.visible = !B.spanDown(0); } } sun.castShadow = opt.shadows;
   if (up3) water.visible = false; /* (its sheet ends in sight, and the far country has its water painted) */
   scene.fog.near = lerp(rig.D + 120, 1700, upK); scene.fog.far = lerp(rig.D + 1100, 7000, upK); if (city.on) { water.visible = false; city.light(sun, hemi, scene, rig, cx, cz); } const lit0 = [hemi.intensity, sun.intensity]; if (night3.flash > 0) { hemi.intensity += night3.flash * 5; sun.intensity += night3.flash * 2.4; } /* (the great gun fires: for a moment the whole land is lit) */
   finale.skies(scene, shot); colFilm.stage(scene, film); LOW.on.value = film ? 0 : 1; if (film) { sun.target.position.set(film.sun[0], 0, film.sun[1]); sun.position.set(film.sun[0] - 190, 300, film.sun[1] + 230); water.visible = false; } /* (its light falls on what the picture shows, from over the camera's shoulder) */
   water.position.set(cx, seaY(), shot ? shot.eye.z + 900 : cz); if (shot && !film) sun.target.position.z = shot.plane.z; for (const q of clouds) q.s.visible = !shot; if (!northOn()) water.material.normalMap.offset.set(info.gf * 0.0006, info.gf * 0.0011 + sc / 240);
+  if (northOn() && curLevel !== 1 && (lean > 0 || ![...chunks.values()].some(c => c.wet))) water.visible = false; /* (no sea in sight: nothing to work out) */
   /* the game's art: enemies and bosses into the atlas, shots and bullets into the overlay */
   { if (gorge3.root.parent !== playRoot) playRoot.add(gorge3.root, snow3.root); const on = curLevel === 5 && gorge3.frame(), q = on && gorge3.state; groundRoot.visible = curLevel === 1 ? !(B.lev && (B.lev() || {}).run === 2) /* (out at sea with the Leviathan: the view leans and turns, and the coast lies far behind) */ : !q || q.held || ((q.ph === 'mouth' || q.ph === 'alpha') && q.u < 160); if (on) { const k = leanK(); sun.position.x = lerp(sun.position.x, cx - 190, k); sun.position.y = lerp(sun.position.y, 400, k); if (q.u > -420 || !q.held) water.visible = false; const G0 = canyon.land.G0, P0 = B.plan().planY0; for (const [n, rec] of chunks) rec.grp.visible = P0 + n * CH < G0; } } /* (where the gorge begins, the game's own ground ends) */
   if (curLevel === 5) { const s = snow3.frame(!!(gorge3.state && gorge3.state.ph !== 'far')); if (s > 0) { scene.fog.near = lerp(scene.fog.near, rig.D - 190, s); scene.fog.far = lerp(scene.fog.far, rig.D + 190, s); } scene.fog.color.copy(fogWas || (fogWas = scene.fog.color.clone())).lerp(STORM, s);
@@ -2503,7 +2519,7 @@ function draw() {
   lagRec.mark('models');
   bloom.enabled = opt.bloom && Q.bloom;
   renderer.info.reset();
-  if (sea.on) { const c = renderer.domElement; sea.on.pass(renderer, scene, camera, c.width, c.height, Math.min(1, Q.sea / renderer.getPixelRatio())); }
+  if (sea.on && (curLevel === 1 || water.visible)) { const c = renderer.domElement; sea.on.pass(renderer, scene, camera, c.width, c.height, Math.min(1, Q.sea / renderer.getPixelRatio())); }
   composer.render(); [hemi.intensity, sun.intensity] = lit0; lagRec.mark('gl');
 }
 
@@ -2550,7 +2566,7 @@ const menu = createMenu(stage, {
       { id: 'level', label: 'Level', value: String(opt.level), act: () => 'level' }, { id: 'picture', label: 'Picture', act: () => 'picture' }, { id: 'how', label: 'How to play', act: () => 'how' }, { id: 'lag', label: 'Lag recorder', value: lagRec.on ? 'REC' : '', act: () => 'lag' }, null,
       ...(waiting ? [] : [{ id: 'restart', label: 'Restart level', danger: true, act: () => { startLevel(opt.level); } }, ...(TITLED ? [{ id: 'title', label: 'Quit to title', danger: true, act: () => { titleNext = true; startLevel(opt.level); } }] : [])]), { id: 'showroom', label: 'Quit to showroom', danger: true, act: () => { location.search = '?showroom'; } }, { id: 'flat', label: 'Quit to 2D game', danger: true, act: () => { location.href = new URL('../../', document.baseURI).href; } }] }, /* (a Home Screen app has no back button) */
     level: { title: 'Level', rows: () => Object.keys(LEVEL_NAMES).map(n => ({ id: 'l' + n, label: n + ' ' + LEVEL_NAMES[n], primary: +n === opt.level, act: () => { startLevel(+n); } })).concat([null, { id: 'loop', label: 'Second loop', value: opt.loop ? 'ON' : 'OFF', on: !!opt.loop, act: () => { opt.loop = opt.loop ? 0 : 1; } }]) },
-    picture: { title: 'Picture', rows: () => [{ id: 'ground', label: 'Ground', value: opt.tex.toUpperCase(), act: setTex }, flag('bloom', 'Bloom', 'bloom'), flag('shadows', 'Shadows', 'shadows'), flag('clouds', 'Clouds', 'clouds'), { id: 'models', label: 'Small models', value: opt.models.toUpperCase(), act: () => setModels(simple() ? 'detailed' : 'simple') }, flag('letters', 'Pickup letters', 'letters', () => { keep('letters', opt.letters ? '1' : '0'); still = 0; }), { id: 'water', label: 'Level 1 sea', value: opt.water === 'north' ? 'NORTHERN' : 'PAINTED', act: () => { opt.water = opt.water === 'north' ? 'painted' : 'north'; makeWater(lvNight); } }, flag('fps', 'FPS', 'fps', showFps), { id: 'quality', label: 'Quality', value: opt.quality.toUpperCase(), act: () => { const L = ['auto', 'high', 'medium', 'low']; opt.quality = L[(L.indexOf(opt.quality) + 1) % 4]; auto.held = false; auto.from = -1; setQuality(['auto', 'high'].includes(opt.quality) ? 0 : opt.quality === 'medium' ? 1 : 3); } }, flag('god', 'Immortal', 'god')] },
+    picture: { title: 'Picture', rows: () => [{ id: 'ground', label: 'Ground', value: opt.tex.toUpperCase(), act: setTex }, flag('bloom', 'Bloom', 'bloom'), flag('shadows', 'Shadows', 'shadows'), flag('clouds', 'Clouds', 'clouds'), { id: 'models', label: 'Small models', value: opt.models.toUpperCase(), act: () => setModels(simple() ? 'detailed' : 'simple') }, flag('letters', 'Pickup letters', 'letters', () => { keep('letters', opt.letters ? '1' : '0'); still = 0; }), { id: 'water', label: 'Sea', value: opt.water === 'north' ? 'NORTHERN' : 'PAINTED', act: () => { opt.water = opt.water === 'north' ? 'painted' : 'north'; makeWater(lvNight); } }, flag('fps', 'FPS', 'fps', showFps), { id: 'quality', label: 'Quality', value: opt.quality.toUpperCase(), act: () => { const L = ['auto', 'high', 'medium', 'low']; opt.quality = L[(L.indexOf(opt.quality) + 1) % 4]; auto.held = false; auto.from = -1; setQuality(['auto', 'high'].includes(opt.quality) ? 0 : opt.quality === 'medium' ? 1 : 3); } }, flag('god', 'Immortal', 'god')] },
     lag: { title: 'Lag recorder', get html() { return lagRec.on ? '<p>Recording. Play on where it lags, then come back here and stop.</p>' : lagRec.text ? '<p>Copy this and send it. It holds the frame times and your browser and graphics chip, nothing else.</p><textarea id="lagText" readonly aria-label="Lag report" rows="9"></textarea>' : '<p>It times every frame while you play. Play for a minute or two where it lags, then stop: it writes a short report to send.</p>'; },
       shown() { const t = document.getElementById('lagText'); if (t) t.value = lagRec.text; },
       rows: () => [...(!lagRec.on && lagRec.text ? [{ id: 'copy', label: 'Copy report', primary: true, act: copyReport }] : []), { id: 'rec', label: lagRec.on ? 'Stop and show the report' : lagRec.text ? 'Record again' : 'Start recording', primary: lagRec.on || !lagRec.text, act: () => { if (lagRec.on) { lagRec.stop(); showFps(); } else record(); } }] },

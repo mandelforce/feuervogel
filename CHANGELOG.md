@@ -1,6 +1,17 @@
 # Changelog
 
 ## 1.2.5 beta (Unreleased)
+- Feuervogel 3D, **a real sea in levels 2 to 5** (owner: "check all levels to improve their visuals, the ocean is not correct in some of them"; `CLIMATE` in `water.js`). Only level 1 had waves, surf and wakes; the others had a flat or dotted blue sheet. Each level now has level 1's sea in a climate of its own:
+  - **Level 2:** a warm gulf, turquoise over pale sand along the harbour and the beach, blue further out.
+  - **Level 3:** a dark swell under the moon with its light broken on the waves; the ship's fire shines on it.
+  - **Level 4:** a grey-green autumn sea with a fresh breeze, breaking at the cliffs' foot in place of white blots.
+  - **Level 5:** black winter water; floes with a snowy top and a wet rim crowd together at the edge of the ice.
+  - Rivers, lakes and the gorge keep their own water. Boats at sea in these levels leave real wakes. The menu's switch is now called Sea and works in all five levels.
+- Feuervogel 3D, **other water and ground**:
+  - **Level 4's lake** above the dam has shallows, breezes and small waves; the hard white line along its shore is gone.
+  - **Level 6's harbour and river** no longer show the same waves over and over; a long swell runs under them.
+  - **Level 3's river:** the moonlight on it glitters; it was a comb of stripes.
+  - **Level 5:** the brown strips in the snow before the gorge, left by the 2D game's railway tracks, are gone, and the road there is lost under drifts; it ended in a straight cut.
 - Feuervogel 3D, **the ground bosses have a proper height** (owner: "The 3D model of the tank lacks hight, probably the same issue for all bosses"). They had been kept flat so that nothing of them reached the height the ship flies at.
   - **The Sand Colossus** (level 2) is 55 high, before 32: taller tracks with big road wheels, a new armoured storey on its deck, a taller great turret with thicker barrels, its main guns on high stands.
   - **The Night Hammer** (level 3) is 54 high, before 37: a higher carriage, and its great barrel stands well clear of the deck.
